@@ -47,6 +47,7 @@ impl Land {
             Game::Blocks => &games::blocks::LAND,
             Game::Adventure => &games::adventure::LAND,
             Game::Puzzle => &games::puzzle::LAND,
+            Game::Hybrid => &games::hybrid::LAND,
         }
     }
 

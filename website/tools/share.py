@@ -86,6 +86,7 @@ GAMES = {
     "glyph_mine": ("Glyph Mine", "img/glyph-mine", (0.0, 0.7), 1.25),
     "platformer": ("Platformer", "img/platformer", (0.1, 1.0), 1.12),
     "landscape": ("Landscape", "img/docs/shore", (0.5, 0.2), 1.0),
+    "hybrid": ("Hybrid", "img/hero/looks", (0.5, 0.45), 1.0),
     "meltdown": ("Meltdown", "img/hero/melt", (0.8, 0.5), 1.05),
     "gem_digger": ("Gem digger", "img/hero/river", (0.9, 0.4), 1.05),
     "car_maker": ("Car maker", "img/hero/vehicles", (0.0, 0.3), 1.05),

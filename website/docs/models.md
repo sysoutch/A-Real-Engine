@@ -305,6 +305,7 @@ A game can be drawn in two styles, and change between them while it runs:
 
 ![Coin rush in the stylized and in the low poly style](../img/docs/styles.webp "The same game in both styles.")
 
+`style.set("ascii")` draws the finished picture with colored letters, in 2D too, and leaves the interface as it is.
 Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
 `style.get()` says which one is on. The settings of Coin rush do it with two
 buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which

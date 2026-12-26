@@ -219,6 +219,7 @@ The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCam
 | Blocks | A meadow of blossom trees to build on | `blocks`, `aim` |
 | Adventure | Two walled gardens at night, with fires, signs, gems, a horse to ride in 3D, and a slime that [finds its way](walking.md) to the player | `sign`, `pickup`, `slime` |
 | Puzzle | A temple in the snow, with crates to push onto marks | `step`, `puzzle` |
+| Hybrid | A course of crates that is 3D, low poly, 2D, pixel art or ASCII, seen from every side | `hybrid`, `walk`, `follow` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
 scripts in its `scripts` folder. They are starting points, so change and
@@ -227,6 +228,24 @@ delete what you like. [Scripting](scripting.md) explains how they work.
 ![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../img/docs/games.webp "What the game types make, most of them in 3D here.")
 
 ![The same kinds of games in 2D: from the side with trees, hills and clouds behind, and from above with roads, paths, walls and snow](../img/docs/games-2d.webp "The game types in 2D. All pictures in them are taken from 3D models of the engine.")
+
+### Hybrid
+
+One world, and whoever plays decides how it looks: 3D, low poly, 2D, pixel art, colored
+letters, or pictures that stand in the 3D world, painted or in pixel art. **L** changes the
+look, **V** the camera, and the buttons at the top do both, also with a finger. There is first person, third person, from the side, from above and isometric. The flat
+worlds have those from the side and from above.
+
+![One small world in its looks side by side: 3D, low poly, 2D, pixel art and colored letters](../img/docs/hybrid.webp "One world in its looks, in the order in which the key L goes through them.")
+
+[Play it in the browser](https://arealengine.com/play/hybrid/): the project `games/hybrid` adds music, a menu for
+pauses and an end to it, and every coin turns the world into the next look.
+
+The player always moves in the same 3D world, with the same collisions. The object **World** holds a group for
+everything that is seen, and `hybrid` [switches the groups off and on](scripting.md#switch-objects-off-and-on),
+together with the look of all images and the settings of the camera. To make a game of your own from it, take out
+what you do not need: delete a group, its button in **Choices** and its line in the script. As 2D, the
+project starts with the flat look, and as 3D with the camera that you choose under **Default camera**.
 
 ### What is around the game
 
@@ -283,6 +302,7 @@ Each way of looking at the game is one script on the camera:
 | `chase`, `seat` | Behind a car, and out of it |
 | `fly_camera`, `cockpit` | Behind a plane, and over its nose |
 | `switch_view` | Changes between two of them with a key |
+| `hybrid` | Changes between all of them, and how the world looks |
 | `camera_2d` | Keeps the player in the picture of a 2D game. **Lowest** stops it from going further down |
 
 ![The same kind of game from different cameras: first person, free, from the side, isometric, from above and from a driver's seat](../img/docs/cameras.webp "Different ways of looking at a game.")

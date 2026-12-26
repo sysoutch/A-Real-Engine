@@ -198,6 +198,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] DEMO-6 Car maker and Ship maker: cars and ships from sliders, two demos. On the website together with Meltdown and Gem digger
 - [x] DEMO-7 Car maker and Ship maker: the player drives and sails, or watches the round. On the website after the next build of the games
 - [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, also its menus and effects, three levels (`games/glyph_mine`). In `website/play` and on the first page, online with the next deploy
+- [x] DEMO-9 Hybrid: one course in every look, and every coin shows the next (`games/hybrid`)
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**
@@ -225,6 +226,8 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [ ] EDIT-16 Sign the installer and `latest.json`, so that a taken over website or GitHub account cannot send out programs (see `decisions.md`)
 - [x] EDIT-17 Hub and editor rest while nothing happens; new projects start with a frame limit and automatic quality
 - [x] EDIT-18 A card with the logo while the editor starts, and a loading screen while a project opens
+- [x] EDIT-19 Objects that start switched off: an eye in the hierarchy, the component `Off`
+- [x] EDIT-20 Game type Hybrid: every look and every camera in one project, changed while playing
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 8b. Assistants (LLM first)
@@ -277,6 +280,7 @@ tool.
 - [x] GAME-26 three.js: own shaders (`ShaderMaterial`, `onBeforeCompile`), translated from GLSL (Taskitty 257)
 - [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)
 - [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
+- [x] GAME-27 The style ASCII for any game (`style.set("ascii")`)
 - [x] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI
 
 ## 10. Shipping

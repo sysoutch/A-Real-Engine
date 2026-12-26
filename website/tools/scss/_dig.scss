@@ -20,4 +20,13 @@
 }
 @include from(laptop) { .demos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1280px) { .demos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* The one with something of everything goes over the whole width, with its picture beside it. */
+.demos .whole img { aspect-ratio: 2 / 1; }
+@include from(laptop) {
+  .demos .whole { grid-column: 1 / -1; grid-template-columns: 3fr 2fr; grid-template-rows: auto 1fr auto auto; column-gap: 26px; align-items: start; padding-bottom: 14px; }
+  .demos .whole img { grid-row: 1 / -1; }
+  .demos .whole h3 { margin-top: 26px; font-size: 38px; }
+  .demos .whole p { font-size: 18px; }
+  .demos .whole .note { margin-bottom: 26px; }
+}
 .demos img { mask: url("../img/shapes/brush.svg") center / 100% 100% no-repeat; }

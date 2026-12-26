@@ -377,6 +377,15 @@ pub fn grid(camera: &EditorCamera, screen: &Screen) -> Vec<Line> {
     lines
 }
 
+/// Where an object is. The engine leaves out what is switched off, so that is worked
+/// out here from everything above it.
+fn place_of(world: &World, entity: Entity) -> Option<Mat4> {
+    match real_scene::is_resting(world, entity) {
+        true => Some(real_engine::transform::world_matrix(world, entity)),
+        false => world.get::<GlobalTransform>(entity).map(|place| place.0),
+    }
+}
+
 /// Outlines of the selected entities, and what their components cover.
 pub fn selection(
     picker: &mut Picker,
@@ -394,14 +403,14 @@ pub fn selection(
                 let shown = children.iter();
                 inside.extend(shown.filter(|&child| world.get::<Shows>(child).is_some()));
             }
-            let Some(matrix) = world.get::<GlobalTransform>(entity).map(|global| global.0) else {
+            let Some(matrix) = place_of(world, entity) else {
                 continue;
             };
             if let Some(bounds) = picker.whole(world, entity) {
                 push_box(lines, bounds.corners(matrix), SELECTED);
             }
         }
-        let Some(matrix) = world.get::<GlobalTransform>(entity).map(|global| global.0) else {
+        let Some(matrix) = place_of(world, entity) else {
             continue;
         };
         let place = matrix.w_axis.truncate();

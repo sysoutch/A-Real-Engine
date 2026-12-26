@@ -11,6 +11,8 @@ pub const ALL: &[(&str, &[u8])] = &[
     ("2d-blocks-top-down", include_bytes!("2d-blocks-top-down.jpg")),
     ("2d-adventure-top-down", include_bytes!("2d-adventure-top-down.jpg")),
     ("2d-puzzle-top-down", include_bytes!("2d-puzzle-top-down.jpg")),
+    ("2d-hybrid-sidescroller", include_bytes!("2d-hybrid-sidescroller.jpg")),
+    ("2d-hybrid-top-down", include_bytes!("2d-hybrid-top-down.jpg")),
     ("3d-empty", include_bytes!("3d-empty.jpg")),
     ("3d-jump-and-run-first-person", include_bytes!("3d-jump-and-run-first-person.jpg")),
     ("3d-jump-and-run-third-person-free", include_bytes!("3d-jump-and-run-third-person-free.jpg")),
@@ -35,4 +37,9 @@ pub const ALL: &[(&str, &[u8])] = &[
     ("3d-adventure-third-person-top-down", include_bytes!("3d-adventure-third-person-top-down.jpg")),
     ("3d-adventure-third-person-isometric", include_bytes!("3d-adventure-third-person-isometric.jpg")),
     ("3d-puzzle-top-down", include_bytes!("3d-puzzle-top-down.jpg")),
+    ("3d-hybrid-first-person-free", include_bytes!("3d-hybrid-first-person-free.jpg")),
+    ("3d-hybrid-third-person-free", include_bytes!("3d-hybrid-third-person-free.jpg")),
+    ("3d-hybrid-third-person-sidescroller", include_bytes!("3d-hybrid-third-person-sidescroller.jpg")),
+    ("3d-hybrid-third-person-top-down", include_bytes!("3d-hybrid-third-person-top-down.jpg")),
+    ("3d-hybrid-third-person-isometric", include_bytes!("3d-hybrid-third-person-isometric.jpg")),
 ];

@@ -20,7 +20,7 @@ function Orbit:update(dt)
 	end
 	if input.key_pressed("escape") then
 		self.free = true
-	elseif input.mouse_pressed("left") then
+	elseif input.mouse_pressed("left") and not ui.hovered() then
 		self.free = false
 	end
 	input.lock_mouse(not self.free)

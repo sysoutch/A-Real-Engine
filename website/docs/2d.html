@@ -84,6 +84,10 @@
 <p>Drag an image from the project into the scene, or add <strong>2D &gt; Sprite</strong> and choose its image. <code>size</code> is in meters. <code>region</code> shows only a part of an image: <code>(0, 0, 0.5, 1)</code> is its left half, and <code>(0, 0, 4, 1)</code> repeats it four times.</p>
 <p>What is in front is decided by the position's Z: higher is closer to the viewer. Sprites that move and change their picture are part of the guide about <a href="animation.html">animation</a>.</p>
 <p>In a world seen from above, one walks behind a tree and in front of it. Give the player and the tree the component <strong>SpriteFoot</strong> and the same Z: whoever stands lower in the picture is then in front. <code>below</code> says how far below the middle of the object its foot is.</p>
+<h2 id="pictures-in-a-3d-world">Pictures in a 3D world</h2>
+<p>Give a sprite the component <strong>Standing</strong>, and it stands in a 3D world like a figure made of cardboard. It stands on its lower edge, turns to the camera, takes the light of the world and casts a shadow that has its shape.</p>
+<ul><li><strong>Turns</strong> keeps it facing the camera. Without it, it stays as the object is turned, like a poster or a fence.</li><li><strong>Lean</strong> tilts it back when the camera looks down from above, from 0 to 1. With 0 it always stands upright, and with 1 it faces a camera above completely.</li><li><code>unlit</code> of the <strong>Sprite</strong> keeps it as bright as its picture.</li></ul>
+<p><strong>Sprite Moves</strong> picks the pictures of a character as in 2D worlds, and <code>style.set(&quot;pixel art&quot;)</code> also changes pictures that stand in 3D. In the game type <a href="projects.html#hybrid">Hybrid</a> you can compare all of that while you play.</p>
 <h2 id="depth">Depth</h2>
 <p>Three things make a flat scene deep:</p>
 <ul><li><strong>Layers that move at different speeds.</strong> Mountains hardly move when the camera walks past, hills a little more, and leaves close to the viewer move faster than the ground. Put each layer into an object with the component <strong>Parallax</strong>. Its <code>follow</code> says how much it moves with the camera, to the side and up: 0 stays with the level, 1 stays with the camera, and below 0 it is closer to the viewer than the level. In the scene, place it as it looks with the camera at 0, 0.</li></ul>
@@ -180,6 +184,10 @@ self.entity:set(<span class="s">&quot;Text2d&quot;</span>, { mirrored = <span cl
 play.text = play.held <span class="k">and</span> <span class="s">&quot;. Play .&quot;</span> <span class="k">or</span> play.hovered <span class="k">and</span> <span class="s">&quot;&gt; Play &lt;&quot;</span> <span class="k">or</span> <span class="s">&quot;[ Play ]&quot;</span></code></pre></div>
 <p>A <strong>UiBar</strong> hides its own look the same way, with <strong>color</strong>, <strong>knob color</strong> and <strong>focus color</strong>. <code>games/glyph_mine/scripts/ascii.lua</code> draws the frames, buttons, sliders and large words of the game, and <code>spray.lua</code> its fire and sparks.</p>
 <p>To turn an image into letters, use the tool Image To Ascii of URage Now, or any other that gives plain text. <code>games/glyph_mine/art/README.md</code> tells how the art of the game was made.</p>
+<h3 id="a-whole-game-as-ascii">A whole game as ASCII</h3>
+<p>Any game, 2D or 3D, can also be shown as letters while it plays, without changing anything in it:</p>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>style.set(<span class="s">&quot;ascii&quot;</span>)</code></pre></div>
+<p>Each letter stands for a small part of the finished picture and has its color. Bright parts get thick letters, and lines follow the edges of things. The interface stays as it is, so that it can be read. The game type <a href="projects.html#hybrid">Hybrid</a> has it as one of its looks.</p>
 <h2 id="levels-painted-with-tiles">Levels painted with tiles</h2>
 <figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/docs/painting.webp" width="1440" height="864" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="1440" height="864" aria-label="In the editor, ground, a slope and planks are painted with tiles. Then the game starts, and the player runs over them"><source src="../clips/docs/painting.mp4" type="video/mp4"></video></div><figcaption>Painted and played. Grass, corners and edges come by themselves.</figcaption></figure>
 <p>Add <strong>2D &gt; Tilemap</strong>, and the panel for painting opens. The new map comes with a tileset: a meadow with grass, stone, slopes, planks, water and plants, smooth and as pixel art. The preset <strong>Jump and run</strong> in 2D stands on such a map. Select its object <strong>Level</strong> and choose the brush in the toolbar (<code>T</code>) to paint on it.</p>
@@ -289,6 +297,7 @@ play.text = play.held <span class="k">and</span> <span class="s">&quot;. Play .&
             <li><a href="../play/coin_rush/">Coin rush</a></li>
             <li><a href="../play/platformer/">Platformer</a></li>
             <li><a href="../play/glyph_mine/">Glyph Mine</a></li>
+            <li><a href="../play/hybrid/">Hybrid</a></li>
             <li><a href="../play/meltdown/">Meltdown</a></li>
             <li><a href="../play/gem_digger/">Gem digger</a></li>
             <li><a href="../play/car_maker/">Car maker</a></li>

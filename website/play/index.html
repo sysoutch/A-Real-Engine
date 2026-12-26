@@ -113,6 +113,8 @@
     /* Beside what these games count in the corner. */
     @media (orientation: landscape) { #panel.right #row { max-width: calc(100% - 132px); justify-content: flex-end; } }
     @media (orientation: portrait) { #panel.right { inset: 84px 12px 12px; align-items: flex-start; } }
+    @media (orientation: landscape) { #panel.low { inset: 12px 96px 12px 188px; flex-direction: column; align-items: center; } #panel.low #row { max-width: none; justify-content: center; } }
+    @media (orientation: portrait) { #panel.low { inset: 12px 12px 136px; flex-direction: column; align-items: center; } #panel.low #row { justify-content: center; } #panel.low #speed > span + span { display: none; } }
   }
   #status .failed { max-width: 26em; margin: 0 16px; padding: 18px 24px; border-radius: 14px; background: rgb(10 14 20 / 0.86); color: #f3f6f8; font-size: 18px; line-height: 1.5; }
   @media (pointer: coarse) and (orientation: landscape) { #panel.half #row { max-width: 46vw; } }

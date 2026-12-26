@@ -83,8 +83,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
-- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
-- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"`, `"pixel art"` or `"ascii"`
+- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, `"ascii"` as colored letters, or in 2D `"pixel art"` with the images whose names end with `_pixel`
 - `terrain.add(place, radius, [kind], [rough])`: Adds a ball of ground. `kind` is "auto", "grass", "sand", "rock", "earth" or "bare". Gives how many cubic meters were added
 - `terrain.changes()`: Everything that was dug, added and painted since the scene started, as text. Keep it with save.write
 - `terrain.depth(place)`: How many meters a place is inside the ground, negative outside, or nil without a Terrain. Only exact close to the surface
@@ -287,8 +287,8 @@ scene.load(name: string): void
 scene.name(): string
 scene.restart(): void
 sky.set(name: string): void
-style.get(): "stylized" | "low poly" | "pixel art"
-style.set(name: "stylized" | "low poly" | "pixel art"): void
+style.get(): "stylized" | "low poly" | "pixel art" | "ascii"
+style.set(name: "stylized" | "low poly" | "pixel art" | "ascii"): void
 terrain.add(place: Vector, radius: number, kind?: "auto" | "grass" | "sand" | "rock" | "earth" | "bare", rough?: number): number
 terrain.changes(): string
 terrain.depth(place: Vector): number | null

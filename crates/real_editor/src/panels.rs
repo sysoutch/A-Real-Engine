@@ -876,11 +876,35 @@ impl Workspace {
         let (icon, tint) = icons::of_node(&node);
         let place = text.left_center();
         let middle = place + vec2(9.0, 0.0);
-        painter.text(middle, Align2::CENTER_CENTER, icon, solid(18.0), tint);
-        let width = text.width() - 32.0;
+        let width = text.width() - 32.0 - EYE;
         let name = widgets::line(ui, name, font(BODY), width);
+        let (tint, color) = match self.document.takes_part(id) {
+            true => (tint, color),
+            false => (
+                mix(BACKGROUND, tint, 0.4),
+                if selected { color } else { FAINT },
+            ),
+        };
+        painter.text(middle, Align2::CENTER_CENTER, icon, solid(18.0), tint);
         let at = place + vec2(25.0, -name.size().y * 0.5);
         painter.galley(at, name, color);
+        if self.play.is_none() && (node.is_off() || ui.rect_contains_pointer(rect)) {
+            let place = rect.with_min_x(rect.right() - EYE);
+            let eye = ui.interact(place, egui::Id::unique(("eye", id)), Sense::click());
+            let color = if eye.hovered() { TEXT } else { WEAK };
+            painter.text(
+                place.center(),
+                Align2::CENTER_CENTER,
+                eye_of(node.is_off()),
+                font(16.0),
+                color,
+            );
+            self.spots.push((format!("eye {}", node.name), place));
+            if eye.on_hover_text(eye_hint(node.is_off())).clicked() {
+                self.switch(id);
+                return;
+            }
+        }
 
         if response.double_clicked() {
             actions.push(Action::Focus);
@@ -941,6 +965,11 @@ impl Workspace {
         item(ui, icons::PENCIL_SIMPLE, "Rename", "F2", Action::Rename(id));
         item(ui, icons::COPY, "Duplicate", "Ctrl+D", Action::Duplicate);
         item(ui, icons::TRASH, "Delete", "Del", Action::Delete);
+        let (icon, words) = match node.is_off() {
+            true => (icons::EYE, "Switch on"),
+            false => (icons::EYE_SLASH, "Switch off"),
+        };
+        item(ui, icon, words, "", Action::Switch(id));
         ui.separator();
         match &node.prefab {
             Some(prefab) => {
@@ -1429,8 +1458,16 @@ impl Workspace {
                 .hint_text("Name")
                 .font(medium(14.0))
                 .margin(egui::Margin::symmetric(8, 4))
-                .desired_width(f32::INFINITY);
-            let changed = ui.add(field).changed();
+                .desired_width(ui.available_width() - 34.0);
+            let mut changed = false;
+            ui.horizontal(|ui| {
+                changed = ui.add(field).changed();
+                let eye = Button::new(eye_of(node.is_off()), eye_hint(node.is_off())).show(ui);
+                self.spots.push(("eye".into(), eye.rect));
+                if eye.clicked() {
+                    self.switch(id);
+                }
+            });
             ui.add_space(4.0);
             let chosen = self.selection.len();
             let (words, color) = match &node.prefab {
@@ -1438,6 +1475,7 @@ impl Workspace {
                     format!("{chosen} objects selected, this is the last one"),
                     YELLOW,
                 ),
+                _ if node.is_off() => ("Switched off when the game starts".into(), YELLOW),
                 Some(prefab) => (format!("From {}", file_label(prefab)), BLUE),
                 None => match node.components.len() {
                     1 => ("1 component".into(), WEAK),
@@ -1462,7 +1500,9 @@ impl Workspace {
         }
 
         let registry = self.registry();
+        // The eye next to the name is for this one.
         let mut names: Vec<&String> = node.components.keys().collect();
+        names.retain(|name| *name != real_scene::OFF);
         names.sort_by_key(|name| {
             let first = ["Transform", "UiElement", "Scripts"];
             let place = first.iter().position(|first| first == name);
@@ -1584,7 +1624,7 @@ impl Workspace {
         ui.separator();
         let area = egui::ScrollArea::vertical().max_height(420.0);
         area.show(ui, |ui| {
-            for name in registry.names() {
+            for name in registry.names().filter(|name| *name != real_scene::OFF) {
                 let (icon, color) = icons::of_component(name);
                 let missing = !node.components.contains_key(name);
                 if missing && widgets::entry(ui, icon, color, &readable(name)) {
@@ -1736,6 +1776,22 @@ impl Workspace {
 
 /// How high a row of the hierarchy is.
 const ROW: f32 = 26.0;
+/// How wide the eye at the end of a row is.
+const EYE: f32 = 28.0;
+
+fn eye_of(off: bool) -> &'static str {
+    match off {
+        true => icons::EYE_SLASH,
+        false => icons::EYE,
+    }
+}
+
+fn eye_hint(off: bool) -> &'static str {
+    match off {
+        true => "Switched off: neither seen, heard nor touched. Click to switch it on",
+        false => "Switch it off, with everything inside. Scripts can switch it on in the game",
+    }
+}
 
 /// The top of the inspector: a picture or an icon, and beside it what is
 /// shown.

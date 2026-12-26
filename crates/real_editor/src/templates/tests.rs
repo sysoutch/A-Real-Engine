@@ -153,6 +153,7 @@ in_every_language![
     shooters_remove_targets,
     crates_are_pushed_until_something_is_in_the_way,
     coins_are_collected,
+    a_hybrid_changes_everything_while_it_is_played,
     the_level_of_tiles_can_be_finished,
     a_slime_finds_the_player_behind_a_wall,
 ];
@@ -193,7 +194,7 @@ fn every_project_runs_and_its_player_can_be_moved(language: Language) {
     let recipes = all(language);
     // Every kind has every game, and nothing is offered twice.
     let without_scripts = 2;
-    assert_eq!(recipes.len(), 48 + without_scripts);
+    assert_eq!(recipes.len(), 55 + without_scripts);
     can_be_played(recipes);
 }
 
@@ -254,6 +255,7 @@ fn seen_while_playing(recipe: &Recipe) -> Vec<String> {
         KeyCode::KeyD,
         KeyCode::Space,
         KeyCode::KeyV,
+        KeyCode::KeyL,
         KeyCode::KeyW,
         KeyCode::KeyC,
         KeyCode::Enter,
@@ -730,6 +732,78 @@ fn coins_are_collected(language: Language) {
     }
     assert!(places(&mut app, "Coin").len() < 4);
     no_problems(&recipe, "while collecting");
+}
+
+/// Goes through every look and camera, stands on the same ground in all of them, and
+/// runs over all crates.
+fn a_hybrid_changes_everything_while_it_is_played(language: Language) {
+    watch_problems();
+    let chosen = |app: &mut App| {
+        let world = &mut app.world;
+        let mut texts = world.query::<(&Name, &real_ui::UiText)>();
+        let mut texts = texts.iter(world);
+        let found = texts.find(|(name, _)| name.as_str() == "Chosen");
+        found.unwrap().1.text.clone()
+    };
+    for kind in Kind::ALL {
+        let recipe = recipe(kind, Game::Hybrid, language);
+        let mut app = game(&recipe);
+        run(&mut app, 60);
+        let ground = player(&mut app).y;
+        let first = chosen(&mut app);
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..7 {
+            let before = chosen(&mut app);
+            for _ in 0..5 {
+                seen.insert(chosen(&mut app));
+                hold(&mut app, KeyCode::KeyV, 2);
+                run(&mut app, 20);
+                let now = player(&mut app).y;
+                assert!((now - ground).abs() < 0.15, "{}: {now}", chosen(&mut app));
+            }
+            hold(&mut app, KeyCode::KeyL, 2);
+            assert_ne!(chosen(&mut app), before);
+        }
+        // Five worlds with five cameras and two flat ones with two.
+        assert_eq!(seen.len(), 29, "{seen:?}");
+        assert_eq!(chosen(&mut app).split(',').next(), first.split(',').next());
+
+        // From the side in a flat world: back from the water, which has no bottom there.
+        while !chosen(&mut app).starts_with("2D, ") {
+            hold(&mut app, KeyCode::KeyL, 2);
+        }
+        while !chosen(&mut app).ends_with("Side") {
+            hold(&mut app, KeyCode::KeyV, 2);
+        }
+        let world = &mut app.world;
+        let mut all = world.query::<(&Name, &mut Transform)>();
+        let mut all = all.iter_mut(world);
+        let (_, mut at) = all.find(|(name, _)| name.as_str() == "Player").unwrap();
+        at.translation = Vec3::new(10.6, 0.0, 3.0);
+        run(&mut app, 150);
+        let now = player(&mut app);
+        assert!(now.x < 0.0 && now.y > 0.0, "stays in the water at {now}");
+        // Over all the crates, in a flat world and in the other one.
+        if kind == Kind::ThreeD {
+            hold(&mut app, KeyCode::KeyL, 2);
+            hold(&mut app, KeyCode::KeyL, 2);
+        }
+        app.world
+            .resource_mut::<Input>()
+            .set_key(KeyCode::KeyD, true);
+        let mut farthest = 0.0_f32;
+        for frame in 0..700 {
+            let jump = frame % 20 < 10;
+            app.world
+                .resource_mut::<Input>()
+                .set_key(KeyCode::Space, jump);
+            run(&mut app, 1);
+            farthest = farthest.max(player(&mut app).x);
+        }
+        assert!(farthest > 38.0, "comes only to {farthest}");
+        assert!(places(&mut app, "Coin").len() < 6);
+        no_problems(&recipe, "while changing");
+    }
 }
 
 /// Runs through the whole level of tiles, without getting stuck anywhere.

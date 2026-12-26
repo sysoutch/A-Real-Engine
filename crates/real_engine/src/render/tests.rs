@@ -1241,3 +1241,28 @@ fn nothing_is_clear_in_an_image_with_a_sky() {
     let [red, green, _] = pixel(&shown, SIZE / 2, SIZE / 2);
     assert!(red < 5 && green > 250, "{red} {green}");
 }
+
+#[test]
+fn a_picture_made_of_letters_keeps_its_colors_and_shows_dots() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    square(&mut app, 4.0, plain(Vec3::new(0.7, 0.1, 0.05)));
+    let usual = picture(&mut renderer, &mut app);
+    app.insert_resource(ArtStyle::Ascii);
+    let letters = picture(&mut renderer, &mut app);
+    let middle = |image: &Image| -> Vec<[i32; 3]> {
+        let at = (56..72).flat_map(|y| (56..72).map(move |x| (x, y)));
+        at.map(|(x, y)| pixel(image, x, y)).collect()
+    };
+    let (usual, letters) = (middle(&usual), middle(&letters));
+    assert!(usual.iter().all(|now| *now == usual[0]), "one color before");
+    // Letters are bright on something darker, and all of it stays red.
+    let (least, most) = (
+        letters.iter().map(|now| now[0]).min().unwrap(),
+        letters.iter().map(|now| now[0]).max().unwrap(),
+    );
+    assert!(most > least + 60, "no letters: {least} to {most}");
+    assert!(letters.iter().all(|now| now[0] > now[1] * 2), "{letters:?}");
+}

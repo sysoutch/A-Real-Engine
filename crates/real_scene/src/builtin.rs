@@ -131,6 +131,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Sprite.image", Hint::Image)
         .hint("Sprite.color", Hint::Color)
         .register::<Transform>("Transform")
+        .register::<crate::Off>(crate::OFF)
         .register::<Camera>("Camera")
         .register::<DirectionalLight>("DirectionalLight")
         .register::<PointLight>("PointLight")

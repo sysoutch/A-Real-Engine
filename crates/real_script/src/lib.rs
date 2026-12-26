@@ -191,7 +191,9 @@ fn new_resting<'a>(
     before: &mut Vec<Entity>,
 ) -> Option<Vec<Entity>> {
     let known = known.into_iter().copied();
-    let mut resting: Vec<Entity> = known.filter(|one| core::is_resting(world, *one)).collect();
+    let mut resting: Vec<Entity> = known
+        .filter(|one| real_scene::is_resting(world, *one))
+        .collect();
     resting.sort_unstable();
     if resting == *before {
         return None;

@@ -15,6 +15,23 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   folder>"` plays it in two presets. Found on the way: `on_leave` came for things that were destroyed, and every script that asked for their name failed. It does not come any more.
   The entry is online; a website that does not know the shelf yet leaves it out.
   Checked: both views, all four ways, mouse, fingers on a wide and a high screen. Not checked: a real gamepad, a real phone, the sounds, 2D (it is for 3D only).
+- Hybrid, a game type for new projects and a demo (Taskitty 264): one course of crates that is 3D, low poly, 2D, pixel art, ASCII, 2D in 3D or pixel art in 3D, seen
+  in first person, third person, from the side, from above or isometric. L and V, a gamepad, or buttons that work with a finger change it while playing. The player always
+  moves in the same 3D world: groups in "World" are switched off and on (`hybrid.lua`, `.ts`, `Hybrid.cs`), so colliders never depend on the look. The demo
+  `games/hybrid` is written by `games/tools/hybrid/build.py` from the game type, and adds music, a pause menu, an end, and coins that each show the next look.
+  Checked: a test in every language goes through all looks and cameras and over the crates; a bot plays the demo to its end; all looks with all cameras looked
+  at in a window, on a phone upright and across. Not checked: real phones.
+- ASCII is a style of the engine: `style.set("ascii")` shows any game as colored letters (`ArtStyle::Ascii`, `in_letters` in `shader.wgsl`). The last pass draws them, so the
+  interface stays readable. Thick letters are bright, and lines follow edges. The size goes by the shorter side of the screen.
+  In the first version the whole look ran inside a loop, and with WebGL every game lost its graphics card at the start: compilers there write out each round of a loop.
+  Windows and WebGPU said nothing. Keep loops in the last pass small, and run `web/check.mjs`. Checked now with WebGPU and WebGL as a phone.
+- All games of the website are built again with this engine and were played by `web/check.mjs` in Chrome as a phone, with WebGPU and WebGL. Their pictures
+  showed that the website's bar covered the buttons of Hybrid on phones: `low` in `play.js` puts it between the buttons below. Not uploaded yet, and not deployed.
+- Objects can start switched off (Taskitty 264): the component `Off`, an eye in the hierarchy and a switch in the inspector, `object.active` in all languages.
+- New 3D projects have first and third person, and "Default camera" says which one is there at the start (Taskitty 266). A script made of nodes and
+  `switch_view` name a variable of one script as `follow.active`.
+- Clicks on buttons no longer catch the mouse in games that turn the view with it, and `follow` has a `height`.
+- Side sessions in a worktree: do not share `CARGO_TARGET_DIR` with another worktree. Cargo mixes their crates, and imports are then missing.
 - The guide "Scripts from Unity" is gone (Taskitty 268): the owner does not want a page about another engine. The C# guide has a short part about bringing scripts along, the old
   address leads there, and the list of what works is in `scripts-from-unity.md`. The scripts still run as before.
 - The asset library (Taskitty 207 to 212, LIB-2 to LIB-7). The tab **Library** beside Assets (`crates/real_editor/src/library`) reads the list from assets.arealengine.com,

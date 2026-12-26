@@ -4,7 +4,7 @@
 
 - Website: https://arealengine.com/
 - Source code: https://github.com/sysoutch/A-Real-Engine
-- Games to try in a browser: https://arealengine.com/play/coin_rush/, https://arealengine.com/play/platformer/, https://arealengine.com/play/glyph_mine/, https://arealengine.com/play/meltdown/, https://arealengine.com/play/gem_digger/, https://arealengine.com/play/car_maker/, https://arealengine.com/play/ship_maker/, https://arealengine.com/play/landscape/
+- Games to try in a browser: https://arealengine.com/play/coin_rush/, https://arealengine.com/play/platformer/, https://arealengine.com/play/glyph_mine/, https://arealengine.com/play/hybrid/, https://arealengine.com/play/meltdown/, https://arealengine.com/play/gem_digger/, https://arealengine.com/play/car_maker/, https://arealengine.com/play/ship_maker/, https://arealengine.com/play/landscape/
 - [For AI agents](https://arealengine.com/agents.md): how to work in the editor through its MCP server
 - [Changelog](https://arealengine.com/changelog.md): what is new in each version
 - [Library](https://arealengine.com/library/): free models, effects, materials, sounds and things that already work, for games. As data: https://assets.arealengine.com/index.json

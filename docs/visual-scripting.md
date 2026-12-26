@@ -83,6 +83,11 @@ that never ends is stopped as well.
 
 ## Talking to other scripts
 
+**Variable of another** and **Set variable of another** reach what a script made of
+nodes on another object remembers. If several scripts there have a variable with the same name,
+write the name of the script in front of it: `follow.active` is the variable `active` of
+`follow.nodes.ron`.
+
 **Send a message** calls a part of the scripts on another object, whatever they are written
 in. The node **When told** with the same message hears it:
 

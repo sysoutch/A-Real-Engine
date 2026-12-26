@@ -117,6 +117,31 @@ impl Object {
         self.parts.push((name, text.into()));
     }
 
+    /// Whether it is in the game at the start.
+    pub fn starting(self, on: bool) -> Self {
+        match on {
+            true => self,
+            false => self.part(real_scene::OFF, "()"),
+        }
+    }
+
+    /// Makes the picture that it shows as bright as it is, whatever shines on it.
+    pub fn unlit(mut self) -> Self {
+        let mut parts = self.parts.iter_mut();
+        let (_, sprite) = parts
+            .find(|(name, _)| *name == "Sprite")
+            .expect("it shows a picture");
+        sprite.truncate(sprite.len() - 1);
+        sprite.push_str(", unlit: true)");
+        self
+    }
+
+    /// Replaces the settings of a component.
+    pub fn set_part(&mut self, name: &'static str, text: impl Into<String>) {
+        self.parts.retain(|(known, _)| *known != name);
+        self.add_part(name, text);
+    }
+
     /// `name` is the file in `templates/scripts`, without its ending.
     pub fn script(mut self, name: &'static str, values: &[(&'static str, Value)]) -> Self {
         self.add_script(name, values);
@@ -236,6 +261,13 @@ impl Scene {
 
     pub fn get(&mut self, index: usize) -> &mut Object {
         &mut self.objects[index]
+    }
+
+    /// Puts everything after an object that is inside of nothing into it.
+    pub fn adopt(&mut self, parent: usize) {
+        for object in &mut self.objects[parent + 1..] {
+            object.parent.get_or_insert(parent);
+        }
     }
 
     /// Puts all objects into a new one.

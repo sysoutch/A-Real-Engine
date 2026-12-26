@@ -24,6 +24,8 @@ const own = {
   car_maker: { play: [660, 330], stick: [122, 240], button: [760, 322], holds: 2500 },
   ship_maker: { play: [660, 330], stick: [122, 240], button: [760, 322], holds: 2500 },
   // Takes the plasma cannon, then walks and fires.
+  // Opens the ASCII look, then walks with one thumb and jumps with the other.
+  hybrid: { play: [430, 38], stick: [90, 300], button: [765, 335] },
   meltdown: { play: [426, 345], stick: [66, 309], button: [765, 328] },
   // Only to watch.
   walkers: { play: [400, 200], stick: [200, 200], button: [600, 200] },

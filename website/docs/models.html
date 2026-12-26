@@ -144,7 +144,7 @@
 <p>A game can be drawn in two styles, and change between them while it runs:</p>
 <ul><li><strong>Stylized</strong>: soft shading, fine grass, rippling water. Every game starts with it.</li><li><strong>Low poly</strong>: flat facets, one color each. Models show their <code>_low</code> version from everywhere, blades of grass become tufts, and water gets large facets. Patterns of stylized materials and moving leaves are left out.</li></ul>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/styles.webp"><img src="../img/docs/styles.webp" srcset="../img/docs/styles-small.webp 1000w, ../img/docs/styles.webp 1608w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1608" height="500" loading="lazy" alt="Coin rush in the stylized and in the low poly style"></a><figcaption>The same game in both styles.</figcaption></figure>
-<p>Scripts change it with <code>style.set(&quot;low poly&quot;)</code> and <code>style.set(&quot;stylized&quot;)</code>, and <code>style.get()</code> says which one is on. The settings of Coin rush do it with two buttons. In Rust it is the resource <code>ArtStyle</code>, and <code>SimpleMeshes</code> says which mesh takes the place of another one.</p>
+<p><code>style.set(&quot;ascii&quot;)</code> draws the finished picture with colored letters, in 2D too, and leaves the interface as it is. Scripts change it with <code>style.set(&quot;low poly&quot;)</code> and <code>style.set(&quot;stylized&quot;)</code>, and <code>style.get()</code> says which one is on. The settings of Coin rush do it with two buttons. In Rust it is the resource <code>ArtStyle</code>, and <code>SimpleMeshes</code> says which mesh takes the place of another one.</p>
 <p>On a web page the style is also the attribute <code>data-style</code> of the <code>&lt;html&gt;</code> element around the game. Change it and the game follows, and the other way round.</p>
 <p>Pictures on materials stay as they are, so a model with a detailed picture still shows it.</p>
 <h2 id="replacing-objects">Replacing objects</h2>
@@ -241,6 +241,7 @@
             <li><a href="../play/coin_rush/">Coin rush</a></li>
             <li><a href="../play/platformer/">Platformer</a></li>
             <li><a href="../play/glyph_mine/">Glyph Mine</a></li>
+            <li><a href="../play/hybrid/">Hybrid</a></li>
             <li><a href="../play/meltdown/">Meltdown</a></li>
             <li><a href="../play/gem_digger/">Gem digger</a></li>
             <li><a href="../play/car_maker/">Car maker</a></li>

@@ -5,6 +5,7 @@ pub mod custom_shaders;
 pub mod gem_digger;
 pub mod glyph_mine;
 pub mod guide;
+pub mod hybrid;
 pub mod interface_parts;
 pub mod knockdown;
 pub mod makers;
