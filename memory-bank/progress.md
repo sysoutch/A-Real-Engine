@@ -5,11 +5,25 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- The guide "Scripts from Unity" is gone (Taskitty 268): the owner does not want a page about another engine. The C# guide has a short part about bringing scripts along, the old
+  address leads there, and the list of what works is in `scripts-from-unity.md`. The scripts still run as before.
+- The asset library (Taskitty 207 to 212, LIB-2 to LIB-7). The tab **Library** beside Assets (`crates/real_editor/src/library`) reads the list from assets.arealengine.com,
+  and from GitHub if that does not answer; files count only with the right size and checksum. Added things land in `library/<id>/` of the project with all they need, and
+  exports write `library-credits.txt`. Assistants have `library_search` and `library_add`. All entries are ours and written by `games/tools/library/build.py`; the editor
+  takes their pictures. Scripts in C# are refused, because they can reach every file of the computer.
+  Dragging one kind of thing over egui used to throw away the payload of any other: `widgets::dropped` is used everywhere now.
+  Checked: tests, one against the real library on GitHub (`cargo test -p real_editor online -- --ignored`); by mouse in pictures: search, shelves, both styles, offline, drag, double-click;
+  a course with key, door, chest, spring, checkpoint, spikes, portal and moving platform was played. Not checked: the lift, how the sounds sound.
+- Website: `library/` shows the same list, with search, both styles, listening and ZIP files made in the browser. Until a version after 0.5.0 is out it says that the tab is still
+  to come (`LIBRARY_AFTER` in `update.mjs`). For the server there are `fetch_library.sh` (every hour, from GitHub) and new nginx settings, which `assets_setup.ps1` installs.
+  Checked: the page on a phone and wide screens, a ZIP unpacked and compared, the script in Ubuntu with the real repository. Not checked: the nginx settings
+  (there is no nginx here; the setup takes them out again if nginx refuses them). Left out: links that open the installed editor.
+
 - Website: AI agents are told where to start (Taskitty 262). ChatGPT got the front page and knew nothing of `agents.md`, because no page linked it, and it could not open
   the file with its address either, although the server answers well. So there is a page `agents/` with the same text, made like `changelog/`, and links at the top of the front
   page, in the foot and in the head of every page. Not known: why ChatGPT refused the file.
-- Website: the foot goes down into a mine (Taskitty 263): gems, guides sorted by what one wants to do, the games, and URage at the bottom. A new guide has to be put into a
-  group in `update.mjs`, which stops otherwise. Looked at on a phone, a tablet and wide screens.
+- Website: the foot goes down into a mine (Taskitty 263): gems, five groups, and URage at the bottom. The first groups made little sense to
+  the owner ("Bring it to life"), so they are now Engine, Guides, Scripting, Library and Demo games, in one row. Only the most wanted guides are there, `docs/` has all. Looked at on a phone, a tablet and wide screens.
 - Hub and editor rest (Taskitty 260): full speed for a moment after every touch, then 30 pictures a second where something in the scene moves, 5 where
   nothing does, 4 behind another window (`shell.rs`, `rate`). An assistant is still heard at once. Games have a frame limit (`real_engine::pace`), in windows and
   browsers: 60 in new projects, 15 in the background, and `auto_quality`. Old projects say nothing about it and stay as they were. A display that is not faster than the

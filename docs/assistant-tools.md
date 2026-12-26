@@ -340,6 +340,21 @@ Asks for the way between two places: whether there is one, how long it is and ar
 - `from`, needed: An object, by number or name, or a place [x, y, z].
 - `to`, needed: An object, by number or name, or a place [x, y, z].
 
+## library_search
+
+Looks into the free asset library of the engine: things that work at once (doors with keys, coins, moving platforms, traps, checkpoints), props, plants, figures, vehicles, effects, materials, sounds and music. Look here before making something common yourself. All of it may be used in games that are sold. Shows what it found in the Library tab.
+
+- `kind`: Ready to play, Things, Nature, Figures, Vehicles, Effects, Materials, Sounds or Music.
+- `text`: One or a few words, such as door or winter. All of a kind if left out.
+
+## library_add
+
+Adds something from the asset library to the project, with everything it needs, into the folder library/<entry>, and puts it into the scene. Materials, sounds and music only come into the project: use them by the name in the answer. Files that are there already are never replaced. Undo takes the object away again.
+
+- `entry`, needed: The name from library_search, such as locked-door.
+- `place`: false adds only the files.
+- `position`: Where it stands, [x, y, z]. In front of the camera if left out.
+
 ## melt_make
 
 Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.

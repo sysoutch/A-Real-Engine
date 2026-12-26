@@ -318,12 +318,12 @@ tool.
 The plan is in `asset-library.md`.
 
 - [x] LIB-1 Check the licenses of our models, images and sounds, list the first entries
-- [ ] LIB-2 Format of an entry, checker and builder, ten entries
-- [ ] LIB-3 Library tab in the editor: search, add with everything that belongs to it, undo
-- [ ] LIB-4 Tools for assistants, credits in exports
-- [ ] LIB-5 About 60 entries
-- [ ] LIB-6 Website of the library, guide, links that open the editor
-- [ ] LIB-7 Repository, server and address
+- [x] LIB-2 Format of an entry, checker and builder, ten entries
+- [x] LIB-3 Library tab in the editor: search, add with everything that belongs to it, undo
+- [x] LIB-4 Tools for assistants, credits in exports
+- [x] LIB-5 About 60 entries
+- [x] LIB-6 Website of the library, guide (left out: links that open the editor)
+- [x] LIB-7 Repository, server and address (the owner still has to deploy and run `assets_setup.ps1`)
 - [ ] LIB-8 Entries by others through pull requests
 
 ## Later, if a game needs it

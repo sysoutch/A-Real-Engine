@@ -3,8 +3,12 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { libraryFolder } from "./assets.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+// On the server, the files of the library have an address of their own.
+const LIBRARY = "/library/files/";
+const library = libraryFolder();
 const port = Number(process.argv[2] ?? 8090);
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -18,6 +22,8 @@ const types = {
   ".woff2": "font/woff2",
   ".mp4": "video/mp4",
   ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
   ".xml": "application/xml; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
   ".json": "application/json",
@@ -27,8 +33,11 @@ const types = {
 createServer(async (request, response) => {
   try {
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-    const file = normalize(join(root, path.endsWith("/") ? `${path}index.html` : path));
-    if (!file.startsWith(root + sep)) throw new Error("outside the website folder");
+    const isLibrary = library && path.startsWith(LIBRARY);
+    const folder = isLibrary ? normalize(library) : root;
+    const inside = isLibrary ? path.slice(LIBRARY.length) : path;
+    const file = normalize(join(folder, inside.endsWith("/") ? `${inside}index.html` : inside));
+    if (!file.startsWith(folder + sep)) throw new Error("outside the website folder");
     const body = await readFile(file);
     response.writeHead(200, {
       "content-type": types[extname(file)] ?? "application/octet-stream",

@@ -472,6 +472,10 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "prefab large" => prefab_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "parts" => parts_tour(&mut robot, folder),
         // With a folder that has the repository of the library.
+        some if some.starts_with("library-camp ") => {
+            let shop = Path::new(&some["library-camp ".len()..]);
+            library::camp(&mut robot, shop, folder)
+        }
         some if some.starts_with("library ") => {
             let shop = Path::new(&some["library ".len()..]);
             library::tour(&mut robot, shop, folder)

@@ -129,6 +129,21 @@ written as in a scene file, which is RON:
   A script changes a car with `car:set("Car", {...})`. Give the sizes along with a new `kind`,
   because it keeps those it had.
 
+## The library: look there first
+
+Before you build something common yourself, call `library_search` with one or two words (`door`, `winter`, `coin`) or a
+`kind`. There are finished props, plants, figures, vehicles, effects, materials, sounds and songs, and under `Ready to play`
+things that already work: `locked-door`, `key`, `coin`, `treasure-chest`, `moving-platform`, `lift`, `crumbling-stone`,
+`spring`, `spike-trap`, `checkpoint`, `portal`. All of it may be used in games that are sold.
+
+- `library_add` with the `entry` and a `position` copies the files into `library/<entry>/` and puts the thing there, with all it
+  needs. Its answer names the files and the new object. Materials, sounds and songs only come into the project: use the name from the answer.
+- The ready-made scripts look for an object named `Player`. Set `who` in the object's `Scripts` values for another one.
+- A door stays shut while an object with the name in `key` is in the scene. Coins count in a `UiText` named `Coins`. Spikes call
+  `hurt(damage)` in the scripts of whoever they hit: write that function into the player. A portal needs `to` or `scene`.
+- The files belong to the project afterwards: change them there. Adding again never replaces them.
+- Exports write who made what into `library-credits.txt` by themselves.
+
 ## Models from parts
 
 `model_build` makes a model from shapes with measurements, and shows it from four sides. It
@@ -590,7 +605,7 @@ C# scripts written for Unity work as they are, with `using UnityEngine;` at the 
 Leave them so when the user brings them, and do not translate them. In them forward is
 +Z, so Z has the other sign than in the editor and in all tools. Fields for objects and
 prefabs get a name as text (`{"target": Text("Player")}`). If something is missing, the
-console says what to write instead, and `docs/unity.md` lists it. Write new scripts with
+console says what to write instead. Write new scripts with
 the engine's own functions.
 
 In JavaScript, names are written `input.keyPressed` and `entity.lookAt`, vectors

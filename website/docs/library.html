@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free game assets in the editor: models, sounds and working things – A Real Engine</title>
+<meta name="description" content="Free models, effects, sounds and things that already work, added with a double-click. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/library.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Free game assets in the editor: models, sounds and working things – A Real Engine">
+<meta property="og:description" content="Free models, effects, sounds and things that already work, added with a double-click.">
+<meta property="og:url" content="https://arealengine.com/docs/library.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-library.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Free game assets in the editor: models, sounds and working things, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free game assets in the editor: models, sounds and working things – A Real Engine">
+<meta name="twitter:description" content="Free models, effects, sounds and things that already work, added with a double-click.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-library.jpg">
+<link rel="alternate" type="text/markdown" title="For AI agents: start here" href="https://arealengine.com/agents.md">
+<link rel="alternate" type="text/markdown" title="Overview with links to all guides" href="https://arealengine.com/llms.md">
+<link rel="alternate" type="text/markdown" title="What is new in each version" href="https://arealengine.com/changelog.md">
+<link rel="alternate" type="text/markdown" href="library.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"The library","item":"https://arealengine.com/docs/library.html"}]},{"@type":"TechArticle","headline":"Free game assets in the editor: models, sounds and working things","description":"Free models, effects, sounds and things that already work, added with a double-click.","url":"https://arealengine.com/docs/library.html","inLanguage":"en","dateModified":"2026-12-26","image":["https://arealengine.com/img/docs/library.webp","https://arealengine.com/img/docs/library-camp.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="../library/">Library</a>
+    <a href="./">Docs</a>
+    <a class="get" data-setup href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.5.0/a-real-engine-0.5.0-setup.exe" title="The newest version, for Windows"><span class="icon download" aria-hidden="true"></span>Download</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="visual-scripting.html">Scripts without code</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="threejs.html">Games written for three.js</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="library.html" aria-current="page">The library</a>
+  <a href="objects.html">Things and figures</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html">Rock that melts</a>
+  <a href="cameras.html">Cameras for screens and maps</a>
+  <a href="walking.html">Figures that find their way</a>
+  <a href="shaders.html">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="the-library">The library</h1>
+<p>Free things for your game, right in the editor: doors that wait for their key, chests, trees, figures, cars, fire, materials, sounds and music. Everything in it may be used in games that you give away or sell, in every country. The tab is in all versions after 0.5.0.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/library.webp"><img src="../img/docs/library.webp" srcset="../img/docs/library-small.webp 1000w, ../img/docs/library.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="The editor with the Library tab and a camp made from it"></a><figcaption>Everything on this island comes from the library</figcaption></figure>
+<h2 id="put-something-into-your-game">Put something into your game</h2>
+<ol><li>Open the <strong>Library</strong> tab, next to <strong>Assets</strong>. The list is fetched when you open it, never before.</li><li>Choose a shelf, or search: <code>winter</code>, <code>trap</code>, <code>gold</code>.</li><li>Double-click a picture, or drag it to its place in the scene.</li></ol>
+<p>One click on a picture shows more about it: what it does, who made it, its license and its files. The triangle switches all pictures to low poly, to see how things look in that style. Sounds and songs have a play button.</p>
+<p>A thing brings everything it needs along. The locked door comes with its key, its script and its sounds. Materials, sounds and songs go into the project only, for you to use where you like: the button with the clipboard copies the name that a script needs.</p>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>audio.play(<span class="s">&quot;library/gem-sound/gem.wav&quot;</span>)</code></pre></div>
+<h2 id="ready-to-play">Ready to play</h2>
+<p>These work as soon as they are in the scene. They look for an object with the name <code>Player</code>; all presets have one. Another name can be set in the Inspector, below <strong>Scripts</strong>.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/library-camp.webp"><img src="../img/docs/library-camp.webp" srcset="../img/docs/library-camp-small.webp 1000w, ../img/docs/library-camp.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A camp with a door, a chest, a fire and people"></a><figcaption>The door stays shut until somebody takes the key</figcaption></figure>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Thing</th><th scope="col">What it does</th><th scope="col">Good to know</th></tr></thead><tbody><tr><td>Locked door</td><td>Opens for the player</td><td>Stays shut while an object with the name in <code>key</code> is in the scene</td></tr><tr><td>Key, coin</td><td>Are gone when the player takes them</td><td>A text of the interface with the name <code>Coins</code> counts the coins</td></tr><tr><td>Treasure chest</td><td>Opens, and coins come out</td><td>Any other prefab can be in it</td></tr><tr><td>Moving platform, lift</td><td>Go back and forth</td><td><code>way</code> says how far, <code>ahead</code> lets several take turns</td></tr><tr><td>Crumbling stone</td><td>Falls when somebody steps on it, and comes back</td><td></td></tr><tr><td>Spring cushion</td><td>Throws up whoever steps on it</td><td></td></tr><tr><td>Spike trap</td><td>Comes out of the ground and goes back in</td><td>Calls <code>hurt(damage)</code> in the scripts of whoever it hits</td></tr><tr><td>Checkpoint</td><td>Lights up, and brings back who fell</td><td></td></tr><tr><td>Portal</td><td>Leads to another object or scene</td><td>Give <code>to</code> or <code>scene</code> a name</td></tr></tbody></table></div>
+<h2 id="what-is-yours">What is yours</h2>
+<p>The files are copied into the folder <code>library</code> of your project, one folder for each thing. Change them as you like. Adding the same thing again uses the files that are there, and never replaces what you changed. <strong>Undo</strong> takes the object out of the scene; the files stay.</p>
+<p>What you have seen once stays on the computer, so it can be added without a connection too.</p>
+<h2 id="licenses">Licenses</h2>
+<p>Models, materials, sounds and music are <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>: use them for anything, without naming anybody. Scripts and shaders are under the MIT license. Should an entry ever ask for more, its details say so.</p>
+<p>The editor remembers what came from where. An exported game gets a file <code>library-credits.txt</code> with the names, so you never have to collect them.</p>
+<h2 id="on-the-website">On the website</h2>
+<p>The same things are on <a href="https://arealengine.com/library/">the page of the library</a>, where they can be searched, heard and downloaded as a ZIP file. The files themselves are in a <a href="https://github.com/sysoutch/A-Real-Engine-Assets">repository of their own</a>.</p>
+<p>An <a href="assistant.html">assistant</a> uses the library as well: ask for &quot;a camp by the lake with a locked door&quot;, and it looks for the parts and puts them in.</p>
+</article></main>
+</div>
+<div class="edge gems" aria-hidden="true"></div>
+<footer>
+  <div class="layer upper">
+    <div class="wide">
+      <div class="pocket" data-gems="../">
+        <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+      </div>
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+        <p class="actions"><a class="button" href="../#start"><span class="icon download" aria-hidden="true"></span>Get the engine</a> <a class="button second" href="https://github.com/sysoutch/A-Real-Engine"><span class="icon github" aria-hidden="true"></span>GitHub</a></p>
+      </div>
+    </div>
+  </div>
+  <div class="layer middle">
+    <div class="wide">
+      <nav class="veins" aria-label="Everything on this website">
+        <div class="vein">
+          <p class="label"><span class="icon cube" aria-hidden="true"></span>Engine</p>
+          <ul>
+            <li><a href="../#start">Download</a></li>
+            <li><a href="../#editor">Editor</a></li>
+            <li><a href="../#platforms">Platforms</a></li>
+            <li><a href="../changelog/">What is new</a></li>
+            <li><a href="../docs/questions.html">Common questions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon map-pin" aria-hidden="true"></span>Guides</p>
+          <ul>
+            <li><a href="../docs/projects.html">Start a project</a></li>
+            <li><a href="../docs/assistant.html">Work with an assistant</a></li>
+            <li><a href="../docs/2d.html">2D games</a></li>
+            <li><a href="../docs/landscape.html">Landscapes</a></li>
+            <li><a href="../docs/models.html">3D models</a></li>
+            <li><a href="../docs/animation.html">Animation</a></li>
+            <li><a href="../docs/interface.html">User interfaces</a></li>
+            <li><a href="../docs/shaders.html">Shaders</a></li>
+            <li><a href="../docs/">All guides</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon code" aria-hidden="true"></span>Scripting</p>
+          <ul>
+            <li><a href="../docs/scripting.html">Lua</a></li>
+            <li><a href="../docs/javascript.html">JavaScript</a></li>
+            <li><a href="../docs/csharp.html">C#</a></li>
+            <li><a href="../docs/rust.html">Rust</a></li>
+            <li><a href="../docs/visual-scripting.html">Nodes, without code</a></li>
+            <li><a href="../docs/threejs.html">Games for three.js</a></li>
+            <li><a href="../docs/script-api.html">All functions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon storefront" aria-hidden="true"></span>Library</p>
+          <ul>
+            <li><a href="../library/?kind=play">Ready to play</a></li>
+            <li><a href="../library/?kind=things">Things</a></li>
+            <li><a href="../library/?kind=nature">Nature</a></li>
+            <li><a href="../library/?kind=figures">Figures</a></li>
+            <li><a href="../library/?kind=vehicles">Vehicles</a></li>
+            <li><a href="../library/?kind=effects">Effects</a></li>
+            <li><a href="../library/?kind=materials">Materials</a></li>
+            <li><a href="../library/?kind=sounds">Sounds</a></li>
+            <li><a href="../library/?kind=music">Music</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon pad" aria-hidden="true"></span>Demo games</p>
+          <ul>
+            <li><a href="../play/coin_rush/">Coin rush</a></li>
+            <li><a href="../play/platformer/">Platformer</a></li>
+            <li><a href="../play/glyph_mine/">Glyph Mine</a></li>
+            <li><a href="../play/meltdown/">Meltdown</a></li>
+            <li><a href="../play/gem_digger/">Gem digger</a></li>
+            <li><a href="../play/car_maker/">Car maker</a></li>
+            <li><a href="../play/ship_maker/">Ship maker</a></li>
+            <li><a href="../play/landscape/">Landscape</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <div class="layer deep">
+    <div class="wide">
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+      <div class="agents">
+        <p class="label"><span class="icon robot" aria-hidden="true"></span>For AI agents</p>
+        <p><a href="../agents/">Start here</a>, then see <a href="../changelog/">what is new</a>. The same as Markdown: <a href="../agents.md">agents.md</a>, <a href="../changelog.md">changelog.md</a> and <a href="../llms.md">llms.md</a>, which links every guide.</p>
+      </div>
+      <p class="small">All pictures and clips on this page come from the engine. Text in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>), icons from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -30,13 +30,6 @@ functions. But you can write a whole game in Rust if you want, or only the parts
 that have to be fast, next to scripts and scenes from the editor.
 [Games in Rust](rust.md) shows both.
 
-## Can I use my scripts from Unity?
-
-Many of them, as they are: save the C# file into the project's `scripts` folder.
-Scenes, prefabs and materials have to be made anew.
-[Scripts from Unity](unity.md) lists what works, what is different and what is
-missing. A Real Engine has no connection to Unity Technologies.
-
 ## Where do games run?
 
 On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS

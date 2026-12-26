@@ -112,6 +112,7 @@ fn shape(size: Vec2, region: Vec4) -> Mesh {
 }
 
 /// Gives every standing sprite the shape and the material for its picture.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn dress_standing_sprites(
     mut commands: Commands,
     mut parts: ResMut<StandingParts>,

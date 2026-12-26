@@ -102,8 +102,7 @@ They count for a figure of the size of the scene's first NavAgent. For another o
 
 In C# they are `Entity.WalkTo`, `OnArrive` and `Nav.Path`, and in JavaScript
 `entity.walkTo`, `onArrive` and `nav.path`. All of them are in the
-[script functions](script-api.md). Scripts from Unity with a `NavMeshAgent`
-[work as they are](unity.md).
+[script functions](script-api.md).
 
 ## Doors, crates and dug tunnels
 

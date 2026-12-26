@@ -6,10 +6,13 @@ use std::path::Path;
 use egui::Pos2;
 
 use super::Robot;
+use crate::camera::Ray;
+use crate::document::Id;
 use crate::library::{Kind, Place};
 use crate::templates::{Game, Kind as Dimension, Recipe};
 use crate::workspace::Tab;
 use real_engine::prelude::*;
+use real_engine::render::ArtStyle;
 
 const SIZES: [(u32, u32); 3] = [(1600, 900), (1000, 700), (2560, 1200)];
 
@@ -66,6 +69,117 @@ pub fn tour(robot: &mut Robot, shop: &Path, folder: &Path) -> Result<(), String>
     by_mouse(robot, folder)?;
     play(robot, folder)?;
     std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
+}
+
+/// What the pictures of the guide and the website show: nothing but entries of
+/// the library on an empty island, with how far each is turned.
+const CAMP: [(&str, [f32; 2], f32); 19] = [
+    ("locked-door", [0.4, -5.2], 0.0),
+    ("torch", [-1.9, -4.6], 0.0),
+    ("torch", [2.7, -4.6], 0.0),
+    ("grove", [-6.6, -5.6], 0.4),
+    ("cherry-tree", [5.6, -5.4], 0.0),
+    ("golden-tree", [8.2, -2.8], 0.0),
+    ("campfire", [-1.3, 0.2], 0.0),
+    ("explorer", [-3.0, -0.4], -1.9),
+    ("hiker", [-0.4, -1.5], 2.7),
+    ("farmer", [3.2, 0.6], 1.5),
+    ("supplies", [-4.9, -1.6], 0.5),
+    ("gold-chest", [2.4, -1.9], 3.5),
+    ("key", [1.0, 1.0], 0.0),
+    ("coin", [4.4, -2.6], 0.4),
+    ("coin", [5.4, -2.1], 0.4),
+    ("coin", [6.4, -1.6], 0.4),
+    ("signpost", [5.2, 1.4], 0.4),
+    ("water-barrel", [-5.6, 0.9], 0.0),
+    ("mossy-rock", [-7.6, 0.2], 2.2),
+];
+const EYE: ([f32; 3], f32, f32) = ([0.2, 3.3, 9.6], 0.0, -0.24);
+
+/// Pictures for the guide and the website.
+pub fn camp(robot: &mut Robot, shop: &Path, folder: &Path) -> Result<(), String> {
+    let made = folder.join(format!("projects-{}", std::process::id()));
+    std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    let recipe = Recipe::new("Camp", Dimension::ThreeD, Game::Empty);
+    robot.editor.create(&made.join("Camp"), &recipe);
+    robot.wait(3);
+    let workspace = robot.workspace();
+    let unwanted: Vec<_> = workspace.document.ids().to_vec();
+    let unwanted: Vec<_> = unwanted
+        .into_iter()
+        .filter(|id| {
+            let node = workspace.document.get(*id);
+            node.is_some_and(|node| ["Box", "Ball", "Tree", "Bush", "Rock"].contains(&&*node.name))
+        })
+        .collect();
+    workspace.document.remove(&unwanted);
+    workspace.library.read_from(shop.into());
+    workspace.show = Some(Tab::Library);
+    robot.until(|workspace| workspace.library.index.is_some())?;
+    for (entry, [x, z], turn) in CAMP {
+        let above = Ray {
+            origin: Vec3::new(x, 30.0, z),
+            direction: Vec3::NEG_Y,
+        };
+        let ground = robot
+            .workspace()
+            .ground_at(&above)
+            .map_or(0.0, |hit| hit.1.y);
+        let at = Vec3::new(x, ground, z);
+        robot.workspace().add_entry(entry, Place::At(at, None))?;
+        robot.until(|workspace| workspace.library.added.is_some())?;
+        let added = robot
+            .workspace()
+            .library
+            .added
+            .clone()
+            .unwrap_or(Err("nothing".into()))?;
+        let id = added.object.ok_or("nothing was placed")?;
+        turn_to(robot, id, at, Quat::from_rotation_y(turn));
+    }
+    let (eye, yaw, pitch) = EYE;
+    let document = &robot.workspace().document;
+    let is_camera = |id: &Id| document.get(*id).is_some_and(|node| node.name == "Camera");
+    let camera = document.ids().iter().copied().find(is_camera);
+    let camera = camera.ok_or("there is no camera")?;
+    let way = Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0);
+    turn_to(robot, camera, Vec3::from(eye), way);
+    let workspace = robot.workspace();
+    workspace.selection.clear();
+    workspace.camera.turn_to(yaw, pitch);
+    workspace.camera.look_at(Vec3::new(0.2, 0.9, -1.6), 3.4);
+    workspace.library.shown.kind = Some(Kind::Play);
+    workspace.library.shown.picked = Some("locked-door".into());
+    all_pictures(robot)?;
+    robot.wait(90);
+    robot.save_picture(&folder.join("editor.png"))?;
+    robot.size = (2560, 1440);
+    for (what, style) in [
+        ("stylized", ArtStyle::Stylized),
+        ("low-poly", ArtStyle::LowPoly),
+    ] {
+        robot.workspace().start();
+        robot.wait(2);
+        let world = &mut robot.workspace().shown().app.world;
+        world.insert_resource(style);
+        robot.wait(150);
+        robot.save_picture(&folder.join(format!("{what}.png")))?;
+        robot.workspace().stop();
+        robot.wait(5);
+    }
+    std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
+}
+
+fn turn_to(robot: &mut Robot, id: Id, at: Vec3, turn: Quat) {
+    robot.workspace().document.edit(id, |node| {
+        let text = format!(
+            "(translation: ({}, {}, {}), rotation: ({}, {}, {}, {}))",
+            at.x, at.y, at.z, turn.x, turn.y, turn.z, turn.w
+        );
+        if let Ok(text) = real_scene::RawValue::from_ron(&text) {
+            node.components.insert("Transform".into(), text.to_owned());
+        }
+    });
 }
 
 /// Waits until the pictures of what is shown are here.
@@ -242,8 +356,10 @@ fn play(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     workspace.project.write("scripts/walker.lua", WALKER)?;
     workspace.refresh();
     let mut make = |name: &str, parts: &[(&str, &str)]| -> Result<(), String> {
-        let mut node = crate::document::Node::default();
-        node.name = name.into();
+        let mut node = crate::document::Node {
+            name: name.into(),
+            ..Default::default()
+        };
         for (component, text) in parts {
             let text = real_scene::RawValue::from_ron(text).map_err(|error| error.to_string())?;
             node.components

@@ -233,3 +233,28 @@ fn lists_that_want_to_leave_the_folder_are_not_believed() {
     let list = json!({ "format": 1, "entries": [{ "id": "bad", "card": card, "files": [file] }] });
     assert!(Index::read(&list.to_string()).unwrap().entries.is_empty());
 }
+
+/// Reads the library that is online: `cargo test -p real_editor online -- --ignored`.
+#[test]
+#[ignore = "needs a connection"]
+fn the_library_online_can_be_read() {
+    let mut test = Test::new("online");
+    let store = test.library().store.clone();
+    let job = fetch::index(fetch::Source::Servers, store.clone());
+    let index = wait_for(&job).unwrap();
+    let chest = index.entries.iter().find(|one| one.id == "treasure-chest");
+    let wanted: Vec<_> = fetch::Wanted::of(chest.unwrap()).collect();
+    let files = wanted.iter().map(|one| one.file.clone());
+    let files: Vec<_> = files.collect();
+    wait_for(&fetch::files(fetch::Source::Servers, store.clone(), wanted)).unwrap();
+    assert!(files.iter().all(|file| store.read(file).is_some()));
+}
+
+fn wait_for<T: Send + 'static>(job: &fetch::Job<T>) -> Result<T, String> {
+    loop {
+        if let Some(result) = job.result() {
+            return result;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}

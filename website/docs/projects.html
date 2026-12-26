@@ -43,6 +43,7 @@
     <a href="../#editor">Editor</a>
     <a href="../#platforms">Platforms</a>
     <a href="../#start">Get started</a>
+    <a href="../library/">Library</a>
     <a href="./">Docs</a>
     <a class="get" data-setup href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.5.0/a-real-engine-0.5.0-setup.exe" title="The newest version, for Windows"><span class="icon download" aria-hidden="true"></span>Download</a>
   </nav>
@@ -57,10 +58,10 @@
   <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="threejs.html">Games written for three.js</a>
   <a href="csharp.html">Scripting in C#</a>
-  <a href="unity.html">Scripts from Unity</a>
   <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="library.html">The library</a>
   <a href="objects.html">Things and figures</a>
   <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
@@ -92,12 +93,12 @@
 <h2 id="a-new-project">A new project</h2>
 <p>Choose what to start from, give it a name and a folder, and press <strong>Create project</strong>. It opens in the editor, and <strong>Play</strong> runs it at once. What does not fit together cannot be chosen, and says why when the mouse is on it.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/hub.webp"><img src="../img/hub.webp" srcset="../img/hub-small.webp 1000w, ../img/hub.webp 2160w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="2160" height="1290" loading="lazy" alt="The page for a new project, with game types, cameras and a picture of the chosen preset"></a><figcaption>The page for a new project. The picture changes with what you choose.</figcaption></figure>
-<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Choice</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Kind</td><td>2D with flat pictures, or 3D with models, light and shadows</td></tr><tr><td>Platforms</td><td>Desktop, web and mobile, as many as you like. Mobile adds buttons on the screen</td></tr><tr><td>Game type</td><td>What the player does, see below</td></tr><tr><td>Camera</td><td>First person, third person, or both with <strong>V</strong> to change. Only in 3D</td></tr><tr><td>Angle</td><td>Where a camera outside of the player looks from: free, sidescroller, top-down or isometric</td></tr><tr><td>Scripts</td><td>What the game is written in: Lua, JavaScript, TypeScript, C# or nodes</td></tr></tbody></table></div>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Choice</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Kind</td><td>2D with flat pictures, or 3D with models, light and shadows</td></tr><tr><td>Platforms</td><td>Desktop, web and mobile, as many as you like. Mobile adds buttons on the screen</td></tr><tr><td>Game type</td><td>What the player does, see below</td></tr><tr><td>Camera</td><td>First person, third person, or both with <strong>V</strong> to change. New 3D projects start with both</td></tr><tr><td>Default camera</td><td>Which of both the game starts with</td></tr><tr><td>Angle</td><td>Where a camera outside of the player looks from: free, sidescroller, top-down or isometric</td></tr><tr><td>Scripts</td><td>What the game is written in: Lua, JavaScript, TypeScript, C# or nodes</td></tr></tbody></table></div>
 <p>The choice sets up the controls and is kept in <code>project.ron</code>. It can be changed in the editor under <strong>Project</strong>. A finished game can be exported for Windows and for browsers, see <a href="#exporting-a-game">below</a>. Apps for phones follow.</p>
 <h3 id="in-which-language">In which language</h3>
 <figure style="max-width:773px"><a class="zoom" href="../img/docs/new-languages.webp"><img src="../img/docs/new-languages.webp" width="966" height="272" loading="lazy" alt="The last row of the page, with Lua, JavaScript, TypeScript, C# and nodes, and C# chosen"></a><figcaption>The same small game in the language that you know.</figcaption></figure>
 <p>Every game type comes in every language and plays the same in all of them. Not sure? Take Lua, which is the shortest to read.</p>
-<ul><li><a href="scripting.html">Lua</a>, <a href="javascript.html">JavaScript and TypeScript</a> and <a href="csharp.html">C#</a> run on Windows, in browsers and on phones.</li><li>C# needs the .NET SDK on your computer, and the page says so if that is missing. In browsers, it makes a game <a href="csharp.html#in-browsers">larger to download</a>.</li><li><a href="visual-scripting.html">Nodes</a> are connected with the mouse. So far, only <strong>Jump and run</strong> with one camera is ready-made with them.</li><li><a href="rust.html">Rust</a> is not among them, because it is compiled into a program of its own. The guide shows how to begin.</li></ul>
+<ul><li><a href="scripting.html">Lua</a>, <a href="javascript.html">JavaScript and TypeScript</a> and <a href="csharp.html">C#</a> run on Windows, in browsers and on phones.</li><li>C# needs the .NET SDK on your computer, and the page says so if that is missing. In browsers, it makes a game <a href="csharp.html#in-browsers">larger to download</a>.</li><li><a href="visual-scripting.html">Nodes</a> are connected with the mouse. So far, only <strong>Jump and run</strong> is ready-made with them.</li><li><a href="rust.html">Rust</a> is not among them, because it is compiled into a program of its own. The guide shows how to begin.</li></ul>
 <p>This is only the start. Scripts in other languages can be added to any project and work together.</p>
 <h2 id="how-often-a-game-draws">How often a game draws</h2>
 <p>A game that draws as many pictures as the screen can show keeps the graphics card busy and the fans loud, often for a difference that nobody sees. New projects therefore start with sensible limits. They are in the settings of the project:</p>
@@ -166,53 +167,59 @@
   </div>
   <div class="layer middle">
     <div class="wide">
-      <nav class="veins" aria-label="Guides and games">
+      <nav class="veins" aria-label="Everything on this website">
         <div class="vein">
-          <p class="label"><span class="icon map-pin" aria-hidden="true"></span>Begin</p>
+          <p class="label"><span class="icon cube" aria-hidden="true"></span>Engine</p>
           <ul>
-            <li><a href="../docs/projects.html">Starting a project</a></li>
-            <li><a href="../docs/assistant.html">Working with an assistant</a></li>
-            <li><a href="../docs/assistant-tools.html">The assistant's tools</a></li>
+            <li><a href="../#start">Download</a></li>
+            <li><a href="../#editor">Editor</a></li>
+            <li><a href="../#platforms">Platforms</a></li>
+            <li><a href="../changelog/">What is new</a></li>
             <li><a href="../docs/questions.html">Common questions</a></li>
           </ul>
         </div>
         <div class="vein">
-          <p class="label"><span class="icon code" aria-hidden="true"></span>Write the game</p>
+          <p class="label"><span class="icon map-pin" aria-hidden="true"></span>Guides</p>
           <ul>
-            <li><a href="../docs/visual-scripting.html">Scripts without code</a></li>
-            <li><a href="../docs/scripting.html">Scripting in Lua</a></li>
-            <li><a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a></li>
-            <li><a href="../docs/csharp.html">Scripting in C#</a></li>
-            <li><a href="../docs/rust.html">Games in Rust</a></li>
-            <li><a href="../docs/threejs.html">Games written for three.js</a></li>
-            <li><a href="../docs/unity.html">Scripts from Unity</a></li>
-            <li><a href="../docs/script-api.html">Script functions</a></li>
-          </ul>
-        </div>
-        <div class="vein">
-          <p class="label"><span class="icon hills" aria-hidden="true"></span>Build the world</p>
-          <ul>
-            <li><a href="../docs/landscape.html">Landscapes</a></li>
-            <li><a href="../docs/terrain.html">Ground to dig in</a></li>
-            <li><a href="../docs/melting.html">Rock that melts</a></li>
-            <li><a href="../docs/worlds.html">Worlds from text</a></li>
-            <li><a href="../docs/models.html">3D models</a></li>
-            <li><a href="../docs/objects.html">Things and figures</a></li>
-            <li><a href="../docs/shaders.html">Shaders</a></li>
-          </ul>
-        </div>
-        <div class="vein">
-          <p class="label"><span class="icon run" aria-hidden="true"></span>Bring it to life</p>
-          <ul>
+            <li><a href="../docs/projects.html">Start a project</a></li>
+            <li><a href="../docs/assistant.html">Work with an assistant</a></li>
             <li><a href="../docs/2d.html">2D games</a></li>
+            <li><a href="../docs/landscape.html">Landscapes</a></li>
+            <li><a href="../docs/models.html">3D models</a></li>
             <li><a href="../docs/animation.html">Animation</a></li>
-            <li><a href="../docs/walking.html">Figures that find their way</a></li>
-            <li><a href="../docs/cameras.html">Cameras for screens and maps</a></li>
             <li><a href="../docs/interface.html">User interfaces</a></li>
+            <li><a href="../docs/shaders.html">Shaders</a></li>
+            <li><a href="../docs/">All guides</a></li>
           </ul>
         </div>
         <div class="vein">
-          <p class="label"><span class="icon pad" aria-hidden="true"></span>Play</p>
+          <p class="label"><span class="icon code" aria-hidden="true"></span>Scripting</p>
+          <ul>
+            <li><a href="../docs/scripting.html">Lua</a></li>
+            <li><a href="../docs/javascript.html">JavaScript</a></li>
+            <li><a href="../docs/csharp.html">C#</a></li>
+            <li><a href="../docs/rust.html">Rust</a></li>
+            <li><a href="../docs/visual-scripting.html">Nodes, without code</a></li>
+            <li><a href="../docs/threejs.html">Games for three.js</a></li>
+            <li><a href="../docs/script-api.html">All functions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon storefront" aria-hidden="true"></span>Library</p>
+          <ul>
+            <li><a href="../library/?kind=play">Ready to play</a></li>
+            <li><a href="../library/?kind=things">Things</a></li>
+            <li><a href="../library/?kind=nature">Nature</a></li>
+            <li><a href="../library/?kind=figures">Figures</a></li>
+            <li><a href="../library/?kind=vehicles">Vehicles</a></li>
+            <li><a href="../library/?kind=effects">Effects</a></li>
+            <li><a href="../library/?kind=materials">Materials</a></li>
+            <li><a href="../library/?kind=sounds">Sounds</a></li>
+            <li><a href="../library/?kind=music">Music</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon pad" aria-hidden="true"></span>Demo games</p>
           <ul>
             <li><a href="../play/coin_rush/">Coin rush</a></li>
             <li><a href="../play/platformer/">Platformer</a></li>

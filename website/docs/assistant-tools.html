@@ -43,6 +43,7 @@
     <a href="../#editor">Editor</a>
     <a href="../#platforms">Platforms</a>
     <a href="../#start">Get started</a>
+    <a href="../library/">Library</a>
     <a href="./">Docs</a>
     <a class="get" data-setup href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.5.0/a-real-engine-0.5.0-setup.exe" title="The newest version, for Windows"><span class="icon download" aria-hidden="true"></span>Download</a>
   </nav>
@@ -57,10 +58,10 @@
   <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="threejs.html">Games written for three.js</a>
   <a href="csharp.html">Scripting in C#</a>
-  <a href="unity.html">Scripts from Unity</a>
   <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="library.html">The library</a>
   <a href="objects.html">Things and figures</a>
   <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
@@ -88,7 +89,7 @@
 <ul><li><code>folder</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-create">project_create</h2>
 <p>Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.</p>
-<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>scripts</code>: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, JavaScript, TypeScript, C#, Nodes.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Sidescroller, Top-down, Isometric.</li><li><code>camera</code>: 3D only. Both if left out: the player changes between them with V. One of: First person, Third person, Both.</li><li><code>default_camera</code>: Which one a game with both cameras starts with. The usual one of the game if left out. One of: First person, Third person.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>scripts</code>: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run. One of: Lua, JavaScript, TypeScript, C#, Nodes.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-settings">project_settings</h2>
 <p>Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (<code>compress_images</code>, a quarter of the memory) and which files are left out (<code>exact_images</code>, see image_exact), whether it is 2D, how many pictures a second the game draws at most (<code>most_frames</code>, and <code>most_frames_in_background</code> while another window is in front; 0 is no limit), whether the picture gets cheaper by itself where a computer cannot keep up (<code>auto_quality</code>), the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (<code>full_screen_on_phones</code>), and the platforms. Changes them if <code>change</code> is given, and saves them. Pixel art applies when the project is opened again.</p>
 <ul><li><code>change</code>: Only the fields to change, for example (name: &quot;Racer&quot;, platforms: [Desktop, Web]).</li></ul>
@@ -211,6 +212,12 @@
 <h2 id="nav-path">nav_path</h2>
 <p>Asks for the way between two places: whether there is one, how long it is and around which corners it goes. The scene view shows it. For testing a level: is the key within reach, does the door block the way. Also while the game runs.</p>
 <ul><li><code>agent</code>: For a figure of its size: a number or a name. That of the first agent if left out.</li><li><code>from</code>, needed: An object, by number or name, or a place [x, y, z].</li><li><code>to</code>, needed: An object, by number or name, or a place [x, y, z].</li></ul>
+<h2 id="library-search">library_search</h2>
+<p>Looks into the free asset library of the engine: things that work at once (doors with keys, coins, moving platforms, traps, checkpoints), props, plants, figures, vehicles, effects, materials, sounds and music. Look here before making something common yourself. All of it may be used in games that are sold. Shows what it found in the Library tab.</p>
+<ul><li><code>kind</code>: Ready to play, Things, Nature, Figures, Vehicles, Effects, Materials, Sounds or Music.</li><li><code>text</code>: One or a few words, such as door or winter. All of a kind if left out.</li></ul>
+<h2 id="library-add">library_add</h2>
+<p>Adds something from the asset library to the project, with everything it needs, into the folder library/&lt;entry&gt;, and puts it into the scene. Materials, sounds and music only come into the project: use them by the name in the answer. Files that are there already are never replaced. Undo takes the object away again.</p>
+<ul><li><code>entry</code>, needed: The name from library_search, such as locked-door.</li><li><code>place</code>: false adds only the files.</li><li><code>position</code>: Where it stands, [x, y, z]. In front of the camera if left out.</li></ul>
 <h2 id="melt-make">melt_make</h2>
 <p>Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.</p>
 <ul><li><code>cooling</code>: How quickly it gets cold again. 1 is usual.</li><li><code>detail</code>: How many cells the longest side has, 16 to 128. 64 if left out. For long walls more.</li><li><code>dripping</code>: How much of it runs down. 1 is usual, 0 for none.</li><li><code>glow</code>: How strong hot places shine. 1 is usual.</li><li><code>hardness</code>: 1 is rock. Less melts sooner.</li><li><code>inside</code>: The color where it broke open.</li><li><code>objects</code>, needed: Numbers or names.</li><li><code>solid</code>: false: what is solid keeps its first shape.</li><li><code>spreading</code>: How quickly heat goes through it. 1 is usual.</li></ul>
@@ -333,53 +340,59 @@
   </div>
   <div class="layer middle">
     <div class="wide">
-      <nav class="veins" aria-label="Guides and games">
+      <nav class="veins" aria-label="Everything on this website">
         <div class="vein">
-          <p class="label"><span class="icon map-pin" aria-hidden="true"></span>Begin</p>
+          <p class="label"><span class="icon cube" aria-hidden="true"></span>Engine</p>
           <ul>
-            <li><a href="../docs/projects.html">Starting a project</a></li>
-            <li><a href="../docs/assistant.html">Working with an assistant</a></li>
-            <li><a href="../docs/assistant-tools.html">The assistant's tools</a></li>
+            <li><a href="../#start">Download</a></li>
+            <li><a href="../#editor">Editor</a></li>
+            <li><a href="../#platforms">Platforms</a></li>
+            <li><a href="../changelog/">What is new</a></li>
             <li><a href="../docs/questions.html">Common questions</a></li>
           </ul>
         </div>
         <div class="vein">
-          <p class="label"><span class="icon code" aria-hidden="true"></span>Write the game</p>
+          <p class="label"><span class="icon map-pin" aria-hidden="true"></span>Guides</p>
           <ul>
-            <li><a href="../docs/visual-scripting.html">Scripts without code</a></li>
-            <li><a href="../docs/scripting.html">Scripting in Lua</a></li>
-            <li><a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a></li>
-            <li><a href="../docs/csharp.html">Scripting in C#</a></li>
-            <li><a href="../docs/rust.html">Games in Rust</a></li>
-            <li><a href="../docs/threejs.html">Games written for three.js</a></li>
-            <li><a href="../docs/unity.html">Scripts from Unity</a></li>
-            <li><a href="../docs/script-api.html">Script functions</a></li>
-          </ul>
-        </div>
-        <div class="vein">
-          <p class="label"><span class="icon hills" aria-hidden="true"></span>Build the world</p>
-          <ul>
-            <li><a href="../docs/landscape.html">Landscapes</a></li>
-            <li><a href="../docs/terrain.html">Ground to dig in</a></li>
-            <li><a href="../docs/melting.html">Rock that melts</a></li>
-            <li><a href="../docs/worlds.html">Worlds from text</a></li>
-            <li><a href="../docs/models.html">3D models</a></li>
-            <li><a href="../docs/objects.html">Things and figures</a></li>
-            <li><a href="../docs/shaders.html">Shaders</a></li>
-          </ul>
-        </div>
-        <div class="vein">
-          <p class="label"><span class="icon run" aria-hidden="true"></span>Bring it to life</p>
-          <ul>
+            <li><a href="../docs/projects.html">Start a project</a></li>
+            <li><a href="../docs/assistant.html">Work with an assistant</a></li>
             <li><a href="../docs/2d.html">2D games</a></li>
+            <li><a href="../docs/landscape.html">Landscapes</a></li>
+            <li><a href="../docs/models.html">3D models</a></li>
             <li><a href="../docs/animation.html">Animation</a></li>
-            <li><a href="../docs/walking.html">Figures that find their way</a></li>
-            <li><a href="../docs/cameras.html">Cameras for screens and maps</a></li>
             <li><a href="../docs/interface.html">User interfaces</a></li>
+            <li><a href="../docs/shaders.html">Shaders</a></li>
+            <li><a href="../docs/">All guides</a></li>
           </ul>
         </div>
         <div class="vein">
-          <p class="label"><span class="icon pad" aria-hidden="true"></span>Play</p>
+          <p class="label"><span class="icon code" aria-hidden="true"></span>Scripting</p>
+          <ul>
+            <li><a href="../docs/scripting.html">Lua</a></li>
+            <li><a href="../docs/javascript.html">JavaScript</a></li>
+            <li><a href="../docs/csharp.html">C#</a></li>
+            <li><a href="../docs/rust.html">Rust</a></li>
+            <li><a href="../docs/visual-scripting.html">Nodes, without code</a></li>
+            <li><a href="../docs/threejs.html">Games for three.js</a></li>
+            <li><a href="../docs/script-api.html">All functions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon storefront" aria-hidden="true"></span>Library</p>
+          <ul>
+            <li><a href="../library/?kind=play">Ready to play</a></li>
+            <li><a href="../library/?kind=things">Things</a></li>
+            <li><a href="../library/?kind=nature">Nature</a></li>
+            <li><a href="../library/?kind=figures">Figures</a></li>
+            <li><a href="../library/?kind=vehicles">Vehicles</a></li>
+            <li><a href="../library/?kind=effects">Effects</a></li>
+            <li><a href="../library/?kind=materials">Materials</a></li>
+            <li><a href="../library/?kind=sounds">Sounds</a></li>
+            <li><a href="../library/?kind=music">Music</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon pad" aria-hidden="true"></span>Demo games</p>
           <ul>
             <li><a href="../play/coin_rush/">Coin rush</a></li>
             <li><a href="../play/platformer/">Platformer</a></li>

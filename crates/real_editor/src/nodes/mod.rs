@@ -1165,6 +1165,18 @@ mod tests {
 
     use super::*;
 
+    /// Steps are named after the number of their node, and Markdown counts nodes anew.
+    fn without_step_numbers(line: &str) -> String {
+        let mut parts = line.split("step");
+        let mut text = parts.next().unwrap_or_default().to_string();
+        for part in parts {
+            let part = part.strip_prefix('_').unwrap_or(part);
+            text += "step";
+            text += part.trim_start_matches(|letter: char| letter.is_ascii_digit());
+        }
+        text
+    }
+
     /// All scripts of the presets say the same after they were Markdown.
     #[test]
     fn scripts_of_presets_go_to_markdown_and_back() {
@@ -1192,7 +1204,7 @@ mod tests {
             for language in TextLanguage::ALL {
                 let lines = |graph: &Graph| {
                     let text = to_text(graph, &catalogue, "a", language);
-                    text.lines().map(String::from).collect::<Vec<_>>()
+                    text.lines().map(without_step_numbers).collect::<Vec<_>>()
                 };
                 assert_eq!(lines(&made.graph), lines(&graph), "{path:?}\n{text}");
             }

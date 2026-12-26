@@ -4,9 +4,6 @@ C# scripts do what [Lua scripts](scripting.md) do, and all languages can be
 used in one game. `games/coin_rush_csharp` is a small game to look at: the first
 level of Coin rush, with a simple menu.
 
-Scripts that were written for Unity mostly work as they are:
-[Scripts from Unity](unity.md) says what is different.
-
 C# runs on Windows and [in browsers](#in-browsers), also on phones. Linux and macOS are not
 tested yet.
 
@@ -152,6 +149,17 @@ that object until it is changed; everything else goes on.
 - **C# can do whatever a program can**, such as deleting files. Only play or edit
   projects from people you trust. Lua and JavaScript cannot do that.
 - The engine can only be used while it runs a script, not from other threads.
+
+## Scripts from your other projects
+
+If a script begins with `using UnityEngine;`, leave it as it is and put it into `scripts`. The
+engine has classes of its own under these names, so most of them run without a change, and
+nothing has to be installed. If a script needs something that is missing, the console names the line and
+what to write instead. Fields for objects and prefabs take a name as text, and Z counts the
+other way round than in the editor.
+
+For new scripts, use the engine's own functions, as in the rest of this guide. A Real Engine has no
+connection to Unity Technologies.
 
 ## Code editors
 

@@ -1,17 +1,18 @@
-# Scripts from Unity
+# Scripts from Unity (our own notes)
+
+What `crates/real_script/csharp/unity` can do. Not a guide any more: the owner does not want a page about another
+engine (2026-12-26). The C# guide has a short part about it.
 
 Many C# scripts written for Unity work here as they are. Save the file into the
 project's `scripts` folder, add it to an object, and play. There is no package to
 install: `using UnityEngine;` at the top of a file is all it takes, and scripts
-without that line stay as described in [Scripting in C#](csharp.md).
+without that line stay as described in [Scripting in C#](../docs/csharp.md).
 
 **A Real Engine has no connection to Unity Technologies.** Unity is a trademark of
 that company, which neither made nor checked any of this. The names are there so that
 you can bring your own scripts along. Behind them is this engine and code written for
 it, not Unity's. Assets from Unity's store have terms of their own, so
 read them before you use such a script or model here.
-
-![The editor with a script from Unity on the ball: its private fields with SerializeField are in the inspector](../website/img/docs/unity.webp "A script as it was written for Unity. Its fields are in the inspector.")
 
 ```csharp
 using UnityEngine;
@@ -37,7 +38,7 @@ public class PlayerController : MonoBehaviour
 
 Only scripts come along. Scenes, prefabs, materials and animations of a Unity project
 are made anew in the editor. Models as `.glb` or `.gltf`, images and sounds can be
-used again. What [Scripting in C#](csharp.md#what-you-need) says about the .NET SDK,
+used again. What [Scripting in C#](../docs/csharp.md#what-you-need) says about the .NET SDK,
 browsers and phones is true for these scripts as well.
 
 ## What works unchanged
@@ -51,7 +52,7 @@ browsers and phones is true for these scripts as well.
 | **Places** | `transform`: position, rotation, `localScale`, `eulerAngles`, `forward`, `right`, `up`, `Translate`, `Rotate`, `RotateAround`, `LookAt`, `parent`, `Find`, `GetChild`, `foreach`, `TransformPoint` |
 | **Time** | `Time`, `timeScale`, coroutines with `WaitForSeconds`, `WaitUntil`, `WaitForFixedUpdate` and others, `Invoke`, `InvokeRepeating` |
 | **Physics** | `Rigidbody`, `Rigidbody2D`, the box, sphere, capsule and circle colliders, `CharacterController`, `Raycast`, `RaycastAll`, `SphereCast`, `OverlapSphere`, `Physics2D.OverlapCircle`, `BoxCast` and others, layer masks |
-| **Finding ways** | `NavMeshAgent` with `SetDestination`, `remainingDistance`, `isStopped`, `velocity`, `Warp` and others, `NavMesh.SamplePosition`, `CalculatePath` and `Raycast`, `NavMeshObstacle`. [Nothing has to be baked](walking.md) |
+| **Finding ways** | `NavMeshAgent` with `SetDestination`, `remainingDistance`, `isStopped`, `velocity`, `Warp` and others, `NavMesh.SamplePosition`, `CalculatePath` and `Raycast`, `NavMeshObstacle`. [Nothing has to be baked](../docs/walking.md) |
 | **Input** | `GetKey`, `GetAxis`, `GetButton`, the mouse, `Cursor.lockState`. The axes and buttons are those of a new Unity project: `Horizontal`, `Vertical`, `Mouse X`, `Mouse Y`, `Mouse ScrollWheel`, `Jump`, `Fire1` to `Fire3`, `Submit` and `Cancel` |
 | **Numbers** | `Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf`, `Random`, `Bounds`, `Rect`, `Ray`, `AnimationCurve` |
 | **Interface** | `TextMeshProUGUI`, `Text`, `Button.onClick`, `Slider`, `Toggle`, `Image.fillAmount`, input fields and dropdowns, `CanvasGroup.alpha`, `UnityEvent` |
@@ -59,7 +60,7 @@ browsers and phones is true for these scripts as well.
 | **The inspector** | Public fields and private ones with `[SerializeField]`, `[HideInInspector]`, `[Range]` and `[Min]`, lists, enums, colors, and classes with `[Serializable]`. `[Header]`, `[Tooltip]` and `[Space]` are accepted, but not shown |
 
 The engine's own functions are there as well. `gameObject.Entity` is the object that
-the [script functions](script-api.md) are about, and scripts of both kinds can use
+the [script functions](../docs/script-api.md) are about, and scripts of both kinds can use
 each other in one game.
 
 ## What is different
@@ -99,17 +100,17 @@ the line and what to write instead:
 | Missing | Instead |
 | --- | --- |
 | The Input System package (`InputAction`, `Keyboard.current`) | `Input.GetAxis`, `Input.GetButtonDown`, which also know gamepads |
-| `NavMeshSurface`, baking | Nothing to do: [where agents can walk](walking.md) is worked out by itself |
-| `RenderTexture`, `targetTexture`, culling mask | The components [CameraPicture and Layers](cameras.md) |
-| `OffMeshLink`, `NavMeshLink` | The component [NavLink](walking.md#jumps-and-ladders) |
+| `NavMeshSurface`, baking | Nothing to do: [where agents can walk](../docs/walking.md) is worked out by itself |
+| `RenderTexture`, `targetTexture`, culling mask | The components [CameraPicture and Layers](../docs/cameras.md) |
+| `OffMeshLink`, `NavMeshLink` | The component [NavLink](../docs/walking.md#jumps-and-ladders) |
 | Areas and costs of a `NavMeshAgent`, `avoidancePriority` | `NavMeshObstacle` keeps agents away from a place |
 | Cinemachine | A script that moves the camera in `LateUpdate` |
-| `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](shaders.md) |
+| `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](../docs/shaders.md) |
 | Joints | Children of an object |
-| `WheelCollider` | [CarPhysics](landscape.md#driving) and `Entity.Drive` |
+| `WheelCollider` | [CarPhysics](../docs/landscape.md#driving) and `Entity.Drive` |
 | `LineRenderer`, `TrailRenderer` | Thin cubes, particles |
-| `Tilemap`, `TileBase` | [Tilemap](2d.md#levels-painted-with-tiles) and `Tiles.Set`, `Tiles.Get`, `Tiles.Remove` |
-| `OnGUI`, `GUILayout`, layout groups, `RectTransform` | The engine's [interface](interface.md) |
+| `Tilemap`, `TileBase` | [Tilemap](../docs/2d.md#levels-painted-with-tiles) and `Tiles.Set`, `Tiles.Get`, `Tiles.Remove` |
+| `OnGUI`, `GUILayout`, layout groups, `RectTransform` | The engine's [interface](../docs/interface.md) |
 | Several fingers, `Input.touches` | The first finger acts as the mouse |
 | Contact points of a collision | `relativeVelocity`, or a `Raycast` |
 | `LayerMask.NameToLayer` | The layer's number |
@@ -118,7 +119,7 @@ the line and what to write instead:
 
 This list is not complete, since Unity has thousands of names. For others, the
 compiler says that it does not know them. An assistant can help to translate them:
-the engine's own functions are in the [list of all functions](script-api.md).
+the engine's own functions are in the [list of all functions](../docs/script-api.md).
 
 ## If something does not work
 

@@ -84,8 +84,8 @@ fn is_heard(entry: &Entry) -> bool {
 /// Such as "24 KB".
 fn size_text(bytes: u64) -> String {
     match bytes {
-        ..1_000 => format!("{bytes} bytes"),
-        ..1_000_000 => format!("{} KB", bytes / 1000),
+        0..1_000 => format!("{bytes} bytes"),
+        1_000..1_000_000 => format!("{} KB", bytes / 1000),
         _ => format!("{:.1} MB", bytes as f64 / 1e6),
     }
 }
@@ -209,12 +209,10 @@ impl Workspace {
         area.auto_shrink(false).show(ui, |ui| {
             ui.add_space(4.0);
             for kind in std::iter::once(None).chain(Kind::ALL.map(Some)) {
-                let index = self.library.index.as_ref();
-                let count = index.map_or(0, |index| index.search("", kind).len());
                 let (icon, color, name) = of_kind(kind);
                 let shown = &self.library.shown;
                 let here = shown.kind == kind && shown.search.is_empty();
-                let row = crate::parts::tree_row(ui, icon, color, name, &count.to_string(), here);
+                let row = crate::parts::tree_row(ui, icon, color, name, "", here);
                 self.spots.push((format!("shelf {name}"), row.rect));
                 if row.clicked() {
                     self.show_shelf(kind);

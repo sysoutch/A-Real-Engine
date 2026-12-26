@@ -20,7 +20,7 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 - Never mention detailed amounts of anything on the website, in clips or in release notes, such as "19 weapons" or "23 maps".
   Say what there is without counting it.
 - Never compare with other engines, such as "Like in Unity", in the editor, the guides, the website, clips or release notes.
-  Only the guide about scripts written for Unity names it, because it is about them.
+  Only the short part "Scripts from your other projects" of the C# guide names it. No page about another engine.
 - Commit finished work locally. Never push, publish or deploy without being asked.
 - Ask before downloading anything.
 - This repository will be public. Keep names, email addresses, server addresses
@@ -92,6 +92,10 @@ cargo fmt --check
   Speed of a map of 1000 by 1000: `cargo run -p real_tiles --example level -- --time`.
 - Objects that become sprites: `cargo run -p real_editor -- --shot <folder> flat` (menus, window, sides, palettes, put in
   their place, and all of them under a moving lamp), and `sprites` for the states of the window.
+- The asset library lies in the repository A-Real-Engine-Assets next to this one. `python games/tools/library/build.py <its folder>` writes our entries,
+  `cargo run -p real_editor -- --library <its folder> [ids]` checks them, takes their pictures and writes the list; then `update.mjs`. Its commits need the noreply
+  address of GitHub. Pictures of the tab: `cargo run -p real_editor -- --shot <folder> "library <its folder>"`, and `"library-camp <its folder>"` for the pictures of the website.
+  The server gets it from GitHub every hour (`website/tools/fetch_library.sh`, installed by `assets_setup.ps1`).
 - Every ready-made interface part in every state and theme:
   `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.

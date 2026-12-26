@@ -1,0 +1,100 @@
+@use "mixins" as *;
+
+/* The library: things stand on wooden shelves in front of a light wall. */
+.library-page { background: var(--paper); }
+.library { padding-block: 32px 96px; }
+.library-head { display: grid; gap: 24px 48px; align-items: center; margin-bottom: 32px; }
+.library-head > div { display: grid; gap: 12px; }
+.library-head img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; object-position: 50% 40%; @include cut-out("brush"); }
+@include from(laptop) { .library-head { grid-template-columns: 1fr 1.1fr; } }
+.library-head h1 { margin: 0; font-size: clamp(48px, 8vw, 112px); line-height: 0.95; letter-spacing: -0.036em; }
+.library-head p { max-width: 40em; margin: 0; color: var(--ink-soft); font-size: 20px; }
+
+.library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
+.library-bar form { position: relative; flex: 1 1 260px; max-width: 460px; }
+.library-bar form .icon { position: absolute; left: 16px; top: 14px; width: 20px; height: 20px; color: var(--ink-soft); pointer-events: none; }
+.library-bar input { width: 100%; height: 48px; padding: 0 16px 0 46px; border: 1px solid var(--line); border-radius: 24px; background: #fff; color: var(--ink); font: inherit; }
+.library-bar input::placeholder { color: var(--ink-soft); }
+.library-bar .looks { margin-left: auto; }
+.looks { display: inline-flex; padding: 4px; border-radius: 24px; background: var(--fog); }
+.looks button { white-space: nowrap; min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: none; color: var(--ink); font: 500 16px/1 var(--font); cursor: pointer; transition: background 200ms linear; }
+.looks button[aria-pressed="true"] { background: #fff; }
+
+.kinds { display: flex; gap: 6px; margin-inline: calc(-1 * var(--edge)); padding: 4px var(--edge) 12px; overflow-x: auto; scrollbar-width: none; }
+.kinds button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 9px; border: 1px solid var(--line); border-radius: 22px; background: none; color: var(--ink); font: 500 16px/1 var(--font); cursor: pointer; transition: background 200ms linear, color 200ms linear; }
+.kinds button .icon { width: 22px; height: 22px; }
+.kinds button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+@include mouse { .kinds button[aria-pressed="false"]:hover { background: #fff; } }
+@include from(desktop) { .kinds { flex-wrap: wrap; overflow: visible; } }
+
+.library-status { min-height: 0; margin: 0; color: var(--ink-soft); }
+.library.ready .library-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.shelves section { margin-top: 40px; }
+.shelves h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 32px; }
+.shelves h2 .icon { width: 32px; height: 32px; }
+.shelves ul { overflow: clip; display: grid; gap: 32px 24px; grid-template-columns: repeat(auto-fill, minmax(min(44%, 208px), 1fr)); margin: 0; padding: 0; list-style: none; }
+.shelves li { position: relative; min-width: 0; }
+.shelves li a { display: block; color: inherit; text-decoration: none; }
+.shelves .picture { display: block; overflow: clip; aspect-ratio: 4 / 3; border-radius: 10px 10px 2px 2px; background: var(--fog); }
+.shelves .picture img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 500ms var(--ease); }
+// The board that a thing stands on.
+.shelves .picture::after { content: none; }
+.shelves .name { position: relative; display: block; margin-top: 6px; padding-top: 14px; font: 500 17px/1.3 var(--font); overflow-wrap: anywhere; }
+.shelves .name::before { content: ""; position: absolute; inset: -6px -12px auto; height: 13px; background: linear-gradient(#c98d4e 0 4px, #8d5a2c 4px 11px, #5f3a1b); }
+@include mouse {
+  .shelves li:hover img { scale: 1.06; }
+  .shelves li:hover .name { text-decoration: underline; }
+}
+.wave { display: block; width: 100%; height: 100%; background: #211f3d; color: #b5a4ff; }
+.wave svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.shelves .listen { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--button); color: var(--button-text); cursor: pointer; transition: scale 200ms var(--ease); }
+.shelves .listen .icon { width: 20px; height: 20px; }
+.shelves .listen:active { scale: 0.92; }
+.nothing { display: grid; justify-items: center; gap: 16px; padding-block: 72px; text-align: center; }
+.nothing .icon.storefront { width: 72px; height: 72px; color: var(--line); }
+.nothing p { margin: 0; font-size: 20px; }
+
+/* What the page shows until the list is here, and without scripts. */
+.library:not(.ready) .shelves li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.library:not(.ready) .shelves p { margin: 0; color: var(--ink-soft); font-size: 16px; line-height: 1.4; }
+.library:not(.ready) .shelves .name { margin: 0; padding: 0; }
+.library:not(.ready) .shelves .name::before { content: none; }
+.library:not(.ready) :is(.library-bar, .kinds) { visibility: hidden; }
+
+/* One thing up close. */
+dialog.entry { width: min(1040px, 100vw - 48px); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain; border: 0; border-radius: var(--round); background: #fff; color: var(--ink); }
+dialog.entry::backdrop { background: rgb(10 18 24 / 0.72); }
+dialog.entry[open] { animation: entry-in 260ms var(--ease); }
+@keyframes entry-in { from { opacity: 0; translate: 0 16px; } }
+.entry .leave { position: absolute; z-index: 1; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
+@include mouse { .entry .leave:hover { background: var(--fog); } }
+.entry-picture { position: relative; background: var(--fog); }
+.entry-picture .picture { aspect-ratio: 4 / 3; }
+.entry-picture :is(img, .wave) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.entry-picture .looks { position: absolute; left: 16px; bottom: 16px; }
+.entry-text { padding: 24px 24px 28px; }
+.entry-text .label { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--ink-soft); font-size: 16px; }
+.entry-text h2 { margin: 0 0 8px; padding-right: 40px; font-size: clamp(30px, 4vw, 44px); line-height: 1.05; }
+.entry-text .about { margin: 0 0 20px; font-size: 19px; line-height: 1.5; }
+.entry-text .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.entry-text .button:disabled { opacity: 0.6; cursor: default; }
+.entry-lines { display: grid; gap: 12px; margin: 0 0 20px; padding: 0; list-style: none; font-size: 16px; line-height: 1.45; }
+.entry-lines li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; }
+.entry-lines .icon { width: 22px; height: 22px; color: var(--ink-soft); }
+.entry-lines strong { font-weight: 500; }
+.entry .tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.entry .tags button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--paper); color: var(--ink); font: 400 15px/1 var(--font); cursor: pointer; }
+@include mouse { .entry .tags button:hover { background: var(--fog); } }
+@include from(laptop) {
+  dialog.entry[open] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: stretch; }
+  .entry-picture .picture { position: absolute; inset: 0; aspect-ratio: auto; }
+  .entry-text { padding: 40px 36px 36px; }
+}
+@media (max-width: 600px) {
+  dialog.entry { width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: var(--round) var(--round) 0 0; }
+  .shelves ul { gap: 24px 16px; }
+  .shelves .name::before { inset-inline: -8px; }
+  .library-bar .looks { flex: 1; margin: 0; }
+  .looks button { flex: 1; }
+}
+@include calm { dialog.entry[open] { animation: none; } .shelves img { transition: none; } }
