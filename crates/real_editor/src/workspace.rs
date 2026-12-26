@@ -12,8 +12,9 @@ use real_engine::prelude::*;
 use real_engine::render::{Eye, Renderer};
 use real_props::FigureKind;
 use real_runtime::{
-    full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, Project,
-    BUILTIN_MATERIALS, BUILTIN_TERRAIN, BUILTIN_TILEMAP, MATERIAL_END, PREFAB_END, SCENE_END,
+    full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, OnLayers,
+    Project, BUILTIN_MATERIALS, BUILTIN_TERRAIN, BUILTIN_TILEMAP, MATERIAL_END, PREFAB_END,
+    SCENE_END,
 };
 use real_scene::{Prefabs, RawValue, Registry, SaveStore, Scene, Value};
 use real_script::Saves;
@@ -1676,6 +1677,9 @@ impl Workspace {
             }
             real_paths::refresh(world);
             real_tiles::refresh(world);
+            if real_runtime::refresh_pictures(world, delta) {
+                self.collect_names();
+            }
         }
         self.live.app.update_transforms();
 
@@ -1771,6 +1775,7 @@ impl Workspace {
         real_terrain::refresh(&mut self.live.app.world, Some(eye));
         real_paths::refresh(&mut self.live.app.world);
         real_tiles::refresh(&mut self.live.app.world);
+        real_runtime::refresh_pictures(&mut self.live.app.world, 0.0);
         self.live.app.update_transforms();
         let world = &mut self.live.app.world;
         let mut cameras = world.query::<(&Camera, &GlobalTransform)>();
@@ -1828,7 +1833,7 @@ impl Workspace {
             transform: self.camera.transform(),
             lines: &self.lines,
             surroundings: true,
-            layers: Layers::FIRST | crate::walking::LAYER,
+            layers: OnLayers::ALL | crate::walking::LAYER,
         };
         let live = match &mut self.play {
             Some(play) => &mut play.live,

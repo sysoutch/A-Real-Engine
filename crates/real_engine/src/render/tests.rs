@@ -912,7 +912,14 @@ fn things_on_top_hide_what_is_in_front_of_them() {
     let Some(mut renderer) = renderer(false) else {
         return;
     };
-    let mut app = world(Look::default());
+    // Also where the picture keeps true light.
+    for look in [Look::default(), glowing(0.001)] {
+        on_top(&mut renderer, look);
+    }
+}
+
+fn on_top(renderer: &mut Renderer, look: Look) {
+    let mut app = world(look);
     let on_top = Material {
         on_top: true,
         ..plain(Vec3::X)
@@ -927,11 +934,13 @@ fn things_on_top_hide_what_is_in_front_of_them() {
     spawn_square(&mut app, 2.0, green, Vec3::new(0.0, 0.0, -1.0));
     let blue = material(&mut app, plain(Vec3::Z));
     spawn_square(&mut app, 3.0, blue, Vec3::new(0.0, 0.0, 2.0));
-    let shown = picture(&mut renderer, &mut app);
-    assert_eq!(pixel(&shown, SIZE / 2, SIZE / 2), [255, 0, 0]);
+    let shown = picture(renderer, &mut app);
+    let red = pixel(&shown, SIZE / 2, SIZE / 2);
+    assert!(red[0] > 250 && red[1] < 5, "{red:?}");
     app.world.entity_mut(first).insert(DrawOrder(-1));
-    let shown = picture(&mut renderer, &mut app);
-    assert_eq!(pixel(&shown, SIZE / 2, SIZE / 2), [0, 255, 0]);
+    let shown = picture(renderer, &mut app);
+    let green = pixel(&shown, SIZE / 2, SIZE / 2);
+    assert!(green[1] > 250 && green[0] < 5, "{green:?}");
 }
 
 #[test]
@@ -975,4 +984,27 @@ fn images_can_be_turned() {
     };
     assert!(place(Vec2::new(0.25, 0.5)).abs_diff_eq(Vec2::splat(0.5), 1e-5));
     assert!(place(Vec2::new(0.75, 0.5)).abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5));
+}
+
+#[test]
+fn nothing_is_clear_in_an_image_with_a_sky() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    // Unlit things say in the alpha that they are no light.
+    let mut app = world(glowing(0.001));
+    let camera = with_picture(&mut app, Drawing::Always);
+    app.world
+        .get_mut::<PictureCamera>(camera)
+        .unwrap()
+        .camera
+        .sky = true;
+    let green = material(&mut app, plain(Vec3::Y));
+    let only_there = spawn_square(&mut app, 2.0, green, Vec3::ZERO);
+    app.world.entity_mut(only_there).insert(Layers(2));
+    let red = material(&mut app, plain(Vec3::X));
+    spawn_square(&mut app, 9.0, red, Vec3::new(0.0, 0.0, -2.0));
+    let shown = picture(&mut renderer, &mut app);
+    let [red, green, _] = pixel(&shown, SIZE / 2, SIZE / 2);
+    assert!(red < 5 && green > 250, "{red} {green}");
 }

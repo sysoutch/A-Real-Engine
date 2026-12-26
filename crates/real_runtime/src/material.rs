@@ -36,6 +36,9 @@ pub struct MaterialFile {
     pub transparency: Transparency,
     pub double_sided: bool,
     pub unlit: bool,
+    /// Shown even where something is in front of it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_top: bool,
     /// A line around the object: color and width.
     #[serde(skip_serializing_if = "no_outline")]
     pub outline: Vec4,
@@ -94,6 +97,7 @@ impl MaterialFile {
             transparency: material.transparency,
             double_sided: material.double_sided,
             unlit: material.unlit,
+            on_top: material.on_top,
             outline: material.outline,
         }
     }
@@ -108,6 +112,17 @@ impl MaterialFile {
                 shaders.add_named(name, Shader::missing(name))
             })
         });
+        let named = [
+            &self.texture,
+            &self.normal_texture,
+            &self.surface_texture,
+            &self.emissive_texture,
+            &self.height_texture,
+        ];
+        let named = named.into_iter().flatten().chain(self.images.values());
+        for name in named {
+            real_scene::camera_image(world, name);
+        }
         let images = world.resource::<Assets<Image>>();
         let image = |name: &Option<String>| {
             let name = name.as_ref()?;
@@ -130,7 +145,7 @@ impl MaterialFile {
             emissive_texture: image(&self.emissive_texture),
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
-            on_top: false,
+            on_top: self.on_top,
             height_texture: image(&self.height_texture),
             shader,
             values: self.values.clone(),

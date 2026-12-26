@@ -32,7 +32,7 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 16] = [
+const PARTS: [(&str, Part); 17] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
@@ -48,6 +48,7 @@ const PARTS: [(&str, Part); 16] = [
     ("animation", animation),
     ("landscape", landscape),
     ("walking", walking),
+    ("cameras", cameras),
     ("interface", interface),
 ];
 
@@ -722,6 +723,118 @@ fn shaders(robot: &mut Robot, folder: &Path) -> Done {
     robot.size = WINDOW;
     Ok(())
 }
+
+/// A race with a camera that looks back, one above the whole track, and one beside the
+/// road for a large screen.
+fn cameras(robot: &mut Robot, folder: &Path) -> Done {
+    let mut kart = Recipe::new("Cameras", Kind::ThreeD, Game::Kart);
+    kart.platforms = vec![Platform::Desktop];
+    robot.make(folder, &kart)?;
+    let road = crate::templates::kart::middle_of_road().along(LOOKS_AHEAD);
+    let track: Vec<[f32; 2]> = road.iter().map(|(at, _)| [at.x, at.z]).collect();
+    let (low, high) = road
+        .iter()
+        .fold((Vec3::MAX, Vec3::MIN), |(low, high), (at, _)| {
+            (low.min(*at), high.max(*at))
+        });
+    let middle = (low + high) * 0.5;
+    // Turned a quarter, the longer side goes across.
+    let size = high - low;
+    let tall = (size.x + 24.0).max((size.z + 24.0) / MAP_SHAPE);
+    robot.tool(
+        "material_set",
+        json!({ "material": "materials/marker.material.ron",
+                "change": "(color: (1.0, 0.12, 0.05, 1.0), unlit: true, on_top: true)" }),
+    )?;
+    let forward = |ahead: real_engine::prelude::Vec2| Vec3::new(ahead.x, 0.0, ahead.y);
+    let (beside, along) = (road[SCREEN_AT].0, forward(road[SCREEN_AT].1));
+    let side = along.cross(Vec3::Y).normalize();
+    let screen = beside - side * 9.0;
+    let facing = (-along.x).atan2(-along.z).to_degrees() + 22.0;
+    let post = |name: &str, x: f32| {
+        json!({ "kind": "Cube", "name": name, "parent": "Big screen",
+                "position": [x, -2.6, -0.12], "scale": [0.25, 5.0, 0.2],
+                "components": { "MeshRenderer": "(mesh: \"cube\", material: \"materials/dark.material.ron\")" } })
+    };
+    let panel = |name: &str, image: &str, anchor: &str, at: [f32; 2], size: [f32; 2]| {
+        json!({ "kind": "Image", "name": name, "components": {
+            "UiElement": format!("(anchor: {anchor}, position: ({}, {}), size: ({}, {}))", at[0], at[1], size[0], size[1]),
+            "UiPanel": format!("(image: Some(\"camera:{image}\"), corner: 14.0, border: 3.0, border_color: (1.0, 1.0, 1.0, 0.8))"),
+        } })
+    };
+    let objects = json!([
+        { "kind": "Camera for a screen", "name": "Looks back", "parent": "Player",
+          "position": [0.0, 1.5, 1.6], "rotation": [-6.0, 180.0, 0.0],
+          "components": { "CameraPicture": "(name: \"Back\", size: (960, 300))" } },
+        { "kind": "Camera for a screen", "name": "Looks down",
+          "position": [middle.x, 45.0, middle.z], "rotation": [-90.0, 90.0, 0.0],
+          "components": {
+            "CameraPicture": format!("(name: \"Map\", size: (512, 320), times_per_second: 15.0, projection: Orthographic(height: {tall}))"),
+            "Layers": "(numbers: [1, 2])" } },
+        { "kind": "Sphere", "name": "Marker", "parent": "Player", "position": [0.0, 12.0, 0.0], "scale": 9.0,
+          "components": { "MeshRenderer": "(mesh: \"sphere\", material: \"materials/marker.material.ron\")",
+                          "Layers": "(numbers: [2])" } },
+        { "kind": "Camera for a screen", "name": "Beside the road", "position": [0.0, 0.0, 0.0],
+          "components": { "CameraPicture": "(name: \"Road\", size: (640, 360))" } },
+        { "kind": "Screen", "name": "Big screen", "position": [screen.x, screen.y + 5.6, screen.z],
+          "rotation": [0.0, facing, 0.0],
+          "components": { "Sprite": "(image: Some(\"camera:Road\"), size: (8.0, 4.5), unlit: true)" } },
+        panel("Mirror", "Back", "Top", [0.0, 20.0], [480.0, 150.0]),
+        panel("Map", "Map", "Right", [-20.0, -20.0], [320.0, 200.0]),
+    ]);
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    let frame = json!({ "kind": "Cube", "name": "Frame", "parent": "Big screen",
+        "position": [0.0, 0.0, -0.13], "scale": [8.5, 5.0, 0.2],
+        "components": { "MeshRenderer": "(mesh: \"cube\", material: \"materials/dark.material.ron\")" } });
+    let parts = json!([frame, post("Left post", -3.0), post("Right post", 3.0)]);
+    robot.tool("objects_create", json!({ "objects": parts }))?;
+    // Between the start and the screen, and looks at who comes.
+    let (at, ahead) = (road[SCREEN_AT + 2].0, forward(road[SCREEN_AT + 2].1));
+    let eye = at + ahead.cross(Vec3::Y).normalize() * 6.0 + Vec3::Y * 2.2;
+    let look = road[SCREEN_AT - 3].0 - eye;
+    let turn = (-look.x).atan2(-look.z).to_degrees();
+    robot.tool(
+        "object_change",
+        json!({ "object": "Beside the road", "position": eye.to_array(), "rotation": [-4.0, turn, 0.0] }),
+    )?;
+    let view = &mut robot.workspace().camera;
+    view.turn_to(facing.to_radians() + 0.35, -0.22);
+    view.look_at(screen + Vec3::Y * 3.0, 12.0);
+    let chosen = find_by_name(&robot.workspace().document, "Looks down");
+    if let Some(chosen) = chosen {
+        robot.workspace().select(chosen, false);
+    }
+    robot.wait(PLAY_FRAMES);
+    // Its layers are the last of its settings.
+    robot.scroll(egui::pos2(WINDOW.0 as f32 - 150.0, 400.0), 400.0);
+    robot.wait(10);
+    robot.save_picture(&folder.join("cameras.png"))?;
+    robot.workspace().start();
+    robot.wait(PLAY_FRAMES);
+    let mut corner = 3;
+    robot.film_game(&folder.join("race"), 300, true, |robot, frame| {
+        let press = match frame {
+            5 => "Sports",
+            30 => "Drive",
+            _ => "",
+        };
+        if !press.is_empty() {
+            if let Err(problem) = robot.tap(press, CLIP) {
+                log::error!("{problem}");
+            }
+        }
+        if frame > 35 {
+            drive(robot, &track, &mut corner)
+        }
+    })?;
+    robot.workspace().stop();
+    Ok(())
+}
+
+/// Which place of the road has the large screen beside it.
+const SCREEN_AT: usize = 9;
+/// Of the map in the corner: how much wider than high it is.
+const MAP_SHAPE: f32 = 1.6;
 
 fn walking(robot: &mut Robot, folder: &Path) -> Done {
     robot.make(folder, &Recipe::new("Walking", Kind::ThreeD, Game::Empty))?;

@@ -3680,7 +3680,8 @@ impl Renderer {
             ),
             sky_image: Vec4::new(
                 skybox.image_turn / 360.0,
-                self.is_picture as u32 as f32,
+                // With a sky no place is clear, and alpha says what is light.
+                (self.is_picture && !camera.sky) as u32 as f32,
                 0.0,
                 0.0,
             ),
@@ -4369,7 +4370,8 @@ impl Renderer {
             }
         }
         let (cutout, blend) = match material.transparency {
-            Transparency::None => (0.0, 0.0),
+            // What shows through everything is blended, so its alpha has to be its own.
+            Transparency::None => (0.0, material.on_top as u32 as f32),
             // Zero would mean that there is no limit.
             Transparency::Cutout(limit) => (limit.max(0.001), 0.0),
             Transparency::Blend => (0.0, 1.0),

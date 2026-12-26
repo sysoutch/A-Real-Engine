@@ -16,7 +16,23 @@ pub(crate) fn plugin(app: &mut App) {
     let mut api = app.world.resource_mut::<ScriptApi>();
     physics(&mut api);
     effects(&mut api);
+    pictures(&mut api);
     app.add_systems(Stage::Update, report_touches.before(RunScripts));
+}
+
+fn pictures(api: &mut ScriptApi) {
+    api.function(
+        "camera.draw",
+        "name",
+        "Lets a camera that draws into an image do that again, for those that do it only once. The name is that of its `CameraPicture`",
+        |world, args| {
+            let name = args.text(0)?;
+            match crate::pictures::draw_again(world, name) {
+                true => Ok(Data::Nil),
+                false => Err(format!("no camera draws the picture `{name}`")),
+            }
+        },
+    );
 }
 
 /// Tells both sides when things start or stop touching. Scripts on a body also

@@ -16,6 +16,7 @@ mod nav;
 mod pack;
 mod parallax;
 mod parts;
+mod pictures;
 mod plants;
 mod project;
 mod props;
@@ -42,6 +43,7 @@ pub use pack::{
     PACK_END,
 };
 pub use parts::{only_in_models, parts_of_models};
+pub use pictures::{refresh_pictures, CameraPicture, OnLayers};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
     CSHARP_END, JAVASCRIPT_END, MATERIAL_END, NODES_END, PREFAB_END, SCENE_END, SCRIPT_END,
@@ -84,7 +86,8 @@ pub fn plugin(app: &mut App) {
         .add_plugin(animation::plugin)
         .add_plugin(limbs::plugin)
         .add_plugin(moves::plugin)
-        .add_plugin(parallax::plugin);
+        .add_plugin(parallax::plugin)
+        .add_plugin(pictures::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
     melt::add_builtin_assets(&mut app.world);

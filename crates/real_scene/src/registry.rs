@@ -49,6 +49,8 @@ pub enum Hint {
     Icon,
     /// Text with several lines.
     Paragraph,
+    /// Numbers of a list that are switched on, from 1 up to this one.
+    Numbers(u32),
 }
 
 /// Components that scenes can save, by the name used in the file.
@@ -125,7 +127,10 @@ impl Registry {
     ) -> &mut Self {
         let entry = Entry {
             save: Arc::new(save),
-            load: Arc::new(load),
+            load: Arc::new(move |world, entity, value| {
+                crate::builtin::expect_cameras(world, value.get_ron());
+                load(world, entity, value)
+            }),
             remove: |world, entity| {
                 world.entity_mut(entity).remove::<T>();
             },

@@ -283,6 +283,22 @@ player.
 - In 2D this is for games seen from above. In a jump and run, let enemies walk
   to and fro between two places.
 
+## Screens, maps and mirrors
+
+- The kind "Camera for a screen" (component `CameraPicture`) draws into an image named
+  `camera:` and its `name`. Show it with the kind "Screen", in `UiPanel(image:
+  Some("camera:Map"))`, or as the texture of a material. Give `size` the shape of what shows it.
+- Each draws the scene again, so keep them small and few: `times_per_second: 15.0` is enough
+  for a map, `once: true` for a portrait, which `camera.draw("Portrait")` in a script renews.
+- A map: `projection: Orthographic(height: 80.0)`, rotation `[-90, 0, 0]`, not higher
+  above the ground than needed, or fog makes it pale.
+- `Layers(numbers: [2])` on a marker and `Layers(numbers: [1, 2])` on the camera of the map
+  let only the map show it. It counts for everything inside of the object. Things and
+  cameras without it are on layer 1.
+- `OwnLight` on a camera gives portraits a light of their own. `on_top: true` in a material shows
+  something through walls, and `DrawOrder` decides between several of those.
+- The guide is `docs/cameras.md`.
+
 ## Rock that melts
 
 `melt_make` lets objects melt, `melt_weapon` puts one of four weapons for it

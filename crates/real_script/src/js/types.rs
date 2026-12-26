@@ -16,6 +16,7 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("audio.play", "(sound: string, options?: { volume?: number; pitch?: number; variation?: number; pan?: number; position?: Vector }): void"),
     ("audio.set_volume", "(group: \"music\" | \"effects\" | \"voice\" | \"interface\", volume: number): void"),
     ("audio.stop_music", "(fade?: number): void"),
+    ("camera.draw", "(name: string): void"),
     ("camera.mouse", "(): Vector | null"),
     ("camera.pixels", "(): Vector"),
     ("camera.ray", "(pixels?: Vector): { origin: Vector; direction: Vector } | null"),

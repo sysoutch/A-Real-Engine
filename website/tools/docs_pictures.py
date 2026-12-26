@@ -55,6 +55,7 @@ PICTURES = {
     "tiles": {"tileset": ("tileset", None)},
     "animation": {"states": ("states", [(1443, 885, 1917, 1692), (1443, 1692, 1917, 2431)]), "sheet": ("sheet", None)},
     "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},
+    "cameras": {"camera-picture": ("cameras", None)},
     "walking": {"walkable": ("walkable", None)},
     "interface": {"editor": ("editor", None), "create": ("create", (0, 0, 1000, 800))},
 }
@@ -75,6 +76,7 @@ CLIPS = {
         "rules": ("rules", (960, 540), 28, 0.5),
         "sprite": ("sprite", (1440, 864), 25, 0.0),
     },
+    "cameras": {"race": ("race", (960, 540), 27, 0.6)},
     "walking": {"crowd": ("crowd", (960, 540), 28, 0.3)},
     "interface": {"menu": ("menu", (960, 540), 26, 0.48)},
 }

@@ -117,6 +117,9 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "SpriteMoves" => (PERSON_SIMPLE_RUN, GREEN),
         "SpriteFoot" => (FOOTPRINTS, GREEN),
         "Parallax" => (MOUNTAINS, GREEN),
+        "CameraPicture" | "Screen" | "Camera for a screen" => (MONITOR, BLUE),
+        "Layers" | "DrawOrder" => (STACK, BLUE),
+        "OwnLight" => (SUN, BLUE),
         "AnimationPlayer" | "AnimationStates" => (PERSON_SIMPLE_RUN, PINK),
         "ParticleEmitter" => (SPARKLE, APRICOT),
         "Scripts" => (CODE, YELLOW),
@@ -168,6 +171,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
     // The most telling one first.
     let telling = [
         "Camera",
+        "CameraPicture",
         "DirectionalLight",
         "PointLight",
         "Light2d",

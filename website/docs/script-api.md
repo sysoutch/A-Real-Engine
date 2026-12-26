@@ -15,6 +15,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `audio.play(sound, [options])`: Plays a sound. Options: `volume`, `pitch`, `variation` (random pitch), `pan` and `position` in the world
 - `audio.set_volume(group, volume)`: 0 to 1 for `"music"`, `"effects"`, `"voice"` or `"interface"`
 - `audio.stop_music([fade])`: Ends the music, fading out over some seconds
+- `camera.draw(name)`: Lets a camera that draws into an image do that again, for those that do it only once. The name is that of its `CameraPicture`
 - `camera.mouse()`: Where the mouse is in a 2D world
 - `camera.pixels()`: How many pixels wide and high the picture is, as X and Y. For places such as `input.cursor`
 - `camera.ray([pixels])`: What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`
@@ -216,6 +217,7 @@ audio.music(sound: string, options?: { volume?: number; fade?: number; loop?: bo
 audio.play(sound: string, options?: { volume?: number; pitch?: number; variation?: number; pan?: number; position?: Vector }): void
 audio.setVolume(group: "music" | "effects" | "voice" | "interface", volume: number): void
 audio.stopMusic(fade?: number): void
+camera.draw(name: string): void
 camera.mouse(): Vector | null
 camera.pixels(): Vector
 camera.ray(pixels?: Vector): { origin: Vector; direction: Vector } | null

@@ -114,6 +114,8 @@ public static class Audio
 
 public static class Camera
 {
+    /// <summary>Lets a camera that draws into an image do that again, for those that do it only once. The name is that of its <c>CameraPicture</c>.</summary>
+    public static void Draw(string name) => Host.Function("camera.draw", name);
     /// <summary>Where the mouse is in a 2D world.</summary>
     public static Vector Mouse() => Host.Function("camera.mouse").Vector;
     /// <summary>How many pixels wide and high the picture is, as X and Y. For places such as <see cref="Input.Cursor"/>.</summary>

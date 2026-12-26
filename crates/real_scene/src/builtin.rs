@@ -90,6 +90,28 @@ pub fn find<T: Send + Sync + 'static>(
         .ok_or_else(|| format!("there is no {kind} named `{name}`"))
 }
 
+/// Images with names that begin like this are drawn by a camera of the scene.
+pub const CAMERA_IMAGE: &str = "camera:";
+
+/// The image that a camera with this name draws into, or will. None if the name is not
+/// one of those.
+pub fn camera_image(world: &mut World, name: &str) -> Option<Handle<Image>> {
+    if !name.starts_with(CAMERA_IMAGE) {
+        return None;
+    }
+    let mut images = world.resource_mut::<Assets<Image>>();
+    let known = images.find(name);
+    Some(known.unwrap_or_else(|| images.add_named(name, Image::empty(false))))
+}
+
+/// Makes a place for each image of a camera that is named in a component, because what
+/// shows it can come before the camera.
+pub(crate) fn expect_cameras(world: &mut World, component: &str) {
+    for part in component.split('"').skip(1).step_by(2) {
+        camera_image(world, part);
+    }
+}
+
 pub(crate) fn register(registry: &mut Registry) {
     registry
         .hint("Camera.clear", Hint::Color)

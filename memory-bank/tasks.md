@@ -78,7 +78,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-16 Render to image, used for automated visual checks
 - [x] REND-17 Quality levels Low, Medium, High, Ultra with auto-tune (anti-aliasing is the same on all levels so far)
 
-- [~] REND-43 Cameras that draw into an image (`PictureCamera`), layers and drawing order: done in the engine and for three.js scripts, missing in scene files, scripts, the editor and its tools
+- [x] REND-43 Cameras that draw into an image (`PictureCamera`), layers and drawing order: in the engine, for three.js scripts, in scene files (`CameraPicture`, `Layers`, `DrawOrder`, `OwnLight`), scripts, the editor and its tools
 - [ ] REND-18 Camera viewports for split screen
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
 - [x] REND-21 Blur for ambient occlusion, so it can reach further without grain

@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- Cameras for screens, maps and mirrors in scene files, scripts and the editor (Taskitty 191). `CameraPicture` draws into the image `camera:<name>`, which
+  sprites, materials and the interface name like any other, also before that camera is there (`real_scene::camera_image`). `Layers` count for all that is
+  inside of an object, `on_top` in materials, `DrawOrder`, `OwnLight`, and `camera.draw` in all languages. The editor shows the pictures without
+  playing. Two mistakes of the engine came to light and are fixed, with tests: solid things that are always in front and need no light were
+  invisible where a picture keeps true light, and such things left holes in the images of cameras with a sky. New guide `cameras.md`.
+  Checked: tests, and a race with a mirror, a map and a screen beside the road in the editor and the game. Not checked: browsers, phones. Images are not flipped as in a
+  real mirror.
 - New projects are places instead of boxes on a plane (Taskitty 252), after the owner found the demo projects basic. Each game has its own island, light, sky,
   plants and things in the air: a morning by the sea, an arena in autumn, a race track, an airfield, a meadow in blossom, gardens at night, a temple in snow.
   In 3D the ground is a terrain, which `real_terrain::shaped` makes from a function. In 2D, levels are tiles (new set `island` for worlds seen from above), and

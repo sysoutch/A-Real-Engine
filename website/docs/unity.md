@@ -100,6 +100,7 @@ the line and what to write instead:
 | --- | --- |
 | The Input System package (`InputAction`, `Keyboard.current`) | `Input.GetAxis`, `Input.GetButtonDown`, which also know gamepads |
 | `NavMeshSurface`, baking | Nothing to do: [where agents can walk](walking.md) is worked out by itself |
+| `RenderTexture`, `targetTexture`, culling mask | The components [CameraPicture and Layers](cameras.md) |
 | `OffMeshLink`, `NavMeshLink` | The component [NavLink](walking.md#jumps-and-ladders) |
 | Areas and costs of a `NavMeshAgent`, `avoidancePriority` | `NavMeshObstacle` keeps agents away from a place |
 | Cinemachine | A script that moves the camera in `LateUpdate` |

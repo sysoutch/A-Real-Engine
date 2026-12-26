@@ -386,6 +386,11 @@ pub const TEMPLATES: &[Template] = &[
         ),
         ("AudioListener", "(ignore_z: true, pan_strength: 0.8)"),
     ]),
+    template("Camera", "Camera for a screen", &[("CameraPicture", "()")]),
+    template("Camera", "Screen", &[(
+        "Sprite",
+        r#"(image: Some("camera:Picture"), size: (3.2, 1.8), unlit: true)"#,
+    )]),
     template("Sound", "Sound", &[("AudioSource", "()")]),
     template("Interface", "Text", &[("UiElement", "()"), ("UiText", "()")]),
     template("Interface", "Icon", &[("UiElement", "()"), ("UiIcon", "()")]),

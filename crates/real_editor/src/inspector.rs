@@ -206,6 +206,16 @@ impl Fields<'_> {
         value: &mut Value,
         choices: &Choices,
     ) -> bool {
+        if let (Some(Hint::Numbers(most)), Value::List(items)) =
+            (self.registry.hint_for(path), &mut *value)
+        {
+            return ui
+                .vertical(|ui| {
+                    ui.label(label);
+                    numbers_field(ui, items, most)
+                })
+                .inner;
+        }
         if is_simple(value) || matches!(value, Value::Enum { .. }) {
             let mut changed = ui
                 .horizontal(|ui| {
@@ -574,6 +584,42 @@ pub fn grid(ui: &mut Ui, id: &str, content: impl FnOnce(&mut Ui)) {
 
 fn speed_of(number: f64) -> f64 {
     (number.abs() * 0.01).clamp(0.01, 10.0)
+}
+
+/// Buttons for the numbers from 1 to `most`, on for those in the list.
+fn numbers_field(ui: &mut Ui, items: &mut Vec<Value>, most: u32) -> bool {
+    const PER_ROW: u32 = 8;
+    const GAP: f32 = 2.0;
+    let mut changed = false;
+    let room = ui.available_width() - GAP * (PER_ROW - 1) as f32;
+    let size = egui::vec2((room / PER_ROW as f32).clamp(14.0, 26.0), 22.0);
+    ui.spacing_mut().button_padding.x = 1.0;
+    egui::Grid::new("numbers")
+        .spacing([GAP, GAP])
+        .min_col_width(0.0)
+        .show(ui, |ui| {
+            for number in 1..=most {
+                let this = Value::Integer(number.into());
+                let on = items.contains(&this);
+                let text = egui::RichText::new(number.to_string()).size(11.0);
+                let button = egui::Button::selectable(on, text).frame_when_inactive(true);
+                if ui.add_sized(size, button).clicked() {
+                    match on {
+                        true => items.retain(|item| *item != this),
+                        false => items.push(this),
+                    }
+                    items.sort_by_key(|item| match item {
+                        Value::Integer(number) => *number,
+                        _ => 0,
+                    });
+                    changed = true;
+                }
+                if number % PER_ROW == 0 {
+                    ui.end_row();
+                }
+            }
+        });
+    changed
 }
 
 fn number_field(ui: &mut Ui, number: &mut f64, hint: Option<Hint>) -> bool {
@@ -1151,6 +1197,10 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
         ) {
             name(ui, "Show both sides");
             widgets::check(ui, &mut file.double_sided);
+            ui.end_row();
+            name(ui, "Always in front")
+                .on_hover_text("Shows it even where something else is in front of it, such as a marker behind a wall");
+            widgets::check(ui, &mut file.on_top);
             ui.end_row();
         }
     });
