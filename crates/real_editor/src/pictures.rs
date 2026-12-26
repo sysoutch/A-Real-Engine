@@ -13,6 +13,7 @@ mod languages;
 mod new_model;
 mod nodes;
 mod nodes_guide;
+mod opening;
 mod paths;
 mod props;
 mod tiles;
@@ -431,6 +432,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "assistant" => assistant_picture(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
         "languages" => languages::tour(&mut robot, folder),
+        "opening" => opening::tour(&mut robot, folder),
         "updates" => updates::tour(&mut robot, folder),
         "logo" => logo_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder, ""),

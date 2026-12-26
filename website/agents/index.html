@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For AI agents – A Real Engine</title>
+<meta name="description" content="What an AI agent has to know to build games with A Real Engine: what to read, how to get ready, and how to work in the open editor.">
+<link rel="canonical" href="https://arealengine.com/agents/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="For AI agents – A Real Engine">
+<meta property="og:description" content="What an AI agent has to know to build games with A Real Engine: what to read, how to get ready, and how to work in the open editor.">
+<meta property="og:url" content="https://arealengine.com/agents/">
+<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="For AI agents – A Real Engine">
+<meta name="twitter:description" content="What an AI agent has to know to build games with A Real Engine: what to read, how to get ready, and how to work in the open editor.">
+<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
+<link rel="alternate" type="text/markdown" title="For AI agents: start here" href="https://arealengine.com/agents.md">
+<link rel="alternate" type="text/markdown" title="Overview with links to all guides" href="https://arealengine.com/llms.md">
+<link rel="alternate" type="text/markdown" title="What is new in each version" href="https://arealengine.com/changelog.md">
+<link rel="alternate" type="text/markdown" href="../agents.md">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change website/agents.md instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="../docs/">Docs</a>
+    <a class="get" data-setup href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.5.0/a-real-engine-0.5.0-setup.exe" title="The newest version, for Windows"><span class="icon download" aria-hidden="true"></span>Download</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="../docs/projects.html">Starting a project</a>
+  <a href="../docs/assistant.html">Working with an assistant</a>
+  <a href="../docs/assistant-tools.html">The assistant's tools</a>
+  <a href="../docs/visual-scripting.html">Scripts without code</a>
+  <a href="../docs/scripting.html">Scripting in Lua</a>
+  <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="../docs/threejs.html">Games written for three.js</a>
+  <a href="../docs/csharp.html">Scripting in C#</a>
+  <a href="../docs/unity.html">Scripts from Unity</a>
+  <a href="../docs/rust.html">Games in Rust</a>
+  <a href="../docs/script-api.html">Script functions</a>
+  <a href="../docs/models.html">3D models</a>
+  <a href="../docs/objects.html">Things and figures</a>
+  <a href="../docs/2d.html">2D games</a>
+  <a href="../docs/animation.html">Animation</a>
+  <a href="../docs/landscape.html">Landscapes</a>
+  <a href="../docs/terrain.html">Ground to dig in</a>
+  <a href="../docs/melting.html">Rock that melts</a>
+  <a href="../docs/cameras.html">Cameras for screens and maps</a>
+  <a href="../docs/walking.html">Figures that find their way</a>
+  <a href="../docs/shaders.html">Shaders</a>
+  <a href="../docs/worlds.html">Worlds from text</a>
+  <a href="../docs/interface.html">User interfaces</a>
+  <a href="../docs/questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="a-real-engine-for-ai-agents">A Real Engine, for AI agents</h1>
+<p>A Real Engine is a free, open source game engine for 2D and 3D games. It is made to be used with an assistant: you work in the open editor through an MCP server, while the user watches. This page says how to start and what to read.</p>
+<h2 id="what-to-read">What to read</h2>
+<ul><li><a href="https://arealengine.com/llms.md">Overview</a>: what the engine is, with a link to every guide.</li><li><a href="https://arealengine.com/changelog.md">Changelog</a>: what is new in each version. Read it if you know an older one.</li><li><a href="https://arealengine.com/docs/assistant.md">Working with an assistant</a>: the setup in detail.</li><li><a href="https://arealengine.com/docs/assistant-tools.md">The assistant's tools</a>: every tool with its arguments.</li><li><a href="https://arealengine.com/docs/script-api.md">Script functions</a>: everything a script can call.</li><li><a href="https://arealengine.com/llms-full.md">All guides in one file</a></li></ul>
+<p>Every guide is there twice: <code>https://arealengine.com/docs/&lt;name&gt;.html</code> is a page, and <code>&lt;name&gt;.md</code> the same as Markdown. If you cannot open Markdown files, read <a href="https://arealengine.com/agents/">https://arealengine.com/agents/</a>, <a href="https://arealengine.com/changelog/">https://arealengine.com/changelog/</a> and the <code>.html</code> guides.</p>
+<h2 id="getting-ready">Getting ready</h2>
+<ol><li>The editor runs on Windows 10 and 11. The user downloads the setup at <a href="https://arealengine.com/#start">https://arealengine.com/#start</a> and runs it. It is not signed yet, so Windows may ask. Let the user decide that.</li><li>A project made in the hub has everything set up. For an older one, the user chooses <strong>Assistant → Set up for this project</strong> in the editor.</li><li>Start in the project's folder. Its <code>.mcp.json</code> names the server <code>real-engine</code>, and <code>.claude/skills/real-engine/SKILL.md</code> teaches how to work in the editor. Read that file first: it belongs to the installed version.</li></ol>
+<p>Other programs that speak MCP over standard input and output can start the server themselves: <code>real_mcp --project &lt;folder&gt;</code>.</p>
+<h2 id="working">Working</h2>
+<ol><li><code>editor_status</code> says what is open. <code>editor_open</code> starts the editor if it is not running.</li><li><code>project_create</code> makes a project from a preset, which can be played at once.</li><li><code>scene_objects</code> shows the scene, <code>catalog</code> what the engine brings, and <code>component_describe</code> the fields of a component.</li><li>After each change that can be seen, look at it with <code>view_picture</code>.</li><li><code>game_start</code> plays the game, <code>console_read</code> shows mistakes in scripts, and <code>scene_save</code> keeps the work.</li></ol>
+<h2 id="good-to-know">Good to know</h2>
+<ul><li>Change scenes with the tools, not by editing scene files by hand. Each step then shows at once and can be undone.</li><li>Do not guess names of fields or functions. Look them up in the tools and in the list of script functions.</li><li>Scripts can be written in Lua, JavaScript, TypeScript or C#, or made of nodes. All of them run in browsers too.</li><li>Trees, cars, ships, crates, doors, rocks and people are built in and made from numbers. Look in <code>catalog</code> before you make or load a model.</li><li>Games run on Windows and in browsers. Android, Linux, macOS and iOS do not work yet.</li><li>The engine is under the <a href="https://arealengine.com/license.txt">MIT license</a>, also for games that are sold. The code is at <a href="https://github.com/sysoutch/A-Real-Engine">https://github.com/sysoutch/A-Real-Engine</a>.</li></ul>
+</article></main>
+</div>
+<div class="edge gems" aria-hidden="true"></div>
+<footer>
+  <div class="layer upper">
+    <div class="wide">
+      <div class="pocket" data-gems="../">
+        <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+      </div>
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+        <p class="actions"><a class="button" href="../#start"><span class="icon download" aria-hidden="true"></span>Get the engine</a> <a class="button second" href="https://github.com/sysoutch/A-Real-Engine"><span class="icon github" aria-hidden="true"></span>GitHub</a></p>
+      </div>
+    </div>
+  </div>
+  <div class="layer middle">
+    <div class="wide">
+      <nav class="veins" aria-label="Guides and games">
+        <div class="vein">
+          <p class="label"><span class="icon map-pin" aria-hidden="true"></span>Begin</p>
+          <ul>
+            <li><a href="../docs/projects.html">Starting a project</a></li>
+            <li><a href="../docs/assistant.html">Working with an assistant</a></li>
+            <li><a href="../docs/assistant-tools.html">The assistant's tools</a></li>
+            <li><a href="../docs/questions.html">Common questions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon code" aria-hidden="true"></span>Write the game</p>
+          <ul>
+            <li><a href="../docs/visual-scripting.html">Scripts without code</a></li>
+            <li><a href="../docs/scripting.html">Scripting in Lua</a></li>
+            <li><a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a></li>
+            <li><a href="../docs/csharp.html">Scripting in C#</a></li>
+            <li><a href="../docs/rust.html">Games in Rust</a></li>
+            <li><a href="../docs/threejs.html">Games written for three.js</a></li>
+            <li><a href="../docs/unity.html">Scripts from Unity</a></li>
+            <li><a href="../docs/script-api.html">Script functions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon hills" aria-hidden="true"></span>Build the world</p>
+          <ul>
+            <li><a href="../docs/landscape.html">Landscapes</a></li>
+            <li><a href="../docs/terrain.html">Ground to dig in</a></li>
+            <li><a href="../docs/melting.html">Rock that melts</a></li>
+            <li><a href="../docs/worlds.html">Worlds from text</a></li>
+            <li><a href="../docs/models.html">3D models</a></li>
+            <li><a href="../docs/objects.html">Things and figures</a></li>
+            <li><a href="../docs/shaders.html">Shaders</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon run" aria-hidden="true"></span>Bring it to life</p>
+          <ul>
+            <li><a href="../docs/2d.html">2D games</a></li>
+            <li><a href="../docs/animation.html">Animation</a></li>
+            <li><a href="../docs/walking.html">Figures that find their way</a></li>
+            <li><a href="../docs/cameras.html">Cameras for screens and maps</a></li>
+            <li><a href="../docs/interface.html">User interfaces</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon pad" aria-hidden="true"></span>Play</p>
+          <ul>
+            <li><a href="../play/coin_rush/">Coin rush</a></li>
+            <li><a href="../play/platformer/">Platformer</a></li>
+            <li><a href="../play/glyph_mine/">Glyph Mine</a></li>
+            <li><a href="../play/meltdown/">Meltdown</a></li>
+            <li><a href="../play/gem_digger/">Gem digger</a></li>
+            <li><a href="../play/car_maker/">Car maker</a></li>
+            <li><a href="../play/ship_maker/">Ship maker</a></li>
+            <li><a href="../play/landscape/">Landscape</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <div class="layer deep">
+    <div class="wide">
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+      <div class="agents">
+        <p class="label"><span class="icon robot" aria-hidden="true"></span>For AI agents</p>
+        <p><a href="../agents/">Start here</a>, then see <a href="../changelog/">what is new</a>. The same as Markdown: <a href="../agents.md">agents.md</a>, <a href="../changelog.md">changelog.md</a> and <a href="../llms.md">llms.md</a>, which links every guide.</p>
+      </div>
+      <p class="small">All pictures and clips on this page come from the engine. Text in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>), icons from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

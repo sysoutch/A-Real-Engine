@@ -20,6 +20,9 @@
 <meta name="twitter:title" content="Game scripting in C# – A Real Engine">
 <meta name="twitter:description" content="What is different in C#, what you need for it, and the names of the functions.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-csharp.jpg">
+<link rel="alternate" type="text/markdown" title="For AI agents: start here" href="https://arealengine.com/agents.md">
+<link rel="alternate" type="text/markdown" title="Overview with links to all guides" href="https://arealengine.com/llms.md">
+<link rel="alternate" type="text/markdown" title="What is new in each version" href="https://arealengine.com/changelog.md">
 <link rel="alternate" type="text/markdown" href="csharp.md">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in C#","item":"https://arealengine.com/docs/csharp.html"}]},{"@type":"TechArticle","headline":"Game scripting in C#","description":"What is different in C#, what you need for it, and the names of the functions.","url":"https://arealengine.com/docs/csharp.html","inLanguage":"en","dateModified":"2026-12-26","image":["https://arealengine.com/img/docs/new-csharp.webp","https://arealengine.com/img/docs/mistake-csharp.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -140,49 +143,93 @@ Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class=
 </div>
 <div class="edge gems" aria-hidden="true"></div>
 <footer>
-  <div class="wide">
-    <div class="pocket" data-gems="../">
-      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
-    </div>
-    <div class="end">
+  <div class="layer upper">
+    <div class="wide">
+      <div class="pocket" data-gems="../">
+        <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+      </div>
       <div class="about">
         <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</p>
-        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+        <p class="actions"><a class="button" href="../#start"><span class="icon download" aria-hidden="true"></span>Get the engine</a> <a class="button second" href="https://github.com/sysoutch/A-Real-Engine"><span class="icon github" aria-hidden="true"></span>GitHub</a></p>
       </div>
-      <nav aria-label="Guides">
-        <p class="label">Guides</p>
-        <a href="../docs/projects.html">Starting a project</a>
-        <a href="../docs/assistant.html">Working with an assistant</a>
-        <a href="../docs/assistant-tools.html">The assistant's tools</a>
-        <a href="../docs/visual-scripting.html">Scripts without code</a>
-        <a href="../docs/scripting.html">Scripting in Lua</a>
-        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
-        <a href="../docs/threejs.html">Games written for three.js</a>
-        <a href="../docs/csharp.html">Scripting in C#</a>
-        <a href="../docs/unity.html">Scripts from Unity</a>
-        <a href="../docs/rust.html">Games in Rust</a>
-        <a href="../docs/script-api.html">Script functions</a>
-        <a href="../docs/models.html">3D models</a>
-        <a href="../docs/objects.html">Things and figures</a>
-        <a href="../docs/2d.html">2D games</a>
-        <a href="../docs/animation.html">Animation</a>
-        <a href="../docs/landscape.html">Landscapes</a>
-        <a href="../docs/terrain.html">Ground to dig in</a>
-        <a href="../docs/melting.html">Rock that melts</a>
-        <a href="../docs/cameras.html">Cameras for screens and maps</a>
-        <a href="../docs/walking.html">Figures that find their way</a>
-        <a href="../docs/shaders.html">Shaders</a>
-        <a href="../docs/worlds.html">Worlds from text</a>
-        <a href="../docs/interface.html">User interfaces</a>
-        <a href="../docs/questions.html">Common questions</a>
-        <a href="../changelog/">What is new</a>
+    </div>
+  </div>
+  <div class="layer middle">
+    <div class="wide">
+      <nav class="veins" aria-label="Guides and games">
+        <div class="vein">
+          <p class="label"><span class="icon map-pin" aria-hidden="true"></span>Begin</p>
+          <ul>
+            <li><a href="../docs/projects.html">Starting a project</a></li>
+            <li><a href="../docs/assistant.html">Working with an assistant</a></li>
+            <li><a href="../docs/assistant-tools.html">The assistant's tools</a></li>
+            <li><a href="../docs/questions.html">Common questions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon code" aria-hidden="true"></span>Write the game</p>
+          <ul>
+            <li><a href="../docs/visual-scripting.html">Scripts without code</a></li>
+            <li><a href="../docs/scripting.html">Scripting in Lua</a></li>
+            <li><a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a></li>
+            <li><a href="../docs/csharp.html">Scripting in C#</a></li>
+            <li><a href="../docs/rust.html">Games in Rust</a></li>
+            <li><a href="../docs/threejs.html">Games written for three.js</a></li>
+            <li><a href="../docs/unity.html">Scripts from Unity</a></li>
+            <li><a href="../docs/script-api.html">Script functions</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon hills" aria-hidden="true"></span>Build the world</p>
+          <ul>
+            <li><a href="../docs/landscape.html">Landscapes</a></li>
+            <li><a href="../docs/terrain.html">Ground to dig in</a></li>
+            <li><a href="../docs/melting.html">Rock that melts</a></li>
+            <li><a href="../docs/worlds.html">Worlds from text</a></li>
+            <li><a href="../docs/models.html">3D models</a></li>
+            <li><a href="../docs/objects.html">Things and figures</a></li>
+            <li><a href="../docs/shaders.html">Shaders</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon run" aria-hidden="true"></span>Bring it to life</p>
+          <ul>
+            <li><a href="../docs/2d.html">2D games</a></li>
+            <li><a href="../docs/animation.html">Animation</a></li>
+            <li><a href="../docs/walking.html">Figures that find their way</a></li>
+            <li><a href="../docs/cameras.html">Cameras for screens and maps</a></li>
+            <li><a href="../docs/interface.html">User interfaces</a></li>
+          </ul>
+        </div>
+        <div class="vein">
+          <p class="label"><span class="icon pad" aria-hidden="true"></span>Play</p>
+          <ul>
+            <li><a href="../play/coin_rush/">Coin rush</a></li>
+            <li><a href="../play/platformer/">Platformer</a></li>
+            <li><a href="../play/glyph_mine/">Glyph Mine</a></li>
+            <li><a href="../play/meltdown/">Meltdown</a></li>
+            <li><a href="../play/gem_digger/">Gem digger</a></li>
+            <li><a href="../play/car_maker/">Car maker</a></li>
+            <li><a href="../play/ship_maker/">Ship maker</a></li>
+            <li><a href="../play/landscape/">Landscape</a></li>
+          </ul>
+        </div>
       </nav>
+    </div>
+  </div>
+  <div class="layer deep">
+    <div class="wide">
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage-small.webp" width="72" height="72" alt="">
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
+      <div class="agents">
+        <p class="label"><span class="icon robot" aria-hidden="true"></span>For AI agents</p>
+        <p><a href="../agents/">Start here</a>, then see <a href="../changelog/">what is new</a>. The same as Markdown: <a href="../agents.md">agents.md</a>, <a href="../changelog.md">changelog.md</a> and <a href="../llms.md">llms.md</a>, which links every guide.</p>
+      </div>
+      <p class="small">All pictures and clips on this page come from the engine. Text in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>), icons from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
     </div>
-    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
   </div>
 </footer>
 </body>

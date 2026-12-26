@@ -11,6 +11,7 @@ pub mod input;
 mod logging;
 pub mod model;
 mod model_file;
+pub mod pace;
 pub mod render;
 #[cfg(not(target_arch = "wasm32"))]
 mod starting;
@@ -25,13 +26,14 @@ pub use logging::show_log;
 #[cfg(not(target_arch = "wasm32"))]
 pub use starting::{end_with, start_safely};
 
-pub use window::{set_cursor_lock, Gamepads};
+pub use window::{refresh_rate, set_cursor_lock, Gamepads};
 
 pub mod prelude {
     pub use crate::animation::AnimationClip;
     pub use crate::app::{App, AppExit, EngineSet, Stage};
     pub use crate::assets::{Assets, Handle};
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
+    pub use crate::pace::FrameRate;
     pub use crate::render::{
         srgb, AllTriangles, ArtStyle, Billboard, Billboards, Camera, Culling, Detail,
         DirectionalLight, DrawOrder, Drawing, EdgeBlend, Environment, FineGround, FogShape,

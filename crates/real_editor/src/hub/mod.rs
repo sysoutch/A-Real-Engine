@@ -121,6 +121,17 @@ impl Hub {
         }
     }
 
+    /// What a project looks like that is opened, or made from this recipe.
+    pub fn look_of(&mut self, project: &Path, made: Option<&Recipe>) -> Option<image::RgbaImage> {
+        match made {
+            Some(recipe) => previews::picture(recipe),
+            None => {
+                let quiet = self.recent.quiet;
+                self.portraits.picture(project, quiet).cloned()
+            }
+        }
+    }
+
     /// Shows this picture with the project from now on.
     pub fn picture_of(&mut self, project: &Path, picture: image::RgbaImage) {
         self.portraits.keep(project, picture, self.recent.quiet);

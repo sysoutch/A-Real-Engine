@@ -683,6 +683,12 @@ for nodes, blocks or something without code. They run everywhere, also in browse
   engine. With `target` `web` it writes a page for browsers instead, to upload to a
   website. C# scripts do not run there, so write Lua for a game that is meant for
   the web. Only when the user asks for it.
+- New projects draw at most 60 pictures a second, 15 while another window is in front, and
+  get a cheaper picture by themselves on slow computers: `most_frames`,
+  `most_frames_in_background` (0 is no limit) and `auto_quality` in `project_settings`.
+  Projects from before have no limit until they are set. For a menu, scripts have
+  `quality.frame_limit()` and `quality.set_frame_limit(120)`. Never count frames for time:
+  use `dt`.
 - In a phone's browser the game fills the screen from the first touch on, without the
   address bar. `full_screen_on_phones: false` in `project_settings` turns that off.
 - It takes the project as it is saved, so `scene_save` first. The game's icon is

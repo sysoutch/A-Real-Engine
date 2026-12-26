@@ -76,18 +76,24 @@ impl Portraits {
         }
     }
 
+    /// The picture itself, if the project has one.
+    pub fn picture(&mut self, project: &Path, quiet: bool) -> Option<&RgbaImage> {
+        let known = self.0.entry(project.into()).or_insert_with(|| {
+            let bytes = std::fs::read(file(project).filter(|_| !quiet)?).ok()?;
+            let picture = image::load_from_memory(&bytes).ok()?.to_rgba8();
+            Some(picture.into())
+        });
+        known.as_ref().map(|known| &known.picture)
+    }
+
     pub fn of(
         &mut self,
         context: &egui::Context,
         project: &Path,
         quiet: bool,
     ) -> Option<egui::TextureId> {
-        let known = self.0.entry(project.into()).or_insert_with(|| {
-            let bytes = std::fs::read(file(project).filter(|_| !quiet)?).ok()?;
-            let picture = image::load_from_memory(&bytes).ok()?.to_rgba8();
-            Some(picture.into())
-        });
-        let Portrait { picture, texture } = known.as_mut()?;
+        self.picture(project, quiet)?;
+        let Portrait { picture, texture } = self.0.get_mut(project)?.as_mut()?;
         let texture = texture.get_or_insert_with(|| {
             let size = [picture.width() as usize, picture.height() as usize];
             let picture = egui::ColorImage::from_rgba_unmultiplied(size, picture);

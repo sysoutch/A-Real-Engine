@@ -11,6 +11,13 @@ include!("../../previews/list.rs");
 /// Width divided by height of every picture.
 pub const SHAPE: f32 = 16.0 / 9.0;
 
+/// The picture of what this recipe makes, if there is one.
+pub fn picture(recipe: &Recipe) -> Option<image::RgbaImage> {
+    let name = recipe.slug();
+    let (_, bytes) = ALL.iter().find(|(known, _)| *known == name)?;
+    Some(image::load_from_memory(bytes).ok()?.to_rgba8())
+}
+
 /// The pictures that were shown so far, ready for the graphics card.
 #[derive(Default)]
 pub struct Previews(HashMap<String, Option<egui::TextureHandle>>);
@@ -20,8 +27,7 @@ impl Previews {
     pub fn of(&mut self, context: &egui::Context, recipe: &Recipe) -> Option<egui::TextureId> {
         let name = recipe.slug();
         let made = self.0.entry(name.clone()).or_insert_with(|| {
-            let (_, bytes) = ALL.iter().find(|(known, _)| *known == name)?;
-            let picture = image::load_from_memory(bytes).ok()?.to_rgba8();
+            let picture = picture(recipe)?;
             let size = [picture.width() as usize, picture.height() as usize];
             let picture = egui::ColorImage::from_rgba_unmultiplied(size, &picture);
             let options = egui::TextureOptions::LINEAR;

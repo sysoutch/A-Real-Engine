@@ -223,6 +223,8 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-15 New versions from within the editor: found, downloaded, checked and installed with two clicks (Windows installer only;
   elsewhere a link to the release)
 - [ ] EDIT-16 Sign the installer and `latest.json`, so that a taken over website or GitHub account cannot send out programs (see `decisions.md`)
+- [x] EDIT-17 Hub and editor rest while nothing happens; new projects start with a frame limit and automatic quality
+- [x] EDIT-18 A card with the logo while the editor starts, and a loading screen while a project opens
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 8b. Assistants (LLM first)

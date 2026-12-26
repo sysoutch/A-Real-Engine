@@ -36,6 +36,7 @@ mod logo;
 mod new_model;
 mod nodes;
 mod objects;
+mod opening;
 mod overlay;
 mod panels;
 mod parts;
@@ -47,6 +48,7 @@ mod scripts;
 mod serve;
 mod shaders;
 mod shell;
+mod splash;
 mod sprites;
 mod templates;
 #[cfg(test)]

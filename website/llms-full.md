@@ -99,6 +99,30 @@ Lua, which is the shortest to read.
 This is only the start. Scripts in other languages can be added to any project and work
 together.
 
+## How often a game draws
+
+A game that draws as many pictures as the screen can show keeps the graphics card busy
+and the fans loud, often for a difference that nobody sees. New projects therefore start
+with sensible limits. They are in the settings of the project:
+
+- **Frame limit**: at most 60 pictures a second. Choose more for a fast game, or 30 for
+  a quiet one that should spare the battery of a phone.
+- **In the background**: at most 15 while another window is in front. The game goes on.
+- **Automatic quality**: where a computer or phone cannot keep up, the exported game draws
+  a smaller picture, and then a simpler one.
+
+A project from before has no limits until you choose them. In a menu, a script can let
+the player decide, in every language:
+
+```lua
+quality.set_frame_limit(120) -- 0 is as many as the screen shows
+```
+
+Movement does not depend on it, as long as scripts use `dt`, the time since the last picture.
+
+The editor saves power as well: it draws at full speed while you work, less often when you
+do not touch anything, and hardly at all while another window is in front.
+
 ## Exporting a game
 
 **File → Export…** asks whether the game is for Windows or for browsers, then for
@@ -478,7 +502,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, how many pictures a second the game draws at most (`most_frames`, and `most_frames_in_background` while another window is in front; 0 is no limit), whether the picture gets cheaper by itself where a computer cannot keep up (`auto_quality`), the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
 
@@ -3363,11 +3387,13 @@ for how to write scripts. Arguments in brackets can be left out.
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
 - `physics.sweep(what, place, direction, [options])`: Moves a ball or a box and gives the first thing it bumps into, or nil: a table as in `physics.raycast_all`. `what` is the radius of a ball or the size of a box. Options: `rotation`, `distance`, `mask`, `sensors` and `ignore`
 - `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
+- `quality.frame_limit()`: How many pictures a second the game draws at most, 0 for as many as the display shows
 - `quality.get()`: How much the picture may cost on this computer: `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
 - `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
 - `quality.set(name)`: Changes the quality to `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.set_frame_limit(most)`: Draws at most so many pictures a second, such as 30, 60 or 120. Saves power and keeps a computer or phone cool. 0 is as many as the display shows. The project's settings say what a game starts with
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil
@@ -3565,11 +3591,13 @@ physics.raycastAll(origin: Vector, direction: Vector, options?: { distance?: num
 physics.setGravity(gravity: Vector): void
 physics.sweep(what: number | Vector, place: Vector, direction: Vector, options?: { rotation?: Vector; distance?: number; mask?: number; sensors?: boolean; ignore?: Entity }): { object: Entity; collider: Entity; point: Vector; normal: Vector; distance: number } | null
 quality.auto(on: boolean): void
+quality.frameLimit(): number
 quality.get(): "lowest" | "low" | "medium" | "high" | "ultra"
 quality.isAuto(): boolean
 quality.part(part: QualityPart): QualityDetail
 quality.resolution(): number
 quality.set(name: "lowest" | "low" | "medium" | "high" | "ultra"): void
+quality.setFrameLimit(most: number): void
 quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
 quality.textures(size: "auto" | "full" | "half" | "quarter"): void
 save.read(name: string): any

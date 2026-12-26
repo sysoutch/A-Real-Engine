@@ -6,6 +6,8 @@ use bevy_ecs::prelude::Resource;
 use gilrs::{EventType, Gilrs};
 use glam::Vec2;
 use web_time::Instant;
+
+use crate::pace::{FrameRate, Pacer};
 use winit::application::ApplicationHandler;
 use winit::error::EventLoopError;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
@@ -66,6 +68,10 @@ impl Default for WindowState {
     }
 }
 
+/// A picture in a browser may come so much too early.
+#[cfg(target_arch = "wasm32")]
+const ALMOST: std::time::Duration = std::time::Duration::from_millis(3);
+
 /// Connected gamepads.
 pub struct Gamepads(Option<Gilrs>);
 
@@ -91,6 +97,12 @@ impl Gamepads {
             }
         }
     }
+}
+
+/// Pictures a second that the display of a window shows, if it tells.
+pub fn refresh_rate(window: &Window) -> Option<f32> {
+    let thousandths = window.current_monitor()?.refresh_rate_millihertz()?;
+    Some(thousandths as f32 / 1000.0)
 }
 
 /// Hides the cursor and keeps it in the window, or gives it back.
@@ -119,6 +131,10 @@ struct Runner {
     starting: Rc<RefCell<Option<Result<Graphics, String>>>>,
     gamepads: Gamepads,
     last_frame: Instant,
+    pacer: Pacer,
+    /// Of the display that the window is on.
+    #[cfg(not(target_arch = "wasm32"))]
+    refresh_rate: Option<f32>,
     writing: Helper,
     applied_fullscreen: bool,
     applied_lock: bool,
@@ -182,7 +198,11 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
         app.world.resource_mut::<Input>().touch_device = true;
         let mut quality = app.world.resource_mut::<Quality>();
         // A game that chose something for itself keeps it.
-        if *quality == Quality::default() {
+        let asked = Quality {
+            auto_tune: false,
+            ..*quality
+        };
+        if asked == Quality::default() {
             (quality.level, quality.auto_tune) = (QualityLevel::Low, true);
         }
         quality.starts_low = true;
@@ -221,6 +241,9 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
         starting: Rc::default(),
         gamepads: Gamepads::default(),
         last_frame: Instant::now(),
+        pacer: Pacer::default(),
+        #[cfg(not(target_arch = "wasm32"))]
+        refresh_rate: None,
         writing: Helper::default(),
         applied_fullscreen: false,
         applied_lock: false,
@@ -475,6 +498,13 @@ impl Runner {
         self.app.world.resource_mut::<WindowState>().cursor_held = lock;
     }
 
+    /// How many pictures a second the game wants now. 0 is no limit.
+    fn rate(&self) -> f32 {
+        let state = self.app.world.resource::<WindowState>();
+        let in_front = state.focused || cfg!(target_arch = "wasm32");
+        self.app.world.resource::<FrameRate>().now(in_front) as f32
+    }
+
     fn draw(&mut self) {
         let state = self.app.world.resource::<WindowState>();
         let (width, height) = (state.width, state.height);
@@ -538,6 +568,16 @@ impl Runner {
         if self.graphics.is_none() {
             return;
         }
+        let rate = self.rate();
+        #[cfg(target_arch = "wasm32")]
+        if let Some(left) = self.pacer.wait(Instant::now(), rate, None) {
+            // The browser comes by as often as its display shows pictures, and
+            // never exactly on time.
+            if left > ALMOST {
+                return;
+            }
+        }
+        self.pacer.drawn(Instant::now(), rate);
         self.gamepads
             .poll(&mut self.app.world.resource_mut::<Input>());
         let now = Instant::now();
@@ -619,6 +659,13 @@ impl ApplicationHandler for Runner {
         wasm_bindgen_futures::spawn_local(start);
         #[cfg(not(target_arch = "wasm32"))]
         pollster::block_on(start);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.refresh_rate = refresh_rate(&window);
+            // One that starts behind others never hears that it is not in front.
+            let state = &mut self.app.world.resource_mut::<WindowState>();
+            state.focused = window.has_focus();
+        }
         self.window = Some(window);
         self.last_frame = Instant::now();
     }
@@ -640,6 +687,10 @@ impl ApplicationHandler for Runner {
             WindowEvent::Focused(focused) => {
                 world.resource_mut::<WindowState>().focused = focused;
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            WindowEvent::Moved(_) => {
+                self.refresh_rate = self.window.as_deref().and_then(refresh_rate);
+            }
             _ => {}
         }
     }
@@ -657,7 +708,16 @@ impl ApplicationHandler for Runner {
         }
     }
 
-    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let now = Instant::now();
+            if let Some(left) = self.pacer.wait(now, self.rate(), self.refresh_rate) {
+                _event_loop.set_control_flow(ControlFlow::WaitUntil(now + left));
+                return;
+            }
+            _event_loop.set_control_flow(ControlFlow::Poll);
+        }
         if let Some(window) = &self.window {
             window.request_redraw();
         }

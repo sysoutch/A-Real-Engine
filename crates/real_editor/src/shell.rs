@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 
 use real_engine::app::App;
 use real_engine::input::Input;
-use real_engine::prelude::Vec2;
+use real_engine::pace::Pacer;
+use real_engine::prelude::{FrameRate, Vec2};
 use real_engine::render::{Renderer, WindowSurface};
-use real_engine::{set_cursor_lock, Gamepads};
+use real_engine::{refresh_rate, set_cursor_lock, Gamepads};
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -18,7 +19,27 @@ use winit::window::{Window, WindowId};
 use crate::assistant::{self, Assistant};
 use crate::editor::Editor;
 use crate::screen::Screen;
+use crate::splash::{self, Splash};
 use crate::theme::style;
+
+/// Frames that are drawn before the window shows: a picture is on the screen
+/// some time after it was drawn.
+const UNSEEN: u32 = 3;
+/// So long after the last touch of mouse or keyboard, the editor draws as
+/// often as the display shows pictures.
+const AWAKE: Duration = Duration::from_millis(700);
+/// Pictures a second while nobody touches anything, in a scene where something
+/// moves, such as water, and in one where nothing does.
+const MOVING: f32 = 30.0;
+const STILL: f32 = 5.0;
+/// While an assistant works in it.
+const ASSISTED: f32 = 60.0;
+/// While another window is in front.
+const BEHIND: f32 = 4.0;
+/// How often it looks whether an assistant asks for something.
+const LISTEN: Duration = Duration::from_millis(25);
+/// The longest step of time for what moves in a scene, after a rest.
+const LONGEST_STEP: f32 = 0.1;
 
 struct Graphics {
     window: Arc<Window>,
@@ -42,14 +63,25 @@ struct Shell {
     locked: bool,
     focused: bool,
     error: Option<String>,
+    pacer: Pacer,
+    /// When mouse or keyboard were touched last.
+    touched: Instant,
+    /// When the interface wants to be drawn again by itself.
+    wanted: Option<Instant>,
+    /// Whether something in the scene moves.
+    moves: bool,
+    display: Option<f32>,
+    /// Shows for so many more frames, until the window shows something.
+    splash: Option<(Splash, u32)>,
 }
 
 pub fn run(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
     let context = egui::Context::default();
     style(&context);
     let mut editor = Editor::new(setup, false);
+    let splash = Splash::show(editor.hub.look_of_logo.hue);
     if let Some(folder) = project {
-        editor.open(folder);
+        editor.begin(folder, None);
     }
     let assistant = Assistant::open()
         .map_err(|problem| log::warn!("{problem}"))
@@ -66,6 +98,12 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
         locked: false,
         focused: true,
         error: None,
+        pacer: Pacer::default(),
+        touched: Instant::now(),
+        wanted: None,
+        moves: false,
+        display: None,
+        splash: Some((splash, UNSEEN)),
     };
     let event_loop = EventLoop::new().map_err(|error| error.to_string())?;
     event_loop.set_control_flow(ControlFlow::Poll);
@@ -87,6 +125,8 @@ impl Shell {
             .with_title("A Real Engine")
             .with_inner_size(winit::dpi::LogicalSize::new(1440.0, 860.0))
             .with_maximized(true)
+            // Until there is something to see in it.
+            .with_visible(false)
             .with_window_icon(icon(32, crate::logo::GOLD));
         // The bar of Windows shows a larger one.
         #[cfg(windows)]
@@ -98,6 +138,9 @@ impl Shell {
             .create_window(attributes)
             .map_err(|error| format!("could not open the window: {error}"))?;
         let window = Arc::new(window);
+        // It has to be on the screen to be drawn into, but not to be seen.
+        splash::cloak(&window, true);
+        window.set_visible(true);
         let (renderer, surface) = pollster::block_on(WindowSurface::open(window.clone(), false))
             .map_err(|error| format!("could not start graphics: {error}"))?;
         let panels = egui_winit::State::new(
@@ -131,30 +174,72 @@ impl Shell {
         }
     }
 
+    fn look_at_display(&mut self) {
+        let window = self.graphics.as_ref().map(|graphics| &*graphics.window);
+        self.display = window.and_then(refresh_rate);
+    }
+
+    /// How many pictures a second are worth drawing now. 0 is as many as the
+    /// display shows.
+    fn rate(&self) -> f32 {
+        let now = Instant::now();
+        let play = self.editor.workspace.as_ref();
+        let play = play.and_then(|workspace| workspace.play.as_ref());
+        if let Some(play) = play.filter(|play| !play.paused) {
+            // As often as the finished game would.
+            let limit = play.live.app.world.resource::<FrameRate>();
+            return limit.now(self.focused || assistant::is_watched()) as f32;
+        }
+        // A window behind others is still looked at while an assistant works
+        // in it: the user types to the assistant and watches the editor.
+        if assistant::is_watched() {
+            return ASSISTED;
+        }
+        if self.editor.opening.is_some() {
+            return ASSISTED;
+        }
+        if !self.focused {
+            return BEHIND;
+        }
+        if now.duration_since(self.touched) < AWAKE {
+            return 0.0;
+        }
+        match self.moves {
+            true => MOVING,
+            false => STILL,
+        }
+    }
+
+    /// How long nothing has to be drawn. `None` is no time at all.
+    fn rest(&self) -> Option<Duration> {
+        let now = Instant::now();
+        let left = self.pacer.wait(now, self.rate(), self.display)?;
+        // Something in the interface moves, or a cursor blinks.
+        let playing = self.editor.workspace.as_ref();
+        let playing = playing.is_some_and(|w| w.play.as_ref().is_some_and(|play| !play.paused));
+        let wanted = match (self.wanted, self.focused && !playing) {
+            (Some(wanted), true) => wanted.saturating_duration_since(now),
+            _ => left,
+        };
+        Some(left.min(wanted)).filter(|left| !left.is_zero())
+    }
+
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         let Some(graphics) = &mut self.graphics else {
             return;
         };
         let size = graphics.window.inner_size();
-        let playing = self
-            .editor
-            .workspace
-            .as_ref()
-            .is_some_and(|workspace| workspace.play.is_some());
-        let hidden = size.width == 0 || size.height == 0;
-        // A window behind others is still looked at while an assistant works
-        // in it: the user types to the assistant and watches the editor.
-        let unwatched = !self.focused && !playing && !assistant::is_watched();
-        if hidden || unwatched {
-            // Nobody is looking, so save power.
-            std::thread::sleep(Duration::from_millis(60));
-        }
         if size.width == 0 || size.height == 0 {
             return;
         }
         let now = Instant::now();
         let delta = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
+        let playing = self.editor.workspace.as_ref();
+        let delta = match playing.is_some_and(|workspace| workspace.play.is_some()) {
+            true => delta,
+            false => delta.min(LONGEST_STEP),
+        };
 
         if let Some(play) = self.editor.workspace.as_mut().and_then(|w| w.play.as_mut()) {
             self.gamepads
@@ -167,6 +252,8 @@ impl Shell {
         graphics
             .panels
             .handle_platform_output(&graphics.window, output.platform_output);
+        let again = output.viewport_output.get(&egui::ViewportId::ROOT);
+        self.wanted = again.and_then(|output| now.checked_add(output.repaint_delay));
         let pixels = output.pixels_per_point;
         let shapes = self.context.tessellate(output.shapes, pixels);
 
@@ -187,6 +274,14 @@ impl Shell {
         screen.take_portrait(renderer, &mut self.editor);
         screen.free(output.textures_delta);
         assistant::frame_drawn();
+        if let Some((splash, frames)) = self.splash.take() {
+            if frames == 0 {
+                splash::cloak(&graphics.window, false);
+            } else {
+                self.splash = Some((splash, frames - 1));
+            }
+        }
+        self.moves = self.editor.workspace.as_mut().is_some_and(|w| w.moves());
 
         let title = self.editor.title();
         if title != self.title {
@@ -238,14 +333,17 @@ impl ApplicationHandler for Shell {
                 event_loop.exit();
             }
         }
+        self.look_at_display();
         self.last_frame = Instant::now();
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         if matches!(event, WindowEvent::RedrawRequested) {
+            self.pacer.drawn(Instant::now(), self.rate());
             self.frame(event_loop);
             return;
         }
+        self.touched = Instant::now();
         let Some(graphics) = &mut self.graphics else {
             return;
         };
@@ -271,6 +369,7 @@ impl ApplicationHandler for Shell {
                     workspace.refresh();
                 }
             }
+            WindowEvent::Moved(_) => self.look_at_display(),
             WindowEvent::KeyboardInput { event, .. }
                 if self.locked
                     && event.state == ElementState::Pressed
@@ -308,7 +407,21 @@ impl ApplicationHandler for Shell {
             self.finish();
             event_loop.exit();
         }
-        if let Some(graphics) = &self.graphics {
+        let Some(graphics) = &self.graphics else {
+            return;
+        };
+        let size = graphics.window.inner_size();
+        let hidden = size.width == 0 || size.height == 0;
+        let rest = match hidden {
+            true => Some(LISTEN),
+            false => self.rest(),
+        };
+        let now = Instant::now();
+        event_loop.set_control_flow(match rest {
+            Some(rest) => ControlFlow::WaitUntil(now + rest.min(LISTEN)),
+            None => ControlFlow::Poll,
+        });
+        if rest.is_none() {
             graphics.window.request_redraw();
         }
     }

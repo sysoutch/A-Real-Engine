@@ -93,6 +93,30 @@ Lua, which is the shortest to read.
 This is only the start. Scripts in other languages can be added to any project and work
 together.
 
+## How often a game draws
+
+A game that draws as many pictures as the screen can show keeps the graphics card busy
+and the fans loud, often for a difference that nobody sees. New projects therefore start
+with sensible limits. They are in the settings of the project:
+
+- **Frame limit**: at most 60 pictures a second. Choose more for a fast game, or 30 for
+  a quiet one that should spare the battery of a phone.
+- **In the background**: at most 15 while another window is in front. The game goes on.
+- **Automatic quality**: where a computer or phone cannot keep up, the exported game draws
+  a smaller picture, and then a simpler one.
+
+A project from before has no limits until you choose them. In a menu, a script can let
+the player decide, in every language:
+
+```lua
+quality.set_frame_limit(120) -- 0 is as many as the screen shows
+```
+
+Movement does not depend on it, as long as scripts use `dt`, the time since the last picture.
+
+The editor saves power as well: it draws at full speed while you work, less often when you
+do not touch anything, and hardly at all while another window is in front.
+
 ## Exporting a game
 
 **File → Export…** asks whether the game is for Windows or for browsers, then for

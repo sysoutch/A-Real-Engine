@@ -1,12 +1,27 @@
 @use "mixins" as *;
 
-/* Foot */
-footer { background: var(--editor); color: var(--on-dark-soft); padding-block: 80px 48px; font-size: 16px; }
-footer .wide { display: grid; gap: 48px; }
+/* Foot: down into a mine. Loose gems on top, the guides in the rock, and URage
+   at the bottom, where it is warm. The edges between the layers are drawn here. */
+$middle: #1f2128;
+$deep: #15161b;
+$middle-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 60' preserveAspectRatio='none'%3E%3Cpolygon points='0,60 0,30 44,21 140,27 166,12 262,30 332,39 358,18 428,20 472,40 542,18 568,40 638,39 682,16 752,33 822,13 892,34 936,16 1032,20 1102,10 1172,31 1242,41 1286,25 1356,26 1400,18 1440,30 1440,60' fill='%231f2128'/%3E%3Cpolyline points='0,30 44,21 140,27 166,12 262,30 332,39 358,18 428,20 472,40 542,18 568,40 638,39 682,16 752,33 822,13 892,34 936,16 1032,20 1102,10 1172,31 1242,41 1286,25 1356,26 1400,18 1440,30' fill='none' stroke='%233a3e4a' stroke-width='2'/%3E%3C/svg%3E");
+$deep-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 60' preserveAspectRatio='none'%3E%3Cpolygon points='0,60 0,30 96,32 166,15 192,22 288,42 314,22 340,36 384,35 480,44 576,16 620,12 664,28 690,38 786,38 812,43 856,34 952,42 1022,43 1118,20 1144,17 1170,42 1196,42 1292,15 1336,25 1362,45 1388,14 1432,42 1440,30 1440,60' fill='%2315161b'/%3E%3Cpolyline points='0,30 96,32 166,15 192,22 288,42 314,22 340,36 384,35 480,44 576,16 620,12 664,28 690,38 786,38 812,43 856,34 952,42 1022,43 1118,20 1144,17 1170,42 1196,42 1292,15 1336,25 1362,45 1388,14 1432,42 1440,30' fill='none' stroke='%2333363f' stroke-width='2'/%3E%3C/svg%3E");
+
+footer { background: var(--editor); color: var(--on-dark-soft); font-size: 16px; }
 footer a { color: var(--on-dark); }
 footer .label { color: var(--on-dark); font-size: 18px; font-weight: 500; }
-.pocket { display: grid; gap: 16px; justify-items: start; padding-bottom: 48px; border-bottom: 1px solid var(--code-line); }
-.pocket-text { font: 600 clamp(26px, 3vw, 40px)/1.15 var(--display); letter-spacing: -0.025em; max-width: 22em; color: var(--on-dark); text-wrap: balance; }
+footer .vein .label, .agents .label { display: flex; align-items: center; gap: 10px; }
+footer .label .icon { width: 22px; height: 22px; margin: 0; color: var(--link-dark); }
+
+.layer { position: relative; z-index: 1; padding-block: 56px 88px; }
+.layer.middle { background: $middle; }
+.layer.deep { background: radial-gradient(120% 90% at 18% 118%, rgb(196 62 18 / 0.34), transparent 62%), $deep; padding-bottom: 48px; }
+.layer.middle::before, .layer.deep::before { content: ""; position: absolute; inset: -47px 0 auto; height: 48px; background: $middle-edge center / 1440px 100%; pointer-events: none; }
+.layer.deep::before { background-image: $deep-edge; }
+
+.upper .wide { display: grid; gap: 48px; }
+.pocket { display: grid; gap: 16px; justify-items: start; align-content: start; }
+.pocket-text { font: 600 clamp(26px, 3vw, 40px)/1.15 var(--display); letter-spacing: -0.025em; max-width: 20em; min-height: 2.3em; color: var(--on-dark); text-wrap: balance; }
 .pocket-text a { color: var(--link-dark); }
 .gems { display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; }
 .gems button { width: 48px; height: 48px; padding: 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; transition: transform 200ms var(--ease), opacity 200ms linear; }
@@ -15,19 +30,36 @@ footer .label { color: var(--on-dark); font-size: 18px; font-weight: 500; }
 .gems button:active { transform: scale(0.9); }
 .gems .taken { transform: translateY(-24px) scale(0.4) rotate(40deg); opacity: 0; pointer-events: none; }
 .pocket .toggle { background: var(--code-back); }
-.end { display: grid; gap: 40px; }
-.end .name { color: var(--on-dark); margin-bottom: 8px; }
-.about p + p { max-width: 26em; }
-footer nav { display: grid; gap: 0 32px; justify-items: start; align-content: start; }
-footer nav .label { margin-bottom: 4px; }
-footer nav a { padding-block: 6px; text-decoration: none; }
-@include mouse { footer nav a:hover { text-decoration: underline; } }
+.about { display: grid; gap: 12px; align-content: start; max-width: 26em; }
+.about .name { color: var(--on-dark); }
+.about .actions { margin-top: 8px; }
+
+.veins { display: grid; gap: 40px 32px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.vein .label { margin-bottom: 8px; }
+.vein ul { margin: 0; padding: 0; list-style: none; }
+.vein a { display: block; padding-block: 6px; line-height: 1.4; color: var(--on-dark-soft); text-decoration: none; transition: color 160ms linear, transform 240ms var(--ease); }
+@include mouse { .vein a:hover { color: var(--link-dark); transform: translateX(4px); } }
+
 .maker { display: flex; align-items: center; gap: 16px; align-self: start; padding: 20px 26px 24px 20px; @include slab; text-decoration: none; color: var(--on-dark-soft); max-width: 22em; }
 .maker img { flex: none; width: 72px; height: 72px; transition: transform 300ms var(--ease); }
 .maker .label { display: block; }
 @include mouse { .maker:hover img { transform: scale(1.08) rotate(-4deg); } .maker:hover .label { text-decoration: underline; } }
-.small { max-width: 60em; font-size: 14px; line-height: 1.6; }
-@include from(tablet) { .end { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; } }
-/* Eighteen guides: in two columns they are as high as what stands beside. */
-@media (min-width: 480px) { footer nav { grid-template-columns: repeat(2, minmax(0, max-content)); } footer nav .label { grid-column: 1 / -1; } }
-@include from(laptop) { .end { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 4fr); } }
+
+.deep .wide { display: grid; gap: 32px 56px; align-items: center; }
+.agents { display: grid; gap: 6px; max-width: 36em; }
+.small { max-width: 72em; font-size: 14px; line-height: 1.6; }
+// Five groups leave a hole in two or three columns, so the last one takes two.
+@include below(laptop) { .vein:last-child { grid-column: span 2; } .vein:last-child ul { columns: 2; column-gap: 20px; } }
+@include below(tablet) {
+  footer .vein .label { font-size: 17px; gap: 8px; }
+  .veins { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; }
+  .vein a { padding-block: 9px; }
+}
+@include from(tablet) {
+  .deep .wide { grid-template-columns: max-content minmax(0, 1fr); }
+  .deep .small { grid-column: 1 / -1; }
+}
+@include from(laptop) {
+  .upper .wide { grid-template-columns: minmax(0, 1fr) max-content; }
+  .veins { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

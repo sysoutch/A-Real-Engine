@@ -86,11 +86,31 @@ pub struct ProjectSettings {
     /// Hide the address bar of a phone's browser: the game fills the screen
     /// from the first touch on.
     pub full_screen_on_phones: bool,
+    /// How many pictures a second the game draws at most. 0 is as many as the
+    /// display shows, as in projects from before there was a limit.
+    #[serde(default)]
+    pub most_frames: u32,
+    /// The same while another window is in front of the game.
+    #[serde(default)]
+    pub most_frames_in_background: u32,
+    /// The picture gets cheaper by itself where a computer or phone cannot keep
+    /// up. Off in projects from before this could be chosen.
+    #[serde(default)]
+    pub auto_quality: bool,
     /// What the game is made for. Projects from before this was asked are for
     /// desktop.
     pub platforms: Vec<Platform>,
     /// The colors, corners and fonts of all ready-made parts of the interface.
     pub theme: ThemeFile,
+}
+
+impl ProjectSettings {
+    pub fn frame_rate(&self) -> FrameRate {
+        FrameRate {
+            most: self.most_frames,
+            in_background: self.most_frames_in_background,
+        }
+    }
 }
 
 impl Default for ProjectSettings {
@@ -105,6 +125,9 @@ impl Default for ProjectSettings {
             two_d: false,
             fix_mouse_jumps: true,
             full_screen_on_phones: true,
+            most_frames: 60,
+            most_frames_in_background: 15,
+            auto_quality: true,
             platforms: vec![Platform::Desktop],
             theme: ThemeFile::default(),
         }
@@ -275,6 +298,11 @@ impl Project {
                 log::error!("{name}: {error}");
             }
         }
+        self.finish_assets(world);
+    }
+
+    /// Call it when all files are loaded one by one.
+    pub fn finish_assets(&self, world: &mut World) {
         // Only now, because they can use any font and image.
         use_theme(world, &self.settings.theme);
         use_image_settings(world, &self.settings);
@@ -565,6 +593,10 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
     app.world
         .resource_mut::<real_engine::input::Input>()
         .fix_mouse_jumps = settings.fix_mouse_jumps;
+    app.insert_resource(settings.frame_rate());
+    if settings.auto_quality {
+        app.world.resource_mut::<Quality>().auto_tune = true;
+    }
     app.insert_resource(Saves::new(SaveStore::of_game(&settings.name)));
     // Browsers should not prepare water and ice for a game that has none.
     let named = |material: &str| {
@@ -634,6 +666,17 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_new_projects_limit_their_pictures() {
+        let new = ProjectSettings::default();
+        assert_eq!((new.most_frames, new.auto_quality), (60, true));
+        let old: ProjectSettings = ron::from_str("(name: \"Old\")").unwrap();
+        assert_eq!(old.frame_rate(), FrameRate::default());
+        assert!(!old.auto_quality && old.compress_images);
+        let kept = ron::from_str(&ron::to_string(&new).unwrap()).unwrap();
+        assert_eq!(new, kept);
+    }
 
     #[test]
     fn built_in_materials_wait_unless_a_file_names_them() {

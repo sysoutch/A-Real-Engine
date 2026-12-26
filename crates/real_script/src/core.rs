@@ -505,6 +505,13 @@ fn game(api: &mut ScriptApi) {
     .function("quality.resolution", "", "How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full", |world, _| {
         Ok(world.resource::<Quality>().resolution())
     })
+    .function("quality.frame_limit", "", "How many pictures a second the game draws at most, 0 for as many as the display shows", |world, _| {
+        Ok(world.resource::<FrameRate>().most as f32)
+    })
+    .function("quality.set_frame_limit", "most", "Draws at most so many pictures a second, such as 30, 60 or 120. Saves power and keeps a computer or phone cool. 0 is as many as the display shows. The project's settings say what a game starts with", |world, args| {
+        world.resource_mut::<FrameRate>().most = args.number(0)?.clamp(0.0, 1000.0).round() as u32;
+        Ok(())
+    })
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {
         Ok(world.resource::<Quality>().auto_tune)
     })

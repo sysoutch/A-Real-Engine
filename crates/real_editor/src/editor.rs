@@ -7,6 +7,7 @@ use egui_dock::{DockArea, DockState, Node, NodeIndex};
 use real_engine::app::App;
 
 use crate::hub::{Hub, Outcome};
+use crate::opening::Opening;
 use crate::templates::{self, Recipe};
 use crate::theme;
 use crate::updates;
@@ -22,6 +23,10 @@ pub struct Editor {
     dock_size: Option<egui::Vec2>,
     /// What is shown while no project is open.
     pub hub: Hub,
+    /// A project that is being opened, with the picture that shows meanwhile.
+    pub opening: Option<Opening>,
+    /// Tests and pictures open projects at once, unless they want to see it.
+    pub in_one_go: bool,
     /// The window can close.
     pub quit: bool,
 }
@@ -83,25 +88,69 @@ impl Editor {
             dock: layout(),
             dock_size: None,
             hub: Hub::new(quiet),
+            opening: None,
+            in_one_go: quiet,
             quit: false,
         }
     }
 
-    pub fn open(&mut self, folder: &Path) {
+    /// Opens a project over the next frames, and shows how far it is. With a
+    /// recipe, it is made first.
+    pub fn begin(&mut self, folder: &Path, recipe: Option<&Recipe>) {
+        if recipe.is_none() && !self.is_project(folder) {
+            return;
+        }
+        let picture = self.hub.look_of(folder, recipe);
+        self.opening = Some(Opening::new(folder, recipe, picture));
+        if self.in_one_go {
+            self.go_on_opening();
+            self.opening = None;
+        }
+    }
+
+    fn go_on_opening(&mut self) {
+        let Some(opening) = &mut self.opening else {
+            return;
+        };
+        if !opening.is_reading() {
+            return;
+        }
+        let result = opening.go_on(self.setup, self.quiet, self.in_one_go);
+        let (folder, made) = (opening.folder.clone(), opening.made);
+        if let Some(result) = result {
+            if result.is_err() {
+                self.opening = None;
+            }
+            self.opened(&folder, result, made);
+        }
+    }
+
+    /// Says in the hub if there is no project in a folder.
+    fn is_project(&mut self, folder: &Path) -> bool {
         if !folder.join("project.ron").exists() {
             let problem = format!(
                 "There is no project in {}. A project is a folder with a project.ron in it.",
                 folder.display()
             );
             self.hub.problem = Some(problem);
+            return false;
+        }
+        true
+    }
+
+    /// Opens a project at once.
+    pub fn open(&mut self, folder: &Path) {
+        if !self.is_project(folder) {
             return;
         }
+        self.opening = None;
         let result = Workspace::open(folder, self.setup, self.quiet);
         self.opened(folder, result, false);
     }
 
     /// Makes a project from a preset and opens it.
     pub fn create(&mut self, folder: &Path, recipe: &Recipe) {
+        self.opening = None;
         let result = templates::create(folder, recipe)
             .and_then(|()| Workspace::open(folder, self.setup, self.quiet));
         self.opened(folder, result, true);
@@ -142,6 +191,19 @@ impl Editor {
     }
 
     pub fn ui(&mut self, ui: &mut Ui, delta: f32) {
+        self.go_on_opening();
+        if self.opening.as_ref().is_none_or(Opening::shows_project) {
+            self.contents(ui, delta);
+        }
+        if let Some(opening) = &mut self.opening {
+            opening.ui(ui.ctx(), self.hub.look_of_logo.hue, delta);
+            if opening.is_over() {
+                self.opening = None;
+            }
+        }
+    }
+
+    fn contents(&mut self, ui: &mut Ui, delta: f32) {
         if self.hub.updates.borrow_mut().tick() {
             // The installer waits for that. Unsaved work was asked about.
             self.quit = true;
@@ -149,8 +211,8 @@ impl Editor {
         updates::covers(ui.ctx(), &self.hub.updates.borrow());
         let Some(workspace) = &mut self.workspace else {
             match self.hub.ui(ui) {
-                Some(Outcome::Open(folder)) => self.open(&folder),
-                Some(Outcome::Create(folder, recipe)) => self.create(&folder, &recipe),
+                Some(Outcome::Open(folder)) => self.begin(&folder, None),
+                Some(Outcome::Create(folder, recipe)) => self.begin(&folder, Some(&recipe)),
                 None => {}
             }
             return;

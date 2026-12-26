@@ -304,31 +304,64 @@ const pageIcons = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="4
 <link rel="apple-touch-icon" href="${root}img/icon-180.png">`;
 const logo = () => `${gem(32)}A Real Engine`;
 
-// The same on every page. `root` leads from the page to the website's folder.
-const footer = (root) => `<div class="edge gems" aria-hidden="true"></div>
+// The foot sorts the guides by what somebody wants to do. A guide that is in no
+// group stops this script, so that none gets lost.
+const groups = [
+  ["Begin", "map-pin", ["projects", "assistant", "assistant-tools", "questions"]],
+  ["Write the game", "code", ["visual-scripting", "scripting", "javascript", "csharp", "rust", "threejs", "unity", "script-api"]],
+  ["Build the world", "hills", ["landscape", "terrain", "melting", "worlds", "models", "objects", "shaders"]],
+  ["Bring it to life", "run", ["2d", "animation", "walking", "cameras", "interface"]],
+];
+for (const [id] of pages) if (!groups.some(([, , ids]) => ids.includes(id))) throw new Error(`the foot of the pages has no group for the guide ${id}`);
+const playable = () => [...read(join(site, "play/play.js")).matchAll(/\n  (\w+): \{ name: "([^"]+)"/g)].map(([, id, name]) => [`play/${id}/`, name]);
+
+// The same on every page: a way down into a mine. `root` leads from the page
+// to the website's folder.
+const footer = (root) => {
+  const icon = (name) => `<span class="icon ${name}" aria-hidden="true"></span>`;
+  const group = (name, sign, links) => `        <div class="vein">
+          <p class="label">${icon(sign)}${name}</p>
+          <ul>
+${links.map(([path, words]) => `            <li><a href="${root}${path}">${words}</a></li>`).join("\n")}
+          </ul>
+        </div>`;
+  const guides = groups.map(([name, sign, ids]) => group(name, sign, ids.map((id) => [`docs/${id}.html`, pages.find(([other]) => other === id)[1]])));
+  return `<div class="edge gems" aria-hidden="true"></div>
 <footer>
-  <div class="wide">
-    <div class="pocket" data-gems="${root}">
-      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
-    </div>
-    <div class="end">
+  <div class="layer upper">
+    <div class="wide">
+      <div class="pocket" data-gems="${root}">
+        <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+      </div>
       <div class="about">
         <p class="name">${logo()}</p>
-        <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+        <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+        <p class="actions"><a class="button" href="${root}#start">${icon("download")}Get the engine</a> <a class="button second" href="https://github.com/sysoutch/A-Real-Engine">${icon("github")}GitHub</a></p>
       </div>
-      <nav aria-label="Guides">
-        <p class="label">Guides</p>
-${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a>`).join("\n")}
-        <a href="${root}changelog/">What is new</a>
+    </div>
+  </div>
+  <div class="layer middle">
+    <div class="wide">
+      <nav class="veins" aria-label="Guides and games">
+${[...guides, group("Play", "pad", playable())].join("\n")}
       </nav>
+    </div>
+  </div>
+  <div class="layer deep">
+    <div class="wide">
       <a class="maker" href="https://urage.net/">
         <img src="${root}img/urage-small.webp" width="72" height="72" alt="">
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
+      <div class="agents">
+        <p class="label">${icon("robot")}For AI agents</p>
+        <p><a href="${root}agents/">Start here</a>, then see <a href="${root}changelog/">what is new</a>. The same as Markdown: <a href="${root}agents.md">agents.md</a>, <a href="${root}changelog.md">changelog.md</a> and <a href="${root}llms.md">llms.md</a>, which links every guide.</p>
+      </div>
+      <p class="small">All pictures and clips on this page come from the engine. Text in Ubuntu (<a href="${root}fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="${root}fonts/Hack-Regular-license.txt">license</a>), headings in Bricolage Grotesque (<a href="${root}fonts/BricolageGrotesque-license.txt">license</a>), icons from Phosphor (<a href="${root}icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
     </div>
-    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="${root}fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="${root}fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="${root}fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="${root}icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
   </div>
 </footer>`;
+};
 
 // What shows where a link to a page is shared: in chats, on social networks
 // and in search results. The picture is made by tools/share.py.
@@ -339,6 +372,10 @@ const shared = ({ file }) => {
   if (!existsSync(join(site, "img", `${file}.jpg`))) throw new Error(`add ${file} to tools/share.py and run it`);
   return `${home}img/${file}.jpg`;
 };
+// AI agents often get nothing but the address of one page. In the head for
+// programs, and in the foot, where it can be read.
+const forAgents = [["For AI agents: start here", "agents.md"], ["Overview with links to all guides", "llms.md"], ["What is new in each version", "changelog.md"]]
+  .map(([title, file]) => `<link rel="alternate" type="text/markdown" title="${title}" href="${home}${file}">`).join("\n");
 const share = (title, description, path, type = "website", picture = FRONT) => `<meta property="og:type" content="${type}">
 <meta property="og:site_name" content="A Real Engine">
 <meta property="og:title" content="${escape(title)}">
@@ -352,7 +389,8 @@ const share = (title, description, path, type = "website", picture = FRONT) => `
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escape(title)}">
 <meta name="twitter:description" content="${escape(description)}">
-<meta name="twitter:image" content="${shared(picture)}">`;
+<meta name="twitter:image" content="${shared(picture)}">
+${forAgents}`;
 
 // The same facts for machines, as schema.org describes them. Only what the
 // pages say themselves: no ratings, no invented numbers.
@@ -549,34 +587,45 @@ writeFileSync(
 const markdownOf = (id) => read(repository, "docs", `${id}.md`).replaceAll("](../website/", "](../");
 for (const [id] of pages) writeFileSync(join(site, "docs", `${id}.md`), markdownOf(id));
 
-// What is new in each version, for people and as Markdown. The page looks like a guide.
+// A page that looks like a guide, made from Markdown outside of docs/. Some
+// programs that read websites for an AI open pages only, never a file of text.
+const beside = ({ path, name, title, description, body, source, markdown }) => {
+  const head = `<title>${title}</title>
+<meta name="description" content="${description}">
+<link rel="canonical" href="${home}${path}">
+${share(title, description, path)}
+<link rel="alternate" type="text/markdown" href="../${markdown}">
+`;
+  const made = page("", name, body)
+    .replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head)
+    .replace('class="docs-page all-guides"', 'class="docs-page"')
+    .replace("Change the file in docs/ instead.", `Change ${source} instead.`)
+    .replace('<a href="./">Docs</a>', '<a href="../docs/">Docs</a>')
+    .replace(/<aside[\s\S]*?<\/aside>/, (aside) => aside.replaceAll('href="', 'href="../docs/'));
+  mkdirSync(join(site, path), { recursive: true });
+  writeFileSync(join(site, path, "index.html"), made);
+};
+
+// What is new in each version, for people and as Markdown.
 const changelog = read(repository, "CHANGELOG.md");
 writeFileSync(join(site, "changelog.md"), changelog);
 {
-  const path = "changelog/";
-  const title = "What is new – A Real Engine";
-  const description = "What changed in each version of A Real Engine, the free game engine for 2D and 3D, with the newest one first.";
   // Headings such as "Editor" come back in several versions, so their addresses begin with the version.
   let version = "";
   const body = convert(changelog.replace("# Changelog", "# What is new")).replace(/<h([23]) id="([^"]*)">/g, (_, level, id) => {
     if (level === "2") version = id;
     return `<h${level} id="${level === "2" ? id : `${version}-${id}`}">`;
   });
-  const head = `<title>${title}</title>
-<meta name="description" content="${description}">
-<link rel="canonical" href="${home}${path}">
-${share(title, description, path)}
-<link rel="alternate" type="text/markdown" href="../changelog.md">
-`;
-  const made = page("", "What is new", body)
-    .replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head)
-    .replace('class="docs-page all-guides"', 'class="docs-page"')
-    .replace("Change the file in docs/ instead.", "Change CHANGELOG.md instead.")
-    .replace('<a href="./">Docs</a>', '<a href="../docs/">Docs</a>')
-    .replace(/<aside[\s\S]*?<\/aside>/, (aside) => aside.replaceAll('href="', 'href="../docs/'));
-  mkdirSync(join(site, path), { recursive: true });
-  writeFileSync(join(site, path, "index.html"), made);
+  beside({
+    path: "changelog/", name: "What is new", title: "What is new – A Real Engine", body, source: "CHANGELOG.md", markdown: "changelog.md",
+    description: "What changed in each version of A Real Engine, the free game engine for 2D and 3D, with the newest one first.",
+  });
 }
+beside({
+  path: "agents/", name: "For AI agents", title: "For AI agents – A Real Engine", source: "website/agents.md", markdown: "agents.md",
+  body: convert(read(site, "agents.md")),
+  description: "What an AI agent has to know to build games with A Real Engine: what to read, how to get ready, and how to work in the open editor.",
+});
 
 // Games that are off the website for now, see `away` in play/play.js.
 const playing = read(join(site, "play/play.js"));
@@ -827,6 +876,7 @@ const places = [
   ["", ["website/index.html", "website/img", "website/clips"]],
   ["docs/", ["docs"]],
   ["changelog/", ["CHANGELOG.md"]],
+  ["agents/", ["website/agents.md"]],
   ...pages.map(([id]) => [`docs/${id}.html`, [`docs/${id}.md`]]),
   ["play/", ["website/play/index.html"]],
   ...online.map((id) => [`play/${id}/`, [`website/play/${id}`, `website/img/share/${id}.jpg`]]),

@@ -189,6 +189,10 @@ public static class Quality
     public static void SetPart(string part, string name) => Host.Function("quality.set_part", part, name);
     /// <summary>How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full.</summary>
     public static float Resolution() => Host.Function("quality.resolution").Number;
+    /// <summary>How many pictures a second the game draws at most, 0 for as many as the display shows.</summary>
+    public static int FrameLimit() => (int)Host.Function("quality.frame_limit").Number;
+    /// <summary>Draws at most so many pictures a second, such as 30, 60 or 120. Saves power and keeps a computer or phone cool. 0 is as many as the display shows.</summary>
+    public static void SetFrameLimit(int most) => Host.Function("quality.set_frame_limit", most);
     /// <summary>Whether the quality steps down by itself.</summary>
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }

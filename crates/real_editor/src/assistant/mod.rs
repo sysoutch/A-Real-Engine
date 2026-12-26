@@ -39,6 +39,7 @@ use real_mcp::{text_result, tools_file, Door};
 use serde_json::{json, Value};
 
 use crate::editor::Editor;
+use crate::opening::Opening;
 use crate::screen::{photo, Screen};
 
 pub use files::{is_set_up, set_up};
@@ -240,8 +241,10 @@ impl Assistant {
 
     /// Does what was asked since the last frame.
     pub fn work(&mut self, editor: &mut Editor) {
-        let project = editor.workspace.as_ref().map(|workspace| {
-            let folder = &workspace.project.folder;
+        let opening = editor.opening.as_ref().map(|opening| &opening.folder);
+        let folder = editor.workspace.as_ref();
+        let folder = folder.map(|workspace| &workspace.project.folder);
+        let project = opening.or(folder).map(|folder| {
             let real = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.clone());
             real.to_string_lossy().into_owned()
         });
@@ -250,6 +253,10 @@ impl Assistant {
             if let Err(problem) = self.door.write() {
                 log::warn!("{problem}");
             }
+        }
+        if editor.opening.as_ref().is_some_and(Opening::is_reading) {
+            // What was asked waits until the project is there.
+            return;
         }
         self.release_keys(editor);
         let now = Instant::now();

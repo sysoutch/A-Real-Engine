@@ -6,7 +6,9 @@
 use bevy_ecs::prelude::*;
 
 use super::{Camera, Projection, Quality, QualityPart};
+use crate::pace::FrameRate;
 use crate::time::Time;
+use crate::window::WindowState;
 
 /// The shares of the usual width and height that the picture gets smaller to.
 const SHARES: [f32; 5] = [1.0, 0.9, 0.8, 0.7, 0.6];
@@ -23,6 +25,8 @@ const SLOW: u32 = 3;
 const HOPELESS: f32 = 25.0;
 /// The pictures a second that a smaller picture is meant to bring.
 const GOAL: f32 = 60.0;
+/// Games with a lower limit are measured against that limit.
+const FULL_RATE: u32 = 60;
 /// A little more than [`Quality::SLOWEST`], for what counts as fast again.
 const FAST: f32 = 55.0;
 /// How many seconds it has to be fast before a larger picture is tried. For one
@@ -228,6 +232,8 @@ impl Watched {
 pub(crate) fn tune_quality(
     time: Res<Time>,
     cameras: Query<&Camera>,
+    rate: Res<FrameRate>,
+    window: Res<WindowState>,
     mut quality: ResMut<Quality>,
     mut watched: Local<Option<Watched>>,
 ) {
@@ -252,6 +258,10 @@ pub(crate) fn tune_quality(
         *watched = None;
         return;
     }
+    if !window.focused && rate.in_background > 0 {
+        // Slow on purpose.
+        return;
+    }
     // A flat game is hardly faster with fewer pixels, and would lose its sharp
     // pictures. Only a phone that is too slow may try it.
     let scales = !chosen && (quality.starts_low || !cameras.is_empty() && !flat);
@@ -262,7 +272,12 @@ pub(crate) fn tune_quality(
         climbs,
         ..Default::default()
     });
-    let share = match watched.see(time.real_delta, quality.auto_resolution, usual) {
+    // With a limit, a game that reaches it is as fast as it can be.
+    let delta = match rate.most {
+        most @ 1..FULL_RATE => time.real_delta * most as f32 / FULL_RATE as f32,
+        _ => time.real_delta,
+    };
+    let share = match watched.see(delta, quality.auto_resolution, usual) {
         None => return,
         Some(Decision::Share(share)) => share,
         Some(Decision::Higher) => {

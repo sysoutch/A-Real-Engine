@@ -326,6 +326,16 @@ impl Workspace {
         let project = Project::load(folder)?;
         let mut live = Live::new(setup);
         project.load_assets(&mut live.app.world);
+        Self::with(project, live, setup, silent)
+    }
+
+    /// Opens a project whose files are loaded into `live`.
+    pub fn with(
+        project: Project,
+        live: Live,
+        setup: fn(&mut App),
+        silent: bool,
+    ) -> Result<Self, String> {
         let materials: BTreeMap<_, _> = read_materials(&project)
             .into_iter()
             .map(|(name, file)| (name, Arc::new(file)))
@@ -1586,6 +1596,7 @@ impl Workspace {
         // Trying the game out does not touch what a player of it has saved.
         let store = SaveStore::new(self.project.path(".editor/saves"));
         live.app.insert_resource(Saves::new(Some(store)));
+        live.app.insert_resource(self.project.settings.frame_rate());
         self.play = Some(Play {
             live,
             paused: false,
@@ -1727,6 +1738,40 @@ impl Workspace {
         if self.looked.elapsed() > LOOK_AFTER {
             self.refresh();
         }
+    }
+
+    /// Whether something moves in the views although nobody touches anything.
+    pub fn moves(&mut self) -> bool {
+        if self.play.as_ref().is_some_and(|play| !play.paused) {
+            return true;
+        }
+        if self.views.iter().all(|view| view.size.0 == 0) {
+            return false;
+        }
+        let animate = self.animate;
+        let world = &mut self.shown().app.world;
+        let sky = &world.resource::<Environment>().skybox;
+        if sky.clouds > 0.0 && sky.cloud_speed != 0.0 || sky.stars > 0.0 || sky.aurora > 0.0 {
+            return true;
+        }
+        let mut particles = world.query::<&real_particles::ParticleEmitter>();
+        if particles.iter(world).next().is_some() {
+            return true;
+        }
+        let mut figures = world.query::<&real_animation::AnimationPlayer>();
+        let mut sprites = world.query::<&real_animation::SpriteAnimation>();
+        if animate && (figures.iter(world).next().is_some() || sprites.iter(world).next().is_some())
+        {
+            return true;
+        }
+        let mut shapes = world.query::<&MeshRenderer>();
+        let materials = world.resource::<Assets<Material>>();
+        shapes.iter(world).any(|shape| {
+            materials.get(shape.material).is_some_and(|material| {
+                matches!(material.surface, Surface::Water | Surface::Grass)
+                    || material.shader.is_some()
+            })
+        })
     }
 
     /// Brings the layer that shows where figures can walk up to date.

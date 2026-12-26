@@ -271,10 +271,12 @@ fn a_project_is_made_built_and_played() {
     assert!(sky.contains("glow_strength: 0.6"), "{sky}");
     let settings = hands.ok(
         "project_settings",
-        json!({ "change": "(fix_mouse_jumps: false, platforms: [Desktop, Web])" }),
+        json!({ "change": "(fix_mouse_jumps: false, most_frames: 30, platforms: [Desktop, Web])" }),
     );
     assert!(
-        settings.contains("fix_mouse_jumps: false") && settings.contains("Web"),
+        settings.contains("fix_mouse_jumps: false")
+            && settings.contains("most_frames: 30")
+            && settings.contains("Web"),
         "{settings}"
     );
     // An image that is not compressed on the graphics card.

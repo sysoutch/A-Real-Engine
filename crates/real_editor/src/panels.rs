@@ -1306,6 +1306,22 @@ impl Workspace {
                 self.exact_images(ui, &mut settings);
                 ui.end_row();
             }
+            inspector::name(ui, "Frame limit");
+            let hint = "The game draws at most so many pictures a second. Without a limit, a fast screen keeps the graphics card busy and loud for little. A script can change it with quality.set_frame_limit, for a menu.";
+            let limits = [30, 60, 90, 120, 144, 240, 0];
+            frames(ui, "frame limit", &mut settings.most_frames, &limits, hint);
+            ui.end_row();
+            inspector::name(ui, "In the background");
+            let hint = "The same while another window is in front of the game. It goes on, but leaves the computer to the other program.";
+            let limits = [5, 15, 30, 60, 0];
+            let slow = &mut settings.most_frames_in_background;
+            frames(ui, "frames behind", slow, &limits, hint);
+            ui.end_row();
+            inspector::name(ui, "Automatic quality");
+            widgets::check(ui, &mut settings.auto_quality).on_hover_text(
+                "The exported game gets a smaller and then a simpler picture by itself where a computer or phone cannot keep up. A script can change it with quality.auto.",
+            );
+            ui.end_row();
             inspector::name(ui, "Fix mouse jumps");
             widgets::check(ui, &mut settings.fix_mouse_jumps).on_hover_text(
                 "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",
@@ -1909,6 +1925,21 @@ fn texture_words(size: TextureSize) -> &'static str {
         TextureSize::Half => "Half",
         TextureSize::Quarter => "Quarter",
     }
+}
+
+/// A choice of how many pictures a second there are at most. 0 is no limit.
+fn frames(ui: &mut Ui, id: &str, most: &mut u32, choices: &[u32], hint: &str) {
+    let words = |most: u32| match most {
+        0 => "No limit".to_string(),
+        most => format!("{most} a second"),
+    };
+    let list = widgets::combo(id).selected_text(words(*most));
+    let shown = list.show_ui(ui, |ui| {
+        for &choice in choices {
+            ui.selectable_value(most, choice, words(choice));
+        }
+    });
+    shown.response.on_hover_text(hint);
 }
 
 /// The name of a quality, and what it leaves out.

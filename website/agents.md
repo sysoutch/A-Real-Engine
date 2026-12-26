@@ -11,7 +11,7 @@ A Real Engine is a free, open source game engine for 2D and 3D games. It is made
 - [Script functions](https://arealengine.com/docs/script-api.md): everything a script can call.
 - [All guides in one file](https://arealengine.com/llms-full.md)
 
-Every guide at `https://arealengine.com/docs/<name>.html` is also there as `<name>.md`.
+Every guide is there twice: `https://arealengine.com/docs/<name>.html` is a page, and `<name>.md` the same as Markdown. If you cannot open Markdown files, read <https://arealengine.com/agents/>, <https://arealengine.com/changelog/> and the `.html` guides.
 
 ## Getting ready
 

@@ -5,6 +5,19 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- Website: AI agents are told where to start (Taskitty 262). ChatGPT got the front page and knew nothing of `agents.md`, because no page linked it, and it could not open
+  the file with its address either, although the server answers well. So there is a page `agents/` with the same text, made like `changelog/`, and links at the top of the front
+  page, in the foot and in the head of every page. Not known: why ChatGPT refused the file.
+- Website: the foot goes down into a mine (Taskitty 263): gems, guides sorted by what one wants to do, the games, and URage at the bottom. A new guide has to be put into a
+  group in `update.mjs`, which stops otherwise. Looked at on a phone, a tablet and wide screens.
+- Hub and editor rest (Taskitty 260): full speed for a moment after every touch, then 30 pictures a second where something in the scene moves, 5 where
+  nothing does, 4 behind another window (`shell.rs`, `rate`). An assistant is still heard at once. Games have a frame limit (`real_engine::pace`), in windows and
+  browsers: 60 in new projects, 15 in the background, and `auto_quality`. Old projects say nothing about it and stay as they were. A display that is not faster than the
+  limit sets the pace alone, otherwise it would stutter. Scripts: `quality.frame_limit` and `quality.set_frame_limit`. Measured on a display with 143 Hz, untouched: the
+  hub went from 15 to 1 % of the graphics card, Coin rush open in the editor from 37 to 23 % (water, grass and clouds move there).
+- The editor starts with a small card with the logo (`splash.rs`, Windows only) instead of a black and white window, which stays cloaked until its first pictures are
+  on the screen. Opening a project shows its picture, name and progress (`opening.rs`) and reads files in slices between frames; then the first picture of the scene is drawn
+  behind it, which takes longest after an update, and it fades (Taskitty 261). Assistant tools and tests still open at once. Pictures: `--shot <folder> opening`.
 - Shaders of three.js pages run (Taskitty 257): `ShaderMaterial` and `onBeforeCompile`. GLSL becomes the language of the engine in one pass (`js/glsl`), because
   naga's own reader would have been a download. The pieces of three.js that pages look for are in `three/chunks.js`; light, fog and mirror images come from the engine
   (`whole_shader.wgsl`, `whole_picture.wgsl`, `whole_depth.wgsl`). A shader with a mistake looks plain, and the console says why. Checked: tests, one of which draws
