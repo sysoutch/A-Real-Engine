@@ -443,6 +443,8 @@ struct Model {
     shades: bool,
     /// Only its shadow is shown.
     unseen: bool,
+    /// See [`AllTriangles`].
+    exact: bool,
     /// Where its bones start.
     bones: Option<u32>,
     layers: u32,
@@ -2807,7 +2809,11 @@ impl Renderer {
             Option<&'a BoneEntities>,
             Option<&'a ShaderValues>,
             Option<&'a Tint>,
-            (Option<&'a NoShadow>, Option<&'a OnlyShadow>),
+            (
+                Option<&'a NoShadow>,
+                Option<&'a OnlyShadow>,
+                Option<&'a AllTriangles>,
+            ),
             Option<&'a Layers>,
             Option<&'a DrawOrder>,
         );
@@ -2819,7 +2825,7 @@ impl Renderer {
             bones,
             values,
             tint,
-            (no_shadow, only_shadow),
+            (no_shadow, only_shadow, exact),
             layers,
             order,
         ) in world.query::<Shown>().iter(world)
@@ -2839,6 +2845,7 @@ impl Renderer {
                 tint: tint.map_or(Vec4::ONE, |tint| tint.0),
                 shades: no_shadow.is_none(),
                 unseen: only_shadow.is_some(),
+                exact: exact.is_some(),
                 bones: None,
                 layers: layers_of(layers),
                 order: order.map_or(0, |order| order.0),
@@ -3173,9 +3180,11 @@ impl Renderer {
                     // Small on the screen, fewer triangles look the same. What
                     // waves or sinks in needs all its points.
                     let shape = self.meshes.get(&full);
-                    if let (true, Surface::Lit | Surface::Toon, Some(shape)) =
-                        (culling.steps && !look.bends(), material.surface, shape)
-                    {
+                    if let (true, Surface::Lit | Surface::Toon, Some(shape)) = (
+                        culling.steps && !model.exact && !look.bends(),
+                        material.surface,
+                        shape,
+                    ) {
                         let scale = largest_scale(matrix);
                         let center = matrix.transform_point3(shape.center);
                         let away = center.distance(position) - shape.radius * scale;

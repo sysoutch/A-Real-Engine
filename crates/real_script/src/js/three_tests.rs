@@ -561,3 +561,12 @@ fn shapes_are_the_same_on_the_short_and_the_long_way() {
     assert_eq!(all.len(), 7);
     assert!(all.iter().all(|line| line.ends_with(" same")), "{all:?}");
 }
+
+#[test]
+fn shapes_of_a_page_keep_all_their_triangles() {
+    let (mut app, _) = run(CUBE, 2);
+    let mut whole = app
+        .world
+        .query_filtered::<&MeshRenderer, With<AllTriangles>>();
+    assert_eq!(whole.iter(&app.world).count(), 1);
+}

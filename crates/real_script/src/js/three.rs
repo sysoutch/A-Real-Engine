@@ -491,7 +491,8 @@ fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
                 }
             }
             None => {
-                let mut made = world.spawn((Generated, FixedMatrix(matrix), tint, ChildOf(holder)));
+                let part = (Generated, AllTriangles, FixedMatrix(matrix), tint);
+                let mut made = world.spawn((part, ChildOf(holder)));
                 if let Some(renderer) = renderer {
                     made.insert(renderer);
                 }
@@ -778,7 +779,13 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
     }
     let holder = world.spawn((Generated, Transform::default())).id();
     let matrix = fields.matrix("matrix");
-    let part = (Generated, FixedMatrix(matrix), ChildOf(holder));
+    // Pages have simpler versions of their own, if any.
+    let part = (
+        Generated,
+        AllTriangles,
+        FixedMatrix(matrix),
+        ChildOf(holder),
+    );
     let entity = world.spawn(part).id();
     let bone = |at| {
         let name = Name::new(bone_name(at));

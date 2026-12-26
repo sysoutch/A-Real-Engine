@@ -142,7 +142,7 @@ The editor's console says so when a page uses something that has no effect here.
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.
-- **Effects** besides bloom are missing. So are `CubeCamera` and `clipIntersection`.
+- **Effects** besides bloom are missing. So are `CubeCamera`, `clipIntersection` and stencils.
 - **Loops over every pixel** or millions of numbers take much longer on computers
   and phones than in a browser, because scripts are not compiled there. Paint
   such images once and load them. A page may take up to a minute to begin.

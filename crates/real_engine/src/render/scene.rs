@@ -881,6 +881,12 @@ pub struct NoShadow;
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct OnlyShadow;
 
+/// An object that keeps all its triangles however far away it is. Others get
+/// fewer of them, see [`Culling::steps`]. For what lies right below something
+/// else, such as a can and its label: a rougher can would poke through.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct AllTriangles;
+
 /// Light from everywhere and fog that do not come from the [`Environment`]'s
 /// sky. For worlds with rules of their own, such as those of three.js scripts.
 /// Without this resource the sky decides. See also [`OwnLight`].

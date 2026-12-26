@@ -1,7 +1,10 @@
 //! Takes a picture of a page written for three.js, for comparing it with what
 //! three.js itself draws, see `games/tools/three_pages`:
 //!
-//! `cargo run -p real_demos --example three_page -- <page.js> <project folder> <picture folder> [size] [seconds]`
+//! `cargo run -p real_demos --example three_page -- <page.js> <project folder> <picture folder> [size] [seconds] [pictures]`
+//!
+//! Simpler shapes for what is far away are made while pictures are drawn, a few at
+//! a time. Ask for some hundred pictures to see those too.
 
 #[cfg(target_arch = "wasm32")]
 fn main() {}
@@ -82,7 +85,8 @@ mod native {
             slowest * 1e3
         );
         // Pages can show in one picture what they drew into the one before.
-        for _ in 0..2 {
+        let before: u32 = rest.get(2).and_then(|n| n.parse().ok()).unwrap_or(2);
+        for _ in 0..before {
             let shown = renderer.capture(&mut app.world, width, height);
             shown.expect("could not draw the page");
             app.tick(1.0 / 60.0);

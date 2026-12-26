@@ -13,6 +13,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   itself: `OnlyShadow` in the engine, for all games written in Rust. Pages hear how many cores there are (it was always four, and Bottlefield chose its
   lowest quality). Shapes are moved and measured in tight loops, about six times as fast. The project is made by `tools/real-engine/build.mjs` in
   Bottlefield's own repository. It takes about half a minute to begin on this computer, nearly all of it Bottlefield painting its textures pixel by pixel.
+  Labels had stripes: the engine gives far things fewer triangles, and a rougher can pokes through the label a hair above it. Pages now keep all of
+  them (`AllTriangles`). In the editor it ran at 119 pictures a second, walking, running, jumping and walls work. Not checked: browsers and phones.
   Missing: own shaders (liquid, damage, frost and outlines look plain), guns that shoot, bots, sounds, the HTML of its menus and HUD.
 - Better mirror images (Taskitty 254), after the owner's picture of the polished floor: the ball had a comb of gaps and stairs below it. Its lower half was
   never on the screen, so looking there could not find it. Flat things and water now get a true image: the scene is drawn again from behind the one that

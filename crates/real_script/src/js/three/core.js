@@ -23,8 +23,20 @@ export const [NoToneMapping, LinearToneMapping, ReinhardToneMapping, CineonToneM
 export const [AgXToneMapping, NeutralToneMapping] = [6, 7];
 export const [BasicShadowMap, PCFShadowMap, PCFSoftShadowMap, VSMShadowMap] = [0, 1, 2, 3];
 export const [UVMapping, EquirectangularReflectionMapping, EquirectangularRefractionMapping] = [300, 303, 304];
+export const [ZeroStencilOp, KeepStencilOp, ReplaceStencilOp, IncrementStencilOp, DecrementStencilOp] = [0, 7680, 7681, 7682, 7683];
+export const [IncrementWrapStencilOp, DecrementWrapStencilOp, InvertStencilOp] = [34055, 34056, 5386];
+export const [NeverStencilFunc, LessStencilFunc, EqualStencilFunc, LessEqualStencilFunc] = [512, 513, 514, 515];
+export const [GreaterStencilFunc, NotEqualStencilFunc, GreaterEqualStencilFunc, AlwaysStencilFunc] = [516, 517, 518, 519];
 export const [LoopOnce, LoopRepeat, LoopPingPong] = [2200, 2201, 2202];
 export const [InterpolateDiscrete, InterpolateLinear, InterpolateSmooth] = [2300, 2301, 2302];
+
+const warned = new Set();
+/** Some pages make hundreds of materials that all have the same in them. */
+function warnOnce(text) {
+  if (warned.has(text)) return;
+  warned.add(text);
+  console.warn(text);
+}
 
 export class EventDispatcher {
   addEventListener(type, listener) {
@@ -851,6 +863,13 @@ export class Material extends EventDispatcher {
     this.visible = true;
     this.polygonOffset = false;
     this.polygonOffsetFactor = this.polygonOffsetUnits = 0;
+    this.stencilWrite = false;
+    this.stencilRef = 0;
+    this.stencilWriteMask = this.stencilFuncMask = 0xff;
+    this.stencilFunc = AlwaysStencilFunc;
+    this.stencilFail = this.stencilZFail = this.stencilZPass = KeepStencilOp;
+    // Both sides are always drawn at once here.
+    this.forceSinglePass = true;
     this.clippingPlanes = null;
     this.clipIntersection = this.clipShadows = false;
     this.wireframe = false;
@@ -861,8 +880,8 @@ export class Material extends EventDispatcher {
   setValues(values) {
     for (const [name, value] of Object.entries(values ?? {})) {
       const own = this[name];
-      if (value === undefined) console.warn(`${this.type}: \`${name}\` is undefined`);
-      else if (own === undefined && !(name in this)) console.warn(`${this.type} has no \`${name}\``);
+      if (value === undefined) warnOnce(`${this.type}: \`${name}\` is undefined`);
+      else if (own === undefined && !(name in this)) warnOnce(`${this.type} has no \`${name}\``);
       else if (own?.isColor) own.set(value);
       else if (own?.isVector2 || own?.isVector3) own.copy(value);
       else this[name] = value;
