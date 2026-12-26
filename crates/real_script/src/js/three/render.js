@@ -8,12 +8,13 @@ import {
 } from "./core.js";
 import { WebGLRenderTarget } from "./loaders.js";
 import { edges, PlaneGeometry } from "./shapes.js";
+import { extrasOf, forgetPrograms, hasProgram, numbersOf, picturesFor, programOf } from "./programs.js";
 import { Canvas, colors, hint, page, shown } from "./page.js";
 
 const { command, pour, vec } = $engine;
 const { window } = page.names;
-const [MESH, IMAGE, PLACES, INSTANCES, LINES, POINTS, BONES, VISIBLE, SHEET] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-const [FLAT, INSIDE_OUT] = [1, 2];
+const [MESH, IMAGE, PLACES, INSTANCES, LINES, POINTS, BONES, VISIBLE, SHEET, NUMBERS] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const [FLAT, INSIDE_OUT, KEEPS_NORMALS] = [1, 2, 4];
 
 /** Pictures after which what is not shown any more is forgotten. */
 const FORGET_THINGS = 600;
@@ -49,6 +50,8 @@ const MOST_LAYERS = 32;
 let boss = null;
 /** The renderer whose planes cut what is sent. */
 let cutter = null;
+/** The fog of the scene that is looked at. */
+let fog = null;
 const MOST_CUTS = 4;
 let last = new Map();
 
@@ -108,7 +111,7 @@ const USED = ["position", "normal", "uv", "color", "skinIndex", "skinWeight"];
 function shapeOf(geometry) {
   const sent = sentOf(geometry, () => {
     geometry.addEventListener?.("dispose", () => { if (geometry[SENT]) geometry[SENT].disposed = true; });
-    return { stamp: 0, seen: -1, was: [], variants: new Map(), disposed: false };
+    return { stamp: 0, seen: -1, was: [], variants: new Map(), disposed: false, more: new Set() };
   });
   if (sent.seen === round) return sent;
   sent.seen = round;
@@ -129,6 +132,10 @@ function shapeOf(geometry) {
   note(drawRange.start);
   note(drawRange.count);
   for (const name of USED) {
+    note(attributes[name]);
+    note(attributes[name]?.version);
+  }
+  for (const name of sent.more) {
     note(attributes[name]);
     note(attributes[name]?.version);
   }
@@ -173,11 +180,13 @@ function normalColors(geometry) {
 }
 
 /** The mesh of the engine for a shape, or a part of it, used in one way. */
-function meshOf(geometry, material, group, bones) {
+function meshOf(geometry, material, group, bones, program) {
   const shape = shapeOf(geometry);
-  const flags = (material.flatShading ? FLAT : 0) | (material.side === BackSide ? INSIDE_OUT : 0);
-  const painted = material.isMeshNormalMaterial ? "normals" : material.vertexColors && geometry.attributes.color ? "colors" : "";
-  const key = `${flags}/${painted}/${group ? `${group.start}-${group.count}` : ""}/${bones?.key ?? ""}`;
+  const flags = (material.flatShading ? FLAT : 0) | (material.side === BackSide ? INSIDE_OUT : 0) | (program ? KEEPS_NORMALS : 0);
+  const colored = geometry.attributes.color && (material.vertexColors || (program && material.isShaderMaterial));
+  const painted = material.isMeshNormalMaterial ? "normals" : colored ? "colors" : "";
+  const more = program?.extras.length ? program.shape : "";
+  const key = `${flags}/${painted}/${group ? `${group.start}-${group.count}` : ""}/${bones?.key ?? ""}/${more}`;
   let mesh = shape.variants.get(key);
   if (!mesh || mesh.gone) {
     mesh = keep("meshes", () => shape.disposed);
@@ -193,6 +202,11 @@ function meshOf(geometry, material, group, bones) {
   ];
   if (bones && skinIndex && skinWeight) {
     lists.push(Uint32Array.from(floats(skinIndex, 4)), floats(skinWeight, 4), bones.binds);
+  }
+  if (more) {
+    while (lists.length < 9) lists.push(none);
+    lists.push(extrasOf(program, geometry));
+    for (const { name } of program.extras) shape.more.add(name);
   }
   pour(MESH, lists);
   return mesh;
@@ -371,7 +385,6 @@ const UNKNOWN = {
 
 /** Colors of shaders that pages write themselves, if one can be recognized. */
 function colorOfShader(material) {
-  hint(`${material.type}: shaders written for three.js do not run here, so it gets a plain color. The engine has shader files of its own`);
   const values = Object.values(material.uniforms ?? {}).map((uniform) => uniform?.value);
   return values.find((value) => value?.isColor) ?? new Color(0xcccccc);
 }
@@ -402,11 +415,28 @@ function cutsOf(material) {
   return planes.slice(0, MOST_CUTS).flatMap(({ normal, constant }) => [normal.x, normal.y, normal.z, constant]);
 }
 
-function materialOf(material) {
-  const sent = sentOf(material, () => {
-    material.addEventListener?.("dispose", () => { if (material[SENT]) material[SENT].disposed = true; });
-    return { entry: null, seen: -1, was: "", disposed: false };
+const newState = () => ({ entry: null, seen: -1, was: "", disposed: false });
+
+/** Copies of one thing have a shader of their own. */
+function copiesState(sent, tinted) {
+  const name = tinted ? "tinted" : "copies";
+  sent[name] ??= newState();
+  return sent[name];
+}
+
+function materialOf(material, object) {
+  let sent = sentOf(material, () => {
+    material.addEventListener?.("dispose", () => {
+      const known = material[SENT];
+      for (const one of [known, known?.copies, known?.tinted]) if (one) one.disposed = true;
+    });
+    return newState();
   });
+  const written = hasProgram(material) && !object?.isPoints;
+  if (object?.isPoints && material.isShaderMaterial) hint("points cannot have a shader of the page yet, so they get a plain color");
+  const instanced = object?.isInstancedMesh === true;
+  const tinted = instanced && object.instanceColor !== null;
+  if (written && instanced) sent = copiesState(sent, tinted);
   sent.disposed = false;
   if (sent.entry && !sent.entry.gone) {
     sent.entry.used = round;
@@ -420,7 +450,7 @@ function materialOf(material) {
   // Whatever decides which mesh it needs, and whether it is shown at all.
   sent.entry.ways = (m.flatShading ? 1 : 0) | (m.vertexColors ? 2 : 0) | (m.wireframe ? 4 : 0) | (m.visible === false ? 8 : 0) | (m.side << 4);
   const lit = m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial;
-  const color = m.isShaderMaterial ? colorOfShader(m) : m.isMeshNormalMaterial ? new Color(1, 1, 1) : m.color ?? new Color(1, 1, 1);
+  let color = m.isShaderMaterial ? colorOfShader(m) : m.isMeshNormalMaterial ? new Color(1, 1, 1) : m.color ?? new Color(1, 1, 1);
   const glows = m.blending === AdditiveBlending;
   const clear = m.transmission > 0;
   for (const name in UNKNOWN) if (m[name]) hint(`\`${name}\` of materials is not shown. ${UNKNOWN[name]}`);
@@ -432,6 +462,13 @@ function materialOf(material) {
   } else if (m.isMeshPhongMaterial) {
     rough = (2 / (Math.max(m.shininess, 0) + 2)) ** 0.25;
   }
+  const cuts = cutsOf(m);
+  let program = null;
+  if (written) {
+    if (!lit && !m.isMeshBasicMaterial && !m.isShaderMaterial) hint(`${m.type}: \`onBeforeCompile\` has no effect for this kind`);
+    else program = programOf(sent, m, { renderer: cutter, instanced, tinted, cuts: (cuts?.length ?? 0) / 4, fog, rough, metal, nextId: () => ++ids });
+  }
+  sent.entry.program = program;
   const map = m.map ?? m.matcap;
   const fields = {
     kind: lit ? "lit" : m.isMeshToonMaterial ? "toon" : "plain",
@@ -444,7 +481,7 @@ function materialOf(material) {
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
     blend: m.transparent || glows || clear,
     on_top: m.depthTest === false,
-    cuts: cutsOf(m),
+    cuts,
     offset: m.polygonOffset ? [m.polygonOffsetFactor, m.polygonOffsetUnits] : undefined,
     uv: uvOf(map ?? m.alphaMap ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
   };
@@ -465,12 +502,25 @@ function materialOf(material) {
       fields.surface = sent.surface.entry.id;
     }
   }
+  if (program) {
+    // Its colors are among its numbers.
+    const pictures = picturesFor(sent).map(([name, texture]) => [name, imageOf(texture, texture.colorSpace !== NoColorSpace)]);
+    const known = pictures.filter(([, id]) => id !== undefined);
+    Object.assign(fields, {
+      program: program.id, opacity: 1, metal: 0, rough: 1, holes: 0, adds: glows, blend: m.transparent || glows || clear,
+      picture_names: known.map(([name]) => name), picture_ids: known.map(([, id]) => id),
+    });
+    color = new Color(1, 1, 1);
+    glow = null;
+  }
   const strength = glow ? m.emissiveIntensity : 0;
   const now = `${Object.values(fields).join()}|${color.r},${color.g},${color.b}|${strength ? `${glow.r * strength},${glow.g * strength},${glow.b * strength}` : ""}`;
   if (now !== sent.was) {
     sent.was = now;
     command("material", { id: sent.entry.id, color: flat(color), glow: strength ? flat(glow, strength) : vec(), ...fields });
   }
+  const numbers = program?.slots ? numbersOf(sent) : null;
+  if (numbers) pour(NUMBERS, [Uint32Array.of(sent.entry.id), numbers]);
   return sent.entry;
 }
 
@@ -608,8 +658,8 @@ function showObject(object, view) {
     }
     const isLine = object.isLine || (object.isMesh && material.wireframe);
     const kind = isLine ? "lines" : object.isPoints ? "points" : "mesh";
-    const entry = isLine ? null : materialOf(material);
-    const mesh = kind === "mesh" ? meshOf(geometry, material, group, bones) : null;
+    const entry = isLine ? null : materialOf(material, object);
+    const mesh = kind === "mesh" ? meshOf(geometry, material, group, bones, entry.program) : null;
     const { color = new Color(1, 1, 1) } = material;
     const own = isLine ? `${color.r},${color.g},${color.b},${material.transparent ? material.opacity : 1}` : "";
     const size = object.isPoints ? `${material.size}${material.sizeAttenuation}` : "";
@@ -917,6 +967,7 @@ function drawShots() {
     if (!shot.layer) continue;
     const lights = [];
     const view = { ...shot, key: target, aspect: target.width / target.height, info: { calls: 0, triangles: 0 }, sky: null, stays: false };
+    fog = shot.scene.fog ?? null;
     for (const object of shot.objects) use(object, view, lights);
     if (shot.sent) {
       if (view.scene.background?.isTexture) showBackdropAgain(view);
@@ -965,6 +1016,7 @@ function drawScreen() {
     for (const scene of scenes) {
       view.scene = scene;
       view.over = scene.overrideMaterial;
+      fog = scene.fog ?? null;
       walk(scene, camera, (object) => use(object, view, lights));
     }
     view.scene = scenes[0];
@@ -1026,6 +1078,8 @@ page.leave = (owner) => {
   shots = new Map();
   layers = new Map();
   kept = { meshes: new Set(), images: new Set(), materials: new Set() };
+  forgetPrograms();
+  fog = null;
   last = new Map();
   drawn = boss = null;
   shown.canvas = null;

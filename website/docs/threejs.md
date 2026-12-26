@@ -106,6 +106,37 @@ Things can only be in one place, though: if you move one between two calls, both
 show where it was last. A picture drawn a single time waits until everything
 in it is loaded. Pages cannot read its pixels or a `depthTexture`.
 
+## Your own shaders
+
+Shaders in GLSL work: whole ones in a `ShaderMaterial`, and changes to the usual
+materials with `onBeforeCompile`. The engine translates them.
+
+```js
+const time = { value: 0 };
+const material = new THREE.MeshStandardMaterial({ color: "teal" });
+material.onBeforeCompile = (shader) => {
+	shader.uniforms.time = time;
+	shader.vertexShader = shader.vertexShader
+		.replace("#include <common>", "#include <common>\nuniform float time;")
+		.replace("#include <begin_vertex>", `#include <begin_vertex>
+			transformed.y += sin(time + position.x * 4.0) * 0.1;`);
+};
+```
+
+A changed material keeps the light, shadows, fog and mirror images of the engine, and
+what it moves or cuts away does the same in its shadow. The pieces have the names that
+they have in three.js, such as `begin_vertex`, `map_fragment` or `opaque_fragment`, but
+most of those that calculate light are empty, because the engine does that.
+
+If a shader cannot be translated, the thing looks plain, and the console says why and
+names the line. These are missing:
+
+- Numbers that differ for each copy of an `InstancedMesh`, besides its place and color
+- Images that `vertexShader` reads, or more of them than a material has room for
+- The lists of lights, such as `directionalLights`
+- Shaders for `Points` and lines
+- `switch`, and images handed to functions
+
 ## Split screens and small pictures
 
 `setViewport`, `setScissor` and `setScissorTest` work, for two players on one
@@ -137,8 +168,7 @@ The editor's console says so when a page uses something that has no effect here.
 
 - **Text of a page** is not shown, so HTML and CSS have nothing to appear on.
   Make menus and scores with the [interface of the engine](interface.md).
-- **Your own shaders** do not run. A `ShaderMaterial` gets a plain color. The
-  engine has [shader files](shaders.md) of its own.
+- **Your own shaders** run with a few limits, see [above](#your-own-shaders).
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.

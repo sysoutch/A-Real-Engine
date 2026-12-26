@@ -1,0 +1,268 @@
+// Shaders that pages write themselves: whole ones, and changes to those of the
+// usual materials. The engine translates them, see `glsl/mod.rs`.
+import { Color, Matrix3, Matrix4, NoColorSpace, Vector2 } from "./math.js";
+import { Material } from "./core.js";
+import { LIT, OWNABLE, PLAIN, ShaderChunk } from "./chunks.js";
+import { hint } from "./page.js";
+
+const { command } = $engine;
+
+// What is known about an image. Also in `three.rs`.
+const [FLIPPED, IS_DATA, USUAL, PLACE_BITS] = [1, 2, 4, 3];
+
+const value = (all) => Object.fromEntries(Object.entries(all).map(([name, one]) => [name, { value: one }]));
+export const UniformsUtils = {
+  clone: (all) => Object.fromEntries(Object.entries(all).map(([name, { value }]) => {
+    const copy = Array.isArray(value) ? value.slice() : value?.isTexture ? value : value?.clone?.() ?? value;
+    return [name, { value: copy }];
+  })),
+  merge: (all) => Object.assign({}, ...all.map(UniformsUtils.clone)),
+};
+export const UniformsLib = {
+  common: value({ diffuse: new Color(0xffffff), opacity: 1, map: null, mapTransform: new Matrix3(), alphaMap: null, alphaTest: 0 }),
+  fog: value({ fogDensity: 0.00025, fogNear: 1, fogFar: 2000, fogColor: new Color(0xffffff) }),
+  points: value({ diffuse: new Color(0xffffff), opacity: 1, size: 1, scale: 1, map: null }),
+  lights: {}, envmap: {}, aomap: {}, lightmap: {}, bumpmap: {}, normalmap: {}, displacementmap: {}, emissivemap: {},
+  roughnessmap: {}, metalnessmap: {}, gradientmap: {}, specularmap: {}, sprite: {},
+};
+const usual = value({ emissive: new Color(0), roughness: 1, metalness: 0 });
+const entry = (texts) => ({ uniforms: UniformsUtils.merge([UniformsLib.common, usual, UniformsLib.fog]), ...texts });
+export const ShaderLib = {
+  basic: entry(PLAIN), lambert: entry(LIT), phong: entry(LIT), standard: entry(LIT), physical: entry(LIT), toon: entry(LIT),
+};
+
+/** Whether the page has a say in how a material is drawn. */
+export const hasProgram = (material) => material.isShaderMaterial === true
+  || (material.onBeforeCompile !== Material.prototype.onBeforeCompile && !material.isPointsMaterial && !material.isLineBasicMaterial);
+
+/** Puts all pieces in their places, also those inside of others. */
+function whole(text) {
+  return text.replace(/^[ \t]*#include +<([\w./]+)>/gm, (line, name) => {
+    if (ShaderChunk[name] === undefined) {
+      hint(`shaders: there is no piece \`${name}\``);
+      return "";
+    }
+    return whole(ShaderChunk[name]);
+  });
+}
+
+/** What the program of a material has to know besides its text. */
+function definesOf(m, { instanced, tinted, cuts, fog }) {
+  const all = { ...m.defines };
+  const say = (name, is = true) => { if (is) all[name] = ""; };
+  say("USE_INSTANCING", instanced);
+  say("USE_INSTANCING_COLOR", instanced && tinted);
+  say("USE_COLOR", m.vertexColors);
+  say("DOUBLE_SIDED", m.side === 2);
+  say("FLIP_SIDED", m.side === 1);
+  say("OPAQUE", !m.transparent && !(m.transmission > 0));
+  all.NUM_CLIPPING_PLANES = all.UNION_CLIPPING_PLANES = cuts;
+  if (m.isShaderMaterial) {
+    say("USE_FOG", m.fog && fog);
+    say("FOG_EXP2", m.fog && fog?.isFogExp2);
+    say("TONE_MAPPING", m.toneMapped);
+    return all;
+  }
+  say("ENGINE_SURFACE");
+  say("STANDARD", m.isMeshStandardMaterial);
+  say("PHYSICAL", m.isMeshPhysicalMaterial);
+  say("USE_UV", m.map || m.normalMap || m.emissiveMap || m.roughnessMap || m.metalnessMap || m.aoMap);
+  say("USE_MAP", m.map || m.alphaMap);
+  say("USE_NORMALMAP", m.normalMap);
+  say("USE_NORMALMAP_TANGENTSPACE", m.normalMap);
+  say("USE_EMISSIVEMAP", m.emissiveMap);
+  say("USE_ROUGHNESSMAP", m.roughnessMap);
+  say("USE_METALNESSMAP", m.metalnessMap);
+  say("USE_AOMAP", m.aoMap);
+  say("USE_ALPHATEST", m.alphaTest > 0);
+  return all;
+}
+
+/** Usual materials keep their values in themselves, not in uniforms. */
+function refresh(uniforms, m, rough, metal) {
+  const map = m.map ?? m.alphaMap;
+  if (map?.matrixAutoUpdate) map.updateMatrix();
+  uniforms.diffuse.value = m.color ?? uniforms.diffuse.value;
+  uniforms.opacity.value = m.opacity;
+  uniforms.map.value = map;
+  if (map) uniforms.mapTransform.value = map.matrix;
+  uniforms.alphaTest.value = m.alphaTest;
+  if (m.emissive) uniforms.emissive.value.copy(m.emissive).multiplyScalar(m.emissiveIntensity ?? 1);
+  uniforms.roughness.value = rough;
+  uniforms.metalness.value = metal;
+}
+
+function refreshFog(uniforms, fog) {
+  const now = { fogColor: fog.color, fogNear: fog.near, fogFar: fog.far, fogDensity: fog.density };
+  for (const name in now) if (uniforms[name] && now[name] !== undefined) uniforms[name].value = now[name];
+}
+
+const isPicture = (one) => one?.value?.isTexture === true || one?.value?.isWebGLRenderTarget === true;
+const pictureIn = ({ value }) => (value.isTexture ? value : value.texture);
+
+/** The place on a mesh is changed by these, so the page may write them. */
+function ownedBy(text) {
+  const own = {};
+  for (const name in OWNABLE) {
+    if (new RegExp(`\\b${name}\\b`).test(text) && !new RegExp(`varying[^;]*\\b${name}\\b`).test(text)) own[`OWN_${name}`] = "";
+  }
+  return own;
+}
+
+/** The names of the images that a shader can read. */
+function imagesIn(text, hasMap) {
+  const names = new Set(hasMap ? ["map"] : []);
+  for (const [, all] of text.matchAll(/uniform\s+(?:\w+p\s+)?sampler2D\s+([^;]+);/g)) {
+    for (const name of all.split(",")) names.add(name.trim());
+  }
+  return [...names];
+}
+
+/** What has to be known about an image before a shader is translated. */
+function waysOf(one, isUsual) {
+  const known = isPicture(one) ? pictureIn(one) : null;
+  return (known?.flipY !== false || known?._target ? FLIPPED : 0)
+    | (known && known.colorSpace !== NoColorSpace && !known._target ? 0 : IS_DATA)
+    // The first place of a material is that of its map.
+    | (isUsual ? USUAL | (0 << PLACE_BITS) : 0);
+}
+
+/** Programs by their text. Many materials share one. */
+let programs = new Map();
+export function forgetPrograms() { programs = new Map(); }
+
+/** The program of a material, made when it is needed. `state` remembers what the
+ * page made of it. Null if it cannot be shown. */
+export function programOf(state, material, ways) {
+  const { renderer, instanced, tinted, cuts, fog, rough, metal, nextId } = ways;
+  const { isShaderMaterial } = material;
+  if (state.version !== material.version || !state.shader) {
+    state.version = material.version;
+    const base = material.isMeshBasicMaterial ? ShaderLib.basic : ShaderLib.standard;
+    state.shader = {
+      name: material.type,
+      uniforms: isShaderMaterial ? material.uniforms : UniformsUtils.clone(base.uniforms),
+      vertexShader: isShaderMaterial ? material.vertexShader : base.vertexShader,
+      fragmentShader: isShaderMaterial ? material.fragmentShader : base.fragmentShader,
+      defines: material.defines,
+    };
+    if (!isShaderMaterial) refresh(state.shader.uniforms, material, rough, metal);
+    material.onBeforeCompile(state.shader, renderer);
+    state.key = null;
+    state.images = imagesIn(state.shader.fragmentShader, !isShaderMaterial);
+  }
+  const { shader } = state;
+  // Pages may exchange all of them at once.
+  const uniforms = isShaderMaterial ? material.uniforms : shader.uniforms;
+  if (!isShaderMaterial) refresh(uniforms, material, rough, metal);
+  else if (fog && material.fog) refreshFog(uniforms, fog);
+  state.uniforms = uniforms;
+
+  // This happens for each material in each picture, so it only counts.
+  const m = material;
+  let key = cuts;
+  for (const is of [
+    m.transparent, m.vertexColors, m.alphaTest > 0, m.transmission > 0, fog, fog?.isFogExp2, m.fog, m.toneMapped, m.map, m.alphaMap,
+    m.normalMap, m.emissiveMap, m.roughnessMap, m.metalnessMap, m.aoMap,
+  ]) key = key * 2 + (is ? 1 : 0);
+  key = key * 4 + m.side;
+  const usual = isShaderMaterial ? "" : "map";
+  let seen = 0;
+  for (const name of state.images) seen = seen * 8 + waysOf(uniforms[name], name === usual);
+  if (state.key === key && state.seen === seen) return state.program;
+  state.key = key;
+  state.seen = seen;
+
+  const defines = { ...definesOf(material, { ...ways, fog }), ...ownedBy(shader.vertexShader) };
+  const head = Object.entries(defines).map(([name, value]) => (value === false ? "" : `#define ${name} ${value === true ? "" : value}\n`)).join("");
+  const text = `${head}|${instanced}|${seen}|${shader.vertexShader}|${shader.fragmentShader}`;
+  let program = programs.get(text);
+  if (program === undefined) {
+    const [vertex, fragment] = [shader.vertexShader, shader.fragmentShader].map((part) => head + whole(part));
+    const pictures = state.images;
+    const ways = pictures.map((name) => waysOf(uniforms[name], name === usual));
+    const id = nextId();
+    const made = command("program", { id, vertex, fragment, copies: instanced, pictures, ways });
+    if (made.problem) hint(`${material.name || material.type}: its shader cannot be shown, so it looks plain. ${made.problem}`);
+    program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name) => name !== usual) };
+    if (program) program.shape = program.extras.map(({ name, at }) => `${name}${at}`).join();
+    programs.set(text, program);
+  }
+  state.program = program;
+  return program;
+}
+
+/** The images that a page gives to its program. */
+export const picturesFor = ({ uniforms, program }) => program.pictures
+  .filter((name) => isPicture(uniforms[name])).map((name) => [name, pictureIn(uniforms[name])]);
+
+const SIZES = { 2: 2, 3: 3, 4: 4 };
+
+/** Writes one value from a vector on. Each begins a new one. */
+function write(all, slot, kind, one) {
+  const at = slot * 4;
+  if (one === null || one === undefined) return;
+  if (typeof one === "number" || typeof one === "boolean") {
+    all[at] = Number(one);
+    return;
+  }
+  const size = SIZES[kind.at(-1)] ?? 1;
+  if (kind.startsWith("mat")) {
+    const from = one.elements ?? one;
+    for (let column = 0; column < size; column++) {
+      for (let row = 0; row < size; row++) all[at + column * 4 + row] = from[column * size + row];
+    }
+    return;
+  }
+  const parts = one.isColor ? [one.r, one.g, one.b] : one.x !== undefined ? [one.x, one.y, one.z, one.w] : one;
+  for (let i = 0; i < size; i++) all[at + i] = parts[i] ?? 0;
+}
+
+/** All values of a program, or null if they are what they were. */
+export function numbersOf(state) {
+  const { program, uniforms } = state;
+  const size = program.slots * 4;
+  // Two lists take turns, so that nothing has to be thrown away.
+  const all = state.spare?.length === size ? state.spare.fill(0) : new Float32Array(size);
+  for (const { name, kind, count, slot } of program.values) {
+    const given = uniforms[name]?.value;
+    if (count === 1 && !Array.isArray(given?.[0])) {
+      const first = Array.isArray(given) && typeof given[0] === "object" ? given[0] : given;
+      write(all, slot, kind, first);
+      continue;
+    }
+    if (!given) continue;
+    const size = SIZES[kind.at(-1)] ?? 1;
+    const isMatrix = kind.startsWith("mat");
+    const numbers = isMatrix ? size * size : size;
+    const single = typeof given[0] === "number" || typeof given[0] === "boolean";
+    for (let i = 0; i < count; i++) {
+      const one = !single ? given[i] : numbers === 1 ? given[i] : given.slice(i * numbers, (i + 1) * numbers);
+      write(all, slot + i * (isMatrix ? size : 1), kind, one);
+    }
+  }
+  const { numbers } = state;
+  state.spare = numbers;
+  state.numbers = all;
+  if (numbers?.length !== size) return all;
+  for (let i = 0; i < size; i++) if (all[i] !== numbers[i]) return all;
+  return null;
+}
+
+/** What a shape brings for a program besides the usual, for all of its points. */
+export function extrasOf(program, geometry) {
+  const { extras } = program;
+  const { count } = geometry.attributes.position;
+  const last = extras.at(-1);
+  const each = Math.ceil((last.at + last.size) / 4) * 4;
+  const all = new Float32Array(count * each);
+  for (const { name, at, size } of extras) {
+    const from = geometry.attributes[name];
+    if (!from) continue;
+    if (from.isInstancedBufferAttribute) hint(`the attribute \`${name}\` is different for each copy, which shaders cannot read here`);
+    for (let i = 0; i < Math.min(count, from.count); i++) {
+      for (let k = 0; k < Math.min(size, from.itemSize); k++) all[i * each + at + k] = from.getComponent(i, k);
+    }
+  }
+  return all;
+}

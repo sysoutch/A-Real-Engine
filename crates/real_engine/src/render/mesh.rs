@@ -38,6 +38,10 @@ pub struct Mesh {
     ///
     /// [`Surface::Melt`]: super::Surface::Melt
     pub heat: Vec<[u8; 4]>,
+    /// More numbers for every vertex, for a
+    /// [`ShaderProgram`](super::ShaderProgram): as many vectors each as it
+    /// asks for, one vertex after the other. Empty otherwise.
+    pub extras: Vec<[f32; 4]>,
 }
 
 impl Mesh {
@@ -155,6 +159,7 @@ impl Mesh {
             indices: triangles.concat(),
             skin: None,
             heat: Vec::new(),
+            extras: Vec::new(),
         }
     }
 
@@ -168,11 +173,25 @@ impl Mesh {
             })
     }
 
+    /// How many vectors every vertex has in [`Mesh::extras`].
+    pub(super) fn extras_each(&self) -> usize {
+        match self.vertices.len() {
+            0 => 0,
+            count => self.extras.len() / count,
+        }
+    }
+
     /// The same shape with flat triangles of one color each: every triangle
     /// takes its color and its place in a texture from its middle.
     pub fn faceted(&self) -> Self {
         let mut flat = Self::default();
+        let extras = self.extras_each();
         for three in self.indices.chunks_exact(3) {
+            for &index in three {
+                let start = index as usize * extras;
+                flat.extras
+                    .extend_from_slice(&self.extras[start..start + extras]);
+            }
             let corners = [0, 1, 2].map(|index| self.vertices[three[index] as usize]);
             let [a, b, c] = corners.map(|corner| Vec3::from(corner.position));
             let normal = (b - a).cross(c - a).normalize_or(Vec3::Y);

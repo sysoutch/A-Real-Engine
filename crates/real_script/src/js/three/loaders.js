@@ -3,6 +3,7 @@
 import { Color, Vector3 } from "./math.js";
 import { EventDispatcher, LinearFilter, Material, Object3D, Texture } from "./core.js";
 import { hint, Img, later, playSound, wait } from "./page.js";
+import { UniformsUtils } from "./programs.js";
 
 const { vec } = $engine;
 
@@ -220,6 +221,12 @@ export class ShaderMaterial extends Material {
     });
     if (values) this.setValues(values);
   }
+  copy(source) {
+    super.copy(source);
+    this.uniforms = UniformsUtils.clone(source.uniforms);
+    this.defines = { ...source.defines };
+    return this;
+  }
 }
 ShaderMaterial.prototype.isShaderMaterial = true;
 export class RawShaderMaterial extends ShaderMaterial {}
@@ -238,13 +245,6 @@ export class Uniform {
   constructor(value) { this.value = value; }
   clone() { return new Uniform(this.value?.clone?.() ?? this.value); }
 }
-export const UniformsUtils = {
-  clone: (all) => Object.fromEntries(Object.entries(all).map(([name, { value }]) => [name, { value: value?.isTexture ? value : value?.clone?.() ?? value }])),
-  merge: (all) => Object.assign({}, ...all.map(UniformsUtils.clone)),
-};
-export const UniformsLib = { common: {}, fog: {}, lights: {} };
-export const ShaderChunk = {};
-export const ShaderLib = {};
 
 // ---------------------------------------------------------------------- sound
 

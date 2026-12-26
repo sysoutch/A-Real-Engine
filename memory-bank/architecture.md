@@ -170,6 +170,11 @@ known to be good it is not drawn with. Values that objects have of their own
 together. A lit surface with a shader file uses 16 images, which is all that WebGL2
 allows for corners and pixels together: a new one in the engine's own group needs one of them back.
 
+Shaders of three.js pages (`Shader::whole`) are whole programs instead. `three/programs.js` puts the GLSL together from the pieces in
+`three/chunks.js`, `js/glsl` in `real_script` translates it in one pass, and `whole_shader.wgsl` with `whole_picture.wgsl` or `whole_depth.wgsl`
+gives it light, fog, shadows and mirror images. They think as three.js does: the camera looks along -Z, and what they return is a display color.
+Values travel as numbers of the material (`Material.numbers`), so a change of them builds nothing anew. Numbers of corners are `Mesh.extras`.
+
 Updates: `real_editor::updates` is one object that the hub and the open project share. `look.rs` reads `latest.json`,
 `download.rs` runs `curl` in a thread and checks the file, `install.rs` hands over to the setup, `view.rs` draws the sign
 and its card. The other half is `[Code]` in `installer/real-engine.iss`: it says that it runs, waits until the editor

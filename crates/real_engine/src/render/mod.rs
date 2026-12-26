@@ -46,8 +46,8 @@ pub use mood::Mood;
 pub use on_ground::{FineGround, PathPlaces, PathsNear};
 pub use overlay::{Overlay, OverlayQuad};
 pub use own_shader::{
-    Shader, ShaderField, ShaderImage, ShaderKind, ShaderProblem, ShaderValue, ShaderValues,
-    MAX_IMAGES, MAX_VALUES,
+    Shader, ShaderField, ShaderImage, ShaderKind, ShaderProblem, ShaderProgram, ShaderValue,
+    ShaderValues, MAX_IMAGES, MAX_VALUES,
 };
 pub use path_edge::{PathEdge, PathShape};
 pub use picture::{DrawOrder, Drawing, Layers, PictureCamera};

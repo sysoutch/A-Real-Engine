@@ -1,6 +1,7 @@
 //! Scripts written for three.js, without a window.
 
 use real_engine::prelude::*;
+use real_engine::render::Renderer;
 
 use crate::tests::{add, app, notes, write};
 
@@ -569,4 +570,264 @@ fn shapes_of_a_page_keep_all_their_triangles() {
         .world
         .query_filtered::<&MeshRenderer, With<AllTriangles>>();
     assert_eq!(whole.iter(&app.world).count(), 1);
+}
+
+/// Shaders in all the ways that pages bring them. `KIND` is what is made.
+const SHADERS: &str = r##"
+    import * as THREE from "three";
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x8090a0, 5, 60);
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer();
+    const time = { value: 0 };
+    const change = (shader) => {
+      shader.uniforms.time = time;
+      shader.uniforms.tints = { value: [new THREE.Color(1, 0, 0), new THREE.Color(0, 1, 0)] };
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float time;\nvarying vec3 vSpot;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y += sin(time + position.x) * 0.1;\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 tints[2];\nvarying vec3 vSpot;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (vSpot.y > 9.0) discard;\ndiffuseColor.rgb = mix(tints[0], tints[1], clamp(vSpot.y, 0.0, 1.0));")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = 0.2;")
+        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.rgb *= 0.9;");
+    };
+    const map = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
+    map.needsUpdate = true;
+    const lit = (values = {}) => Object.assign(new THREE.MeshStandardMaterial(values), { onBeforeCompile: change });
+    const whole = (values) => new THREE.ShaderMaterial({
+      uniforms: { time, picture: { value: map }, turn: { value: new THREE.Matrix3() }, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
+      vertexShader: `
+        attribute float strength;
+        varying float vStrength;
+        varying vec2 vUv;
+        #include <common>
+        #include <fog_pars_vertex>
+        void main() {
+          vUv = uv;
+          vStrength = strength;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `
+        uniform float time;
+        uniform mat3 turn;
+        uniform sampler2D picture;
+        varying float vStrength;
+        varying vec2 vUv;
+        #include <common>
+        #include <fog_pars_fragment>
+        void main() {
+          gl_FragColor = texture2D(picture, vUv) * vStrength + vec4(turn[0], sin(time));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+      ...values,
+    });
+    const box = new THREE.BoxGeometry();
+    const strong = new THREE.BoxGeometry();
+    strong.setAttribute("strength", new THREE.BufferAttribute(new Float32Array(24).fill(0.5), 1));
+    const copies = new THREE.InstancedMesh(box, lit(), 3);
+    copies.setColorAt(0, new THREE.Color(1, 0, 0));
+    const planes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)];
+    renderer.localClippingEnabled = true;
+    const things = {
+      lit: () => new THREE.Mesh(box, lit()),
+      images: () => new THREE.Mesh(box, lit({ map, normalMap: map, emissiveMap: map, roughnessMap: map, metalnessMap: map, aoMap: map, alphaTest: 0.5 })),
+      cut: () => new THREE.Mesh(box, lit({ clippingPlanes: planes, side: THREE.DoubleSide, transparent: true })),
+      outline: () => new THREE.Mesh(box, Object.assign(new THREE.MeshBasicMaterial({ side: THREE.BackSide }), { onBeforeCompile: (shader) => {
+        shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = position + normal * 0.05;");
+      } })),
+      copies: () => copies,
+      whole: () => new THREE.Mesh(strong, whole()),
+      fog: () => new THREE.Mesh(strong, whole({ fog: true })),
+      light: () => new THREE.Mesh(strong, whole({ blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })),
+      wrong: () => new THREE.Mesh(box, new THREE.ShaderMaterial({ uniforms: { tint: { value: new THREE.Color(0, 0, 1) } }, fragmentShader: "void main() { nothing(); }" })),
+    };
+    scene.add(things.KIND());
+    function animate() {
+      requestAnimationFrame(animate);
+      time.value += 1;
+      renderer.render(scene, camera);
+    }
+    animate();
+"##;
+
+/// The material of a page with one of these shaders, and its mesh.
+fn shaded(kind: &str) -> (App, Material, Mesh) {
+    let (mut app, _) = run(&SHADERS.replace("KIND", kind), 3);
+    let mut shown = app.world.query::<&MeshRenderer>();
+    let renderer = *shown.iter(&app.world).next().expect("something is shown");
+    let materials = app.world.resource::<Assets<Material>>();
+    let material = materials.get(renderer.material).unwrap().clone();
+    let meshes = app.world.resource::<Assets<Mesh>>();
+    let mesh = meshes.get(renderer.mesh).unwrap().clone();
+    (app, material, mesh)
+}
+
+#[test]
+fn shaders_of_a_page_are_translated() {
+    for kind in [
+        "lit", "images", "cut", "outline", "copies", "whole", "fog", "light",
+    ] {
+        let (app, material, mesh) = shaded(kind);
+        assert!(material.shader.is_some(), "{kind} has no shader");
+        let shaders = app.world.resource::<Assets<Shader>>();
+        let problem = &shaders.get(material.shader.unwrap()).unwrap().problem;
+        assert!(problem.is_none(), "{kind}: {problem:?}");
+        assert!(material.numbers.iter().any(|slot| slot.x != 0.0), "{kind}");
+        assert_eq!(material.adds, kind == "light");
+        let brings = ["whole", "fog", "light"].contains(&kind);
+        assert_eq!(!mesh.extras.is_empty(), brings, "{kind}");
+        assert_eq!(material.images.len(), brings as usize, "{kind}");
+    }
+}
+
+#[test]
+fn values_of_a_shader_follow_the_page() {
+    let (mut app, before, _) = shaded("lit");
+    app.tick(0.1);
+    let mut shown = app.world.query::<&MeshRenderer>();
+    let handle = shown.iter(&app.world).next().unwrap().material;
+    let materials = app.world.resource::<Assets<Material>>();
+    let after = materials.get(handle).unwrap();
+    assert_eq!(after.shader, before.shader);
+    assert_ne!(after.numbers, before.numbers, "the time goes on");
+}
+
+#[test]
+fn a_shader_with_a_mistake_leaves_a_plain_color() {
+    let (_, material, _) = shaded("wrong");
+    assert!(material.shader.is_none());
+    assert_eq!(material.color, Vec4::new(0.0, 0.0, 1.0, 1.0));
+}
+
+/// Balls and boxes of all kinds of materials. `CHANGE` is called with each.
+const LOOKS: &str = r##"
+    import * as THREE from "three";
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x30507a);
+    const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+    camera.position.set(0, 2.2, 7);
+    camera.lookAt(0, 0.4, 0);
+    const renderer = new THREE.WebGLRenderer();
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const sun = new THREE.DirectionalLight(0xfff0d8, 3);
+    sun.position.set(3, 6, 4);
+    sun.castShadow = true;
+    scene.add(sun, new THREE.HemisphereLight(0x9ab8ff, 0x504030, 1));
+    const squares = new Uint8Array(8 * 8 * 4);
+    for (let i = 0; i < 64; i++) squares.set((i + (i >> 3)) % 2 ? [255, 200, 90, 255] : [60, 90, 160, 255], i * 4);
+    const map = new THREE.DataTexture(squares, 8, 8);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.needsUpdate = true;
+    const change = CHANGE;
+    const show = (geometry, material, x, y = 0.6, z = 0) => {
+      const mesh = new THREE.Mesh(geometry, change(material));
+      mesh.position.set(x, y, z);
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    };
+    const [ball, box] = [new THREE.SphereGeometry(0.6, 32, 16), new THREE.BoxGeometry()];
+    show(new THREE.BoxGeometry(12, 0.2, 6), new THREE.MeshStandardMaterial({ color: 0x8a9a78 }), 0, -0.1);
+    show(ball, new THREE.MeshStandardMaterial({ color: 0xd04030, roughness: 0.25 }), -3);
+    show(ball, new THREE.MeshStandardMaterial({ color: 0xffd070, roughness: 0.3, metalness: 1 }), -1.5);
+    show(box, new THREE.MeshStandardMaterial({ map }), 0).rotation.y = 0.6;
+    show(ball, new THREE.MeshBasicMaterial({ color: 0x50d0a0 }), 1.5);
+    show(ball, new THREE.MeshStandardMaterial({ color: 0x4080ff, transparent: true, opacity: 0.5 }), 3);
+    show(box, new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x802010 }), -2.2, 0.5, -1.8);
+    const copies = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), change(new THREE.MeshLambertMaterial()), 5);
+    for (let i = 0; i < 5; i++) {
+      copies.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 0.8 - 1.6, 0.15, 1.5));
+      copies.setColorAt(i, new THREE.Color().setHSL(i / 5, 0.8, 0.5));
+    }
+    scene.add(copies);
+    MORE
+    renderer.setAnimationLoop(() => renderer.render(scene, camera));
+"##;
+
+/// Draws a page without a window. None without a graphics card.
+fn picture_of(text: &str) -> Option<Image> {
+    let mut renderer = pollster::block_on(Renderer::headless(false)).ok()?;
+    let (mut app, _) = run(text, 3);
+    app.world.insert_resource(Quality {
+        level: QualityLevel::High,
+        ..Quality::default()
+    });
+    renderer.capture(&mut app.world, WIDE, HIGH).ok()?;
+    let picture = renderer.capture(&mut app.world, WIDE, HIGH).ok()?;
+    // To look at them: they are plain files of pixels.
+    if let Ok(folder) = std::env::var("PAGE_PICTURES") {
+        let name = format!("{folder}/{}.rgba", text.len());
+        std::fs::write(name, &picture.rgba).expect("could not save the picture");
+    }
+    Some(picture)
+}
+
+const WIDE: u32 = 640;
+const HIGH: u32 = 360;
+
+#[test]
+fn a_shader_that_changes_nothing_looks_the_same() {
+    let page = |change: &str| picture_of(&LOOKS.replace("CHANGE", change).replace("MORE", ""));
+    let usual = page("(material) => material");
+    let own = page("(material) => Object.assign(material, { onBeforeCompile: () => {} })");
+    let (Some(usual), Some(own)) = (usual, own) else {
+        return;
+    };
+    let pairs = usual.rgba.iter().zip(&own.rgba);
+    let far = pairs.filter(|(a, b)| a.abs_diff(**b) > 6).count();
+    let share = far as f32 / usual.rgba.len() as f32;
+    assert!(share < 0.01, "{share} of the picture is different");
+}
+
+/// Holes that also show in the shadow, a line around a thing, waves, light that
+/// adds up, numbers of corners, and planes that cut.
+const EFFECTS: &str = r##"
+    renderer.localClippingEnabled = true;
+    const own = (material, corners, pixels, uniforms = {}) => Object.assign(material, { onBeforeCompile: (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      for (const [from, to] of corners) shader.vertexShader = shader.vertexShader.replace(from, `${from}\n${to}`);
+      for (const [from, to] of pixels) shader.fragmentShader = shader.fragmentShader.replace(from, `${from}\n${to}`);
+    } });
+    const spot = ["#include <common>", "varying vec3 vSpot;"];
+    const passed = [spot, ["#include <begin_vertex>", "vSpot = position;"]];
+    show(ball, own(new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide }), passed,
+      [spot, ["#include <map_fragment>", "if (fract(vSpot.y * 4.0) < 0.5) discard;"]]), -3, 2.2);
+    show(box, new THREE.MeshStandardMaterial({ color: 0xffa040 }), -1.5, 2);
+    show(box, own(new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.BackSide }),
+      [["#include <begin_vertex>", "transformed += normalize(position) * 0.12;"]], []), -1.5, 2);
+    show(new THREE.PlaneGeometry(1.4, 1.4, 40, 40), own(new THREE.MeshStandardMaterial({ color: 0x40a0ff, side: THREE.DoubleSide }),
+      [["#include <common>", "uniform float high;"], ["#include <begin_vertex>", "transformed.z += sin(position.x * 12.0) * high;"]], [], { high: { value: 0.1 } }), 0, 2.1);
+    const striped = new THREE.PlaneGeometry(1.2, 1.2, 1, 1);
+    striped.setAttribute("strength", new THREE.BufferAttribute(new Float32Array([0, 1, 0, 1]), 1));
+    show(striped, new THREE.ShaderMaterial({
+      transparent: true, blending: THREE.AdditiveBlending, uniforms: { map: { value: map }, tint: { value: new THREE.Color(1, 0.4, 0.1) } },
+      vertexShader: "attribute float strength; varying float vS; varying vec2 vUv; void main() { vS = strength; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: "uniform sampler2D map; uniform vec3 tint; varying float vS; varying vec2 vUv; void main() { gl_FragColor = vec4(tint * texture2D(map, vUv).r, vS); }",
+    }), 1.5, 2);
+    show(ball, own(new THREE.MeshStandardMaterial({ color: 0xff60a0, side: THREE.DoubleSide, clippingPlanes: [new THREE.Plane(new THREE.Vector3(-0.5, -1, 0).normalize(), 3.2)] }),
+      passed, [spot, ["vec3 totalEmissiveRadiance = emissive;", "totalEmissiveRadiance += vec3(0.0, step(0.9, fract(vSpot.x * 5.0)), 0.0);"]]), 3, 2.1);
+"##;
+
+#[test]
+fn shaders_of_a_page_show_their_effects() {
+    let plain = "(material) => material";
+    let page = LOOKS.replace("CHANGE", plain).replace("MORE", EFFECTS);
+    let Some(picture) = picture_of(&page) else {
+        return;
+    };
+    let has = |test: fn([u8; 4]) -> bool| {
+        let (pixels, _) = picture.rgba.as_chunks::<4>();
+        pixels.iter().filter(|pixel| test(**pixel)).count()
+    };
+    let green =
+        has(|[r, g, b, _]| g > 180 && r < 200 && b < 170 && g > r && g > b.saturating_add(20));
+    assert!(green > 60, "the lines that shine by themselves: {green}");
+    let dark = has(|[r, g, b, _]| r < 30 && g < 30 && b < 30);
+    assert!(dark > 300, "the line around the box: {dark}");
 }

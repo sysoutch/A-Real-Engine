@@ -563,6 +563,7 @@ impl<'a> Reader<'a> {
             indices,
             skin,
             heat: Vec::new(),
+            extras: Vec::new(),
         })
     }
 

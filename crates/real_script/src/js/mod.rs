@@ -4,6 +4,7 @@
 //! computers. Both offer the same `Host`.
 
 mod canvas;
+mod glsl;
 mod letters;
 mod lex;
 mod parse;

@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- Shaders of three.js pages run (Taskitty 257): `ShaderMaterial` and `onBeforeCompile`. GLSL becomes the language of the engine in one pass (`js/glsl`), because
+  naga's own reader would have been a download. The pieces of three.js that pages look for are in `three/chunks.js`; light, fog and mirror images come from the engine
+  (`whole_shader.wgsl`, `whole_picture.wgsl`, `whole_depth.wgsl`). A shader with a mistake looks plain, and the console says why. Checked: tests, one of which draws
+  the same scene with usual materials and through page shaders and compares the pictures, and a picture with holes, outline, waves, added light and cuts. All shaders
+  that Bottlefield's Yard asks for in its first minute are translated without a complaint, without a window. `normalScale` used to change the shading instead of the bumps; fixed.
+  Not checked: how Bottlefield looks with them, browsers, phones and speed. Missing: numbers per copy, images in the vertex shader, points, lists of lights, `depthTexture`.
+- No comparisons with other engines in visible text (Taskitty 258): the New project window and two guides had some.
 - Browsers refused the shader since the clipping planes: `&&` and `||` next to each other need parentheses there, and Windows says nothing. No game would have
   shown anything with WebGPU. Fixed before any of it was pushed. A test looks for it in the engine's shaders, and a game's own shader files are told so in the console.
 - First slice of Bottlefield (Taskitty 6): its own scripts, unchanged, build the map Yard and its drinks with faces and guns in the engine, and a drink walks

@@ -29,3 +29,6 @@ wasm-bindgen.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rquickjs.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true

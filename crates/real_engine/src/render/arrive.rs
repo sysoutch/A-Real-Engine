@@ -139,7 +139,7 @@ impl Sorted {
 }
 
 pub(super) fn bytes_of(mesh: &Mesh) -> usize {
-    size_of_val(&mesh.vertices[..]) + size_of_val(&mesh.indices[..])
+    size_of_val(&mesh.vertices[..]) + size_of_val(&mesh.indices[..]) + size_of_val(&mesh.extras[..])
 }
 
 pub(super) enum Work {

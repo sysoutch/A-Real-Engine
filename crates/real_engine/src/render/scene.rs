@@ -374,6 +374,11 @@ pub struct Material {
     /// here is as the file says.
     pub values: BTreeMap<String, ShaderValue>,
     pub images: BTreeMap<String, Handle<Image>>,
+    /// What a [`ShaderProgram`](super::ShaderProgram) reads, in its own order.
+    pub numbers: Vec<Vec4>,
+    /// See-through things add their light to what is behind them, instead of
+    /// covering it. Only for those with a [`ShaderProgram`](super::ShaderProgram).
+    pub adds: bool,
     /// How often its images repeat across and down, and how far they are
     /// moved, as shares of their size.
     pub uv: Vec4,
@@ -481,6 +486,8 @@ impl Material {
             shader: None,
             values: BTreeMap::new(),
             images: BTreeMap::new(),
+            numbers: Vec::new(),
+            adds: false,
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
             on_top: false,
@@ -623,6 +630,8 @@ impl Material {
             shader: None,
             values: BTreeMap::new(),
             images: BTreeMap::new(),
+            numbers: Vec::new(),
+            adds: false,
             ..self.clone()
         }
     }

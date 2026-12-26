@@ -1892,18 +1892,22 @@ fn lit_picture(in: Varyings, s: LitSurface) -> vec4<f32> {
     }
     let openness = s.shading * openness_at(in.clip.xy);
     let color = shade(in.world, s.n, s.geometric, s.base.rgb, s.metallic, s.roughness, openness) + s.glow;
-    var shown = finish(color, in.world);
-    // Smooth surfaces mirror what is on the screen.
-    let smoothness = 1.0 - smoothstep(0.05, MIRROR_ROUGHEST, s.roughness);
-    if mirrors() && smoothness > 0.0 {
-        let v = normalize(globals.camera.xyz - in.world);
-        let f0 = mix(vec3<f32>(0.04), s.base.rgb, s.metallic);
-        let fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
-        let image = mirror_image(in.world, s.n, s.roughness / MIRROR_ROUGHEST);
-        let amount = clamp(fresnel + material.extra.x, vec3<f32>(0.0), vec3<f32>(1.0));
-        shown = mix(shown, image.rgb, amount * smoothness * image.a * openness);
-    }
+    let shown = with_mirror_image(finish(color, in.world), in.world, s, openness);
     return vec4<f32>(shown, alpha);
+}
+
+// Smooth surfaces mirror what is on the screen.
+fn with_mirror_image(before: vec3<f32>, world: vec3<f32>, s: LitSurface, openness: f32) -> vec3<f32> {
+    let smoothness = 1.0 - smoothstep(0.05, MIRROR_ROUGHEST, s.roughness);
+    if !mirrors() || smoothness <= 0.0 {
+        return before;
+    }
+    let v = normalize(globals.camera.xyz - world);
+    let f0 = mix(vec3<f32>(0.04), s.base.rgb, s.metallic);
+    let fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
+    let image = mirror_image(world, s.n, s.roughness / MIRROR_ROUGHEST);
+    let amount = clamp(fresnel + material.extra.x, vec3<f32>(0.0), vec3<f32>(1.0));
+    return mix(before, image.rgb, amount * smoothness * image.a * openness);
 }
 
 @fragment

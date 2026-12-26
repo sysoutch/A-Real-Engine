@@ -3574,6 +3574,7 @@ dependencies = [
  "libloading",
  "log",
  "omnilua",
+ "pollster",
  "real_engine",
  "real_scene",
  "ron",

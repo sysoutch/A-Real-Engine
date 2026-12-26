@@ -24,7 +24,7 @@ use glam::Vec4;
 use serde::{de, ser::SerializeTuple, Deserialize, Deserializer, Serialize, Serializer};
 use wgpu::naga;
 
-use super::scene::srgb;
+use super::scene::{srgb, Material};
 
 /// How many values a file can have. Also in `own_shader.wgsl`.
 pub const MAX_VALUES: usize = 16;
@@ -203,6 +203,28 @@ pub struct ShaderImage {
     pub help: String,
 }
 
+/// A program that a script brings instead of a file, such as those of pages
+/// made with three.js. It is written in the language of `shader.wgsl`, declares
+/// `struct GlueValues` with the `slots` that it reads, and does its work in
+/// `page_corner` and `page_pixels`. `whole_shader.wgsl` has what it can use.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ShaderProgram {
+    pub code: String,
+    /// How many vectors go from corners to pixels, up to 9.
+    pub passed: usize,
+    /// How many vectors each corner of a mesh has to bring in
+    /// [`Mesh::extras`](super::Mesh::extras), up to 4.
+    pub extras: usize,
+    /// It is for many copies of one thing.
+    pub copies: bool,
+    /// Which image of the material it is, from 0 to 5, its name in
+    /// [`Material::images`](super::Material::images), and whether it holds
+    /// numbers instead of colors.
+    pub images: Vec<(usize, String, bool)>,
+    /// Leaves out some pixels.
+    pub cuts: bool,
+}
+
 /// What is wrong with a shader file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShaderProblem {
@@ -247,6 +269,8 @@ pub struct Shader {
     pub(super) looks_behind: bool,
     /// May be smoother than its material says.
     pub(super) sets_roughness: bool,
+    /// A program instead of a file.
+    pub(super) whole: Option<Box<ShaderProgram>>,
 }
 
 /// Which program of a shader file.
@@ -268,6 +292,20 @@ impl Shader {
         shader
     }
 
+    /// A whole program. Its values are in
+    /// [`Material::numbers`](super::Material::numbers).
+    pub fn whole(program: ShaderProgram) -> Self {
+        let mut shader = Self {
+            sets_roughness: program.code.contains("page_light("),
+            whole: Some(Box::new(program)),
+            ..Self::default()
+        };
+        if let Err(problem) = shader.check() {
+            shader.problem = Some(problem);
+        }
+        shader
+    }
+
     /// Stands for a file that is not there.
     pub fn missing(name: &str) -> Self {
         Self {
@@ -281,7 +319,7 @@ impl Shader {
 
     /// Whether it moves the corners of meshes.
     pub fn has_vertex(&self) -> bool {
-        self.vertex.is_some()
+        self.vertex.is_some() || self.whole.is_some()
     }
 
     pub fn field(&self, name: &str) -> Option<&ShaderField> {
@@ -290,12 +328,14 @@ impl Shader {
 
     /// The values as the program reads them. Those of the object come before
     /// those of the material, and what fits nothing is left out.
-    pub(super) fn pack(
-        &self,
-        material: &BTreeMap<String, ShaderValue>,
-        object: Option<&ShaderValues>,
-    ) -> [Vec4; MAX_VALUES] {
-        let mut slots = [Vec4::ZERO; MAX_VALUES];
+    pub(super) fn pack(&self, material: &Material, object: Option<&ShaderValues>) -> Vec<Vec4> {
+        if let Some(whole) = &self.whole {
+            let mut slots = material.numbers.clone();
+            slots.resize(whole.slots(), Vec4::ZERO);
+            return slots;
+        }
+        let material = &material.values;
+        let mut slots = vec![Vec4::ZERO; MAX_VALUES];
         for (slot, field) in slots.iter_mut().zip(&self.fields) {
             let own = object.and_then(|values| values.0.get(&field.name));
             let fitting = [own, material.get(&field.name)];
@@ -521,6 +561,17 @@ impl Shader {
             "diagnostic(off, derivative_uniformity);\n",
         );
         text.push_str(include_str!("shader.wgsl"));
+        if let Some(whole) = &self.whole {
+            text.push_str(include_str!("whole_shader.wgsl"));
+            text.push_str(match part {
+                Part::Picture => include_str!("whole_picture.wgsl"),
+                Part::Depth => include_str!("whole_depth.wgsl"),
+            });
+            text.push_str(&whole.glue());
+            let before = text.matches('\n').count();
+            text.push_str(&whole.code);
+            return (text, before);
+        }
         text.push_str(include_str!("own_shader.wgsl"));
         text.push_str(match part {
             Part::Picture => include_str!("own_picture.wgsl"),
@@ -606,6 +657,68 @@ impl Shader {
                 message: message.into(),
             },
         }
+    }
+}
+
+impl ShaderProgram {
+    /// How many vectors of values it reads.
+    fn slots(&self) -> usize {
+        let start = "slots: array<vec4<f32>, ";
+        let count = self.code.split_once(start).map(|(_, rest)| rest);
+        let count = count.and_then(|rest| rest.split('>').next()?.parse().ok());
+        count.unwrap_or(1)
+    }
+
+    /// Its connections, which depend on how much it brings along.
+    fn glue(&self) -> String {
+        let mut text = format!("const PAGE_COPIES: bool = {};\n", self.copies);
+        let mut put = |line: std::fmt::Arguments| {
+            text.write_fmt(line).expect("text never fails");
+            text.push('\n');
+        };
+        put(format_args!(
+            "struct PageVaryings {{\n\
+             @builtin(position) clip: vec4<f32>,\n\
+             @location(0) world: vec3<f32>,\n\
+             @location(1) normal: vec3<f32>,\n\
+             @location(2) @interpolate(perspective, centroid) uv: vec2<f32>,\n\
+             @location(3) color: vec4<f32>,\n\
+             @location(4) origin: vec3<f32>,\n\
+             @location(5) @interpolate(flat) object: vec3<f32>,"
+        ));
+        for at in 0..self.passed {
+            let location = at + 6;
+            put(format_args!("@location({location}) more_{at}: vec4<f32>,"));
+        }
+        put(format_args!(
+            "}};\nfn page_packed(made: PageVaryings) -> PageVaryings {{"
+        ));
+        put(format_args!("var out = made;"));
+        for at in 0..self.passed {
+            put(format_args!("out.more_{at} = page_pass[{at}];"));
+        }
+        put(format_args!(
+            "return out;\n}}\nfn page_unpacked(in: PageVaryings) {{"
+        ));
+        for at in 0..self.passed {
+            put(format_args!("page_pass[{at}] = in.more_{at};"));
+        }
+        put(format_args!("}}"));
+        let letters = &["a", "b", "c", "d"][..self.extras.min(4)];
+        let (mut inputs, mut load) = (String::new(), String::new());
+        for (at, letter) in letters.iter().enumerate() {
+            write!(inputs, ", @location({}) {letter}: vec4<f32>", at + 12).expect("same");
+            write!(load, "page_extra[{at}] = {letter}; ").expect("same");
+        }
+        put(format_args!(
+            "@vertex\n\
+             fn vs_own(v: VertexIn, i: InstanceIn{inputs}) -> PageVaryings {{\n\
+             {load}return page_vertex(v, i, model_matrix(i));\n}}\n\
+             @vertex\n\
+             fn vs_own_skinned(v: VertexIn, i: InstanceIn, bones: BonesIn{inputs}) -> PageVaryings {{\n\
+             {load}return page_vertex(v, i, skin_matrix(i, bones));\n}}"
+        ));
+        text
     }
 }
 
@@ -884,6 +997,9 @@ fn vertex(point: Point) -> Point {
             include_str!("terrain.wgsl"),
             include_str!("melt.wgsl"),
             include_str!("overlay.wgsl"),
+            include_str!("whole_shader.wgsl"),
+            include_str!("whole_picture.wgsl"),
+            include_str!("whole_depth.wgsl"),
         ] {
             assert_eq!(mixed_logic(text), None);
         }
@@ -1042,11 +1158,15 @@ fn vertex(point: Point) -> Point {
             "value a: f32 = 1;\nvalue b: f32 = 2;\nvalue c: vec2 = (3, 3);\n\
              fn surface(at: Place, look: Look) -> Look { return look; }",
         );
-        let material = BTreeMap::from([
+        let values = BTreeMap::from([
             ("a".to_string(), 10.0.into()),
             // Of another kind than the file wants by now.
             ("c".to_string(), 5.0.into()),
         ]);
+        let material = Material {
+            values,
+            ..Material::lit(Vec4::ONE)
+        };
         let object = ShaderValues(BTreeMap::from([("b".into(), 20.0.into())]));
         let packed = shader.pack(&material, Some(&object));
         assert_eq!([packed[0].x, packed[1].x, packed[2].x], [10.0, 20.0, 3.0]);

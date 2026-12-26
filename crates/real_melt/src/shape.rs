@@ -42,8 +42,8 @@ impl Shape {
         Mesh {
             vertices: self.vertices.clone(),
             indices: self.indices.clone(),
-            skin: None,
             heat: self.heat.clone(),
+            ..Mesh::default()
         }
     }
 

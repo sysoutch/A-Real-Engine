@@ -561,8 +561,8 @@ Scripts written for three.js run too: a `.js` file that imports `three` and has 
 `export default` is a page that runs from top to bottom, on any object of the
 scene. Use this when the user has such a game or asks for three.js, not for a
 new game otherwise, because what a page makes is not in the scene and cannot be
-edited. HTML text, own shaders, more than one sun and effects besides bloom do not
-work, and functions of the engine not after an `await` (put them into
+edited. Its GLSL shaders run (`ShaderMaterial`, `onBeforeCompile`), with the limits in
+that guide. HTML text, more than one sun and effects besides bloom do not work, and functions of the engine not after an `await` (put them into
 `setTimeout`). The console says what has no effect. `docs/threejs.md` has the rest.
 
 The project's `docs` or the engine's `docs/scripting.md`, `docs/javascript.md`,

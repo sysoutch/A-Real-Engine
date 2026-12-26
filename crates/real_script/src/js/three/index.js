@@ -11,6 +11,8 @@ export * from "./shapes.js";
 export * from "./animation.js";
 export * from "./loaders.js";
 export * from "./render.js";
+export { ShaderLib, UniformsLib, UniformsUtils } from "./programs.js";
+export { ShaderChunk } from "./chunks.js";
 
 // The materials that three.js has for its own shader language work as the usual
 // ones, as long as only their colors and images are used.

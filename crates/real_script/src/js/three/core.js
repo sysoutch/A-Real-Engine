@@ -891,7 +891,7 @@ export class Material extends EventDispatcher {
   clone() { return new this.constructor().copy(this); }
   copy(source) {
     for (const [name, value] of Object.entries(source)) {
-      if (["id", "uuid", "version", "_listeners", "type"].includes(name)) continue;
+      if (["id", "uuid", "version", "_listeners", "type", "onBeforeCompile", "customProgramCacheKey"].includes(name)) continue;
       if (value?.isColor || value?.isVector2) this[name] = value.clone();
       else if (name === "clippingPlanes") this[name] = value?.map((plane) => plane.clone()) ?? null;
       else if (name === "userData") this.userData = { ...value };
@@ -900,6 +900,9 @@ export class Material extends EventDispatcher {
     return this;
   }
   dispose() { this.dispatchEvent({ type: "dispose" }); }
+  /** Pages put their own here, to change the shader of a usual material. */
+  onBeforeCompile() {}
+  customProgramCacheKey() { return this.onBeforeCompile.toString(); }
 }
 Material.prototype.isMaterial = true;
 

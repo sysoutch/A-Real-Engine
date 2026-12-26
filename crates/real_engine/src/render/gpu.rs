@@ -20,7 +20,6 @@ use super::lamps::LampsUniform;
 use super::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::mirror::{self, Mirror};
 use super::overlay::OverlayPass;
-use super::own_shader::MAX_VALUES;
 use super::packed::{self, pack, Indices, Packed};
 use super::picture::{Copier, Drawn};
 use super::pipelines::{
@@ -297,6 +296,8 @@ struct GpuMesh {
     skin: Option<wgpu::Buffer>,
     /// What heat did to every vertex.
     heat: Option<wgpu::Buffer>,
+    /// More numbers for every vertex, and how many vectors each has.
+    extras: Option<(wgpu::Buffer, usize)>,
     /// In how many pictures simpler versions were missed.
     missed: u32,
     /// How far the surface moves in each simpler version, once they are made.
@@ -500,6 +501,9 @@ struct GpuMaterial {
     own: Own,
     /// What its shader file reads.
     inputs: Option<OwnInputs>,
+    /// The material without its numbers, if a program reads those. Often only
+    /// they change, from picture to picture.
+    besides: Option<Box<Material>>,
 }
 
 impl GpuMaterial {
@@ -509,6 +513,7 @@ impl GpuMaterial {
             group,
             own: Own::None,
             inputs: None,
+            besides: None,
         }
     }
 }
@@ -527,12 +532,12 @@ struct OwnInputs {
     variants: Vec<Variant>,
     used: usize,
     /// Objects with the same values share one, so they are drawn together.
-    by_values: HashMap<[u32; MAX_VALUES * 4], u32>,
+    by_values: HashMap<Vec<u32>, u32>,
 }
 
 /// A material with one set of values for its shader file.
 struct Variant {
-    values: [Vec4; MAX_VALUES],
+    values: Vec<Vec4>,
     buffer: wgpu::Buffer,
     group: wgpu::BindGroup,
 }
@@ -1956,7 +1961,9 @@ impl Renderer {
             .iter()
             .map(|(number, mesh)| {
                 let more = [&mesh.outline, &mesh.skin, &mesh.heat];
-                let more = more.into_iter().flatten().map(wgpu::Buffer::size);
+                let extras = mesh.extras.as_ref().map(|(buffer, _)| buffer);
+                let more = more.into_iter().flatten().chain(extras);
+                let more = more.map(wgpu::Buffer::size);
                 let full = number & FULL_MESH;
                 let is_step = *number != full && *number != plants_of(full);
                 let points = mesh.vertices.size() + more.sum::<u64>();
@@ -2702,6 +2709,10 @@ impl Renderer {
                 if let Some(more) = mesh.skin.as_ref().or(mesh.heat.as_ref()) {
                     pass.set_vertex_buffer(2, more.slice(..));
                 }
+                if let (Some((extras, _)), 1..) = (&mesh.extras, draw.pipeline.extras()) {
+                    let after = 2 + mesh.skin.is_some() as u32;
+                    pass.set_vertex_buffer(after, extras.slice(..));
+                }
                 let wire =
                     matches!(draw.pipeline, Pipeline::Mesh(look) if look.view == ViewMode::Wire);
                 let (indices, indexed) = match (wire, &mesh.edges) {
@@ -3175,6 +3186,11 @@ impl Renderer {
                         // Its program reads the heat, and this mesh has none.
                         look.surface = Surface::Rock;
                     }
+                    let extras = sent.and_then(|mesh| mesh.extras.as_ref());
+                    if look.extras() > 0 && extras.is_none_or(|(_, each)| *each != look.extras()) {
+                        // Its program needs numbers that this mesh does not bring.
+                        continue;
+                    }
                     let full_count = sent.map_or(0, |mesh| mesh.count);
                     let mut mesh = full;
                     // Small on the screen, fewer triangles look the same. What
@@ -3340,7 +3356,7 @@ impl Renderer {
                     if !in_view {
                         continue;
                     }
-                    if look.blend == Blend::Alpha {
+                    if look.blend.is_see_through() {
                         let inputs = self.materials.get(&material_index);
                         let inputs = inputs.and_then(|material| material.inputs.as_ref());
                         glass |=
@@ -4153,6 +4169,7 @@ impl Renderer {
                     plants: None,
                     skin: full.skin.clone(),
                     heat: full.heat.clone(),
+                    extras: full.extras.clone(),
                     missed: 0,
                     steps: Some(Vec::new()),
                 })
@@ -4272,6 +4289,11 @@ impl Renderer {
             heat: (!sorted.mesh.heat.is_empty()).then(|| {
                 let heat = bytemuck::cast_slice(&sorted.mesh.heat);
                 buffer(heat, wgpu::BufferUsages::VERTEX)
+            }),
+            extras: (!sorted.mesh.extras.is_empty()).then(|| {
+                let extras = bytemuck::cast_slice(&sorted.mesh.extras);
+                let extras = buffer(extras, wgpu::BufferUsages::VERTEX);
+                (extras, sorted.mesh.extras_each())
             }),
             pieces: sorted.pieces,
             plants: sorted.plants,
@@ -4583,17 +4605,17 @@ impl Renderer {
             return 0;
         };
         if changed {
-            let packed = shader.pack(&material.values, None);
+            let packed = shader.pack(material, None);
             inputs.set(&self.device, &self.queue, &self.own_layout, 0, packed);
         }
         let Some(values) = values.filter(|values| !values.0.is_empty()) else {
             return 0;
         };
-        let packed = shader.pack(&material.values, Some(values));
+        let packed = shader.pack(material, Some(values));
         if packed == inputs.variants[0].values {
             return 0;
         }
-        let key: [u32; MAX_VALUES * 4] = bytemuck::cast(packed);
+        let key = bytemuck::cast_slice(&packed).to_vec();
         if let Some(&known) = inputs.by_values.get(&key) {
             return known;
         }
@@ -4626,6 +4648,14 @@ impl Renderer {
             if known.versions == versions {
                 known.own = own;
                 return false;
+            }
+            let besides = known.besides.as_deref();
+            if known.versions[1..] == versions[1..]
+                && besides.is_some_and(|before| same_besides_numbers(before, material))
+            {
+                known.versions = versions;
+                known.own = own;
+                return true;
             }
         }
         let (cutout, blend) = match material.transparency {
@@ -4706,6 +4736,13 @@ impl Renderer {
         });
         let mut made = GpuMaterial::new(versions, group);
         (made.own, made.inputs) = (own, inputs);
+        let has_numbers = shader.is_some_and(|(shader, _)| shader.whole.is_some());
+        made.besides = has_numbers.then(|| {
+            Box::new(Material {
+                numbers: Vec::new(),
+                ..material.clone()
+            })
+        });
         self.materials.insert(index, made);
         true
     }
@@ -5220,12 +5257,12 @@ impl OwnInputs {
         queue: &wgpu::Queue,
         layout: &wgpu::BindGroupLayout,
         variant: usize,
-        values: [Vec4; MAX_VALUES],
+        values: Vec<Vec4>,
     ) {
         if let Some(known) = self.variants.get_mut(variant) {
             if known.values != values {
-                known.values = values;
                 queue.write_buffer(&known.buffer, 0, bytemuck::cast_slice(&values));
+                known.values = values;
             }
             return;
         }
@@ -5291,6 +5328,27 @@ fn learn(
     own
 }
 
+/// Whether two materials only differ in what they give to a program.
+fn same_besides_numbers(one: &Material, other: &Material) -> bool {
+    one.color == other.color
+        && one.color2 == other.color2
+        && one.emissive == other.emissive
+        && one.params == other.params
+        && one.extra == other.extra
+        && one.outline == other.outline
+        && (one.uv, one.uv_slant) == (other.uv, other.uv_slant)
+        && one.depth_offset == other.depth_offset
+        && one.cuts == other.cuts
+        && one.texture == other.texture
+        && one.normal_texture == other.normal_texture
+        && one.surface_texture == other.surface_texture
+        && one.emissive_texture == other.emissive_texture
+        && one.images == other.images
+        && one.surface == other.surface
+        && one.transparency == other.transparency
+        && (one.unlit, one.on_top, one.adds) == (other.unlit, other.on_top, other.adds)
+}
+
 /// The images of a material and what they are for: color, normals, surface,
 /// glow, and height or the two that a shader file names.
 fn images_of(
@@ -5307,6 +5365,26 @@ fn images_of(
         };
         (material.images.get(&image.name).copied(), purpose)
     };
+    if let Some(whole) = shader.and_then(|shader| shader.whole.as_ref()) {
+        let usual = [
+            (material.texture, Purpose::Color),
+            (material.normal_texture, Purpose::Normals),
+            (material.surface_texture, Purpose::Data),
+            (material.emissive_texture, Purpose::Color),
+        ];
+        return std::array::from_fn(|at| {
+            match whole.images.iter().find(|(place, ..)| *place == at) {
+                Some((_, name, data)) => {
+                    let purpose = match data {
+                        true => Purpose::Data,
+                        false => Purpose::Color,
+                    };
+                    (material.images.get(name).copied(), purpose)
+                }
+                None => usual.get(at).copied().unwrap_or((None, Purpose::Data)),
+            }
+        });
+    }
     // Ground and rock keep more in this image than directions.
     let normals = match material.surface {
         Surface::Lit | Surface::Toon => Purpose::Normals,

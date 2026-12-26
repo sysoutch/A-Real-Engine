@@ -151,6 +151,8 @@ impl MaterialFile {
             height_texture: image(&self.height_texture),
             shader,
             values: self.values.clone(),
+            numbers: Vec::new(),
+            adds: false,
             images: self
                 .images
                 .iter()
