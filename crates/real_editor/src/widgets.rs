@@ -49,6 +49,17 @@ pub fn title(ui: &mut Ui, icon: &str, color: Color32, text: &str) {
 }
 
 /// An entry of a menu. Closes the menu when it is clicked.
+/// Where people ask, show what they make and say what is missing. The address leads on
+/// to the invitation, which can so change without a new version of the editor.
+const DISCORD: &str = "https://urage.net/discord/";
+pub const DISCORD_LABEL: &str = "URage on Discord";
+pub const DISCORD_HINT: &str =
+    "Ask, show what you make, or say what is missing. Opens in your browser.";
+
+pub fn open_discord(ui: &Ui) {
+    ui.ctx().open_url(egui::OpenUrl::new_tab(DISCORD));
+}
+
 pub fn entry(ui: &mut Ui, icon: &str, color: Color32, text: &str) -> bool {
     entry_with(ui, icon, color, text, "", true).clicked()
 }

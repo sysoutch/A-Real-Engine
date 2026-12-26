@@ -5,6 +5,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- The way to the Discord server of URage (Taskitty 276): a button in the hub, an entry in the **File** menu, and on the website in the opening, in Get started, in the foot of every page and in the
+  common questions. All of them use `https://urage.net/discord/`, which leads on to the invitation, so a new invitation needs no new version. `DISCORD` in `widgets.rs`, `discord` in `update.mjs`.
+  Checked: hub and menu in two sizes, also with a newer version; the website from narrow phones to wide windows. Not checked: a click in the real window.
 - C# scripts with `using UnityEngine;` do not compile any more (Taskitty 272): the owner does not want them. The whole layer is gone, with its tests, notes, the part of the
   C# guide and the page that led there. The engine's own functions that came with it stay (`active`, `copy`, `tune`, `find_with`, `physics.sweep`, `physics.overlap` and others),
   and `crates/real_runtime/tests/languages.rs` tests them in all languages. **The next release notes have to say that this was removed**: 0.4.0 and 0.5.0 have it.

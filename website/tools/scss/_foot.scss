@@ -32,7 +32,8 @@ footer .label .icon { width: 22px; height: 22px; margin: 0; color: var(--link-da
 .pocket .toggle { background: var(--code-back); }
 .about { display: grid; gap: 12px; align-content: start; max-width: 26em; }
 .about .name { color: var(--on-dark); }
-.about .actions { margin-top: 8px; }
+/* The download in a row of its own, and the two other places below it. */
+.about .actions { max-width: 340px; margin-top: 8px; }
 
 .veins { display: grid; gap: 40px 32px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
 .vein .label { margin-bottom: 8px; }

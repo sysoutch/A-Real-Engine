@@ -67,6 +67,9 @@
 @include below(tablet) {
   .opening { gap: 20px; min-height: max(740px, 100svh); }
   .opening .button { flex: 1 1 auto; justify-content: center; }
+  /* GitHub and Discord share a row. */
+  .opening-text .button[data-setup] { flex-basis: 100%; }
+  .opening-text .button.second { padding-inline: 12px; font-size: 17px; }
   .slide-bar { width: 100%; }
   .slide-step { width: 38px; }
   /* The picture stands above the text and fades into the dark below it. */

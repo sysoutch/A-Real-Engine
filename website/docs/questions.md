@@ -97,6 +97,11 @@ project from a preset. It can be played at once.
 [Starting a project](projects.md) shows each step. To see what the engine can do
 first, [play a game in the browser](https://arealengine.com/play/glyph_mine/).
 
+## Where can I ask or show my game?
+
+On the [Discord server of URage](https://urage.net/discord/). In the editor, **URage on Discord**
+in the hub and in the **File** menu leads there too.
+
 ## Where is the source code?
 
 On [GitHub](https://github.com/sysoutch/A-Real-Engine). Mistakes and wishes are

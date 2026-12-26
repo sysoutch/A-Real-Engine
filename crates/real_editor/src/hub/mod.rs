@@ -238,8 +238,8 @@ impl Hub {
             top += 46.0;
         }
         // From the bottom up: this version and what the last look came to, the
-        // button that looks now, the switch for looking once a day, and the
-        // newer version if there is one.
+        // button that looks now, the switch for looking once a day, the newer
+        // version if there is one, and the way to Discord.
         let updates = &mut *self.updates.borrow_mut();
         let mut bottom = inside.bottom() - 10.0;
         if !narrow {
@@ -270,6 +270,25 @@ impl Hub {
         }
         self.spots.push(("look for updates".into(), place));
         row(8.0);
-        updates::hub_entry(ui, updates, row(42.0), narrow, &mut self.spots)
+        let install = updates.news().is_some() && {
+            let news = row(42.0);
+            row(8.0);
+            updates::hub_entry(ui, updates, news, narrow, &mut self.spots)
+        };
+        let place = row(38.0);
+        let label = crate::widgets::DISCORD_LABEL;
+        let hint = match narrow {
+            true => format!("{label}. {}", crate::widgets::DISCORD_HINT),
+            false => crate::widgets::DISCORD_HINT.to_string(),
+        };
+        let sign = (icons::DISCORD_LOGO, PURPLE);
+        let discord = ui.push_id("discord", |ui| {
+            widgets::menu_button(ui, place, sign, label, narrow).on_hover_text(hint)
+        });
+        if discord.inner.clicked() {
+            crate::widgets::open_discord(ui);
+        }
+        self.spots.push(("discord".into(), place));
+        install
     }
 }

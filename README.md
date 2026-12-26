@@ -14,6 +14,7 @@ writing code, and run it on Windows or in a browser.
   your game in the open editor while you watch.
   [How that works](docs/assistant.md). AI agents start with
   [agents.md](https://arealengine.com/agents.md).
+- **Ask and show:** [URage on Discord](https://urage.net/discord/).
 
 The engine is young. `memory-bank/tasks.md` shows what works and what is planned.
 

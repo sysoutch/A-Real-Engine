@@ -133,6 +133,12 @@ impl Workspace {
         if check.clicked() {
             self.updates.borrow_mut().ask();
         }
+        let label = widgets::DISCORD_LABEL;
+        let discord = entry_with(ui, icons::DISCORD_LOGO, PURPLE, label, "", true);
+        self.spots.push(("discord".into(), discord.rect));
+        if discord.on_hover_text(widgets::DISCORD_HINT).clicked() {
+            widgets::open_discord(ui);
+        }
         ui.separator();
         if entry(ui, icons::X_CIRCLE, GRAY, "Close project") {
             self.go(Next::CloseProject);

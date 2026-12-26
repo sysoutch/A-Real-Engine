@@ -309,6 +309,9 @@ const logo = () => `${gem(32)}A Real Engine`;
 const LIBRARY_AFTER = "0.5.0";
 const LIBRARY_KINDS = [["Play", "Ready to play"], ["Systems", "Systems"], ["Models", "Models", [["Things", "Things"], ["Nature", "Nature"], ["Figures", "Figures"], ["Vehicles", "Vehicles"]]], ["Effects", "Effects"], ["Materials", "Materials"], ["Sounds", "Sounds"], ["Music", "Music"]];
 
+/** Leads on to the invitation of URage's server. */
+const discord = "https://urage.net/discord/";
+
 // The foot has five groups with plain names, which fit next to each other. Only the
 // guides that most people look for are there; docs/ has all of them.
 const footGroups = () => [
@@ -340,7 +343,7 @@ ${links.map(([path, words]) => `            <li><a href="${root}${path}">${words
       <div class="about">
         <p class="name">${logo()}</p>
         <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
-        <p class="actions"><a class="button" href="${root}#start">${icon("download")}Get the engine</a> <a class="button second" href="https://github.com/sysoutch/A-Real-Engine">${icon("github")}GitHub</a></p>
+        <p class="actions"><a class="button" href="${root}#start">${icon("download")}Get the engine</a> <a class="button second" href="https://github.com/sysoutch/A-Real-Engine">${icon("github")}GitHub</a> <a class="button second" href="${discord}">${icon("discord")}Discord</a></p>
       </div>
     </div>
   </div>
@@ -704,6 +707,7 @@ writeFileSync(join(site, "llms.md"), `# A Real Engine
 
 - Website: ${home}
 - Source code: https://github.com/sysoutch/A-Real-Engine
+- Questions and feedback: ${discord} (Discord, for people)
 - Games to try in a browser: ${online.map((id) => `${home}play/${id}/`).join(", ")}
 - [For AI agents](${home}agents.md): how to work in the editor through its MCP server
 - [Changelog](${home}changelog.md): what is new in each version
