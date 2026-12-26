@@ -50,6 +50,7 @@ const SCRIPTS: &[Texts] = scripts![
     "follow" "Follow",
     "garage" "Garage",
     "hangar" "Hangar",
+    "hybrid" "Hybrid",
     "kart" "Kart",
     "orbit" "Orbit",
     "pickup" "Pickup",

@@ -240,6 +240,22 @@ find("Health").value = 0.5 -- half full
 if input.mouse_pressed("left") and not ui.hovered() then shoot() end
 ```
 
+## Switch objects off and on
+
+An object that is switched off is not in the game, with everything inside of it: it is neither
+seen, heard nor touched, its scripts rest, and `find` does not find it.
+
+```lua
+local door = find("House").children[2]
+door.active = not door.active
+```
+
+In the editor, click the eye next to an object's name in the hierarchy, or at the top of the inspector.
+The game then starts without it. The editor does not show it either, and its name is pale. Group
+things that belong together inside an empty object, and one line changes a whole
+world: the game type [Hybrid](projects.md#hybrid) works like this. Objects that are switched off are still
+among the `children` of their parent, so that is how a script finds them.
+
 ## Any component
 
 Everything in the inspector can be read and changed by its name in the scene

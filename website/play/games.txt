@@ -1,6 +1,7 @@
 coin_rush 8200e32056cea1b4
 platformer 25b8c480f8c42365
 glyph_mine 8c709ec0e353f4de
+hybrid 4e5c5dc6cfed1ac2
 meltdown 5a7fdfca86187ecf
 gem_digger f902509597fa4e80
 car_maker c6a3c82bdc99161c

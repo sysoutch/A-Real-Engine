@@ -35,6 +35,9 @@ const songs = {
   glyph_mine: {
     file: "games/glyph_mine/sounds/music.ogg", genre: "synthwave", bpm: 96, key: "D minor", seed: 8, mix: { ...soft, kick: 0.4, snare: 0.25, clap: 0, hats: 0.2 },
     parts: [["break", 4, "A", "keys"], ["groove", 8, "A"], ["drop", 8, "B"], ["break", 4, "B", "keys"], ["groove", 8, "A"]],
+  },  hybrid: {
+    file: "games/hybrid/sounds/music.ogg", genre: "lofi", bpm: 98, key: "D major", seed: 21, mix: { ...soft, kick: 0.45, snare: 0.3, clap: 0, hats: 0.24, bass: 0.5 },
+    parts: [["groove", 8, "A"], ["break", 4, "A", "keys"], ["groove", 8, "B"], ["drop", 8, "B"]],
   },
 };
 

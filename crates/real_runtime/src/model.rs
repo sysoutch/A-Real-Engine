@@ -249,7 +249,11 @@ struct Made;
 #[derive(Component)]
 struct Unfinished;
 
-type IsToDo = Or<(Changed<MeshCollider>, With<Unfinished>)>;
+/// Its meshes were looked at. One that starts switched off gets this once it is on.
+#[derive(Component)]
+struct Seen;
+
+type IsToDo = Or<(Changed<MeshCollider>, With<Unfinished>, Without<Seen>)>;
 
 /// Colliders that were added by hand stay as they are.
 type CanBeSolid = Or<(Without<Collider>, With<Made>)>;
@@ -266,6 +270,7 @@ fn make_solid(
     meshes: Res<Assets<Mesh>>,
 ) {
     for (root, settings) in &changed {
+        commands.entity(root).insert(Seen);
         let mut unfinished = false;
         for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
             let Ok((renderer, is_made)) = shown.get(entity) else {

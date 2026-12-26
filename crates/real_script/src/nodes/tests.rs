@@ -395,9 +395,8 @@ fn other_languages_use_variables_of_nodes() {
 
 #[test]
 fn a_variable_can_be_that_of_one_script() {
-    let lamp = |on: bool| {
-        format!(r#"(variables: [(name: "on", kind: Flag, usual: Some(Bool({on})))])"#)
-    };
+    let lamp =
+        |on: bool| format!(r#"(variables: [(name: "on", kind: Flag, usual: Some(Bool({on})))])"#);
     let (red, green) = (lamp(true), lamp(false));
     let mut app = app(&[
         ("red.nodes.ron", &red),

@@ -217,7 +217,7 @@ impl Theme {
     pub fn of(game: Game) -> &'static Self {
         match game {
             Game::Empty => &FAIR,
-            Game::Platformer => &SPRING,
+            Game::Platformer | Game::Hybrid => &SPRING,
             Game::Shooter => &AUTUMN,
             Game::Kart => &RACE,
             Game::Flying => &FLIGHT,

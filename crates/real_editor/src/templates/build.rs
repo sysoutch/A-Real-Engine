@@ -13,7 +13,7 @@ use super::figure::{CAR_MIDDLE, CAR_SCALE_2D, CAR_SIZE};
 use super::files;
 use super::flat::{box_of, FIGURES};
 use super::looks::Look;
-use super::options::{Angle, Camera, Language, Platform, Recipe};
+use super::options::{Angle, Camera, Game, Language, Platform, Recipe};
 use super::scene::{color, Object, Scene, Value};
 
 const SCENE: &str = "scenes/main.scene.ron";
@@ -21,16 +21,16 @@ const SCENE: &str = "scenes/main.scene.ron";
 /// side.
 const DEPTH: f32 = 4.0;
 /// Height of the middle of a standing player above the ground.
-const PLAYER_HEIGHT: f32 = 1.02;
+pub(super) const PLAYER_HEIGHT: f32 = 1.02;
 const ITEM_HEIGHT: f32 = 1.0;
 const ITEM_SIZE: f32 = 0.5;
 /// From the player to a camera with a fixed angle.
-const SIDE_OFFSET: Vec3 = Vec3::new(0.0, 2.5, 13.0);
-const TOP_OFFSET: Vec3 = Vec3::new(0.0, 18.0, 3.0);
+pub(super) const SIDE_OFFSET: Vec3 = Vec3::new(0.0, 2.5, 13.0);
+pub(super) const TOP_OFFSET: Vec3 = Vec3::new(0.0, 18.0, 3.0);
 const ISOMETRIC_OFFSET: Vec3 = Vec3::new(11.0, 13.0, 11.0);
 /// The same for a level that goes to the right, so that it leads into the
 /// picture instead of out of it.
-const ISOMETRIC_SIDE_OFFSET: Vec3 = Vec3::new(-11.0, 13.0, 11.0);
+pub(super) const ISOMETRIC_SIDE_OFFSET: Vec3 = Vec3::new(-11.0, 13.0, 11.0);
 /// How a camera that turns around the player starts: meters away and degrees
 /// above. Lower when the player aims with it.
 const ORBIT_DISTANCE: f32 = 7.0;
@@ -50,7 +50,7 @@ const PLATE_STEP: f32 = 0.004;
 const RAMP: f32 = 0.16;
 
 /// How much of a block to build with shows, in 3D.
-const BRICK: f32 = 0.97;
+pub(super) const BRICK: f32 = 0.97;
 /// How large a coin and a gem are in 3D.
 const COIN: f32 = 1.0;
 const GEM: f32 = 0.55;
@@ -70,7 +70,7 @@ pub enum Brick {
 }
 
 impl Brick {
-    fn prop(self) -> String {
+    pub(super) fn prop(self) -> String {
         let what = match self {
             Self::Wood => "body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0",
             Self::Bricks => "body: Bricks, color: (0.80, 0.62, 0.50), top: Bare, moss: 0",
@@ -101,6 +101,15 @@ pub enum Rig {
     Kart,
     /// A plane that flies.
     Plane,
+}
+
+/// How a camera that has every view starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Start {
+    Eyes,
+    Behind,
+    /// From the player to the camera.
+    Offset(Vec3),
 }
 
 /// A button on a touch screen. Its name is what `controls.lua` asks for.
@@ -243,6 +252,37 @@ impl<'a> Build<'a> {
                 self.heading = if plan == Plan::Side { -90.0 } else { 0.0 };
             }
         }
+    }
+
+    /// The same for a world that brings its water in a group of its own, and is seen
+    /// from the side only at times.
+    pub(super) fn lay_out_dry(&mut self, plan: Plan) {
+        self.plan = plan;
+        self.light();
+        self.heading = if plan == Plan::Side { -90.0 } else { 0.0 };
+    }
+
+    /// Puts all that `fill` adds into an object of its own, which may start switched
+    /// off.
+    pub(super) fn group(
+        &mut self,
+        name: &str,
+        inside: usize,
+        on: bool,
+        fill: impl FnOnce(&mut Self),
+    ) -> usize {
+        let mut group = Object::new(name).inside(inside);
+        if !on {
+            group = group.part(real_scene::OFF, "()");
+        }
+        let group = self.scene.add(group);
+        let others = std::mem::take(&mut self.scenery);
+        fill(self);
+        self.scene.adopt(group);
+        for object in std::mem::replace(&mut self.scenery, others) {
+            self.scene.add(object.inside(group));
+        }
+        group
     }
 
     /// Where a place of the plan is in the world, on the ground.
@@ -832,11 +872,14 @@ impl<'a> Build<'a> {
         }
         let camera = match self.recipe.camera {
             Some(Camera::FirstPerson) => self.first_person(rig, player).script(true),
-            Some(Camera::ThirdPerson) | None => self.third_person(rig, player).script(true),
+            Some(Camera::ThirdPerson) | None => {
+                let angle = self.recipe.angle;
+                self.third_person(rig, player, angle).script(true)
+            }
             Some(Camera::Both) => {
                 let (first, third) = (
                     self.first_person(rig, player),
-                    self.third_person(rig, player),
+                    self.third_person(rig, player, self.recipe.angle),
                 );
                 self.help("Change view", "V");
                 let switch = match self.recipe.language {
@@ -855,6 +898,48 @@ impl<'a> Build<'a> {
                     .script("switch_view", &switch)
             }
         };
+        self.scene.add(camera);
+    }
+
+    /// A camera with all the ways to look at a walker. It starts in their head, behind
+    /// them, or `offset` away. `behind` is the color behind the world while it is `flat`.
+    pub(super) fn every_camera(
+        &mut self,
+        target: usize,
+        start: Start,
+        flat: bool,
+        behind: [f32; 3],
+    ) {
+        let player = self.scene.get(target).place();
+        let first = self.first_person(Rig::Walker, player);
+        let orbit = self.third_person(Rig::Walker, player, Some(Angle::Free));
+        let offset = match start {
+            Start::Offset(offset) => offset,
+            _ => SIDE_OFFSET,
+        };
+        let follow = View {
+            name: "follow",
+            values: vec![("offset", offset.into()), ("softness", 0.12.into())],
+            object: self.camera_object(player + offset).looking_at(player),
+        };
+        let (on, off) = match start {
+            Start::Eyes => (first, [orbit, follow]),
+            Start::Behind => (orbit, [first, follow]),
+            Start::Offset(_) => (follow, [first, orbit]),
+        };
+        let mut camera = on.script(true);
+        for view in off {
+            let (name, values) = view.settings(false);
+            camera = camera.script(name, &values);
+        }
+        let clear = color(behind);
+        let settings = match flat {
+            true => format!(
+                "(projection: Orthographic(height: {FLAT_VIEW}), sky: false, clear: Some({clear}))"
+            ),
+            false => format!("(clear: Some({clear}))"),
+        };
+        camera.set_part("Camera", settings);
         self.scene.add(camera);
     }
 
@@ -895,8 +980,8 @@ impl<'a> Build<'a> {
         }
     }
 
-    fn third_person(&mut self, rig: Rig, player: Vec3) -> View {
-        let offset = match self.recipe.angle {
+    fn third_person(&mut self, rig: Rig, player: Vec3, angle: Option<Angle>) -> View {
+        let offset = match angle {
             Some(Angle::Side) => SIDE_OFFSET,
             Some(Angle::TopDown) => TOP_OFFSET,
             Some(Angle::Isometric) if self.plan == Plan::Side => ISOMETRIC_SIDE_OFFSET,
@@ -973,8 +1058,24 @@ impl<'a> Build<'a> {
         text: &str,
         script: Option<(&'static str, &[(&'static str, Value)])>,
     ) {
+        self.status_at(
+            "(anchor: TopRight, position: (-28, 20))",
+            name,
+            text,
+            script,
+        );
+    }
+
+    /// The same where `place` says, which is the settings of a `UiElement`.
+    pub fn status_at(
+        &mut self,
+        place: &str,
+        name: &str,
+        text: &str,
+        script: Option<(&'static str, &[(&'static str, Value)])>,
+    ) {
         let interface = self.interface();
-        let mut status = Object::interface(name, "(anchor: TopRight, position: (-28, 20))")
+        let mut status = Object::interface(name, place)
             .part(
                 "UiText",
                 format!("(text: {text:?}, size: 30, color: (1, 0.72, 0.15, 1), outline: 2)"),
@@ -1029,7 +1130,8 @@ impl<'a> Build<'a> {
         let touch = self.scene.add(touch);
         let four_way = buttons.contains(&Button::Up);
         let mut layouts: Vec<_> = buttons.iter().map(|b| b.layout(four_way)).collect();
-        if self.recipe.camera == Some(Camera::Both) {
+        // A hybrid has its own buttons for that.
+        if self.recipe.camera == Some(Camera::Both) && self.recipe.game != Game::Hybrid {
             // The first free place from the corner on.
             let free = [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
                 .into_iter()
@@ -1112,12 +1214,22 @@ impl<'a> Build<'a> {
         if !self.help.is_empty() {
             let interface = self.interface();
             let text = self.help.join("\n");
-            let help = Object::interface("Help", "(anchor: TopLeft, position: (28, 20))")
+            // Letters over a world of letters need something dark behind them, and the
+            // buttons of this game need the top of narrow windows.
+            let hybrid = self.recipe.game == Game::Hybrid;
+            let place = match hybrid {
+                true => "(anchor: BottomLeft, position: (16, -16), padding: (14, 10))",
+                false => "(anchor: TopLeft, position: (28, 20))",
+            };
+            let mut help = Object::interface("Help", place)
                 .part(
                     "UiText",
                     format!("(text: {text:?}, size: 20, align: TopLeft, outline: 2)"),
                 )
                 .inside(interface);
+            if hybrid {
+                help = help.part("UiPanel", "(color: (0.02, 0.03, 0.05, 0.5), corner: 16)");
+            }
             self.scene.add(help);
         }
         self.place_scenery();

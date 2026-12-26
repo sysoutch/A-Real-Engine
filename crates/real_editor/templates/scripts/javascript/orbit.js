@@ -19,7 +19,7 @@ export default class Orbit extends Script {
 		const player = find(this.target);
 		if (!this.active || !player) return;
 		if (input.keyPressed("escape")) this._free = true;
-		else if (input.mousePressed("left")) this._free = false;
+		else if (input.mousePressed("left") && !ui.hovered()) this._free = false;
 		input.lockMouse(!this._free);
 
 		const moved = Controls.look().times(this.mouseSpeed);

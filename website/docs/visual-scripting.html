@@ -99,6 +99,7 @@
 <p>Open the tab while the game runs in the editor. What happens lights up, and each value stands beside its socket. If several objects have the script, choose at the top which one you see. Changes count at once, and the variables keep their values.</p>
 <p>If something goes wrong, only that script stops. The node gets a red border, and below it stands what is wrong. The console says it too, with a button that leads to the node. A loop that never ends is stopped as well.</p>
 <h2 id="talking-to-other-scripts">Talking to other scripts</h2>
+<p><strong>Variable of another</strong> and <strong>Set variable of another</strong> reach what a script made of nodes on another object remembers. If several scripts there have a variable with the same name, write the name of the script in front of it: <code>follow.active</code> is the variable <code>active</code> of <code>follow.nodes.ron</code>.</p>
 <p><strong>Send a message</strong> calls a part of the scripts on another object, whatever they are written in. The node <strong>When told</strong> with the same message hears it:</p>
 <div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="c">-- A coin in Lua tells a player made of nodes.</span>
 <span class="k">function</span> Coin:on_touch(other)
@@ -206,6 +207,7 @@
             <li><a href="../play/coin_rush/">Coin rush</a></li>
             <li><a href="../play/platformer/">Platformer</a></li>
             <li><a href="../play/glyph_mine/">Glyph Mine</a></li>
+            <li><a href="../play/hybrid/">Hybrid</a></li>
             <li><a href="../play/meltdown/">Meltdown</a></li>
             <li><a href="../play/gem_digger/">Gem digger</a></li>
             <li><a href="../play/car_maker/">Car maker</a></li>

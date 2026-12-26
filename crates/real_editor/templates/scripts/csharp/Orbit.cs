@@ -22,7 +22,7 @@ public class Orbit : View
             return;
         if (Input.KeyPressed("escape"))
             free = true;
-        else if (Input.MousePressed("left"))
+        else if (Input.MousePressed("left") && !Ui.Hovered())
             free = false;
         Input.LockMouse(!free);
 

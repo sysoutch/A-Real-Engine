@@ -72,7 +72,8 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Kind | 2D with flat pictures, or 3D with models, light and shadows |
 | Platforms | Desktop, web and mobile, as many as you like. Mobile adds buttons on the screen |
 | Game type | What the player does, see below |
-| Camera | First person, third person, or both with **V** to change. Only in 3D |
+| Camera | First person, third person, or both with **V** to change. New 3D projects start with both |
+| Default camera | Which of both the game starts with |
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
 | Scripts | What the game is written in: Lua, JavaScript, TypeScript, C# or nodes |
 
@@ -91,8 +92,8 @@ Lua, which is the shortest to read.
   Windows, in browsers and on phones.
 - C# needs the .NET SDK on your computer, and the page says so if that is missing. In browsers,
   it makes a game [larger to download](https://arealengine.com/docs/csharp.md#in-browsers).
-- [Nodes](https://arealengine.com/docs/visual-scripting.md) are connected with the mouse. So far, only **Jump and run** with
-  one camera is ready-made with them.
+- [Nodes](https://arealengine.com/docs/visual-scripting.md) are connected with the mouse. So far, only **Jump and run**
+  is ready-made with them.
 - [Rust](https://arealengine.com/docs/rust.md) is not among them, because it is compiled into a program of its own.
   The guide shows how to begin.
 
@@ -224,6 +225,7 @@ The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCam
 | Blocks | A meadow of blossom trees to build on | `blocks`, `aim` |
 | Adventure | Two walled gardens at night, with fires, signs, gems, a horse to ride in 3D, and a slime that [finds its way](https://arealengine.com/docs/walking.md) to the player | `sign`, `pickup`, `slime` |
 | Puzzle | A temple in the snow, with crates to push onto marks | `step`, `puzzle` |
+| Hybrid | A course of crates that is 3D, low poly, 2D, pixel art or ASCII, seen from every side | `hybrid`, `walk`, `follow` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
 scripts in its `scripts` folder. They are starting points, so change and
@@ -232,6 +234,24 @@ delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) exp
 ![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make, most of them in 3D here.")
 
 ![The same kinds of games in 2D: from the side with trees, hills and clouds behind, and from above with roads, paths, walls and snow](https://arealengine.com/img/docs/games-2d.webp "The game types in 2D. All pictures in them are taken from 3D models of the engine.")
+
+### Hybrid
+
+One world, and whoever plays decides how it looks: 3D, low poly, 2D, pixel art, colored
+letters, or pictures that stand in the 3D world, painted or in pixel art. **L** changes the
+look, **V** the camera, and the buttons at the top do both, also with a finger. There is first person, third person, from the side, from above and isometric. The flat
+worlds have those from the side and from above.
+
+![One small world in its looks side by side: 3D, low poly, 2D, pixel art and colored letters](https://arealengine.com/img/docs/hybrid.webp "One world in its looks, in the order in which the key L goes through them.")
+
+[Play it in the browser](https://arealengine.com/play/hybrid/): the project `games/hybrid` adds music, a menu for
+pauses and an end to it, and every coin turns the world into the next look.
+
+The player always moves in the same 3D world, with the same collisions. The object **World** holds a group for
+everything that is seen, and `hybrid` [switches the groups off and on](https://arealengine.com/docs/scripting.md#switch-objects-off-and-on),
+together with the look of all images and the settings of the camera. To make a game of your own from it, take out
+what you do not need: delete a group, its button in **Choices** and its line in the script. As 2D, the
+project starts with the flat look, and as 3D with the camera that you choose under **Default camera**.
 
 ### What is around the game
 
@@ -288,6 +308,7 @@ Each way of looking at the game is one script on the camera:
 | `chase`, `seat` | Behind a car, and out of it |
 | `fly_camera`, `cockpit` | Behind a plane, and over its nose |
 | `switch_view` | Changes between two of them with a key |
+| `hybrid` | Changes between all of them, and how the world looks |
 | `camera_2d` | Keeps the player in the picture of a 2D game. **Lowest** stops it from going further down |
 
 ![The same kind of game from different cameras: first person, free, from the side, isometric, from above and from a driver's seat](https://arealengine.com/img/docs/cameras.webp "Different ways of looking at a game.")
@@ -490,14 +511,15 @@ Opens a project in the editor: a folder with a project.ron in it.
 
 Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.
 
-- `angle`: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.
-- `camera`: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.
+- `angle`: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Sidescroller, Top-down, Isometric.
+- `camera`: 3D only. Both if left out: the player changes between them with V. One of: First person, Third person, Both.
+- `default_camera`: Which one a game with both cameras starts with. The usual one of the game if left out. One of: First person, Third person.
 - `folder`, needed: The full path of the new project's folder.
-- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.
+- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle, Hybrid.
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
-- `scripts`: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, JavaScript, TypeScript, C#, Nodes.
+- `scripts`: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run. One of: Lua, JavaScript, TypeScript, C#, Nodes.
 - `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
@@ -588,7 +610,7 @@ Adds objects to the scene, one or many at once. Each is made from a kind (see ca
 
 Changes one object: its name, its parent, where it is, its components and scripts. Only what is given changes.
 
-- `components`: Components by name, each written as in a scene file, for example {"MeshRenderer": "(mesh: \"sphere\", material: \"water\")", "RigidBody": "()"}. Only the fields that are named change. null removes a component. component_describe shows the fields.
+- `components`: Components by name, each written as in a scene file, for example {"MeshRenderer": "(mesh: \"sphere\", material: \"water\")", "RigidBody": "()"}. Only the fields that are named change. null removes a component. "Off": "()" switches the object off, with everything inside, until a script sets its `active`. component_describe shows the fields.
 - `name`
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `parent`: The object it is inside of: a number or a name. In object_change, "none" moves it to the top level.
@@ -1210,6 +1232,11 @@ that never ends is stopped as well.
 
 ## Talking to other scripts
 
+**Variable of another** and **Set variable of another** reach what a script made of
+nodes on another object remembers. If several scripts there have a variable with the same name,
+write the name of the script in front of it: `follow.active` is the variable `active` of
+`follow.nodes.ron`.
+
 **Send a message** calls a part of the scripts on another object, whatever they are written
 in. The node **When told** with the same message hears it:
 
@@ -1548,6 +1575,22 @@ find("Score").text = "Score: " .. score
 find("Health").value = 0.5 -- half full
 if input.mouse_pressed("left") and not ui.hovered() then shoot() end
 ```
+
+## Switch objects off and on
+
+An object that is switched off is not in the game, with everything inside of it: it is neither
+seen, heard nor touched, its scripts rest, and `find` does not find it.
+
+```lua
+local door = find("House").children[2]
+door.active = not door.active
+```
+
+In the editor, click the eye next to an object's name in the hierarchy, or at the top of the inspector.
+The game then starts without it. The editor does not show it either, and its name is pale. Group
+things that belong together inside an empty object, and one line changes a whole
+world: the game type [Hybrid](https://arealengine.com/docs/projects.md#hybrid) works like this. Objects that are switched off are still
+among the `children` of their parent, so that is how a script finds them.
 
 ## Any component
 
@@ -3402,8 +3445,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
-- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
-- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"`, `"pixel art"` or `"ascii"`
+- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, `"ascii"` as colored letters, or in 2D `"pixel art"` with the images whose names end with `_pixel`
 - `terrain.add(place, radius, [kind], [rough])`: Adds a ball of ground. `kind` is "auto", "grass", "sand", "rock", "earth" or "bare". Gives how many cubic meters were added
 - `terrain.changes()`: Everything that was dug, added and painted since the scene started, as text. Keep it with save.write
 - `terrain.depth(place)`: How many meters a place is inside the ground, negative outside, or nil without a Terrain. Only exact close to the surface
@@ -3517,7 +3560,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
-- `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`
+- `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`. If several scripts have one of that name: `door:variable("lock.is open")`
 - `object:walk_state()`: All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead
 - `object:walk_to(target, [distance])`: Walks to a place or after an object, around walls and other figures, and stops `distance` meters before it. Then `on_arrive` is called. Uses the object's NavAgent, or gives it one
 - `object:watch([target])`: Turns the head of a model with `Limbs` to a place in the world or to an object. Without a target, it looks ahead again
@@ -3606,8 +3649,8 @@ scene.load(name: string): void
 scene.name(): string
 scene.restart(): void
 sky.set(name: string): void
-style.get(): "stylized" | "low poly" | "pixel art"
-style.set(name: "stylized" | "low poly" | "pixel art"): void
+style.get(): "stylized" | "low poly" | "pixel art" | "ascii"
+style.set(name: "stylized" | "low poly" | "pixel art" | "ascii"): void
 terrain.add(place: Vector, radius: number, kind?: "auto" | "grass" | "sand" | "rock" | "earth" | "bare", rough?: number): number
 terrain.changes(): string
 terrain.depth(place: Vector): number | null
@@ -4032,6 +4075,7 @@ A game can be drawn in two styles, and change between them while it runs:
 
 ![Coin rush in the stylized and in the low poly style](https://arealengine.com/img/docs/styles.webp "The same game in both styles.")
 
+`style.set("ascii")` draws the finished picture with colored letters, in 2D too, and leaves the interface as it is.
 Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
 `style.get()` says which one is on. The settings of Coin rush do it with two
 buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which
@@ -4337,6 +4381,22 @@ player and the tree the component **SpriteFoot** and the same Z: whoever stands 
 in the picture is then in front. `below` says how far below the middle of the object
 its foot is.
 
+## Pictures in a 3D world
+
+Give a sprite the component **Standing**, and it stands in a 3D world like a figure made of
+cardboard. It stands on its lower edge, turns to the camera, takes the light of the world and casts a
+shadow that has its shape.
+
+- **Turns** keeps it facing the camera. Without it, it stays as the object is turned, like a
+  poster or a fence.
+- **Lean** tilts it back when the camera looks down from above, from 0 to 1. With 0 it always stands
+  upright, and with 1 it faces a camera above completely.
+- `unlit` of the **Sprite** keeps it as bright as its picture.
+
+**Sprite Moves** picks the pictures of a character as in 2D worlds, and `style.set("pixel art")` also
+changes pictures that stand in 3D. In the game type [Hybrid](https://arealengine.com/docs/projects.md#hybrid) you can compare all of
+that while you play.
+
 ## Depth
 
 Three things make a flat scene deep:
@@ -4617,6 +4677,18 @@ sliders and large words of the game, and `spray.lua` its fire and sparks.
 To turn an image into letters, use the tool Image To Ascii of URage Now, or any other
 that gives plain text. `games/glyph_mine/art/README.md` tells how the art of the game
 was made.
+
+### A whole game as ASCII
+
+Any game, 2D or 3D, can also be shown as letters while it plays, without changing anything in it:
+
+```lua
+style.set("ascii")
+```
+
+Each letter stands for a small part of the finished picture and has its color. Bright parts get thick letters, and
+lines follow the edges of things. The interface stays as it is, so that it can be read. The game type
+[Hybrid](https://arealengine.com/docs/projects.md#hybrid) has it as one of its looks.
 
 ## Levels painted with tiles
 

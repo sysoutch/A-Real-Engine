@@ -17,6 +17,7 @@ const games = {
   coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 48683911, wasm: "8200e32056cea1b4", back: "#3a1410", picture: "volcano", escape: true },
   platformer: { name: "Platformer", sky: true, style: "pixel art", size: 19276289, wasm: "25b8c480f8c42365", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
   glyph_mine: { name: "Glyph Mine", size: 38645907, wasm: "8c709ec0e353f4de", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  hybrid: { name: "Hybrid", right: true, size: 42346999, wasm: "4e5c5dc6cfed1ac2", back: "#1d3440", picture: "looks", mouse: true, escape: true },
   meltdown: { name: "Meltdown", right: true, style: "low poly", size: 36751357, wasm: "5a7fdfca86187ecf", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
   gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 37839982, wasm: "f902509597fa4e80", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
   car_maker: { name: "Car maker", half: true, style: "low poly", size: 23826901, wasm: "c6a3c82bdc99161c", back: "#1d3440", picture: "vehicles", sky: true, escape: true },

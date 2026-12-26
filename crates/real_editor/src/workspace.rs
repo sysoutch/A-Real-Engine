@@ -137,6 +137,8 @@ pub enum Action {
     /// A ready-made part of an interface.
     Part(&'static str, Option<Id>),
     Rename(Id),
+    /// Takes objects out of the game, or brings them back.
+    Switch(Id),
     Duplicate,
     Delete,
     Focus,
@@ -593,6 +595,7 @@ impl Workspace {
                     self.place(node, parent);
                 }
             }
+            Action::Switch(id) => self.switch(id),
             Action::Rename(id) => {
                 if let Some(node) = self.document.get(id) {
                     self.rename = Some((id, node.name.clone()));
@@ -852,6 +855,21 @@ impl Workspace {
         if let Some((low, high)) = around {
             let radius = (high - low).length() * 0.35;
             self.camera.look_at((low + high) * 0.5, radius);
+        }
+    }
+
+    /// Takes an object out of the game or brings it back, and with it all others
+    /// that are selected.
+    pub fn switch(&mut self, id: Id) {
+        let Some(off) = self.document.get(id).map(|node| !node.is_off()) else {
+            return;
+        };
+        let ids = match self.selection.contains(&id) {
+            true => self.selection.clone(),
+            false => vec![id],
+        };
+        for id in ids {
+            self.document.edit(id, |node| node.set_off(off));
         }
     }
 

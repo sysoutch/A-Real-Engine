@@ -8,7 +8,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 root = Path(__file__).resolve().parent.parent.parent
 images = root / "website/img"
@@ -146,7 +146,39 @@ def hero(to, only=()):
         card.resize((960, 600), Image.LANCZOS).save(images / f"play-{name}.webp", quality=82, method=6)
 
 
-PARTS = {part.__name__: part for part in (landscape, coin_rush, levels, demos, platformer, editor, assistant, worlds, hero, makers)}
+def hybrid(to):
+    """The world of the demo Hybrid in its looks, in the order of the buttons, side by side with slanted edges."""
+    run("examples/hybrid", "--shot", to, "2880x1620", "stylized", "plain")
+    looks = [Image.open(to / f"{name}.png").convert("RGB") for name in ("3d", "low_poly", "2d", "pixel_art", "ascii")]
+    # Where the next look begins: the hero of the 2D world stands in the middle.
+    edges = (0.24, 0.43, 0.61, 0.8)
+    width, height = looks[0].size
+    slant, line = round(height * 0.16), round(width * 0.0022)
+
+    def beside(part):
+        """`part` is how much of the height is shown, from the bottom."""
+        whole = looks[0].copy()
+        for edge, look in zip(edges, looks[1:]):
+            middle = width * edge
+            top, bottom = middle + slant / 2, middle - slant / 2
+            for picture, by in ((Image.new("RGB", look.size, "white"), -line), (look, line)):
+                mask = Image.new("L", (width, height), 0)
+                ImageDraw.Draw(mask).polygon([(top + by, 0), (width, 0), (width, height), (bottom + by, height)], fill=255)
+                whole.paste(picture, (0, 0), mask)
+        return whole.crop((0, round(height * (1 - part)), width, height))
+
+    whole = beside(1)
+    whole.resize((2560, 1440), Image.LANCZOS).save(images / "hero/looks.webp", quality=82, method=6)
+    whole.resize((1440, 810), Image.LANCZOS).save(images / "hero/looks-middle.webp", quality=80, method=6)
+    left = round(width * 0.5 - height * 0.33)
+    tall = whole.crop((left, 0, left + round(height * 0.66), height))
+    tall.resize((880, 1333), Image.LANCZOS).save(images / "hero/looks-tall.webp", quality=78, method=6)
+    wide = beside(width / 2 / height)
+    wide.resize((1440, 720), Image.LANCZOS).save(images / "play-hybrid.webp", quality=82, method=6)
+    wide.resize((1600, 800), Image.LANCZOS).save(images / "docs/hybrid.webp", quality=82, method=6)
+
+
+PARTS = {part.__name__: part for part in (landscape, coin_rush, levels, demos, platformer, editor, assistant, worlds, hero, makers, hybrid)}
 
 
 def take(name):
@@ -156,12 +188,14 @@ def take(name):
 
 
 wanted = sys.argv[1:] or [name for name in PARTS if name != "makers"]
-examples = [part for name in ("car_maker", "coin_rush", "gem_digger", "knockdown", "meltdown", "platformer", "ship_maker") for part in ("--example", name)]
+examples = [part for name in ("car_maker", "coin_rush", "gem_digger", "hybrid", "knockdown", "meltdown", "platformer", "ship_maker") for part in ("--example", name)]
 packages = [] if wanted == ["makers"] else [["real_editor"]]
 if not {"editor", "assistant", "worlds"}.issuperset(wanted):
     packages += [["real_demos", *examples]]
     if wanted != ["makers"]:
         packages += [["real_engine", "--example", "shaders", "--example", "roads"], ["real_particles", "--example", "particles"]]
+if wanted == ["hybrid"]:
+    packages = [["real_demos", "--example", "hybrid"]]
 for package in packages:
     subprocess.run(["cargo", "build", "--release", "-q", "-p", *package], cwd=root, check=True)
 # One game at a time, so that the computer stays usable.

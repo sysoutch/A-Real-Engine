@@ -1,0 +1,4081 @@
+(
+    version: 1,
+    environment: Some((
+        sky: (0.0134, 0.1473, 0.7484, 1),
+        horizon: (0.5071, 0.7484, 0.9331, 1),
+        skybox: (clouds: 0.46),
+        ambient: 0.8,
+        fog_density: 0.0025,
+        shadow_distance: 36,
+        shadow_resolution: 4096,
+        shadow_softness: 1.5,
+        shadow_strength: 0.85,
+        ambient_occlusion: 0.7,
+        reflections: true,
+        look: (contrast: 1.08, saturation: 1.12, temperature: 0.08, bloom: 0.3, bloom_threshold: 0.8, vignette: 0.15),
+    )),
+    entities: [
+        (
+            name: Some("Sun"),
+            components: {
+                "Transform": (translation: (0, 8, 0), rotation: (-0.29317, 0.48398, 0.17615, 0.80547)),
+                "DirectionalLight": (color: (1, 0.95, 0.86), intensity: 3),
+            },
+        ),
+        (
+            name: Some("World"),
+            components: {
+                "Transform": (),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(1),
+            components: {
+                "Transform": (),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(2),
+            components: {
+                "Transform": (translation: (-10.5, 1, 0)),
+                "Collider": (shape: Box(size: (3, 2, 3))),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(2),
+            components: {
+                "Transform": (translation: (6.5, 0.5, 0)),
+                "Collider": (shape: Box(size: (3, 1, 3))),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(2),
+            components: {
+                "Transform": (translation: (12.5, 1.5, 0)),
+                "Collider": (shape: Box(size: (3, 1, 3))),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(2),
+            components: {
+                "Transform": (translation: (18, 0.5, 0)),
+                "Collider": (shape: Box(size: (4, 1, 3))),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(2),
+            components: {
+                "Transform": (translation: (27.5, 0.5, 0)),
+                "Collider": (shape: Box(size: (3, 1, 3))),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(2),
+            components: {
+                "Transform": (translation: (30.5, 1, 0)),
+                "Collider": (shape: Box(size: (3, 2, 3))),
+            },
+        ),
+        (
+            name: Some("Crates"),
+            parent: Some(2),
+            components: {
+                "Transform": (translation: (39, 1, 0)),
+                "Collider": (shape: Box(size: (2, 2, 3))),
+            },
+        ),
+        (
+            name: Some("Flat ground"),
+            parent: Some(1),
+            components: {
+                "Transform": (),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Floor"),
+            parent: Some(10),
+            components: {
+                "Transform": (translation: (-2, -0.5, -1)),
+                "Collider": (shape: Box(size: (24, 1, 14))),
+            },
+        ),
+        (
+            name: Some("Floor"),
+            parent: Some(10),
+            components: {
+                "Transform": (translation: (32.5, -0.5, -1)),
+                "Collider": (shape: Box(size: (23, 1, 14))),
+            },
+        ),
+        (
+            name: Some("Wall"),
+            parent: Some(10),
+            components: {
+                "Transform": (translation: (-14.5, 3.5, -1)),
+                "Collider": (shape: Box(size: (1, 9, 14))),
+            },
+        ),
+        (
+            name: Some("Wall"),
+            parent: Some(10),
+            components: {
+                "Transform": (translation: (44.5, 3.5, -1)),
+                "Collider": (shape: Box(size: (1, 9, 14))),
+            },
+        ),
+        (
+            name: Some("Wall"),
+            parent: Some(10),
+            components: {
+                "Transform": (translation: (15, 3.5, -8.5)),
+                "Collider": (shape: Box(size: (58, 9, 1))),
+            },
+        ),
+        (
+            name: Some("Wall"),
+            parent: Some(10),
+            components: {
+                "Transform": (translation: (15, 3.5, 6.5)),
+                "Collider": (shape: Box(size: (58, 9, 1))),
+            },
+        ),
+        (
+            name: Some("World 3D"),
+            parent: Some(1),
+            components: {
+                "Transform": (),
+            },
+        ),
+        (
+            name: Some("Ground"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (15, 0, -1)),
+                "Terrain": (ground: "terrain/hybrid.terrain", material: "materials/land.material.ron", grass: Some("materials/meadow.material.ron"), grass_height: 0.3, grass_amount: 26),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-11.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-11.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-11.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-11.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-11.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-11.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-10.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-10.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-10.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-10.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-10.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-10.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-9.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-9.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-9.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-9.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-9.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-9.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (5.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (5.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (5.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (6.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (6.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (6.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (7.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (7.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (7.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (11.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (11.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (11.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (12.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (12.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (12.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (13.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (13.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (13.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (16.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (16.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (16.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (17.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (17.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (17.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (18.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (18.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (18.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (19.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (19.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (19.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (26.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (26.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (26.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (27.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (27.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (27.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (28.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (28.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (28.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (29.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (29.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (29.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (29.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (29.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (29.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (30.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (30.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (30.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (30.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (30.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (30.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (31.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (31.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (31.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (31.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (31.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (31.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (38.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (38.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (38.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (38.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (38.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (38.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (39.5, 0.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (39.5, 0.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (39.5, 0.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (39.5, 1.015, -1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (39.5, 1.015, 0)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (39.5, 1.015, 1)),
+                "Prop": (kind: Block, size: (0.97, 0.97, 0.97), body: Wood, top: Planks, thick: 0.1, hang: 0, tufts: 0, moss: 0, solid: false),
+                "EdgeBlend": (amount: 0),
+            },
+        ),
+        (
+            name: Some("Water"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (0, -1.1, 0), scale: (10, 1, 10)),
+                "MeshRenderer": (mesh: "water plane", material: "materials/lake.material.ron"),
+            },
+        ),
+        (
+            name: Some("Lake bed"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (0, -4, 0), scale: (240, 1, 240)),
+                "MeshRenderer": (mesh: "plane", material: "materials/sand.material.ron"),
+            },
+        ),
+        (
+            name: Some("Path"),
+            parent: Some(17),
+            components: {
+                "Transform": (),
+                "Pathway": (points: [(-13, 0, 0.4), (-8, 0, 0), (-2, 0, 0.3), (4.4, 0, 0)], width: 1.7, sides: Stones),
+            },
+        ),
+        (
+            name: Some("Path"),
+            parent: Some(17),
+            components: {
+                "Transform": (),
+                "Pathway": (points: [(21.6, 0, 0), (23.5, 0, 0.2), (25.4, 0, 0)], width: 1.7, sides: Stones),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-34, -3.1, -74), rotation: (0.00000, 0.17365, 0.00000, 0.98481), scale: (54, 4.8, 44)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-34, -3.5, -74), rotation: (0.00000, 0.17365, 0.00000, 0.98481), scale: (20, 25, 20)),
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-30.6084, 12.7475, -75.2344)),
+                "Plant": (kind: Fir, seed: 1, height: 4.0, width: 2.2),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-36.9945, 11.1333, -69.5207), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+                "Plant": (kind: Fir, seed: 2, height: 6.5, width: 3.6),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-35.4306, 9.2395, -79.8511), rotation: (0.00000, 0.84147, 0.00000, 0.54030)),
+                "Plant": (kind: Fir, seed: 3, height: 4.9, width: 2.7),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-43.7235, 10.9012, -71.9428), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+                "Plant": (kind: Fir, seed: 1, height: 5.9, width: 3.2),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-26.8768, 8.2293, -81.631), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+                "Plant": (kind: Fir, seed: 2, height: 4.4, width: 2.4),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-33.7571, 8.3446, -64.2469), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+                "Plant": (kind: Fir, seed: 3, height: 6.8, width: 3.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-42.6826, 6.5779, -80.5447), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+                "Plant": (kind: Fir, seed: 4, height: 5.3, width: 2.9),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-20.6564, 8.1705, -74.8662), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+                "Plant": (kind: Fir, seed: 1, height: 7.8, width: 4.3),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-45.0326, 5.8387, -65.2948), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+                "Plant": (kind: Fir, seed: 2, height: 6.2, width: 3.4),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-31.7175, 6.1654, -86.5283), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+                "Plant": (kind: Fir, seed: 3, height: 4.7, width: 2.6),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-25.3937, 3.3829, -64.2412), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+                "Plant": (kind: Fir, seed: 4, height: 7.2, width: 4.0),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (-49.7163, 5.7518, -75.3399), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+                "Plant": (kind: Fir, seed: 1, height: 5.7, width: 3.1),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (20, -4.1, -92), rotation: (0.00000, 0.93969, 0.00000, 0.34202), scale: (81, 7.2, 66)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (20, -4.7, -92), rotation: (0.00000, 0.93969, 0.00000, 0.34202), scale: (30, 37.5, 30)),
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (16.3734, 20.0066, -95.0431)),
+                "Plant": (kind: Fir, seed: 1, height: 5.0, width: 2.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (27.0523, 17.6148, -91.5361), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+                "Plant": (kind: Fir, seed: 2, height: 7.5, width: 4.1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (14.2916, 15.8526, -86.5374), rotation: (0.00000, 0.84147, 0.00000, 0.54030)),
+                "Plant": (kind: Fir, seed: 3, height: 5.9, width: 3.3),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (19.3274, 13.9235, -102.1753), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+                "Plant": (kind: Fir, seed: 4, height: 8.4, width: 4.6),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (28.7141, 18.1401, -82.3035), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+                "Plant": (kind: Fir, seed: 1, height: 6.9, width: 3.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (6.6596, 14.5675, -95.0869), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+                "Plant": (kind: Fir, seed: 2, height: 5.4, width: 2.9),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (30.92, 14.0462, -98.6725), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+                "Plant": (kind: Fir, seed: 3, height: 7.8, width: 4.3),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (18.2599, 13.6816, -77.8444), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+                "Plant": (kind: Fir, seed: 4, height: 6.3, width: 3.5),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (10.2646, 13.7967, -106.59), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+                "Plant": (kind: Fir, seed: 1, height: 8.8, width: 4.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (37.1247, 14.3275, -85.1765), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+                "Plant": (kind: Fir, seed: 2, height: 7.2, width: 4.0),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (4.2711, 10.9735, -86.3761), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (25.4412, 6.6836, -108.1769), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (28.7855, 10.5104, -73.2679), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (0.6477, 10.1111, -103.1842), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+                "Plant": (kind: Fir, seed: 2, height: 5.1, width: 2.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (40.1131, 9.9436, -95.0746), rotation: (0.00000, 0.65699, 0.00000, 0.75390)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (10.066, 5.9071, -75.3346), rotation: (0.00000, 0.93800, 0.00000, 0.34664)),
+                "Plant": (kind: Fir, seed: 4, height: 6.1, width: 3.3),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (13.6658, 4.8154, -114.0741), rotation: (0.00000, 0.98936, 0.00000, -0.14550)),
+                "Plant": (kind: Fir, seed: 1, height: 8.6, width: 4.7),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (74, -3.5, -60), rotation: (0.00000, 0.81915, 0.00000, -0.57358), scale: (64.8, 5.76, 52.8)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (74, -3.98, -60), rotation: (0.00000, 0.81915, 0.00000, -0.57358), scale: (24, 30, 24)),
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (72.5726, 15.62, -56.0782)),
+                "Plant": (kind: Fir, seed: 1, height: 4.8, width: 2.6),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (72.258, 13.676, -65.982), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+                "Plant": (kind: Fir, seed: 2, height: 7.3, width: 4.0),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (80.2464, 11.5725, -56.9182), rotation: (0.00000, 0.84147, 0.00000, 0.54030)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.2),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (65.7737, 10.1641, -56.3749), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (79.4051, 13.5777, -70.1423), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (75.4651, 10.4774, -48.0182), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+                "Plant": (kind: Fir, seed: 2, height: 5.2, width: 2.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (65.18, 10.3876, -67.0343), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (64.8491, 10.3268, -47.5362), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+                "Plant": (kind: Fir, seed: 1, height: 8.6, width: 4.7),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (74.4892, 7.4569, -76.2433), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+                "Plant": (kind: Fir, seed: 2, height: 7.0, width: 3.9),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (83.4012, 7.8946, -48.666), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+                "Plant": (kind: Fir, seed: 3, height: 5.5, width: 3.0),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (58.9586, 4.5536, -59.63), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+                "Plant": (kind: Fir, seed: 4, height: 8.0, width: 4.4),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (86.8686, 7.409, -72.9258), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+                "Plant": (kind: Fir, seed: 1, height: 6.5, width: 3.6),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (70.57, 7.4917, -40.5965), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+                "Plant": (kind: Fir, seed: 2, height: 4.9, width: 2.7),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (104, -3.7, 4), rotation: (0.00000, 0.64279, 0.00000, 0.76604), scale: (70.2, 6.24, 57.2)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (104, -4.22, 4), rotation: (0.00000, 0.64279, 0.00000, 0.76604), scale: (26, 32.5, 26)),
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (104.7585, 17.0801, -0.3016)),
+                "Plant": (kind: Fir, seed: 1, height: 5.0, width: 2.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (106.8827, 14.9673, 9.849), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+                "Plant": (kind: Fir, seed: 2, height: 7.5, width: 4.1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (97.0018, 12.9829, 1.9588), rotation: (0.00000, 0.84147, 0.00000, 0.54030)),
+                "Plant": (kind: Fir, seed: 3, height: 5.9, width: 3.3),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (111.8201, 11.4001, -1.2315), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+                "Plant": (kind: Fir, seed: 4, height: 8.4, width: 4.6),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (100.2722, 15.0383, 15.436), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+                "Plant": (kind: Fir, seed: 1, height: 6.9, width: 3.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (100.3124, 11.8582, -8.0834), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+                "Plant": (kind: Fir, seed: 2, height: 5.4, width: 2.9),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (114.3692, 11.5609, 9.6472), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+                "Plant": (kind: Fir, seed: 3, height: 7.8, width: 4.3),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (91.8866, 10.3272, 9.1398), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+                "Plant": (kind: Fir, seed: 4, height: 6.3, width: 3.5),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (111.1667, 11.547, -10.5095), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+                "Plant": (kind: Fir, seed: 1, height: 8.8, width: 4.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (106.4478, 8.3542, 20.8309), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+                "Plant": (kind: Fir, seed: 2, height: 7.2, width: 4.0),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (92.2503, 8.8831, -5.9734), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (119.4359, 5.2448, 0.885), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (93.0855, 8.3989, 19.6613), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (104.0089, 8.3536, -16.6225), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+                "Plant": (kind: Fir, seed: 2, height: 5.1, width: 2.8),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (115.7353, 4.6602, 18.6525), rotation: (0.00000, 0.65699, 0.00000, 0.75390)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+            },
+        ),
+        (
+            name: Some("Pollen"),
+            parent: Some(17),
+            components: {
+                "Transform": (translation: (15, 1.8, -2)),
+                "ParticleEmitter": (settings: (rate: 14, prewarm: 8, max_particles: 130, shape: Box(size: (50, 3, 16)), lifetime: (min: 6, max: 9), speed: (min: 0, max: 0.1), wind: (0.25, 0.05, 0.1), turbulence: 0.5, turbulence_size: 2, size: (min: 0.03, max: 0.07), color: [(0, (1, 0.93, 0.7, 0)), (0.2, (1, 0.93, 0.7, 0.8)), (0.8, (1, 0.93, 0.7, 0.8)), (1, (1, 0.93, 0.7, 0))], soft: 0.1)),
+            },
+        ),
+        (
+            name: Some("Models"),
+            parent: Some(1),
+            components: {
+                "Transform": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (-7.5, -0.08, -6)),
+                "Plant": (kind: Leafy, height: 5, width: 4.4, trunk: 0.22500001),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (3, -0.08, -7), rotation: (0.00000, 0.86742, 0.00000, 0.49757)),
+                "Plant": (kind: Leafy, height: 5.4, width: 4.752, trunk: 0.24300002),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (23.8, -0.08, -6), rotation: (0.00000, 0.86321, 0.00000, -0.50485)),
+                "Plant": (kind: Leafy, height: 4.8, width: 4.224, trunk: 0.21600002),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (35.5, -0.08, -7.2), rotation: (0.00000, -0.00841, 0.00000, -0.99996)),
+                "Plant": (kind: Leafy, height: 5.4, width: 4.752, trunk: 0.24300002),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (-12, -0.08, 5.6), rotation: (0.00000, -0.87158, 0.00000, -0.49026)),
+                "Plant": (kind: Leafy, height: 4, width: 3.52, trunk: 0.18),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (-11, -0.08, -7.4)),
+                "Plant": (kind: Fir, height: 5.6, width: 3.472, trunk: 0.252),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (8, -0.08, -7.6), rotation: (0.00000, 0.86742, 0.00000, 0.49757)),
+                "Plant": (kind: Fir, height: 5, width: 3.1, trunk: 0.22500001),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (32, -0.08, -8.2), rotation: (0.00000, 0.86321, 0.00000, -0.50485)),
+                "Plant": (kind: Fir, height: 5.8, width: 3.5960002, trunk: 0.261),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (42, -0.08, -5.4), rotation: (0.00000, -0.00841, 0.00000, -0.99996)),
+                "Plant": (kind: Fir, height: 5.2, width: 3.224, trunk: 0.234),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (-3, -0.08, -5.2)),
+                "Plant": (kind: Leafy, leaf_color: (0.86, 0.36, 0.46), blossoms: 0.6, height: 4.6, width: 4.048, trunk: 0.207),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (28, -0.08, -6.4), rotation: (0.00000, 0.86742, 0.00000, 0.49757)),
+                "Plant": (kind: Leafy, leaf_color: (0.86, 0.36, 0.46), blossoms: 0.6, height: 5, width: 4.4, trunk: 0.22500001),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (39, -0.08, -7.6), rotation: (0.00000, 0.86321, 0.00000, -0.50485)),
+                "Plant": (kind: Leafy, leaf_color: (0.86, 0.36, 0.46), blossoms: 0.6, height: 4.6, width: 4.048, trunk: 0.207),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (-9.2, 0, -4.2), scale: (1.2, 1.2, 1.2)),
+                "Plant": (kind: Bush, seed: 1),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (0.4, 0, -4), rotation: (0.00000, 0.86742, 0.00000, 0.49757)),
+                "Plant": (kind: Bush, seed: 2),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (7.6, 0, 4.8), rotation: (0.00000, 0.86321, 0.00000, -0.50485), scale: (0.9, 0.9, 0.9)),
+                "Plant": (kind: Bush, seed: 3),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (22.8, 0, -3.6), rotation: (0.00000, -0.00841, 0.00000, -0.99996), scale: (1.1, 1.1, 1.1)),
+                "Plant": (kind: Bush, seed: 4),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (33.6, 0, 4.6), rotation: (0.00000, -0.87158, 0.00000, -0.49026)),
+                "Plant": (kind: Bush, seed: 5),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (37.4, 0, -4.4), rotation: (0.00000, -0.85893, 0.00000, 0.51209), scale: (1.2, 1.2, 1.2)),
+                "Plant": (kind: Bush, seed: 6),
+            },
+        ),
+        (
+            name: Some("Chest"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (1.8, 0, -3.4)),
+                "Prop": (kind: Chest),
+            },
+        ),
+        (
+            name: Some("Barrel"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (-6, 0, -3.2)),
+                "Prop": (kind: Barrel),
+            },
+        ),
+        (
+            name: Some("Barrel"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (-5, 0, -3.6), rotation: (0.00000, 0.34202, 0.00000, 0.93969)),
+                "Prop": (kind: Barrel),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (8.6, -0.0367, -4), rotation: (0.00000, 0.17365, 0.00000, 0.98481)),
+                "Prop": (kind: Rock),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (24.4, 0, 4.4), rotation: (0.00000, 0.64279, 0.00000, 0.76604)),
+                "Prop": (kind: Rock, seed: 3),
+            },
+        ),
+        (
+            name: Some("Ruin"),
+            parent: Some(176),
+            components: {
+                "Transform": (translation: (35, 0, -4.2), rotation: (0.00000, 0.21644, 0.00000, 0.97630)),
+                "Prop": (kind: Ruin),
+            },
+        ),
+        (
+            name: Some("Cutouts"),
+            parent: Some(1),
+            components: {
+                "Transform": (),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (-7.4568, 2.2717, -6)),
+                "Sprite": (image: Some("images/tree.png"), size: (3.986, 5.000)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (3.0467, 2.4535, -7)),
+                "Sprite": (image: Some("images/tree.png"), size: (4.305, 5.400)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (23.8415, 2.1809, -6)),
+                "Sprite": (image: Some("images/tree.png"), size: (3.827, 4.800)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (35.5467, 2.4535, -7.2)),
+                "Sprite": (image: Some("images/tree.png"), size: (4.305, 5.400)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (-11.9654, 1.8174, 5.6)),
+                "Sprite": (image: Some("images/tree.png"), size: (3.189, 4.000)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (-10.9796, 2.266, -7.4)),
+                "Sprite": (image: Some("images/fir.png"), size: (2.924, 5.600)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (8.0183, 2.0233, -7.6)),
+                "Sprite": (image: Some("images/fir.png"), size: (2.611, 5.000)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (32.0212, 2.347, -8.2)),
+                "Sprite": (image: Some("images/fir.png"), size: (3.029, 5.800)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (42.019, 2.1042, -5.4)),
+                "Sprite": (image: Some("images/fir.png"), size: (2.716, 5.200)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (-2.9824, 2.0939, -5.2)),
+                "Sprite": (image: Some("images/blossom.png"), size: (3.792, 4.600)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (28.0191, 2.276, -6.4)),
+                "Sprite": (image: Some("images/blossom.png"), size: (4.122, 5.000)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (39.0176, 2.0939, -7.6)),
+                "Sprite": (image: Some("images/blossom.png"), size: (3.792, 4.600)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (-9.1594, 0.5757, -4.2)),
+                "Sprite": (image: Some("images/bush.png"), size: (2.325, 1.725)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (0.4339, 0.4798, -4)),
+                "Sprite": (image: Some("images/bush.png"), size: (1.938, 1.438)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (7.6305, 0.4318, 4.8)),
+                "Sprite": (image: Some("images/bush.png"), size: (1.744, 1.294)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (22.8372, 0.5278, -3.6)),
+                "Sprite": (image: Some("images/bush.png"), size: (2.131, 1.581)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (33.6339, 0.4798, 4.6)),
+                "Sprite": (image: Some("images/bush.png"), size: (1.938, 1.438)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (37.4406, 0.5757, -4.4)),
+                "Sprite": (image: Some("images/bush.png"), size: (2.325, 1.725)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Chest"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (1.8, 0.4235, -3.4)),
+                "Sprite": (image: Some("images/chest.png"), size: (1.312, 1.188)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Barrel"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (-6, 0.4312, -3.2)),
+                "Sprite": (image: Some("images/barrel.png"), size: (0.938, 1.250)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Barrel"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (-5, 0.4312, -3.6)),
+                "Sprite": (image: Some("images/barrel.png"), size: (0.938, 1.250)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (8.6, 0.271, -4)),
+                "Sprite": (image: Some("images/rock.png"), size: (1.438, 1.125)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (24.4, 0.3077, 4.4)),
+                "Sprite": (image: Some("images/rock.png"), size: (1.438, 1.125)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Ruin"),
+            parent: Some(201),
+            components: {
+                "Transform": (translation: (35.0224, 0.8401, -4.2)),
+                "Sprite": (image: Some("images/ruin.png"), size: (1.562, 2.500)),
+                "Standing": (),
+            },
+        ),
+        (
+            name: Some("Flat side"),
+            parent: Some(1),
+            components: {
+                "Transform": (),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Level"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (0, 0, -0.5)),
+                "Tilemap": (map: "levels/side.tilemap.ron", solid: false),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-11.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-11.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-10.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-10.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-9.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-9.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (5.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (6.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (7.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (11.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (12.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (13.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (16.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (17.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (18.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (19.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (26.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (27.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (28.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (29.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (29.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (30.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (30.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (31.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (31.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (38.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (38.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (39.5, 0.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (39.5, 1.5, -0.4)),
+                "Sprite": (image: Some("images/brick.png"), size: (1.062, 1.062)),
+            },
+        ),
+        (
+            name: Some("Haze"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (0, 6.9, -9)),
+                "Sprite": (image: Some("tiles/haze.png"), region: (0, 0.01, 1, 0.99), size: (60, 11), unlit: true),
+                "Parallax": (follow: (1, 0.75)),
+            },
+        ),
+        (
+            name: Some("Haze"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (0, 3.9, -8)),
+                "Sprite": (image: Some("tiles/haze.png"), region: (0, 0.01, 1, 0.99), size: (60, 5), unlit: true),
+                "Parallax": (follow: (1, 0.75)),
+            },
+        ),
+        (
+            name: Some("Sea"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (0, -18.6, -7.8)),
+                "Sprite": (color: (0.0509, 0.2957, 0.5071, 1), size: (60, 40), unlit: true),
+                "Parallax": (follow: (1, 0.75)),
+            },
+        ),
+        (
+            name: Some("Cloud"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-15.9, 6.56, -8.5)),
+                "Sprite": (image: Some("images/cloud.png"), size: (5.350, 2.400)),
+                "Parallax": (follow: (0.92, 0.85)),
+            },
+        ),
+        (
+            name: Some("Cloud"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-6.8625, 8.37, -8.5)),
+                "Sprite": (image: Some("images/cloud.png"), size: (7.356, 3.300)),
+                "Parallax": (follow: (0.92, 0.85)),
+            },
+        ),
+        (
+            name: Some("Cloud"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (2.0875, 6.09, -8.5)),
+                "Sprite": (image: Some("images/cloud.png"), size: (4.681, 2.100)),
+                "Parallax": (follow: (0.92, 0.85)),
+            },
+        ),
+        (
+            name: Some("Cloud"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (10.125, 7.9, -8.5)),
+                "Sprite": (image: Some("images/cloud.png"), size: (6.688, 3.000)),
+                "Parallax": (follow: (0.92, 0.85)),
+            },
+        ),
+        (
+            name: Some("Cloud"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (19.1125, 6.43, -8.5)),
+                "Sprite": (image: Some("images/cloud.png"), size: (6.019, 2.700)),
+                "Parallax": (follow: (0.92, 0.85)),
+            },
+        ),
+        (
+            name: Some("Cloud"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (27.15, 8.64, -8.5)),
+                "Sprite": (image: Some("images/cloud.png"), size: (8.025, 3.600)),
+                "Parallax": (follow: (0.92, 0.85)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-14, 2.7468, -8.2)),
+                "Sprite": (image: Some("images/isle.png"), size: (9.945, 4.611)),
+                "Parallax": (follow: (0.86, 0.75)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (0.5, 2.3507, -8.3)),
+                "Sprite": (image: Some("images/isle.png"), size: (7.020, 3.255)),
+                "Parallax": (follow: (0.86, 0.75)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (15, 3.0637, -8.2)),
+                "Sprite": (image: Some("images/isle.png"), size: (12.285, 5.696)),
+                "Parallax": (follow: (0.86, 0.75)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (30, 2.5884, -8.3)),
+                "Sprite": (image: Some("images/isle.png"), size: (8.775, 4.069)),
+                "Parallax": (follow: (0.86, 0.75)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-9, 2.9062, -7.6)),
+                "Sprite": (image: Some("images/isle.png"), size: (13.455, 6.239)),
+                "Parallax": (follow: (0.7, 0.6)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (9, 2.47, -7.5)),
+                "Sprite": (image: Some("images/isle.png"), size: (10.530, 4.883)),
+                "Parallax": (follow: (0.7, 0.6)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (25, 3.1679, -7.6)),
+                "Sprite": (image: Some("images/isle.png"), size: (15.210, 7.052)),
+                "Parallax": (follow: (0.7, 0.6)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-7.4568, 2.2717, -0.96)),
+                "Sprite": (image: Some("images/tree.png"), size: (3.986, 5.000)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (3.0467, 2.4535, -0.97)),
+                "Sprite": (image: Some("images/tree.png"), size: (4.305, 5.400)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (23.8415, 2.1809, -0.96)),
+                "Sprite": (image: Some("images/tree.png"), size: (3.827, 4.800)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (35.5467, 2.4535, -0.972)),
+                "Sprite": (image: Some("images/tree.png"), size: (4.305, 5.400)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-10.9796, 2.266, -0.974)),
+                "Sprite": (image: Some("images/fir.png"), size: (2.924, 5.600)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (8.0183, 2.0233, -0.976)),
+                "Sprite": (image: Some("images/fir.png"), size: (2.611, 5.000)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (32.0212, 2.347, -0.982)),
+                "Sprite": (image: Some("images/fir.png"), size: (3.029, 5.800)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (42.019, 2.1042, -0.954)),
+                "Sprite": (image: Some("images/fir.png"), size: (2.716, 5.200)),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-2.9824, 2.0939, -0.952)),
+                "Sprite": (image: Some("images/blossom.png"), size: (3.792, 4.600)),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (28.0191, 2.276, -0.964)),
+                "Sprite": (image: Some("images/blossom.png"), size: (4.122, 5.000)),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (39.0176, 2.0939, -0.976)),
+                "Sprite": (image: Some("images/blossom.png"), size: (3.792, 4.600)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (-9.1594, 0.5757, -0.942)),
+                "Sprite": (image: Some("images/bush.png"), size: (2.325, 1.725)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (0.4339, 0.4798, -0.94)),
+                "Sprite": (image: Some("images/bush.png"), size: (1.938, 1.438)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (22.8372, 0.5278, -0.936)),
+                "Sprite": (image: Some("images/bush.png"), size: (2.131, 1.581)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(226),
+            components: {
+                "Transform": (translation: (37.4406, 0.5757, -0.944)),
+                "Sprite": (image: Some("images/bush.png"), size: (2.325, 1.725)),
+            },
+        ),
+        (
+            name: Some("Flat above"),
+            parent: Some(1),
+            components: {
+                "Transform": (),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Level"),
+            parent: Some(288),
+            components: {
+                "Transform": (rotation: (-0.70711, 0.00000, 0.00000, 0.70711)),
+                "Tilemap": (map: "levels/above.tilemap.ron", solid: false),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-10.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-10.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-10.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-10.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-10.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-10.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-9.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-9.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-9.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-9.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-9.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-9.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (5.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (5.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (5.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (6.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (6.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (6.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (7.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (7.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (7.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (11.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (11.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (11.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (12.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (12.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (12.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (13.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (13.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (13.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (16.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (16.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (16.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (17.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (17.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (17.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (18.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (18.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (18.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (19.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (19.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (19.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (26.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (26.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (26.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (27.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (27.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (27.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (28.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (28.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (28.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (29.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (29.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (29.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (29.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (29.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (29.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (30.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (30.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (30.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (30.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (30.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (30.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (31.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (31.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (31.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (31.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (31.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (31.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (38.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (38.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (38.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (38.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (38.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (38.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (39.5, 0.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (39.5, 0.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (39.5, 0.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (39.5, 1.6563, -0.515)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (39.5, 1.6563, 0.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Crate"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (39.5, 1.6563, 1.485)),
+                "Sprite": (image: Some("images/block_above.png"), size: (1.062, 1.312), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-7.4884, 2.5, -5.4813)),
+                "Sprite": (image: Some("images/tree_above.png"), size: (5.169, 5.000), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (3.0126, 2.7, -6.4398)),
+                "Sprite": (image: Some("images/tree_above.png"), size: (5.583, 5.400), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (23.8112, 2.4, -5.502)),
+                "Sprite": (image: Some("images/tree_above.png"), size: (4.963, 4.800), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (35.5126, 2.7, -6.6398)),
+                "Sprite": (image: Some("images/tree_above.png"), size: (5.583, 5.400), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.9907, 2, 6.015)),
+                "Sprite": (image: Some("images/tree_above.png"), size: (4.136, 4.000), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-11.0515, 2.8, -6.0107)),
+                "Sprite": (image: Some("images/fir_above.png"), size: (3.452, 5.600), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (7.954, 2.5, -6.3596)),
+                "Sprite": (image: Some("images/fir_above.png"), size: (3.082, 5.000), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (31.9467, 2.9, -6.7611)),
+                "Sprite": (image: Some("images/fir_above.png"), size: (3.575, 5.800), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (41.9522, 2.6, -4.1099)),
+                "Sprite": (image: Some("images/fir_above.png"), size: (3.205, 5.200), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-2.9724, 2.3, -4.7189)),
+                "Sprite": (image: Some("images/blossom_above.png"), size: (5.093, 4.600), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (28.03, 2.5, -5.8771)),
+                "Sprite": (image: Some("images/blossom_above.png"), size: (5.536, 5.000), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Blossom"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (39.0276, 2.3, -7.1189)),
+                "Sprite": (image: Some("images/blossom_above.png"), size: (5.093, 4.600), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-9.1969, 0.9375, -3.6267)),
+                "Sprite": (image: Some("images/bush_above.png"), size: (2.250, 1.875), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (0.4026, 0.7813, -3.5222)),
+                "Sprite": (image: Some("images/bush_above.png"), size: (1.875, 1.562), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (7.6023, 0.7031, 5.23)),
+                "Sprite": (image: Some("images/bush_above.png"), size: (1.688, 1.406), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (22.8029, 0.8594, -3.0744)),
+                "Sprite": (image: Some("images/bush_above.png"), size: (2.062, 1.719), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (33.6026, 0.7813, 5.0778)),
+                "Sprite": (image: Some("images/bush_above.png"), size: (1.875, 1.562), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (37.4031, 0.9375, -3.8267)),
+                "Sprite": (image: Some("images/bush_above.png"), size: (2.250, 1.875), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Chest"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (1.8, 0.5938, -3.2298)),
+                "Sprite": (image: Some("images/chest.png"), size: (1.312, 1.188), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Barrel"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-6, 0.625, -3.0062)),
+                "Sprite": (image: Some("images/barrel.png"), size: (0.938, 1.250), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Barrel"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (-5, 0.625, -3.4062)),
+                "Sprite": (image: Some("images/barrel.png"), size: (0.938, 1.250), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (8.6, 0.5625, -3.7452)),
+                "Sprite": (image: Some("images/rock.png"), size: (1.438, 1.125), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (24.4, 0.5625, 4.6548)),
+                "Sprite": (image: Some("images/rock.png"), size: (1.438, 1.125), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Ruin"),
+            parent: Some(288),
+            components: {
+                "Transform": (translation: (35.0224, 1.25, -3.7901)),
+                "Sprite": (image: Some("images/ruin.png"), size: (1.562, 2.500), unlit: true),
+                "Standing": (lean: 1),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            components: {
+                "Transform": (translation: (-10.5, 3.2, 0)),
+                "Collider": (shape: Box(size: (0.7, 0.7, 0.7)), sensor: true),
+                "Scripts": [(file: "scripts/pickup.lua")],
+            },
+        ),
+        (
+            name: Some("Model"),
+            parent: Some(401),
+            components: {
+                "Transform": (translation: (0, -0.45, 0)),
+                "Prop": (kind: Coin),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(401),
+            components: {
+                "Transform": (),
+                "Sprite": (image: Some("images/coin.png"), size: (1.050, 0.900), unlit: true),
+                "SpriteAnimation": (columns: 10, rows: 1, clips: [(name:"turn",first:0,count:10,pictures_per_second:10.0,looping:true)]),
+                "Standing": (lean: 1),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            components: {
+                "Transform": (translation: (6.5, 2.2, 0)),
+                "Collider": (shape: Box(size: (0.7, 0.7, 0.7)), sensor: true),
+                "Scripts": [(file: "scripts/pickup.lua")],
+            },
+        ),
+        (
+            name: Some("Model"),
+            parent: Some(404),
+            components: {
+                "Transform": (translation: (0, -0.45, 0)),
+                "Prop": (kind: Coin),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(404),
+            components: {
+                "Transform": (),
+                "Sprite": (image: Some("images/coin.png"), size: (1.050, 0.900), unlit: true),
+                "SpriteAnimation": (columns: 10, rows: 1, clips: [(name:"turn",first:0,count:10,pictures_per_second:10.0,looping:true)]),
+                "Standing": (lean: 1),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            components: {
+                "Transform": (translation: (12.5, 3.2, 0)),
+                "Collider": (shape: Box(size: (0.7, 0.7, 0.7)), sensor: true),
+                "Scripts": [(file: "scripts/pickup.lua")],
+            },
+        ),
+        (
+            name: Some("Model"),
+            parent: Some(407),
+            components: {
+                "Transform": (translation: (0, -0.45, 0)),
+                "Prop": (kind: Coin),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(407),
+            components: {
+                "Transform": (),
+                "Sprite": (image: Some("images/coin.png"), size: (1.050, 0.900), unlit: true),
+                "SpriteAnimation": (columns: 10, rows: 1, clips: [(name:"turn",first:0,count:10,pictures_per_second:10.0,looping:true)]),
+                "Standing": (lean: 1),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            components: {
+                "Transform": (translation: (18, 2.2, 0)),
+                "Collider": (shape: Box(size: (0.7, 0.7, 0.7)), sensor: true),
+                "Scripts": [(file: "scripts/pickup.lua")],
+            },
+        ),
+        (
+            name: Some("Model"),
+            parent: Some(410),
+            components: {
+                "Transform": (translation: (0, -0.45, 0)),
+                "Prop": (kind: Coin),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(410),
+            components: {
+                "Transform": (),
+                "Sprite": (image: Some("images/coin.png"), size: (1.050, 0.900), unlit: true),
+                "SpriteAnimation": (columns: 10, rows: 1, clips: [(name:"turn",first:0,count:10,pictures_per_second:10.0,looping:true)]),
+                "Standing": (lean: 1),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            components: {
+                "Transform": (translation: (30.5, 3.2, 0)),
+                "Collider": (shape: Box(size: (0.7, 0.7, 0.7)), sensor: true),
+                "Scripts": [(file: "scripts/pickup.lua")],
+            },
+        ),
+        (
+            name: Some("Model"),
+            parent: Some(413),
+            components: {
+                "Transform": (translation: (0, -0.45, 0)),
+                "Prop": (kind: Coin),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(413),
+            components: {
+                "Transform": (),
+                "Sprite": (image: Some("images/coin.png"), size: (1.050, 0.900), unlit: true),
+                "SpriteAnimation": (columns: 10, rows: 1, clips: [(name:"turn",first:0,count:10,pictures_per_second:10.0,looping:true)]),
+                "Standing": (lean: 1),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            components: {
+                "Transform": (translation: (39, 3.2, 0)),
+                "Collider": (shape: Box(size: (0.7, 0.7, 0.7)), sensor: true),
+                "Scripts": [(file: "scripts/pickup.lua")],
+            },
+        ),
+        (
+            name: Some("Model"),
+            parent: Some(416),
+            components: {
+                "Transform": (translation: (0, -0.45, 0)),
+                "Prop": (kind: Coin),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(416),
+            components: {
+                "Transform": (),
+                "Sprite": (image: Some("images/coin.png"), size: (1.050, 0.900), unlit: true),
+                "SpriteAnimation": (columns: 10, rows: 1, clips: [(name:"turn",first:0,count:10,pictures_per_second:10.0,looping:true)]),
+                "Standing": (lean: 1),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Player"),
+            components: {
+                "Transform": (translation: (-4, 1.02, 0)),
+                "Collider": (shape: Capsule(radius: 0.5, height: 2.0)),
+                "CharacterController": (),
+                "Swimming": (),
+                "Climbing": (),
+                "Presence": (radius: 0.9),
+                "Footsteps": (),
+                "Scripts": [(file: "scripts/walk.lua", values: {"side_only": Bool(false)})],
+            },
+        ),
+        (
+            name: Some("Body"),
+            parent: Some(419),
+            components: {
+                "Transform": (rotation: (0.00000, -0.70711, 0.00000, 0.70711)),
+            },
+        ),
+        (
+            name: Some("Figure"),
+            parent: Some(420),
+            components: {
+                "Transform": (translation: (0, -1, 0)),
+                "Figure": (height: 2.0),
+                "AnimationPlayer": (model: "Person"),
+                "AnimationStates": (
+                    states: [
+                        (name: "Idle"),
+                        (name: "Move", clips: [(clip: "Walk", at: 1.5), (clip: "Run", at: 6)], speed: 1.3),
+                        (name: "Jump", looping: false),
+                        (name: "Swim"), (name: "Float"), (name: "Climb"), (name: "Ride"),
+                    ],
+                    transitions: [
+                        (from: "", to: "Ride", when: [(value: "riding", is: Above(0.5))], fade: 0.25),
+                        (from: "", to: "Climb", when: [(value: "climbing", is: Above(0.5))], fade: 0.15),
+                        (from: "", to: "Swim", when: [(value: "swimming", is: Above(0.5)), (value: "speed", is: Above(0.4))], fade: 0.4),
+                        (from: "", to: "Float", when: [(value: "swimming", is: Above(0.5)), (value: "speed", is: Below(0.4))], fade: 0.5),
+                        (from: "", to: "Jump", when: [(value: "grounded", is: Below(0.5)), (value: "swimming", is: Below(0.5)), (value: "climbing", is: Below(0.5)), (value: "riding", is: Below(0.5))], fade: 0.1),
+                        (from: "Ride", to: "Idle", when: [(value: "riding", is: Below(0.5))], fade: 0.25),
+                        (from: "Climb", to: "Idle", when: [(value: "climbing", is: Below(0.5))], fade: 0.15),
+                        (from: "Swim", to: "Move", when: [(value: "swimming", is: Below(0.5))], fade: 0.3),
+                        (from: "Float", to: "Idle", when: [(value: "swimming", is: Below(0.5))], fade: 0.3),
+                        (from: "Jump", to: "Move", when: [(value: "grounded", is: Above(0.5)), (value: "speed", is: Above(0.3))], fade: 0.1),
+                        (from: "Jump", to: "Idle", when: [(value: "grounded", is: Above(0.5))], fade: 0.15),
+                        (from: "Idle", to: "Move", when: [(value: "speed", is: Above(0.3))], fade: 0.15),
+                        (from: "Move", to: "Idle", when: [(value: "speed", is: Below(0.3))], fade: 0.2),
+                    ],
+                ),
+                "Limbs": (),
+            },
+        ),
+        (
+            name: Some("Side picture"),
+            parent: Some(419),
+            components: {
+                "Transform": (translation: (0, -0.005, 0)),
+                "Sprite": (image: Some("images/hero.png"), size: (1.500, 2.062)),
+                "SpriteAnimation": (columns: 13, rows: 1, clips: [(name:"idle",first:0,count:4,pictures_per_second:1.7,looping:true),(name:"run",first:4,count:8,pictures_per_second:16.1,looping:true),(name:"jump",first:12,count:1,pictures_per_second:1.0,looping:true)]),
+                "SpriteMoves": (),
+                "Standing": (),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(419),
+            components: {
+                "Transform": (translation: (0, -0.264, 0)),
+                "Sprite": (image: Some("images/walker.png"), size: (1.500, 1.875)),
+                "SpriteAnimation": (columns: 42, rows: 2, clips: [(name:"idle down",first:0,count:3,pictures_per_second:1.3,looping:true),(name:"idle right",first:3,count:3,pictures_per_second:1.3,looping:true),(name:"idle up",first:6,count:3,pictures_per_second:1.3,looping:true),(name:"idle left",first:9,count:3,pictures_per_second:1.3,looping:true),(name:"run down",first:12,count:8,pictures_per_second:16.1,looping:true),(name:"run right",first:20,count:8,pictures_per_second:16.1,looping:true),(name:"run up",first:28,count:8,pictures_per_second:16.1,looping:true),(name:"run left",first:36,count:8,pictures_per_second:16.1,looping:true)]),
+                "SpriteMoves": (),
+                "Standing": (),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Shadow"),
+            parent: Some(419),
+            components: {
+                "Transform": (translation: (0, -0.99, 0), rotation: (-0.70711, 0.00000, 0.00000, 0.70711)),
+                "Sprite": (image: Some("tiles/island.png"), size: (1.500, 0.750), region: (0.8, 0.8, 0.9, 0.9), unlit: true),
+                "Off": (),
+            },
+        ),
+        (
+            name: Some("Camera"),
+            components: {
+                "Transform": (translation: (-10.5778, 4.4141, 0), rotation: (0.12279, 0.69636, 0.12279, -0.69636)),
+                "AudioListener": (ignore_z: false, pan_strength: 0.8),
+                "Camera": (clear: Some((0.1065, 0.3424, 0.7874, 1))),
+                "Scripts": [(file: "scripts/orbit.lua", values: {"turn": Number(-90), "tilt": Number(20)}), (file: "scripts/first_person.lua", values: {"turn": Number(-90), "active": Bool(false)}), (file: "scripts/follow.lua", values: {"offset": Vector((0, 2.5, 13)), "softness": Number(0.12), "active": Bool(false)})],
+            },
+        ),
+        (
+            name: Some("Interface"),
+            components: {
+                "UiElement": (fill: (1, 1)),
+                "Scripts": [(file: "scripts/pause.lua"), (file: "scripts/interface.lua")],
+            },
+        ),
+        (
+            name: Some("Coins"),
+            parent: Some(426),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 172)),
+                "UiText": (text: "Coins left: 6", size: 30, color: (1, 0.72, 0.15, 1), outline: 2),
+                "UiButton": (keyboard: false),
+                "Scripts": [(file: "scripts/counter.lua")],
+            },
+        ),
+        (
+            name: Some("Touch"),
+            parent: Some(426),
+            components: {
+                "UiElement": (fill: (1, 1)),
+                "Scripts": [(file: "scripts/touch.lua", values: {"only_on_phones": Bool(true)})],
+            },
+        ),
+        (
+            name: Some("Left"),
+            parent: Some(428),
+            components: {
+                "UiElement": (anchor: BottomLeft, position: (28, -28), size: (96, 96)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+                "UiIcon": (name: "arrow-left", filled: true, size: 44),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Right"),
+            parent: Some(428),
+            components: {
+                "UiElement": (anchor: BottomLeft, position: (244, -28), size: (96, 96)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+                "UiIcon": (name: "arrow-right", filled: true, size: 44),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Up"),
+            parent: Some(428),
+            components: {
+                "UiElement": (anchor: BottomLeft, position: (136, -136), size: (96, 96)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+                "UiIcon": (name: "arrow-up", filled: true, size: 44),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Down"),
+            parent: Some(428),
+            components: {
+                "UiElement": (anchor: BottomLeft, position: (136, -28), size: (96, 96)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+                "UiIcon": (name: "arrow-down", filled: true, size: 44),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Jump"),
+            parent: Some(428),
+            components: {
+                "UiElement": (anchor: BottomRight, position: (-28, -28), size: (96, 96)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+                "UiIcon": (name: "arrow-fat-up", filled: true, size: 44),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Help"),
+            parent: Some(426),
+            components: {
+                "UiElement": (anchor: BottomLeft, position: (16, -16), padding: (14, 10)),
+                "UiText": (text: "Look: Mouse\nMove: WASD or arrows\nJump: Space\nLook of the world: L\nCamera: V\nPause: P or Escape", size: 20, align: TopLeft, outline: 2),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.5), corner: 16),
+            },
+        ),
+        (
+            name: Some("Pause"),
+            parent: Some(426),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-24, 20), size: (56, 56)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.6), corner: 28),
+                "UiIcon": (name: "pause", filled: true, size: 26),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Won"),
+            parent: Some(426),
+            components: {
+                "UiElement": (anchor: Center, position: (0, -105), size: (340, 0), padding: (28, 24), visible: false),
+                "UiPanel": (color: (0.012, 0.018, 0.032, 0.94), corner: 24, border: 2, border_color: (1, 1, 1, 0.08)),
+                "UiList": (gap: 12, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Won title"),
+            parent: Some(436),
+            components: {
+                "UiElement": (),
+                "UiText": (text: "You made it!", size: 40, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Won text"),
+            parent: Some(436),
+            components: {
+                "UiElement": (padding: (0, 4)),
+                "UiText": (text: "All coins", size: 24),
+            },
+        ),
+        (
+            name: Some("Play again"),
+            parent: Some(436),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (1, 0.62, 0.12, 1), corner: 16),
+                "UiText": (text: "Play again", size: 24, color: (0.05, 0.02, 0, 1)),
+                "UiIcon": (name: "arrow-counter-clockwise", filled: true, size: 24, gap: 12, color: (0.05, 0.02, 0, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.2), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Pause menu"),
+            parent: Some(426),
+            components: {
+                "UiElement": (fill: (1, 1), visible: false),
+                "UiPanel": (color: (0, 0.005, 0.02, 0.6)),
+            },
+        ),
+        (
+            name: Some("Pause card"),
+            parent: Some(440),
+            components: {
+                "UiElement": (anchor: Center, position: (0, 40), size: (340, 0), padding: (28, 26)),
+                "UiPanel": (color: (0.012, 0.018, 0.032, 0.94), corner: 24, border: 2, border_color: (1, 1, 1, 0.08)),
+                "UiList": (gap: 12, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Paused"),
+            parent: Some(441),
+            components: {
+                "UiElement": (padding: (0, 6)),
+                "UiText": (text: "Paused", size: 40),
+            },
+        ),
+        (
+            name: Some("Continue"),
+            parent: Some(441),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (1, 0.62, 0.12, 1), corner: 16),
+                "UiText": (text: "Continue", size: 24, color: (0.05, 0.02, 0, 1)),
+                "UiIcon": (name: "play", filled: true, size: 24, gap: 12, color: (0.05, 0.02, 0, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.2), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Start again"),
+            parent: Some(441),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (0.06, 0.075, 0.11, 1), corner: 16),
+                "UiText": (text: "Start again", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "arrow-counter-clockwise", filled: true, size: 24, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.2), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Quit"),
+            parent: Some(441),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (0.06, 0.075, 0.11, 1), corner: 16),
+                "UiText": (text: "Quit", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "sign-out", filled: true, size: 24, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.2), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Choices"),
+            parent: Some(426),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 16), size: (392.0, 150.0)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.78), corner: 16),
+                "Scripts": [(file: "scripts/hybrid.lua", values: {"look": Text("3D"), "view": Text("Third person")})],
+            },
+        ),
+        (
+            name: Some("Looks"),
+            parent: Some(446),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 10), size: (0, 48)),
+                "UiList": (direction: Right, gap: 6),
+            },
+        ),
+        (
+            name: Some("3D"),
+            parent: Some(447),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 0.62, 0.12, 1), corner: 10),
+                "UiIcon": (name: "cube", filled: true, size: 28, color: (0.05, 0.02, 0, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: true, one_of_many: true),
+                "UiHint": (text: "3D"),
+            },
+        ),
+        (
+            name: Some("Low poly"),
+            parent: Some(447),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "polygon", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "Low poly"),
+            },
+        ),
+        (
+            name: Some("2D"),
+            parent: Some(447),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "image", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "2D"),
+            },
+        ),
+        (
+            name: Some("Pixel art"),
+            parent: Some(447),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "checkerboard", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "Pixel art"),
+            },
+        ),
+        (
+            name: Some("ASCII"),
+            parent: Some(447),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "text-aa", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "ASCII"),
+            },
+        ),
+        (
+            name: Some("2D in 3D"),
+            parent: Some(447),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "person-arms-spread", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "2D in 3D"),
+            },
+        ),
+        (
+            name: Some("Pixel art in 3D"),
+            parent: Some(447),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "game-controller", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "Pixel art in 3D"),
+            },
+        ),
+        (
+            name: Some("Cameras"),
+            parent: Some(446),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 64), size: (0, 48)),
+                "UiList": (direction: Right, gap: 6),
+            },
+        ),
+        (
+            name: Some("First person"),
+            parent: Some(455),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "eye", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "First person"),
+            },
+        ),
+        (
+            name: Some("Third person"),
+            parent: Some(455),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 0.62, 0.12, 1), corner: 10),
+                "UiIcon": (name: "user-focus", filled: true, size: 28, color: (0.05, 0.02, 0, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: true, one_of_many: true),
+                "UiHint": (text: "Third person"),
+            },
+        ),
+        (
+            name: Some("Side"),
+            parent: Some(455),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "arrows-horizontal", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "Side"),
+            },
+        ),
+        (
+            name: Some("From above"),
+            parent: Some(455),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "arrow-line-down", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "From above"),
+            },
+        ),
+        (
+            name: Some("Isometric"),
+            parent: Some(455),
+            components: {
+                "UiElement": (size: (48, 48)),
+                "UiPanel": (color: (1, 1, 1, 0.1), corner: 10),
+                "UiIcon": (name: "perspective", filled: true, size: 28, color: (1, 1, 1, 1)),
+                "UiButton": (keyboard: false),
+                "UiToggle": (on: false, one_of_many: true),
+                "UiHint": (text: "Isometric"),
+            },
+        ),
+        (
+            name: Some("Chosen"),
+            parent: Some(446),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0, -10), size: (0, 22), fill: (1, 0)),
+                "UiText": (text: "3D, Third person", size: 19, align: Center),
+            },
+        ),
+    ],
+)

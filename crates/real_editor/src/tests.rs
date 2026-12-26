@@ -887,7 +887,7 @@ fn the_hub_makes_opens_and_forgets_projects() {
     let folder = Folder::new("hub");
     let mut robot = Robot::new(|_| {}, None);
     // High enough to click everything on the page without scrolling.
-    robot.size.1 = 1200;
+    robot.size.1 = 1500;
     let click = |robot: &mut Robot, name: &str| {
         robot.wait(2);
         let spot = robot.editor.hub.spot(name);
@@ -1274,4 +1274,43 @@ fn parts_of_the_interface_are_placed_undone_and_put_into_lists() {
     robot.wait(2);
     let project = real_runtime::Project::load(&folder.0).unwrap();
     assert!(project.settings.theme == candy);
+}
+
+/// With the eye of a row, the eye in the Inspector, and the menu.
+#[test]
+fn objects_can_be_switched_off() {
+    let folder = Folder::new("off");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let workspace = robot.workspace();
+    workspace.run(Action::Create("Cube", None));
+    let cube = workspace.selection[0];
+    workspace
+        .document
+        .edit(cube, |node| node.name = "Block".into());
+    let shown = |robot: &mut Robot| {
+        let live = robot.workspace().shown();
+        let entity = live.entity(cube).unwrap();
+        !real_scene::is_resting(&live.app.world, entity)
+    };
+    // The list shows the new row.
+    robot.wait(3);
+    let row = robot.spot("row Block").unwrap();
+    robot.point(row);
+    let eye = robot.spot("eye Block").unwrap();
+    robot.click(eye);
+    robot.wait(1);
+    assert!(robot.workspace().document.get(cube).unwrap().is_off());
+    assert!(!shown(&mut robot));
+    let eye = robot.spot("eye").unwrap();
+    robot.click(eye);
+    robot.wait(1);
+    assert!(shown(&mut robot));
+    robot.workspace().run(Action::Switch(cube));
+    robot.wait(1);
+    assert!(!shown(&mut robot));
+    robot.workspace().undo();
+    robot.wait(1);
+    assert!(shown(&mut robot));
 }

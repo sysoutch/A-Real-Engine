@@ -1,6 +1,5 @@
 //! Functions for scripts that only need the engine itself.
 
-use bevy_ecs::entity_disabling::Disabled;
 use real_engine::glam::EulerRot;
 use real_engine::prelude::*;
 use real_scene::{Loading, Prefabs, Registry, SceneEntity, Scenes};
@@ -124,37 +123,8 @@ fn set_parent(world: &mut World, entity: Entity, parent: Option<Entity>) -> Resu
         Some(parent) => world.entity_mut(entity).insert(ChildOf(parent)),
         None => world.entity_mut(entity).remove::<ChildOf>(),
     };
-    show_active(world, entity);
+    real_scene::show_active(world, entity);
     Ok(())
-}
-
-/// Marks an object that a script took out of the game. Everything inside it is
-/// out as well.
-#[derive(Component)]
-struct Inactive;
-
-/// Gives [`Disabled`] to what is out of the game, below `entity` too. No system
-/// finds such objects, so they are neither drawn, heard nor touched.
-fn show_active(world: &mut World, entity: Entity) {
-    let parent = world.get::<ChildOf>(entity).map(ChildOf::parent);
-    let above = parent.is_some_and(|parent| is_resting(world, parent));
-    let mut open = vec![(entity, above)];
-    while let Some((entity, above)) = open.pop() {
-        let out = above || world.get::<Inactive>(entity).is_some();
-        if out != is_resting(world, entity) {
-            match out {
-                true => world.entity_mut(entity).insert(Disabled),
-                false => world.entity_mut(entity).remove::<Disabled>(),
-            };
-        }
-        let children = world.get::<Children>(entity);
-        open.extend(children.into_iter().flatten().map(|child| (*child, out)));
-    }
-}
-
-/// Whether an object is out of the game, so that its scripts rest.
-pub(crate) fn is_resting(world: &World, entity: Entity) -> bool {
-    world.get::<Disabled>(entity).is_some()
 }
 
 fn spawn(world: &mut World, args: Args) -> Result<Entity, String> {
@@ -515,13 +485,13 @@ fn game(api: &mut ScriptApi) {
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {
         Ok(world.resource::<Quality>().auto_tune)
     })
-    .function("style.get", "", "How the game is drawn: `\"stylized\"`, `\"low poly\"` or `\"pixel art\"`", |world, _| {
+    .function("style.get", "", "How the game is drawn: `\"stylized\"`, `\"low poly\"`, `\"pixel art\"` or `\"ascii\"`", |world, _| {
         Ok(world.resource::<ArtStyle>().name())
     })
-    .function("style.set", "name", "Draws the whole game `\"stylized\"`, `\"low poly\"` with flat facets and plain colors, or in 2D `\"pixel art\"` with the images whose names end with `_pixel`", |world, args| {
+    .function("style.set", "name", "Draws the whole game `\"stylized\"`, `\"low poly\"` with flat facets and plain colors, `\"ascii\"` as colored letters, or in 2D `\"pixel art\"` with the images whose names end with `_pixel`", |world, args| {
         let name = args.text(0)?;
         let style = ArtStyle::from_name(name)
-            .ok_or_else(|| format!("there is no style named `{name}`. Use stylized, low poly or pixel art"))?;
+            .ok_or_else(|| format!("there is no style named `{name}`. Use stylized, low poly, pixel art or ascii"))?;
         *world.resource_mut::<ArtStyle>() = style;
         Ok(())
     })
@@ -607,11 +577,6 @@ fn objects(api: &mut ScriptApi) {
     })
     .method("copy", "[position], [rotation]", "Adds another object like this one, with everything inside, and gives it. It has no parent. Its scripts begin anew with the values from the editor", |world, entity, args| {
         let copies = real_scene::copy(world, entity).map_err(|error| error.to_string())?;
-        for &(from, to) in &copies {
-            if world.get::<Inactive>(from).is_some() {
-                world.entity_mut(to).insert(Inactive);
-            }
-        }
         let copy = copies[0].1;
         if let Some(position) = args.maybe_vector(0)? {
             transform(world, copy)?.translation = position;
@@ -619,18 +584,15 @@ fn objects(api: &mut ScriptApi) {
         if let Some(rotation) = args.maybe_vector(1)? {
             transform(world, copy)?.rotation = from_degrees(rotation);
         }
-        show_active(world, copy);
+        real_scene::show_active(world, copy);
         Ok(copy)
     })
     .get("active", "Whether the object takes part in the game, with everything inside. If `false`, it is neither seen, heard nor touched, its scripts rest, and `find` does not find it", |world, entity| {
-        Ok(world.get::<Inactive>(entity).is_none())
+        Ok(real_scene::is_active(world, entity))
     })
     .set("active", |world, entity, args| {
-        match args.flag(0)? {
-            true => world.entity_mut(entity).remove::<Inactive>(),
-            false => world.entity_mut(entity).insert(Inactive),
-        };
-        show_active(world, entity);
+        let active = args.flag(0)?;
+        real_scene::set_active(world, entity, active);
         Ok(())
     })
     .get("parent", "The object it belongs to, or nil", |world, entity| {

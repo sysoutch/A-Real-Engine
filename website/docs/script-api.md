@@ -83,8 +83,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
-- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
-- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"`, `"pixel art"` or `"ascii"`
+- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, `"ascii"` as colored letters, or in 2D `"pixel art"` with the images whose names end with `_pixel`
 - `terrain.add(place, radius, [kind], [rough])`: Adds a ball of ground. `kind` is "auto", "grass", "sand", "rock", "earth" or "bare". Gives how many cubic meters were added
 - `terrain.changes()`: Everything that was dug, added and painted since the scene started, as text. Keep it with save.write
 - `terrain.depth(place)`: How many meters a place is inside the ground, negative outside, or nil without a Terrain. Only exact close to the surface
@@ -198,7 +198,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
-- `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`
+- `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`. If several scripts have one of that name: `door:variable("lock.is open")`
 - `object:walk_state()`: All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead
 - `object:walk_to(target, [distance])`: Walks to a place or after an object, around walls and other figures, and stops `distance` meters before it. Then `on_arrive` is called. Uses the object's NavAgent, or gives it one
 - `object:watch([target])`: Turns the head of a model with `Limbs` to a place in the world or to an object. Without a target, it looks ahead again
@@ -287,8 +287,8 @@ scene.load(name: string): void
 scene.name(): string
 scene.restart(): void
 sky.set(name: string): void
-style.get(): "stylized" | "low poly" | "pixel art"
-style.set(name: "stylized" | "low poly" | "pixel art"): void
+style.get(): "stylized" | "low poly" | "pixel art" | "ascii"
+style.set(name: "stylized" | "low poly" | "pixel art" | "ascii"): void
 terrain.add(place: Vector, radius: number, kind?: "auto" | "grass" | "sand" | "rock" | "earth" | "bare", rough?: number): number
 terrain.changes(): string
 terrain.depth(place: Vector): number | null

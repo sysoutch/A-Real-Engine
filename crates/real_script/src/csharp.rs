@@ -21,12 +21,12 @@ use bevy_ecs::query::QueryState;
 use real_engine::prelude::*;
 
 use crate::api::{Item, ScriptApi};
-use crate::core::is_resting;
 use crate::data::Data;
 use crate::{
     describe, is_csharp, new_resting, post, settings_from, Language, Letters, ScriptEvent,
     ScriptFiles, Scripts, Settings,
 };
+use real_scene::is_resting;
 
 /// What C# is asked to do, in the order of `Host.Op`.
 #[derive(Clone, Copy)]

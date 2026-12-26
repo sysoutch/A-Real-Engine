@@ -1739,7 +1739,7 @@ fn models_and_objects_can_be_cleaned_up() {
 fn tool_of_action(action: &Action) -> &'static str {
     match action {
         Action::Create(..) | Action::Effect(..) | Action::Part(..) => "objects_create",
-        Action::Rename(_) => "object_change",
+        Action::Rename(_) | Action::Switch(_) => "object_change",
         Action::Duplicate => "objects_duplicate",
         Action::Delete => "objects_delete",
         Action::Focus => "view_look",

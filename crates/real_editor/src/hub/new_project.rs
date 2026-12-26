@@ -432,6 +432,23 @@ fn promises(summary: &Summary) -> Vec<(&'static str, String)> {
         format!("{}: {}.", game.label(), lower_first(game.about())),
     )];
     match (recipe.camera, recipe.angle) {
+        _ if game == Game::Hybrid => {
+            let look = match recipe.kind {
+                Kind::TwoD => "2D",
+                Kind::ThreeD => "3D",
+            };
+            let start = match (recipe.default_camera, recipe.angle) {
+                (Some(Camera::FirstPerson), _) => "in first person",
+                (_, Some(Angle::Side)) => "from the side",
+                (_, Some(Angle::TopDown)) => "from above",
+                (_, Some(Angle::Isometric)) => "isometric",
+                _ => "in third person",
+            };
+            let words = format!(
+                "All cameras: first person, third person, from the side, from above and isometric. L changes the look and V the camera while playing. It starts in {look}, {start}."
+            );
+            lines.push((icons::SWAP, words));
+        }
         (Some(Camera::FirstPerson), _) => {
             lines.push((icons::EYE, "A camera in the eyes of the player.".into()));
         }

@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
+use bevy_ecs::entity_disabling::Disabled;
 use bevy_ecs::prelude::*;
 use real_audio::{Audio, Sound};
 use real_engine::prelude::*;
@@ -174,7 +175,7 @@ impl Live {
 
         let registry = world.resource::<Registry>().clone();
         let outdated: HashSet<Entity> = world
-            .query_filtered::<Entity, With<Outdated>>()
+            .query_filtered::<Entity, (With<Outdated>, Allow<Disabled>)>()
             .iter(world)
             .collect();
         let mut rebuild = Vec::new();
@@ -269,6 +270,19 @@ impl Live {
                     Some(parent) => world.entity_mut(entity).insert(ChildOf(parent)),
                     None => world.entity_mut(entity).remove::<ChildOf>(),
                 };
+            }
+        }
+        // Without any that are off, now and before, there is nothing to do.
+        let off = |document: &Document| {
+            let mut nodes = document.ids().iter().filter_map(|id| document.get(*id));
+            nodes.any(|node| node.is_off())
+        };
+        if off(document) || off(&self.shown) {
+            for id in document.ids() {
+                let top = document.get(*id).is_some_and(|node| node.parent.is_none());
+                if let (true, Some(&entity)) = (top, self.entities.get(id)) {
+                    real_scene::show_active(world, entity);
+                }
             }
         }
         if moved {

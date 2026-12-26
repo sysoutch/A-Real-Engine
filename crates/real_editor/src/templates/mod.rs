@@ -56,6 +56,7 @@ fn make(mut build: build::Build) -> std::collections::BTreeMap<String, String> {
         Game::Blocks => games::blocks::build(&mut build),
         Game::Adventure => games::adventure::build(&mut build),
         Game::Puzzle => games::puzzle::build(&mut build),
+        Game::Hybrid => games::hybrid::build(&mut build),
     }
     build.finish()
 }

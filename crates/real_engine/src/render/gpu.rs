@@ -36,6 +36,10 @@ use crate::time::Time;
 use crate::transform::{Generated, GlobalTransform};
 
 pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// How many rows of letters fit on the shorter side of the screen, about, and how many
+/// dots high each is, see `letter_at` in the shader.
+const LETTER_ROWS: f32 = 64.0;
+const LETTER_PIXELS: f32 = 8.0;
 const SAMPLES: u32 = 4;
 /// Smaller shadow pictures are too blurred to be of use.
 const SMALLEST_SHADOWS: u32 = 256;
@@ -1574,6 +1578,15 @@ impl Renderer {
                 view.globals.mirror = around.mirror_uniforms(shown.map(|(mirror, _)| mirror));
             }
         }
+        // How many pixels high a letter is, if the picture is made of them. A phone's
+        // pixels are small, so it goes by the shorter side.
+        let in_letters = world.get_resource::<ArtStyle>() == Some(&ArtStyle::Ascii);
+        if in_letters {
+            let times = (window.0.min(window.1) as f32 / LETTER_ROWS / LETTER_PIXELS).round();
+            for view in &mut views {
+                view.globals.light_below.w = times.max(1.0) * LETTER_PIXELS;
+            }
+        }
         let finished = dived
             .or_else(|| {
                 // A flat world has no sky. Small pictures of single things
@@ -1581,7 +1594,8 @@ impl Renderer {
                 let is_world = |camera: &Camera| {
                     camera.sky || matches!(camera.projection, Projection::Orthographic { .. })
                 };
-                if look.is_plain() || eye.is_some_and(|eye| !is_world(&eye.camera)) {
+                let plain = look.is_plain() && !in_letters;
+                if plain || eye.is_some_and(|eye| !is_world(&eye.camera)) {
                     return None;
                 }
                 let with_sky = views.iter().position(|view| view.sky);

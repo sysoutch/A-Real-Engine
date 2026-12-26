@@ -57,7 +57,7 @@ const SPEC: &str = r#"
     "position": {"description": "x, y, z in meters, relative to its parent. Y is up.", "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
     "rotation": {"description": "Degrees around x, y and z.", "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
     "scale": {"description": "One number for all directions, or x, y, z.", "type": ["number", "array"], "items": {"type": "number"}},
-    "components": {"description": "Components by name, each written as in a scene file, for example {\"MeshRenderer\": \"(mesh: \\\"sphere\\\", material: \\\"water\\\")\", \"RigidBody\": \"()\"}. Only the fields that are named change. null removes a component. component_describe shows the fields.", "type": "object"},
+    "components": {"description": "Components by name, each written as in a scene file, for example {\"MeshRenderer\": \"(mesh: \\\"sphere\\\", material: \\\"water\\\")\", \"RigidBody\": \"()\"}. Only the fields that are named change. null removes a component. \"Off\": \"()\" switches the object off, with everything inside, until a script sets its `active`. component_describe shows the fields.", "type": "object"},
     "scripts": {"description": "Script files to add, such as scripts/player.lua.", "type": "array", "items": {"type": "string"}}
 "#;
 
@@ -91,7 +91,7 @@ pub(super) const TOOLS: &[Tool] = &[
             "folder": {"type": "string", "description": "The full path of the new project's folder."},
             "name": {"type": "string", "description": "The name of the game. The folder's name if left out."},
             "kind": {"enum": ["2D", "3D"]},
-            "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Flying", "Blocks", "Adventure", "Puzzle"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
+            "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Flying", "Blocks", "Adventure", "Puzzle", "Hybrid"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
             "camera": {"enum": ["First person", "Third person", "Both"], "description": "3D only. Both if left out: the player changes between them with V."},
             "default_camera": {"enum": ["First person", "Third person"], "description": "Which one a game with both cameras starts with. The usual one of the game if left out."},
             "angle": {"enum": ["Free", "Sidescroller", "Top-down", "Isometric"], "description": "Where a camera that is not in the player's head looks from. The usual one if left out."},

@@ -18,6 +18,9 @@ pub enum Game {
     Blocks,
     Adventure,
     Puzzle,
+    /// One world that looks 3D, low poly, 2D and like pixel art, and changes while
+    /// it is played.
+    Hybrid,
 }
 
 /// Whose eyes the player looks through.
@@ -76,7 +79,7 @@ pub fn platform_about(platform: Platform) -> &'static str {
 }
 
 impl Game {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Empty,
         Self::Platformer,
         Self::Shooter,
@@ -85,6 +88,7 @@ impl Game {
         Self::Blocks,
         Self::Adventure,
         Self::Puzzle,
+        Self::Hybrid,
     ];
 
     pub fn label(self) -> &'static str {
@@ -97,6 +101,7 @@ impl Game {
             Self::Blocks => "Blocks",
             Self::Adventure => "Adventure",
             Self::Puzzle => "Puzzle",
+            Self::Hybrid => "Hybrid",
         }
     }
 
@@ -110,6 +115,7 @@ impl Game {
             Self::Blocks => "Put blocks on a grid and take them away again",
             Self::Adventure => "Walk around, read signs and find gems",
             Self::Puzzle => "Push crates onto marks, one square at a time",
+            Self::Hybrid => "3D, low poly, 2D, pixel art and ASCII in one world",
         }
     }
 
@@ -117,15 +123,20 @@ impl Game {
     pub fn usual(self, kind: Kind) -> (Option<Camera>, Option<Angle>) {
         let three_d = match self {
             Self::Empty => (None, None),
-            Self::Platformer | Self::Kart | Self::Flying | Self::Shooter | Self::Blocks => {
-                (Some(Camera::Both), Some(Angle::Free))
-            }
+            Self::Platformer
+            | Self::Kart
+            | Self::Flying
+            | Self::Shooter
+            | Self::Blocks
+            | Self::Hybrid => (Some(Camera::Both), Some(Angle::Free)),
             Self::Adventure => (Some(Camera::Both), Some(Angle::TopDown)),
             Self::Puzzle => (None, Some(Angle::TopDown)),
         };
         let two_d = match self {
             Self::Empty => None,
-            Self::Platformer | Self::Shooter | Self::Blocks | Self::Flying => Some(Angle::Side),
+            Self::Platformer | Self::Shooter | Self::Blocks | Self::Flying | Self::Hybrid => {
+                Some(Angle::Side)
+            }
             Self::Kart | Self::Adventure | Self::Puzzle => Some(Angle::TopDown),
         };
         match kind {
@@ -170,6 +181,9 @@ impl Camera {
             (Kind::TwoD, _) => Some("A 2D game is flat, so nobody can look out of the player."),
             (_, Game::Empty) => Some("An empty project has one camera that stands still."),
             (_, Game::Puzzle) => Some("A puzzle shows the whole board at once."),
+            (_, Game::Hybrid) if self != Self::Both => {
+                Some("This world has every camera. Choose below which one it starts with.")
+            }
             _ => None,
         }
     }
@@ -330,8 +344,9 @@ impl Recipe {
         }
     }
 
+    /// Whether the world is flat, and not only looks like it at the start.
     pub fn two_d(&self) -> bool {
-        self.kind == Kind::TwoD
+        self.kind == Kind::TwoD && self.game != Game::Hybrid
     }
 
     pub fn has(&self, platform: Platform) -> bool {
@@ -440,6 +455,13 @@ impl Recipe {
                         recipe.angle = angle;
                         all.push(recipe.clone());
                     }
+                    if game == Game::Hybrid && kind == Kind::ThreeD {
+                        // Looks the same from every angle.
+                        let mut first = recipe.clone();
+                        first.default_camera = Some(Camera::FirstPerson);
+                        first.angle = game.usual(kind).1;
+                        all.push(first);
+                    }
                 }
             }
         }
@@ -450,10 +472,12 @@ impl Recipe {
     pub fn slug(&self) -> String {
         let mut parts = vec![self.kind.label().to_lowercase()];
         parts.push(self.game.label().to_lowercase().replace(' ', "-"));
-        parts.extend(
-            self.camera
-                .map(|camera| camera.label().to_lowercase().replace(' ', "-")),
-        );
+        // Where there are always both, only the one at the start differs.
+        let camera = match self.game {
+            Game::Hybrid => self.first_camera(),
+            _ => self.camera,
+        };
+        parts.extend(camera.map(|camera| camera.label().to_lowercase().replace(' ', "-")));
         parts.extend(self.angle.map(|angle| angle.label().to_lowercase()));
         parts.join("-")
     }
@@ -462,6 +486,12 @@ impl Recipe {
     /// sees first.
     pub fn at_the_start(&self) -> Self {
         let mut start = self.clone();
+        if self.game == Game::Hybrid {
+            if self.first_camera() == Some(Camera::FirstPerson) {
+                start.angle = self.game.usual(self.kind).1;
+            }
+            return start;
+        }
         start.camera = self.first_camera();
         start.default_camera = None;
         if start.camera == Some(Camera::FirstPerson) {

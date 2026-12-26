@@ -8,6 +8,7 @@ mod flat;
 mod flying;
 mod garage;
 mod ground;
+mod hybrid;
 mod images;
 mod languages;
 mod new_model;
@@ -445,6 +446,9 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
             crate::templates::make_art(folder, some["art".len()..].trim())
         }
         "phones" => phones_tour(&mut robot, folder),
+        some if some == "hybrid" || some.starts_with("hybrid ") => {
+            hybrid::tour(&mut robot, folder, some["hybrid".len()..].trim())
+        }
         "export" => export_tour(&mut robot, folder),
         "web" => web_tour(&mut robot, folder),
         "letters" => letters_tour(&mut robot, folder),
@@ -1176,7 +1180,9 @@ fn previews_tour(robot: &mut Robot, folder: &Path, only: &str) -> Result<(), Str
     for recipe in Recipe::all(Platform::Desktop) {
         let name = recipe.slug();
         // Those with both cameras look like one that has only the first of them.
-        if !name.starts_with(only) || recipe.camera == Some(Camera::Both) {
+        if !name.starts_with(only)
+            || (recipe.camera == Some(Camera::Both) && recipe.game != Game::Hybrid)
+        {
             continue;
         }
         robot.editor.create(&made.join(&name), &recipe);

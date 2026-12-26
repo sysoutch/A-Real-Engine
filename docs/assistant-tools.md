@@ -29,7 +29,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `camera`: 3D only. Both if left out: the player changes between them with V. One of: First person, Third person, Both.
 - `default_camera`: Which one a game with both cameras starts with. The usual one of the game if left out. One of: First person, Third person.
 - `folder`, needed: The full path of the new project's folder.
-- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.
+- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle, Hybrid.
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
@@ -124,7 +124,7 @@ Adds objects to the scene, one or many at once. Each is made from a kind (see ca
 
 Changes one object: its name, its parent, where it is, its components and scripts. Only what is given changes.
 
-- `components`: Components by name, each written as in a scene file, for example {"MeshRenderer": "(mesh: \"sphere\", material: \"water\")", "RigidBody": "()"}. Only the fields that are named change. null removes a component. component_describe shows the fields.
+- `components`: Components by name, each written as in a scene file, for example {"MeshRenderer": "(mesh: \"sphere\", material: \"water\")", "RigidBody": "()"}. Only the fields that are named change. null removes a component. "Off": "()" switches the object off, with everything inside, until a script sets its `active`. component_describe shows the fields.
 - `name`
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `parent`: The object it is inside of: a number or a name. In object_change, "none" moves it to the top level.

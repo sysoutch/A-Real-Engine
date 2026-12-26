@@ -257,8 +257,13 @@ impl Build<'_> {
 
     /// The color behind everything in 2D.
     pub(super) fn sky_2d(&self) -> [f32; 3] {
+        self.sky_of(self.plan())
+    }
+
+    /// The same for a world seen in a certain way.
+    pub(super) fn sky_of(&self, plan: Plan) -> [f32; 3] {
         let mood = mood(self.recipe.game);
-        match self.plan() {
+        match plan {
             Plan::Side => mood.sky,
             // The water of the island goes on.
             Plan::Ground => [0.20, 0.60, 0.74],
@@ -338,7 +343,7 @@ impl Build<'_> {
 }
 
 /// A soft spot on the ground.
-fn shadow(at: Vec3, wide: f32) -> Object {
+pub(super) fn shadow(at: Vec3, wide: f32) -> Object {
     let [left, top] = SHADOW;
     let region = [left, top, left + 1.0, top + 1.0].map(|side| side / SHEET);
     let [left, top, right, bottom] = region;

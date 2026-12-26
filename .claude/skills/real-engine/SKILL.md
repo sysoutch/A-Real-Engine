@@ -16,7 +16,8 @@ Every tool call that changes the scene shows at once and is one step of undo.
    it to them. While they do, the editor is closed for about a minute;
    `editor_open` waits for it.
 2. No project yet? `project_create` makes one from a preset (2D or 3D; Empty,
-   Jump and run, Shooter, Kart, Flying, Blocks, Adventure or Puzzle) and opens it.
+   Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle or Hybrid, which changes
+   between 3D, low poly, 2D, pixel art and ASCII and between all cameras while it is played) and opens it.
    It can be played at once. `scripts` chooses what it is written in: Lua,
    JavaScript, TypeScript, C# or Nodes. 3D games come with a first and a third
    person camera, and V changes between them; `default_camera` says which one
@@ -59,6 +60,10 @@ written as in a scene file, which is RON:
 
 - Only the fields you name change. `"()"` adds a component with its usual
   values. `null` removes it.
+- `"Off": "()"` switches an object off, with everything inside: the game starts
+  without it, and it is not drawn in the editor. `null` switches it on, and in the game
+  a script does that with `object.active = true`. `find` does not find what is off, so
+  keep its parent on and use `parent.children`, or get it before switching it off.
 - `component_describe` shows every field of a component and its choices. Call
   it before using a component for the first time. Do not guess field names:
   a wrong one is refused with the right ones listed.
@@ -383,6 +388,11 @@ not in the world. They have no `position` of the world.
 - A sprite's Z decides what is in front. The component `Parallax` lets a background
   follow the camera a little (`follow: (0.7, 0.4)`), or something close run against it
   (below 0), which gives depth without a script.
+- A sprite with the component `Standing` stands in a 3D world on its lower edge, turned to the
+  camera, lit and with a shadow (`turns: false` keeps its own rotation, `lean` from 0 to 1 tilts it
+  back under a camera from above). `SpriteMoves` works with it. For a game that changes between looks,
+  put what belongs to each look into a group, start the others with `Off`, and switch `group.active`, `style.set`
+  and `camera:set("Camera", …)` in a script: `hybrid` in a new Hybrid project does that.
 - `Light2d` has the kinds Lamp, Sun and Surroundings, made with the kinds
   "Lamp (2D)", "Sun (2D)" and "Surroundings (2D)". With the first of them,
   sprites are dark where no light is, so add Surroundings too. `unlit: true` in
@@ -424,6 +434,7 @@ not in the world. They have no `position` of the world.
   letters in view are drawn. The game `games/glyph_mine` is made this way.
 - The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
   and `x_pixel.png` is shown after `style.set("pixel art")`.
+  `style.set("ascii")` shows any game, 2D or 3D, as colored letters.
 
 ## 2D levels painted with tiles
 

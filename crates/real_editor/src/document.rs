@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use real_engine::prelude::*;
 use real_runtime::MaterialFile;
-use real_scene::{RawValue, Scene, SceneEntity, VERSION};
+use real_scene::{Off, RawValue, Scene, SceneEntity, OFF, VERSION};
 use real_terrain::Volume;
 
 /// Stays the same through undo and redo, unlike an `Entity`.
@@ -38,6 +38,22 @@ impl Node {
     pub fn set_transform(&mut self, transform: &Transform) {
         if let Ok(text) = RawValue::from_rust(transform) {
             self.components.insert("Transform".into(), text);
+        }
+    }
+
+    /// Whether the game starts without it.
+    pub fn is_off(&self) -> bool {
+        self.components.contains_key(OFF)
+    }
+
+    pub fn set_off(&mut self, off: bool) {
+        match off {
+            false => drop(self.components.remove(OFF)),
+            true => {
+                if let Ok(text) = RawValue::from_rust(&Off {}) {
+                    self.components.insert(OFF.into(), text);
+                }
+            }
         }
     }
 }
@@ -150,6 +166,13 @@ impl Document {
 
     pub fn get(&self, id: Id) -> Option<&Arc<Node>> {
         self.nodes.get(&id)
+    }
+
+    /// Whether neither an object nor anything it is inside of is off.
+    pub fn takes_part(&self, id: Id) -> bool {
+        let above = |node: &Arc<Node>| self.nodes.get(&node.parent?).cloned();
+        let mut nodes = std::iter::successors(self.nodes.get(&id).cloned(), above);
+        nodes.all(|node| !node.is_off())
     }
 
     pub fn edit(&mut self, id: Id, change: impl FnOnce(&mut Node)) {

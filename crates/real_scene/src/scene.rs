@@ -205,6 +205,12 @@ pub fn spawn(world: &mut World, scene: &Scene) -> Result<SceneId, SceneError> {
         }
         return Err(error);
     }
+    // Only now everything is inside of what it belongs to.
+    for entity in spawned {
+        if !crate::is_active(world, entity) {
+            crate::show_active(world, entity);
+        }
+    }
     if let Some(environment) = &scene.environment {
         world.insert_resource(environment.clone());
     }
@@ -461,7 +467,7 @@ pub fn copy(world: &mut World, entity: Entity) -> Result<Vec<(Entity, Entity)>, 
 pub fn capture(world: &mut World, id: Option<SceneId>) -> Result<Scene, SceneError> {
     let registry = world.resource::<Registry>().clone();
     let mut entities: Vec<_> = world
-        .query_filtered::<(Entity, Option<&SceneId>, Option<&FileOrder>), (Without<FromPrefab>, Without<Generated>)>()
+        .query_filtered::<(Entity, Option<&SceneId>, Option<&FileOrder>), (Without<FromPrefab>, Without<Generated>, Allow<Disabled>)>()
         .iter(world)
         .filter(|(_, member, _)| id.is_none() || member.copied() == id)
         .map(|(entity, member, order)| {
