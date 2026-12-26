@@ -254,7 +254,7 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
 
     let mut result = robot
         .workspace()
-        .export_to(Target::Windows, &folder.join("exported"));
+        .export_to(Target::HERE, &folder.join("exported"));
     if let Ok(export) = &mut result {
         // An editor that was installed brings the licenses.
         export.notes.retain(|note| !note.contains("licenses.txt"));

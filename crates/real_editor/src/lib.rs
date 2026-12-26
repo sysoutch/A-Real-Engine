@@ -84,8 +84,8 @@ pub fn run_alone() {
 /// `--shot <folder>` to save pictures of the editor instead. A third word
 /// saves one part of them only: `--shot <folder> replacer`. `--tools <file>`
 /// writes the page about the assistant's tools. `--export <project folder>
-/// <folder>` writes the project as a game for Windows without opening a
-/// window, and with `web` as a last word as one for browsers. `--updated` is
+/// <folder>` writes the project as a game for this computer's system
+/// without opening a window, and with `web` as a last word as one for browsers. `--updated` is
 /// what the installer opens the editor with after an update: the project that
 /// was open before opens again.
 pub fn run(setup: fn(&mut App)) {
@@ -112,10 +112,10 @@ fn start(setup: fn(&mut App)) {
         ["--shot", folder] => pictures::save(Path::new(folder), setup),
         ["--shot", folder, part] => pictures::save_part(Path::new(folder), part, setup),
         ["--export", project, folder] => real_runtime::Project::load(Path::new(project))
-            .and_then(|project| export::export(&project, Target::Windows, Path::new(folder)))
+            .and_then(|project| export::export(&project, Target::HERE, Path::new(folder)))
             .map(|export| println!("{}", export.summary())),
         ["--export", project, folder, target] => Target::from_name(target)
-            .ok_or_else(|| format!("{target} is neither windows nor web"))
+            .ok_or_else(|| format!("{target} is neither windows, linux nor web"))
             .and_then(|target| {
                 let project = real_runtime::Project::load(Path::new(project))?;
                 export::export(&project, target, Path::new(folder))

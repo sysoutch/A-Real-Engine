@@ -70,12 +70,12 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
 
 The choice sets up the controls and is kept in `project.ron`. It can be changed
-in the editor under **Project**. A finished game can be exported for Windows
-and for browsers, see [below](#exporting-a-game). Apps for phones follow.
+in the editor under **Project**. A finished game can be exported for Windows,
+Linux and browsers, see [below](#exporting-a-game). Apps for phones follow.
 
 ## Exporting a game
 
-**File → Export…** asks whether the game is for Windows or for browsers, then for
+**File → Export…** asks whether the game is for this computer's system or for browsers, then for
 a folder, and writes the game into it. Others can then play it without the engine.
 
 - The export takes the project as it is saved, so save first.
@@ -115,6 +115,18 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
   **Project**, best a square one with 256 pixels or more. Without one, the game
   has the engine's gem.
 - Windows may warn about a program it does not know.
+
+### For Linux
+
+An editor that runs on Linux exports games for Linux, and one on Windows those for
+Windows. The files are the same as [for Windows](#for-windows), but the program is
+called `My game`, without an ending, and has no icon of its own.
+
+- Pack the folder as `.tar.gz` to give it away. That keeps the program startable,
+  which some programs for `.zip` do not.
+- An editor that was built from source needs the player next to it:
+  `cargo build --release -p real_editor -p real_runtime` makes both.
+- A game runs on systems that are as new as the one it was exported on, or newer.
 
 ### For browsers
 

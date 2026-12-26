@@ -172,11 +172,11 @@ fn platform(robot: &mut Robot) -> Done {
 }
 
 /// The game made by mouse, and Jump and run made of nodes, as finished games for
-/// Windows and for browsers.
+/// this computer and for browsers.
 pub fn exports(robot: &mut Robot, folder: &Path) -> Done {
     tour(robot, folder)?;
     let export = |robot: &mut Robot, name: &str| -> Done {
-        for (target, place) in [(Target::Web, "web"), (Target::Windows, "windows")] {
+        for (target, place) in [(Target::Web, "web"), (Target::HERE, Target::HERE.name())] {
             let place = folder.join(place).join(name);
             std::fs::create_dir_all(&place).map_err(|problem| problem.to_string())?;
             let made = robot.workspace().export_to(target, &place)?;

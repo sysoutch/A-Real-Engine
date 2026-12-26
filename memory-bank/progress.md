@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-26
+
+- The editor compiles for Linux again, and exports games there (SHIP-11). Programs are still only exported for the system the editor runs on. A game
+  whose name has a dot, such as "My game 1.5", finds its pack without `.exe` too. `linux.yml` builds and tests everything on Linux, apart from releases.
+  Checked: the types of all code for Linux from a Windows computer, and exporting on Windows. Not checked: linking, the window, sound, gamepads and an
+  exported game on a real Linux, and the pages of the website for the changed guides. Not done: a setup, updates, and the player for browsers built on Linux.
+
 ## 2026-12-25
 
 - Clean-up goes further (Taskitty 241), after the owner looked at the ship in Blender: triangles that go on inside of something are made shorter

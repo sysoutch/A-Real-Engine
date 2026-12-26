@@ -295,8 +295,20 @@ impl<'a> Rest<'a> {
 /// The pack of the running program: a file next to it with the same name,
 /// ending with `.pack`. This is how an exported game finds its files.
 pub fn pack_of_program() -> Option<PathBuf> {
-    let pack = std::env::current_exe().ok()?.with_extension(PACK_END);
+    let pack = pack_beside(&std::env::current_exe().ok()?);
     pack.is_file().then_some(pack)
+}
+
+/// Where the pack of a program is. Programs of Linux have no ending, so what
+/// follows a dot there belongs to the name, as in "My game 1.5".
+fn pack_beside(program: &Path) -> PathBuf {
+    if !std::env::consts::EXE_SUFFIX.is_empty() {
+        return program.with_extension(PACK_END);
+    }
+    let mut pack = program.as_os_str().to_owned();
+    pack.push(".");
+    pack.push(PACK_END);
+    pack.into()
 }
 
 /// A game that is ready to run from a pack. Its C# scripts were compiled when
@@ -332,6 +344,15 @@ fn open_files(files: Files) -> Result<App, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_finds_its_pack_when_its_name_has_a_dot() {
+        let program = format!("My game 1.5{}", std::env::consts::EXE_SUFFIX);
+        assert_eq!(
+            pack_beside(Path::new(&program)),
+            Path::new("My game 1.5.pack")
+        );
+    }
 
     fn file(name: &str, bytes: impl Into<Vec<u8>>) -> (String, Vec<u8>) {
         (name.to_string(), bytes.into())

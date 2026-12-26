@@ -644,7 +644,7 @@ for nodes, blocks or something without code. They run everywhere, also in browse
 
 ## Giving the game away
 
-- `project_export` writes the game for Windows into a folder: a program named
+- `project_export` writes the game for the system of the editor (Windows or Linux) into a folder: a program named
   after the game, its files in a pack, and the licenses. It runs without the
   engine. With `target` `web` it writes a page for browsers instead, to upload to a
   website. C# scripts do not run there, so write Lua for a game that is meant for

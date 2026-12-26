@@ -254,7 +254,7 @@ impl Workspace {
             }
             let tool = Tool::new(
                 icons::EXPORT,
-                "Make a game for Windows or browsers of this project",
+                "Make a game for computers or browsers of this project",
             );
             if tool
                 .text(text("Export"))

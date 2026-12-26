@@ -1018,7 +1018,7 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.save_picture(&folder.join("export-2-web.png"))?;
 
     let to = folder.join("exported game");
-    let result = robot.workspace().export_to(Target::Windows, &to);
+    let result = robot.workspace().export_to(Target::HERE, &to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-2-done.png"))?;
@@ -1028,13 +1028,13 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         .workspace()
         .new_script("spinner", None, ScriptLanguage::CSharp);
     robot.workspace().refresh();
-    let result = robot.workspace().export_to(Target::Windows, &to);
+    let result = robot.workspace().export_to(Target::HERE, &to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-3-notes.png"))?;
 
     robot.workspace().project.settings.main_scene = "scenes/gone.scene.ron".into();
-    let result = robot.workspace().export_to(Target::Windows, &to);
+    let result = robot.workspace().export_to(Target::HERE, &to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-4-failed.png"))

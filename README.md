@@ -45,6 +45,17 @@ cargo run -p real_runtime -- games/coin_rush
 
 C# scripts also need the .NET SDK 10.
 
+On Linux, the build needs a C compiler, `pkg-config` and the development files of
+ALSA, D-Bus and udev. The editor asks for files through the desktop's
+`xdg-desktop-portal`. There is no setup for Linux yet.
+
+```
+# Arch
+sudo pacman -S --needed base-devel alsa-lib dbus systemd-libs xdg-desktop-portal
+# Debian and Ubuntu
+sudo apt install build-essential pkg-config libasound2-dev libdbus-1-dev libudev-dev xdg-desktop-portal
+```
+
 ## Guides
 
 - [Working with an assistant](docs/assistant.md) such as Claude, which builds

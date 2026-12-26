@@ -120,8 +120,8 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_export",
-        about: "Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
-        input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}, "target": {"type": "string", "enum": ["windows", "web"], "description": "windows if left out."}}, "required": ["folder"]"#,
+        about: "Exports the project as a game that runs without the engine. For Windows and Linux, each only from an editor that runs there: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
+        input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}, "target": {"type": "string", "enum": ["windows", "linux", "web"], "description": "The system that the editor runs on if left out."}}, "required": ["folder"]"#,
         run: project_export,
     },
     Tool {
@@ -1398,8 +1398,8 @@ fn project_export(context: &mut Context, arguments: &Value) -> Answer {
     let folder = Path::new(need(arguments, "folder")?);
     let target = match text(arguments, "target") {
         Some(name) => Target::from_name(name)
-            .ok_or_else(|| format!("There is no target {name}. Use windows or web."))?,
-        None => Target::Windows,
+            .ok_or_else(|| format!("There is no target {name}. Use windows, linux or web."))?,
+        None => Target::HERE,
     };
     let export = context.workspace()?.export_to(target, folder)?;
     done(export.summary())

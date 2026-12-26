@@ -39,10 +39,11 @@ missing. A Real Engine has no connection to Unity Technologies.
 
 ## Where do games run?
 
-On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS
+On Windows, and in browsers with WebGPU or WebGL2. On Linux, the engine is built
+from source, and that is new and little tested. Android is next. macOS
 and iOS are planned, and nobody has built or tested them yet.
 
-The editor exports a finished game for Windows with one click, and for
+The editor exports a finished game for the system it runs on with one click, and for
 [browsers](projects.md#for-browsers) too. C#
 scripts do not run in browsers yet, so use Lua or JavaScript there.
 

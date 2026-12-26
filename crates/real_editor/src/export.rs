@@ -1,5 +1,5 @@
-//! Makes a game that runs without the engine: File → "Export…", for Windows or
-//! for browsers.
+//! Makes a game that runs without the engine: File → "Export…", for Windows,
+//! Linux or browsers.
 //!
 //! Nothing is compiled except C# scripts. The player that comes with the
 //! editor is copied, and finds the project's files in a pack next to itself
@@ -45,8 +45,13 @@ const DIALOG_WIDTH: f32 = 440.0;
 
 const NO_LICENSES: &str = "There is no licenses.txt, because this editor was built from source. \
     Make one with `node installer/licenses.mjs licenses.txt` before you give the game away.";
-const DEBUG_PLAYER: &str = "This is a debug build: the game is slow and opens a console window. \
-    Export from an installed editor to give it away.";
+const DEBUG_PLAYER: &str = if cfg!(windows) {
+    "This is a debug build: the game is slow and opens a console window. \
+    Export from an installed editor to give it away."
+} else {
+    "This is a debug build: the game is slow. \
+    Build the editor and the player with `--release` to give it away."
+};
 const UPLOAD: &str =
     "Browsers do not start it from a file. Start it here to try it, and upload the \
     whole folder to a website for others.";
@@ -59,15 +64,24 @@ const UNSAVED: &str =
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Windows,
+    Linux,
     Web,
 }
 
 impl Target {
-    pub const ALL: [Self; 2] = [Self::Windows, Self::Web];
+    pub const ALL: [Self; 3] = [Self::Windows, Self::Linux, Self::Web];
+    /// The system that the editor runs on. The player next to the editor only
+    /// runs there, so games for other computers have to be exported on them.
+    pub const HERE: Self = if cfg!(target_os = "linux") {
+        Self::Linux
+    } else {
+        Self::Windows
+    };
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Windows => "windows",
+            Self::Linux => "linux",
             Self::Web => "web",
         }
     }
@@ -119,7 +133,9 @@ impl Export {
             text += &format!("  {name} ({})\n", size_text(*size));
         }
         text += match self.target {
-            Target::Windows => "Start the first of them to play. The whole folder is the game.\n",
+            Target::Windows | Target::Linux => {
+                "Start the first of them to play. The whole folder is the game.\n"
+            }
             Target::Web => {
                 "The whole folder is the game. Upload it to a website, where index.html shows it.\n"
             }
@@ -183,7 +199,7 @@ fn web_player() -> PathBuf {
 /// Exports with the player and the licenses that lie next to the editor.
 pub fn export(project: &Project, target: Target, folder: &Path) -> Result<Export, String> {
     match target {
-        Target::Windows => export_windows(project, folder),
+        Target::Windows | Target::Linux => export_program(project, target, folder),
         Target::Web => export_web(project, folder, &web_player(), &beside_editor(LICENSES)),
     }
 }
@@ -282,7 +298,7 @@ pub fn export_web(
     if let Some((script, _)) = files.iter().find(|(name, _)| is_csharp(name)) {
         return Err(format!(
             "C# scripts do not run in browsers yet, and this game has some, such as {script}. \
-             Lua, JavaScript and TypeScript do. Export for Windows works with all."
+             Lua, JavaScript and TypeScript do. Export for Windows or Linux works with all."
         ));
     }
     let icon = icon_of(project, &files)?;
@@ -377,9 +393,15 @@ pub fn export_web(
     })
 }
 
-fn export_windows(project: &Project, folder: &Path) -> Result<Export, String> {
-    if !cfg!(windows) {
-        return Err("Games for Windows can only be exported on Windows for now.".into());
+fn export_program(project: &Project, target: Target, folder: &Path) -> Result<Export, String> {
+    if target != Target::HERE || !cfg!(any(windows, target_os = "linux")) {
+        let system = match target {
+            Target::Linux => "Linux",
+            _ => "Windows",
+        };
+        return Err(format!(
+            "Games for {system} can only be exported on {system} for now."
+        ));
     }
     let player = beside_editor(&format!("real_player{}", std::env::consts::EXE_SUFFIX));
     if !player.is_file() {
@@ -500,7 +522,7 @@ pub fn export_with(
         notes.push(NO_LICENSES.into());
     }
     Ok(Export {
-        target: Target::Windows,
+        target: Target::HERE,
         game: project.settings.name.clone(),
         folder: folder.into(),
         program,
@@ -557,6 +579,7 @@ impl Workspace {
     pub fn export_asking(&mut self, target: Target) {
         let title = match target {
             Target::Windows => "Export for Windows: choose a folder for the game",
+            Target::Linux => "Export for Linux: choose a folder for the game",
             Target::Web => "Export for browsers: choose an empty folder for the game",
         };
         let folder = rfd::FileDialog::new().set_title(title).pick_folder();
@@ -596,13 +619,19 @@ pub fn choose(ui: &mut Ui) -> (bool, Option<Target>) {
     ui.weak("Makes a game that others can play without the engine.");
     ui.add_space(10.0);
     let mut chosen = None;
-    for target in Target::ALL {
+    for target in [Target::HERE, Target::Web] {
         let (icon, color, name, about) = match target {
             Target::Windows => (
                 icons::DESKTOP,
                 BLUE,
                 "For Windows",
                 "A program with its files, to zip and give away.",
+            ),
+            Target::Linux => (
+                icons::DESKTOP,
+                BLUE,
+                "For Linux",
+                "A program with its files, to pack and give away.",
             ),
             Target::Web => (
                 icons::GLOBE,
@@ -659,6 +688,7 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
     let size = size_text(export.size());
     ui.label(match export.target {
         Target::Windows => format!("The folder is the whole game, {size}. Zip it to give it away."),
+        Target::Linux => format!("The folder is the whole game, {size}. Pack it as .tar.gz to give it away, which keeps it startable."),
         Target::Web => format!("The folder is the whole game, {size}."),
     });
     for note in &export.notes {
@@ -677,7 +707,7 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
         let play = widgets::secondary(ui, icons::PLAY, "Start the game");
         if play.clicked() && !silent {
             let started = match export.target {
-                Target::Windows => std::process::Command::new(export.program())
+                Target::Windows | Target::Linux => std::process::Command::new(export.program())
                     .current_dir(&export.folder)
                     .spawn()
                     .map(|_| ()),
@@ -898,6 +928,21 @@ mod tests {
         assert!(pack.len() < png.len() * 3 / 2, "{} bytes", pack.len());
         assert!(export.notes.is_empty(), "{:?}", export.notes);
         assert_eq!(real_runtime::read_pack(&pack).unwrap(), project.files());
+    }
+
+    #[test]
+    fn programs_are_only_exported_for_the_system_of_the_editor() {
+        let folder = Folder::new("elsewhere");
+        let project = Project::create(&folder.0.join("project"), Default::default()).unwrap();
+        let other = match Target::HERE {
+            Target::Linux => Target::Windows,
+            _ => Target::Linux,
+        };
+        assert_eq!(Target::from_name("Linux"), Some(Target::Linux));
+        let to = folder.0.join("game");
+        let problem = export(&project, other, &to).unwrap_err();
+        assert!(problem.contains("can only be exported on"), "{problem}");
+        assert!(!to.exists());
     }
 
     #[test]
