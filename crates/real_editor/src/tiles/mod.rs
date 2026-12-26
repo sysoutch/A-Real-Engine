@@ -42,9 +42,46 @@ const MEADOW_FILES: [(&str, &[u8]); 4] = [
     ),
 ];
 
+/// Tiles for worlds seen from above.
+pub const ISLAND: &str = "tiles/island.tileset.ron";
+const ISLAND_FILES: [(&str, &[u8]); 4] = [
+    (
+        "tiles/island.png",
+        include_bytes!("../../templates/tiles/island.png"),
+    ),
+    (
+        "tiles/island_normal.png",
+        include_bytes!("../../templates/tiles/island_normal.png"),
+    ),
+    (
+        "tiles/island_pixel.png",
+        include_bytes!("../../templates/tiles/island_pixel.png"),
+    ),
+    (
+        ISLAND,
+        include_bytes!("../../templates/tiles/island.tileset.ron"),
+    ),
+];
+
+/// The air at the horizon.
+pub const HAZE: &str = "tiles/haze.png";
+const HAZE_FILES: [(&str, &[u8]); 1] = [(HAZE, include_bytes!("../../templates/tiles/haze.png"))];
+
 /// Those files, for new projects.
 pub fn meadow_files() -> impl Iterator<Item = (&'static str, &'static [u8])> {
     MEADOW_FILES.into_iter()
+}
+
+/// Names of files and what is in them.
+type Files = &'static [(&'static str, &'static [u8])];
+
+/// All of them, each with the name that says whether a project uses them.
+pub fn all_files() -> [(&'static str, Files); 3] {
+    [
+        (MEADOW, &MEADOW_FILES),
+        (ISLAND, &ISLAND_FILES),
+        (HAZE, &HAZE_FILES),
+    ]
 }
 
 /// How far apart new layers are.

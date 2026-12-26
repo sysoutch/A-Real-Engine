@@ -56,6 +56,7 @@ const SCRIPTS: &[Texts] = scripts![
     "pilot" "Pilot",
     "plane" "Plane",
     "puzzle" "Puzzle",
+    "rider" "Rider",
     "run" "Run",
     "seat" "Seat",
     "shoot" "Shoot",
@@ -84,9 +85,10 @@ const CSHARP_SHARED: [(&str, &[&str]); 3] = [
 
 /// The tiles, for a project whose files use them.
 pub fn tiles(files: &[(String, String)]) -> impl Iterator<Item = (&'static str, &'static [u8])> {
-    let used = |(_, text): &(String, String)| text.contains(crate::tiles::MEADOW);
-    let tiles = files.iter().any(used).then(crate::tiles::meadow_files);
-    tiles.into_iter().flatten()
+    let used = |name: &str| files.iter().any(|(_, text)| text.contains(name));
+    let all = crate::tiles::all_files().into_iter();
+    let all: Vec<_> = all.filter(|(name, _)| used(name)).collect();
+    all.into_iter().flat_map(|(_, files)| files.iter().copied())
 }
 
 macro_rules! node_scripts {

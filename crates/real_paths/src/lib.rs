@@ -122,6 +122,21 @@ impl Pathway {
         }
     }
 
+    /// Places along the middle of the path, about `apart` meters from each other, and
+    /// which way it goes there, as X and Z. For things that stand beside it.
+    pub fn along(&self, apart: f32) -> Vec<(Vec3, Vec2)> {
+        let Some(line) = Line::new(self, Mat4::IDENTITY) else {
+            return Vec::new();
+        };
+        let count = (line.length() / apart.max(0.1)).round().max(1.0) as u32;
+        // A closed path has no end that is not also its start.
+        let last = if self.closed { count } else { count + 1 };
+        (0..last)
+            .map(|step| line.length() * step as f32 / count as f32)
+            .map(|far| (line.at(far), line.way(far)))
+            .collect()
+    }
+
     /// Within what can be made.
     fn sound(&self) -> Self {
         let mut path = self.clone();

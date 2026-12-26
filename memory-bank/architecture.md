@@ -57,8 +57,10 @@ that tests and pictures can click them. Presets are in `real_editor/src/template
 and know nothing about the hub: `files(recipe)` gives all files of a project as
 text, which tests run without a disk. A game type says where things are
 (`games/*.rs`), `build.rs` makes them for 2D and 3D, `looks.rs` has their
-materials and colors, `scenery.rs` what stands around a level, and `figure.rs`
-the player and the kart.
+materials and colors, and `figure.rs` the player and the kart. Around that, `theme.rs` has the light,
+sky and plants of each game, `land.rs` the shape of its island, `things.rs` and `scenery.rs` what stands there in 3D, and
+`flat.rs` the grounds of tiles, the backdrop and the pictures of 2D. `art.rs` takes those pictures from 3D models:
+`real_editor --shot crates/real_editor/templates/pictures art [start of a name]`, then build again.
 
 Scripts: `ScriptApi` lists every function scripts can call, with its help, and
 knows nothing about the languages, so other languages use the same list. `real_script` has

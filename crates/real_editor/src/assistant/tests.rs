@@ -1326,6 +1326,7 @@ fn ground_is_made_and_shaped() {
         "project_create",
         json!({ "folder": folder.0, "name": "Dig", "kind": "3D", "game": "Empty" }),
     );
+    hands.ok("objects_delete", json!({ "objects": ["Ground"] }));
     let problem = hands.run("terrain_get", json!({})).unwrap_err();
     assert!(problem.contains("terrain_make"), "{problem}");
     let made = hands.ok(
@@ -1383,6 +1384,7 @@ fn levels_are_painted_with_tiles() {
         "project_create",
         json!({ "folder": folder.0, "name": "Tiles", "kind": "2D", "game": "Empty" }),
     );
+    hands.ok("objects_delete", json!({ "objects": ["Level"] }));
     let problem = hands.run("tilemap_get", json!({})).unwrap_err();
     assert!(problem.contains("tilemap_make"), "{problem}");
     let made = hands.ok("tilemap_make", json!({ "name": "Level", "size": 0.5 }));

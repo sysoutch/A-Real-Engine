@@ -53,7 +53,8 @@ fn no_problems(recipe: &Recipe, when: &str) {
 /// The game of a recipe, ready to run without a window or sound.
 fn game(recipe: &Recipe) -> App {
     let texts = files(recipe).expect("the recipe is valid");
-    let mut files: Vec<(String, Vec<u8>)> = super::files::tiles(&texts)
+    let mut files: Vec<(String, Vec<u8>)> = super::binary_files(&texts)
+        .into_iter()
         .map(|(name, bytes)| (name.into(), bytes.into()))
         .collect();
     let texts = texts.into_iter();
@@ -369,10 +370,19 @@ fn karts_roll_and_steer(language: Language) {
     watch_problems();
     let turned = |app: &mut App, wanted: &str| {
         let world = &mut app.world;
-        let mut named = world.query::<(&Name, &Transform)>();
-        let (_, part) = named
+        // Parked cars have the same parts.
+        let players = |mut part: Entity| {
+            while let Some(parent) = world.get::<ChildOf>(part) {
+                part = parent.parent();
+            }
+            world
+                .get::<Name>(part)
+                .is_some_and(|name| name.as_str() == "Player")
+        };
+        let mut named = world.try_query::<(Entity, &Name, &Transform)>().unwrap();
+        let (.., part) = named
             .iter(world)
-            .find(|(name, _)| name.as_str() == wanted)
+            .find(|(part, name, _)| name.as_str() == wanted && players(*part))
             .unwrap_or_else(|| panic!("no {wanted}"));
         part.rotation
     };

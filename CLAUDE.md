@@ -59,7 +59,9 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
   `node crates/real_editor/templates/scripts/tools/javascript.mjs`. Pictures of a project made and played in each
   language: `cargo run -p real_editor -- --shot <folder> languages`. A test makes and plays
   every combination, so add new choices to `options.rs` first. The hub
-  shows a picture of each preset: after changing what a preset makes, run
+  shows a picture of each preset (`"previews 2d-kart"` makes some of them). The pictures of 2D presets are taken from 3D models
+  (`templates/art.rs`): `cargo run -p real_editor -- --shot crates/real_editor/templates/pictures art [start of a name]`, then build
+  again. `phones` shows all presets on a phone. After changing what a preset makes, run
   `cargo run -p real_editor -- --shot crates/real_editor/previews previews`.
 - After changing `docs/`, run `node website/tools/update.mjs`.
 - The website's styles are SCSS in `website/tools/scss`, one file per part of the
@@ -81,8 +83,8 @@ cargo fmt --check
   `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
   `--cards <folder>` makes the pictures of its choice of levels, which go smaller
   into `games/coin_rush/images/level_N.jpg`.
-- The tiles of 2D levels: `python games/tools/tiles/build.py` draws the meadow into
-  `crates/real_editor/templates/tiles`. Every tool and state of painting:
+- The tiles of 2D levels: `python games/tools/tiles/build.py` draws the meadow and
+  the island (seen from above) into `crates/real_editor/templates/tiles`. Every tool and state of painting:
   `cargo run -p real_editor -- --shot <folder> tiles`, and `"tiles narrow"`, `"tiles small"`,
   `"tiles large"` for other windows. `"tiles preset"` plays the 2D jump and run in both styles.
   Speed of a map of 1000 by 1000: `cargo run -p real_tiles --example level -- --time`.

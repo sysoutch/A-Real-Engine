@@ -6,7 +6,7 @@ use std::f32::consts::FRAC_PI_2;
 use real_engine::glam::EulerRot;
 use real_engine::prelude::*;
 
-use super::build::{sprite, Build};
+use super::build::Build;
 use super::looks::Look;
 use super::scene::{light, Object};
 
@@ -117,8 +117,12 @@ impl Build<'_> {
     /// An island with a beach, a hill and firs. `size` is about its radius.
     /// `turn` in degrees lets two of them look different.
     pub fn hill_island(&mut self, at: [f32; 2], size: f32, turn: f32) {
+        self.rock_island(self.spot(at), size, turn, true);
+    }
+
+    /// The same around a place in the sea. One that is only looked at is not solid.
+    pub(super) fn rock_island(&mut self, foot: Vec3, size: f32, turn: f32, solid: bool) {
         let turned = Quat::from_rotation_y(turn.to_radians());
-        let foot = self.spot(at);
         let rock = real_runtime::ROCKS.iter().find(|rock| rock.0 == HILL);
         let (_, usual, seed) = *rock.expect("the engine has this rock");
         let hill = Mesh::rock(usual, seed, 4);
@@ -130,15 +134,23 @@ impl Build<'_> {
             .rotation(turned)
             .scale(size * 2.7, size * 0.24, size * 2.2);
         let beach = self.mesh(beach, "sphere", Look::Sand);
-        let beach = beach.part("MeshCollider", "()");
-        self.scene.add(beach);
+        match solid {
+            true => {
+                self.scene.add(beach.part("MeshCollider", "()"));
+            }
+            false => self.decorate(beach),
+        }
         let shown = Object::new("Island")
             .at(place)
             .rotation(turned)
             .scale(scale.x, scale.y, scale.z);
         let shown = self.mesh(shown, HILL, Look::Hill);
-        let shown = shown.part("MeshCollider", "()");
-        self.scene.add(shown);
+        match solid {
+            true => {
+                self.scene.add(shown.part("MeshCollider", "()"));
+            }
+            false => self.decorate(shown),
+        }
         // Firs all over it, where it is not too steep.
         let count = (size * 0.45) as u32 + 4;
         for fir in 0..count {
@@ -153,7 +165,8 @@ impl Build<'_> {
                 continue;
             }
             let at = place + turned * (on.with_y(high) * scale) - Vec3::Y * 0.3;
-            let tall = 5.0 + 4.0 * (fir as f32 * 0.618_034).fract();
+            // Not larger than the island can carry.
+            let tall = (size * 0.2).min(5.0) + 4.0 * (fir as f32 * 0.618_034).fract();
             let seed = fir % 4 + 1;
             let fir = Object::new("Fir")
                 .at(at)
@@ -183,66 +196,68 @@ impl Build<'_> {
     /// The water of a 2D world seen from the side, with a brighter line on top.
     pub fn sea_2d(&mut self, from: f32, to: f32) {
         const DEEP: f32 = 40.0;
-        const TOP: f32 = -0.5;
+        const TOP: f32 = -0.6;
+        /// In front of the islands, which stand in it.
+        const LAYER: f32 = 2.0;
         let (middle, wide) = ((from + to) * 0.5, to - from);
-        for (name, tone, top, tall, layer) in [
-            ("Sea", super::looks::flat::WATER, TOP, DEEP, -4.0),
-            ("Surf", super::looks::flat::SHALLOWS, TOP, 0.5, -3.9),
+        for (name, looks, tall, layer) in [
+            ("Sea", "(0.03, 0.22, 0.38, 0.86)", DEEP, LAYER),
+            ("Surf", "(0.75, 0.92, 0.96, 0.7)", 0.22, LAYER + 0.1),
         ] {
             let sea = Object::new(name)
-                .at(Vec3::new(middle, top - tall * 0.5, layer))
-                .scale(wide, tall, 1.0)
-                .part("Sprite", sprite(tone));
+                .at(Vec3::new(middle, TOP - tall * 0.5, layer))
+                .part(
+                    "Sprite",
+                    format!("(size: ({wide}, {tall}), color: {looks})"),
+                );
             self.decorate(sea);
         }
     }
 
-    /// A hangar with a tower behind the runway of a 2D world.
-    pub fn airport_2d(&mut self, x: f32) {
-        const WALL: [f32; 3] = [0.86, 0.88, 0.90];
-        const SHADE: [f32; 3] = [0.66, 0.70, 0.75];
-        const DOOR: [f32; 3] = [0.24, 0.29, 0.36];
-        const ROOF: [f32; 3] = [0.80, 0.24, 0.20];
-        const GLASS: [f32; 3] = [0.20, 0.42, 0.56];
-        // Name, color, middle and size. What comes later lies in front.
-        let parts = [
-            ("Tower", WALL, [11.0, 4.0], [2.6, 8.0]),
-            ("Tower shade", SHADE, [12.0, 4.0], [0.6, 8.0]),
-            ("Lookout", GLASS, [11.0, 8.9], [4.0, 1.8]),
-            ("Tower roof", ROOF, [11.0, 10.0], [4.8, 0.5]),
-            ("Hangar", WALL, [0.0, 2.7], [14.0, 5.4]),
-            ("Hangar roof", ROOF, [0.0, 5.6], [15.0, 0.7]),
-            ("Door", DOOR, [0.0, 2.0], [9.6, 4.0]),
-            ("Door frame", SHADE, [0.0, 4.15], [10.4, 0.3]),
-            ("Door line", SHADE, [-1.6, 2.0], [0.12, 4.0]),
-            ("Door line", SHADE, [1.6, 2.0], [0.12, 4.0]),
-        ];
-        for (index, (name, tone, at, size)) in parts.into_iter().enumerate() {
-            let part = Object::new(name)
-                .at(Vec3::new(x + at[0], at[1], -2.0 + index as f32 * 0.05))
-                .scale(size[0], size[1], 1.0)
-                .part("Sprite", sprite(tone));
-            self.decorate(part);
+    /// A hangar with a tower, beside the runway of the 3D world.
+    pub fn airport(&mut self) {
+        self.solid("Hangar", Look::White, [-32.0, 14.0], [14.0, 20.0], 7.0);
+        self.solid("Door", Look::Dark, [-24.9, 14.0], [0.3, 15.0], 5.4);
+        self.solid("Tower", Look::White, [-32.0, 34.0], [5.0, 5.0], 12.0);
+        self.raised("Lookout", Look::Glass, [-32.0, 34.0], 6.6, [12.0, 14.6]);
+        self.raised("Roof", Look::Target, [-32.0, 34.0], 7.4, [14.6, 15.2]);
+        let mut part = |name: &str, look, at: [f32; 3], size: [f32; 3]| {
+            self.slab(name, look, at.into(), size.into(), false);
+        };
+        // The roof of the hangar, and stripes above its door.
+        part(
+            "Roof",
+            Look::Target,
+            [-32.0, 7.25, -14.0],
+            [15.2, 0.5, 21.2],
+        );
+        part("Roof", Look::Target, [-32.0, 7.75, -14.0], [9.0, 0.5, 20.6]);
+        part(
+            "Stripe",
+            Look::Gold,
+            [-24.9, 6.2, -14.0],
+            [0.24, 0.35, 20.0],
+        );
+        // The leaves of the door, with a row of windows.
+        for leaf in 0..5 {
+            let along = -14.0 + (leaf as f32 - 2.0) * 3.0;
+            part("Leaf", Look::Stone, [-24.75, 2.5, along], [0.2, 4.9, 2.7]);
+            part("Window", Look::Glass, [-24.65, 3.7, along], [0.2, 1.1, 2.1]);
         }
-    }
-
-    /// A cloud for a 2D world: round puffs with a flat bottom.
-    pub fn cloud_2d(&mut self, at: [f32; 2], size: f32) {
-        const PUFFS: [(f32, f32, f32); 5] = [
-            (-1.0, 0.0, 0.62),
-            (-0.45, 0.2, 0.95),
-            (0.2, 0.32, 1.15),
-            (0.8, 0.12, 0.8),
-            (1.25, -0.02, 0.5),
-        ];
-        for (x, y, part) in PUFFS {
-            // Thin, so that they stay behind everything else.
-            let puff = Object::new("Cloud")
-                .at(Vec3::new(at[0] + x * size, at[1] + y * size, -7.4))
-                .scale(size * part * 1.25, size * part * 0.8, 0.3);
-            let puff = self.mesh(puff, "sphere", Look::Cloud);
-            self.decorate(puff);
+        // Up the tower, whose lookout has a rail and an antenna.
+        for floor in 0..3 {
+            let up = 3.2 + floor as f32 * 3.2;
+            part("Window", Look::Glass, [-29.45, up, -34.0], [0.2, 1.3, 1.6]);
         }
+        part("Rail", Look::White, [-32.0, 11.9, -34.0], [7.6, 0.4, 7.6]);
+        part("Post", Look::White, [-28.7, 13.3, -34.0], [0.1, 2.6, 0.24]);
+        part(
+            "Antenna",
+            Look::Dark,
+            [-32.0, 16.8, -34.0],
+            [0.14, 3.2, 0.14],
+        );
+        part("Light", Look::Target, [-32.0, 18.5, -34.0], [0.4, 0.4, 0.4]);
     }
 
     /// Speed, height and throttle below the status, and what to do next.

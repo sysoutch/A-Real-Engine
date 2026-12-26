@@ -246,7 +246,8 @@ overhangs. Use it when players shall dig, or a flat floor is not enough.
   or arch (a river, a rock arch, tunnels). Then change it with `terrain_shape`.
 - `terrain_get` says how high the ground is and what it is made of. Ask it
   before you place things, and put them on the heights it gives.
-- Rivers lie below zero. Delete a preset's lawn that covers them.
+- A 3D preset has an island of such ground already, in the folder `terrain`. Shape that one. Before making other ground, delete it with
+  its sea and the group `Scenery`. Rivers lie below zero, so nothing flat at height zero may cover them.
 - Rock, sand and grass come from slope and height. Paint only the exceptions.
   Its colors are in its material: copy "terrain" with `material_set`.
 - Caves are dark. Put a warm PointLight in each, and look at a picture. Up to
@@ -361,8 +362,9 @@ not in the world. They have no `position` of the world.
 
 ## 2D: depth, light and two looks
 
-- A sprite's Z decides what is in front. Sprites that follow the camera a
-  little (far) or run against it (close) give depth.
+- A sprite's Z decides what is in front. The component `Parallax` lets a background
+  follow the camera a little (`follow: (0.7, 0.4)`), or something close run against it
+  (below 0), which gives depth without a script.
 - `Light2d` has the kinds Lamp, Sun and Surroundings, made with the kinds
   "Lamp (2D)", "Sun (2D)" and "Surroundings (2D)". With the first of them,
   sprites are dark where no light is, so add Surroundings too. `unlit: true` in
@@ -373,7 +375,10 @@ not in the world. They have no `position` of the world.
   call `sprite_make` after the object changed, instead of editing the images.
   `in_its_place` swaps the object for its sprite, only if the user wants that. For
   games from above use `directions: Eight` and `tilt: 40.0`, and
-  `self.entity:play_toward("run", x, y)` in the script. Give all sprites of a pixel art
+  `self.entity:play_toward("run", x, y)` in the script. Or add the component `SpriteMoves`:
+  it plays `idle`, `run` and `jump` to the right side by how the object moves, without a
+  script. In worlds from above, give figures, trees and things the same Z and `SpriteFoot`
+  (`below`: meters from the middle to the foot), so that who stands lower is in front. Give all sprites of a pixel art
   game the same `palette` and pixels per meter.
 - If there is no model and nothing built in fits, build one with `model_build`, see "Models
   from parts".
@@ -405,7 +410,8 @@ not in the world. They have no `position` of the world.
 ## 2D levels painted with tiles
 
 - `tilemap_make` makes one, with a meadow of grass, stone, slopes, planks, water and
-  plants if you name no `tileset`. The preset "Jump and run" in 2D has one already.
+  plants if you name no `tileset`. 2D presets have one already: seen from the side
+  with these, and from above with `tiles/island.tileset.ron` (grass, sand, path, road, slabs, snow, planks, water, wall, barrier, plants).
 - `tilemap_paint` with `do: rows` paints a level as a picture of text. Look at it with
   `view_picture`, then add details with `fill`, `line` and `erase`. Ask `tilemap_get`
   before you change a map that somebody painted, and where things stand on it.

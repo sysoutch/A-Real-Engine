@@ -213,6 +213,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-8 Asset browser with import and drag into scene
 - [x] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
 - [x] Presets in JavaScript, TypeScript and C# too (Taskitty 243). Next: a start in Rust (244)
+- [x] Presets with worlds of their own in 2D and 3D, pictures of 2D presets from 3D models (Taskitty 252)
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [~] EDIT-10 Tilemap, particle and animation editors (tilemaps done)
 - [x] EDIT-11 Autosave and crash recovery

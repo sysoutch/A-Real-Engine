@@ -42,5 +42,5 @@ pub use component::{
     layer_at, paint, plugin, refresh, restore, Terrain, TerrainPart,
 };
 pub use mesher::Shape;
-pub use shapes::{make, paint_all, sights, Sights, Start, StartShape};
+pub use shapes::{make, paint_all, shaped, sights, Paint, Sights, Start, StartShape};
 pub use volume::{Layer, Region, Volume, MOST_BLOCKS, SIDE};

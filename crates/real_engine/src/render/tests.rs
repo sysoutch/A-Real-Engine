@@ -935,6 +935,34 @@ fn things_on_top_hide_what_is_in_front_of_them() {
 }
 
 #[test]
+fn who_stands_lower_is_in_front() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let mut spawn = |color: Vec3, y: f32| {
+        let sprite = Sprite {
+            size: Vec2::splat(3.0),
+            color: color.extend(1.0),
+            ..Default::default()
+        };
+        let place = Transform::from_xyz(0.0, y, 0.0);
+        let foot = SpriteFoot { below: 1.0 };
+        app.world.spawn((sprite, foot, place)).id()
+    };
+    let red = spawn(Vec3::X, -0.2);
+    spawn(Vec3::Y, 0.2);
+    let shown = picture(&mut renderer, &mut app);
+    let [r, g, _] = pixel(&shown, SIZE / 2, SIZE / 2);
+    assert!(r > 200 && g < 50, "{r} {g}");
+    // Walks up, behind the other one.
+    app.world.get_mut::<Transform>(red).unwrap().translation.y = 0.6;
+    let shown = picture(&mut renderer, &mut app);
+    let [r, g, _] = pixel(&shown, SIZE / 2, SIZE / 2);
+    assert!(g > 200 && r < 50, "{r} {g}");
+}
+
+#[test]
 fn images_can_be_turned() {
     let mut material = Material::lit(Vec4::ONE);
     material.uv = Vec4::new(2.0, 1.0, 0.0, 0.0);

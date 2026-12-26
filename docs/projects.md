@@ -186,20 +186,37 @@ The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCam
 
 | Game type | You get | Scripts to look at |
 | --- | --- | --- |
-| Empty | A camera, a light and boxes that fall | none |
-| Jump and run | Platforms and coins, in 2D on a [level of tiles](2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
-| Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
-| Kart | A track around an island, and cars to choose from | `kart`, `garage`, `chase` |
+| Empty | A small island, a camera, a light and boxes that fall | none |
+| Jump and run | An island in the morning with platforms and coins, in 2D a [level of tiles](2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
+| Shooter | An old arena in autumn, with targets | `shoot`, `bullet`, `aim` |
+| Kart | A track over an island, with spectators, a pond and a ramp, and cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
-| Blocks | A grid to build on | `blocks`, `aim` |
-| Adventure | Two rooms, signs, gems, and a slime that [finds its way](walking.md) to the player | `sign`, `pickup`, `slime` |
-| Puzzle | Crates to push onto marks | `step`, `puzzle` |
+| Blocks | A meadow of blossom trees to build on | `blocks`, `aim` |
+| Adventure | Two walled gardens at night, with fires, signs, gems, a horse to ride in 3D, and a slime that [finds its way](walking.md) to the player | `sign`, `pickup`, `slime` |
+| Puzzle | A temple in the snow, with crates to push onto marks | `step`, `puzzle` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
 scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](scripting.md) explains how they work.
 
 ![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make, most of them in 3D here.")
+
+### What is around the game
+
+Every game type has a place of its own, with its own light, sky and weather. All of it can
+be changed, and nothing in it is special to a new project:
+
+- In 3D, the island is [ground that can be shaped](terrain.md) from the folder `terrain`: press
+  **T** and pull up a hill. Trees, bushes, rocks and ruins are made [from numbers](objects.md),
+  and paths and roads follow [points that you move](landscape.md). What only decorates lies in **Scenery** in the
+  hierarchy.
+- In 2D, the ground is a [level of tiles](2d.md#levels-painted-with-tiles) that you paint on. Worlds
+  seen from above use the tiles **island**, with grass, sand, paths, roads, water, snow and walls. Everything
+  that stands on it is a picture from the folder `images`, made from one of the engine's 3D
+  models. Each has bumps for [light](2d.md) and a version in pixel art, which
+  `style.set("pixel art")` shows.
+- The player in 2D has **Sprite Moves**, which picks the pictures by how the player moves, and
+  **Sprite Foot**, so that players walk in front of a tree and behind it.
 
 The figure and the crates of 3D projects are made [from numbers](objects.md), so they
 need no files. Select **Figure** in the hierarchy to give it other clothes, hair and
@@ -239,7 +256,7 @@ Each way of looking at the game is one script on the camera:
 | `chase`, `seat` | Behind a car, and out of it |
 | `fly_camera`, `cockpit` | Behind a plane, and over its nose |
 | `switch_view` | Changes between two of them with a key |
-| `camera_2d` | Keeps the player in the picture of a 2D game |
+| `camera_2d` | Keeps the player in the picture of a 2D game. **Lowest** stops it from going further down |
 
 ![The same kind of game from different cameras: first person, free, from the side, isometric, from above and from a driver's seat](../website/img/docs/cameras.webp "Different ways of looking at a game.")
 

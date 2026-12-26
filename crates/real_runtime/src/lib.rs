@@ -14,6 +14,7 @@ mod model;
 mod moves;
 mod nav;
 mod pack;
+mod parallax;
 mod parts;
 mod plants;
 mod project;
@@ -82,7 +83,8 @@ pub fn plugin(app: &mut App) {
         .add_plugin(ui_parts::plugin)
         .add_plugin(animation::plugin)
         .add_plugin(limbs::plugin)
-        .add_plugin(moves::plugin);
+        .add_plugin(moves::plugin)
+        .add_plugin(parallax::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
     melt::add_builtin_assets(&mut app.world);

@@ -20,8 +20,9 @@ The two with a river bring their water. The ground is a file in the project's
 `terrain` folder, and appears under **Grounds** in the content. It is 96 meters
 wide and long.
 
-A new 3D project has a lawn at height zero. Where new ground reaches down below
-that, as rivers do, the lawn covers it: the editor says so, and you delete the lawn.
+A new 3D project has an island already, which is ground of this kind too: shape that one, or
+delete it with the **Sea** and what stands on it before you make other ground. If a large flat object covers the new
+ground, the editor says so.
 
 ## Shape it
 

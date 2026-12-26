@@ -75,6 +75,9 @@ public static class Controls
     public static bool ChangePlane(string key) =>
         Input.KeyPressed(key) || Input.PadPressed("x") || Tapped("Plane");
 
+    // True in the frame in which the player wants on an animal, or off again.
+    public static bool Ride() => Input.KeyPressed("e") || Input.PadPressed("x") || Tapped("Ride");
+
     // True in the frame in which the player wants to begin anew.
     public static bool Restart() => Input.KeyPressed("r") || Input.PadPressed("b");
 

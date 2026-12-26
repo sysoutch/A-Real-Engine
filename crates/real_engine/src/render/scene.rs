@@ -687,6 +687,28 @@ impl Default for Sprite {
     }
 }
 
+/// For worlds seen from above: of the sprites with this at the same Z, whoever stands
+/// lower in the picture is in front. So one walks behind a tree and in front of it.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[require(Sprite)]
+#[serde(default)]
+pub struct SpriteFoot {
+    /// How far below the middle of the object it stands on the ground, in meters.
+    pub below: f32,
+}
+
+impl SpriteFoot {
+    /// By how much Z it can move at most, so that it stays in its layer.
+    pub const MOST: f32 = 0.2;
+    /// For every meter up.
+    const STEP: f32 = 0.001;
+
+    /// How much further back a sprite is drawn whose object is at this height.
+    pub(super) fn back(self, y: f32) -> f32 {
+        ((y - self.below) * Self::STEP).clamp(-Self::MOST, Self::MOST)
+    }
+}
+
 /// A camera-facing quad, drawn for one frame.
 #[derive(Debug, Clone, Copy)]
 pub struct Billboard {

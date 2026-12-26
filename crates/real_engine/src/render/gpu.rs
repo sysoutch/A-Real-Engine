@@ -2603,10 +2603,18 @@ impl Renderer {
             .iter(world)
             .map(|(presence, transform)| transform.translation().extend(presence.radius.max(0.01)))
             .collect();
-        let mut sprites: Vec<(Sprite, Mat4, u32)> = world
-            .query::<(&Sprite, &GlobalTransform, Option<&Layers>)>()
+        let mut sprites: Vec<(Sprite, f32, Mat4, u32)> = world
+            .query::<(
+                &Sprite,
+                Option<&SpriteFoot>,
+                &GlobalTransform,
+                Option<&Layers>,
+            )>()
             .iter(world)
-            .map(|(sprite, transform, layers)| (*sprite, transform.0, layers_of(layers)))
+            .map(|(sprite, foot, transform, layers)| {
+                let back = foot.map_or(0.0, |foot| foot.back(transform.translation().y));
+                (*sprite, back, transform.0, layers_of(layers))
+            })
             .filter(|(.., layers)| layers & seen_layers != 0)
             .collect();
         let mut tiles: Vec<(TileBlock, Mat4, u32)> = world
@@ -3277,7 +3285,7 @@ impl Renderer {
                     }
                 }
 
-                for (sprite, model, layers) in &sprites {
+                for (sprite, back, model, layers) in &sprites {
                     if !shines(layers) {
                         continue;
                     }
@@ -3290,7 +3298,7 @@ impl Renderer {
                     }
                     blended.push(Blended {
                         order: (false, 0),
-                        depth: (model.w_axis.truncate() - position).dot(forward),
+                        depth: (model.w_axis.truncate() - position).dot(forward) + back,
                         pipeline: Pipeline::Sprite,
                         binding: Binding::Image(sprite.image.map(|image| image.index)),
                         mesh: None,

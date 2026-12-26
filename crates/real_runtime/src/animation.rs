@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use real_animation::{
     find_clip, Animate, AnimationPlayer, AnimationStates, FinishedAnimations, Over, Playback,
-    SpriteAnimation, SpritePlayback,
+    SpriteAnimation, SpriteMoves, SpritePlayback,
 };
 use real_engine::prelude::*;
 use real_physics::{CharacterState, PhysicsSet, Velocity};
@@ -17,6 +17,7 @@ pub(crate) fn plugin(app: &mut App) {
         .register::<AnimationPlayer>("AnimationPlayer")
         .register::<AnimationStates>("AnimationStates")
         .register::<SpriteAnimation>("SpriteAnimation")
+        .register::<SpriteMoves>("SpriteMoves")
         .hint("AnimationPlayer.clip", Hint::Animation)
         .hint("AnimationPlayer.speed", Hint::Range(-10.0, 10.0))
         .hint("AnimationPlayer.fade", Hint::Range(0.0, 10.0))
@@ -28,7 +29,10 @@ pub(crate) fn plugin(app: &mut App) {
         .resource_mut::<Schedules>()
         .configure_sets(Stage::PostUpdate, Animate.before(PhysicsSet::Show));
     app.add_systems(Stage::Update, report.before(RunScripts))
-        .add_systems(Stage::PostUpdate, know_movement.before(Animate));
+        .add_systems(
+            Stage::PostUpdate,
+            (know_movement, move_sprites).before(Animate),
+        );
 }
 
 /// Tells the rules of a character how it moves, so that most need no script.
@@ -52,6 +56,84 @@ fn know_movement(
         playback.set("rise", moved.y);
         if let Some(character) = character {
             playback.set("grounded", character.grounded as u32 as f32);
+        }
+    }
+}
+
+/// How a sprite with [`SpriteMoves`] moved.
+#[derive(Component, Debug)]
+struct Going {
+    place: Vec2,
+    /// In meters per second, over the last few frames.
+    speed: Vec2,
+}
+
+/// A sprite whose pictures follow how it moves.
+type Moving = (
+    Entity,
+    &'static SpriteMoves,
+    &'static mut SpriteAnimation,
+    &'static mut SpritePlayback,
+    &'static mut Sprite,
+    Option<&'static mut Going>,
+);
+
+/// Shows sprites as they move, wherever that comes from: physics, a script that sets
+/// the place, or finding a way.
+fn move_sprites(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut sprites: Query<Moving>,
+    places: Query<&GlobalTransform>,
+    parents: Query<&ChildOf>,
+    characters: Query<&CharacterState>,
+) {
+    /// Physics moves things in steps, so some frames have none.
+    const CALM: f32 = 0.06;
+    /// Faster than this, it was put somewhere else.
+    const JUMPED: f32 = 60.0;
+    let delta = time.delta;
+    if delta <= 0.0 {
+        return;
+    }
+    for (entity, moves, mut animation, mut playback, mut sprite, going) in &mut sprites {
+        let Ok(place) = places.get(entity) else {
+            continue;
+        };
+        let place = place.translation().truncate();
+        let Some(mut going) = going else {
+            let speed = Vec2::ZERO;
+            commands.entity(entity).insert(Going { place, speed });
+            continue;
+        };
+        let mut speed = (place - going.place) / delta;
+        if speed.length() > JUMPED {
+            speed = Vec2::ZERO;
+        }
+        going.place = place;
+        let part = 1.0 - (-delta / CALM).exp();
+        going.speed = going.speed.lerp(speed, part);
+
+        let mut above = std::iter::once(entity).chain(parents.iter_ancestors(entity));
+        let character = above.find_map(|above| characters.get(above).ok());
+        let mut speed = going.speed;
+        if let Some(state) = character {
+            // Whoever stands on something that moves does not walk.
+            let own = state.velocity - state.ground_velocity;
+            speed = Vec2::new(own.x, 0.0);
+        }
+        let flies = character.is_some_and(|state| !state.grounded);
+        let moving = speed.length() > moves.from;
+        let wanted = match flies && !moves.jumps.is_empty() {
+            true => &moves.jumps,
+            false if moving => &moves.moves,
+            false => &moves.stands,
+        };
+        let way = if moving { speed } else { Vec2::ZERO };
+        if let Some(mirrored) = animation.go_toward(wanted, way, &mut playback) {
+            if sprite.flip_x != mirrored {
+                sprite.flip_x = mirrored;
+            }
         }
     }
 }
@@ -341,6 +423,62 @@ mod tests {
             app.tick(0.1);
         }
         assert_eq!(hero(&mut app), ("Jump Jump".into(), Some("Walk".into())));
+    }
+
+    #[test]
+    fn sprites_show_how_they_move() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        let script = r#"local Test = {}
+            function Test:update(dt)
+                self.time = (self.time or 0) + dt
+                local way = self.time < 0.5 and vec(0, 0, 0) or self.time < 1 and vec(-3, 0, 0) or vec(0, 0, 0)
+                self.entity.position = self.entity.position + way * dt
+            end
+            return Test"#;
+        let clip = |name: &str| format!("(name: {name:?}, count: 2)");
+        let figure = |clips: String| {
+            format!(
+                r#"(name: Some("Figure"), components: {{ "Scripts": [(file: "test.lua")], "Sprite": (),
+                "SpriteMoves": (), "SpriteAnimation": (columns: 4, clips: [{clips}]) }})"#
+            )
+        };
+        let sided = ["idle left", "idle right", "run left", "run right"].map(clip);
+        let scene = format!(
+            "(version: 1, entities: [{}, {}])",
+            figure([clip("idle"), clip("run")].join(", ")),
+            figure(sided.join(", "))
+        );
+        let files = [
+            ("project.ron", "(main_scene: \"a.scene.ron\")"),
+            ("a.scene.ron", &scene),
+            ("test.lua", script),
+        ];
+        let files = files.map(|(name, text)| (name.to_string(), text.as_bytes().to_vec()));
+        crate::add_files(&mut app, files.into()).unwrap();
+        let shown = |app: &mut App, seconds: f32| {
+            for _ in 0..(seconds * 60.0) as u32 {
+                app.tick(1.0 / 60.0);
+            }
+            let mut all = app.world.query::<(&SpriteAnimation, &Sprite)>();
+            let mut all: Vec<_> = all
+                .iter(&app.world)
+                .map(|(animation, sprite)| (animation.clip.clone(), sprite.flip_x))
+                .collect();
+            all.sort();
+            all
+        };
+        let is = |clip: &str, mirrored| (clip.to_string(), mirrored);
+        assert_eq!(shown(&mut app, 0.3)[0], is("idle", false));
+        assert_eq!(
+            shown(&mut app, 0.5),
+            [is("run", true), is("run left", false)]
+        );
+        // Nobody turns around when they stop.
+        assert_eq!(
+            shown(&mut app, 0.8),
+            [is("idle", true), is("idle left", false)]
+        );
     }
 
     #[test]

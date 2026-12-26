@@ -72,6 +72,11 @@ export const Controls = {
 		return input.keyPressed(key) || input.padPressed("x") || tapped.Plane === true;
 	},
 
+	// True in the frame in which the player wants on an animal, or off again.
+	ride() {
+		return input.keyPressed("e") || input.padPressed("x") || tapped.Ride === true;
+	},
+
 	// True in the frame in which the player wants to begin anew.
 	restart() {
 		return input.keyPressed("r") || input.padPressed("b");

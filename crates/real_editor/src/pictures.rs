@@ -433,7 +433,15 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "languages" => languages::tour(&mut robot, folder),
         "updates" => updates::tour(&mut robot, folder),
         "logo" => logo_tour(&mut robot, folder),
-        "previews" => previews_tour(&mut robot, folder),
+        "previews" => previews_tour(&mut robot, folder, ""),
+        // Only those whose names begin like this, such as `previews 3d-kart`.
+        some if some.starts_with("previews ") => {
+            previews_tour(&mut robot, folder, &some["previews ".len()..])
+        }
+        // The pictures of 2D presets, and those that begin like this.
+        some if some == "art" || some.starts_with("art ") => {
+            crate::templates::make_art(folder, some["art".len()..].trim())
+        }
         "phones" => phones_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
         "web" => web_tour(&mut robot, folder),
@@ -476,7 +484,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, clean, replacer, website, assistant, hub, languages, updates, previews, phones, export, worlds, ground, nodes, nodes game, nodes export, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, flat, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, clean, replacer, website, assistant, hub, languages, updates, previews, art, phones, export, worlds, ground, nodes, nodes game, nodes export, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, flat, urage, panels, parts, letters, shaders"
         )),
     }
 }
@@ -1155,7 +1163,7 @@ impl Robot {
 /// projects. They belong into `crates/real_editor/previews`, together with
 /// the list that this writes:
 /// `cargo run -p real_editor -- --shot crates/real_editor/previews previews`
-fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+fn previews_tour(robot: &mut Robot, folder: &Path, only: &str) -> Result<(), String> {
     let number = std::process::id();
     let made = std::env::temp_dir().join(format!("real_editor_previews_{number}"));
     let mut list = String::from(
@@ -1165,6 +1173,9 @@ fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     );
     for recipe in Recipe::all(Platform::Desktop) {
         let name = recipe.slug();
+        if !name.starts_with(only) {
+            continue;
+        }
         robot.editor.create(&made.join(&name), &recipe);
         robot.wait(3);
         if robot.editor.workspace.is_none() {
@@ -1188,7 +1199,9 @@ fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         );
     }
     list += "];\n";
-    std::fs::write(folder.join("list.rs"), list).map_err(|error| error.to_string())?;
+    if only.is_empty() {
+        std::fs::write(folder.join("list.rs"), list).map_err(|error| error.to_string())?;
+    }
     std::fs::remove_dir_all(&made).ok();
     Ok(())
 }

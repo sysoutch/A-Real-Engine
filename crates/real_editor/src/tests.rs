@@ -1039,6 +1039,10 @@ fn ground_is_shaped_with_a_brush_and_saved() {
     let mut robot = Robot::new(|_| {}, None);
     robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
+    // In place of the island that a new project has.
+    let (island, _) = robot.workspace().grounds()[0].clone();
+    robot.workspace().selection = vec![island];
+    robot.workspace().run(Action::Delete);
     robot.workspace().run(Action::Create("Hills", None));
     robot.wait(2);
     let workspace = robot.workspace();
@@ -1163,7 +1167,7 @@ fn tiles_are_painted_undone_saved_and_renamed() {
     let workspace = robot.workspace();
     assert!(!workspace.is_changed());
     let (id, name) = workspace.painted_tilemap().unwrap();
-    assert_eq!(name, "levels/level.tilemap.ron");
+    assert_eq!(name, "levels/level 2.tilemap.ron");
     workspace.undo();
     assert_eq!(at(workspace, 0, 0), None);
     workspace.redo();

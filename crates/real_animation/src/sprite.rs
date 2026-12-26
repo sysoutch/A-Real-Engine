@@ -116,6 +116,27 @@ impl SpriteAnimation {
         closest.or_else(|| self.clips.iter().find(|clip| clip.name == animation))
     }
 
+    /// Changes to a clip that shows an animation from the side one looks at it when it
+    /// goes in a direction. Returns whether its pictures have to be mirrored, or
+    /// nothing if that can stay as it is.
+    pub fn go_toward(
+        &mut self,
+        animation: &str,
+        direction: Vec2,
+        playback: &mut SpritePlayback,
+    ) -> Option<bool> {
+        let clip = self.toward(animation, direction)?.name.clone();
+        let sided = split_way(&clip).is_some_and(|(name, _)| name == animation);
+        if self.clip != clip {
+            // The steps go on when only the side changes.
+            if Self::is_side_of(&self.clip, animation) {
+                playback.go_on_as(&clip);
+            }
+            self.clip = clip;
+        }
+        (!sided && direction.x != 0.0).then_some(direction.x < 0.0)
+    }
+
     /// The part of the image with this picture.
     fn region(&self, picture: u32) -> Vec4 {
         let (columns, rows) = (self.columns.max(1), self.rows.max(1));
@@ -127,6 +148,32 @@ impl SpriteAnimation {
         let low = corner * size;
         let high = low + size;
         Vec4::new(low.x, low.y, high.x, high.y)
+    }
+}
+
+/// Chooses the clip of a [`SpriteAnimation`] by how the object moves, or the one that
+/// it belongs to: a walking figure needs no script for its pictures. It turns to where
+/// it goes. If its clips have no sides, such as "run left", it is mirrored.
+#[derive(Component, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SpriteMoves {
+    /// The clip while it stands.
+    pub stands: String,
+    pub moves: String,
+    /// While a character is in the air. Empty to keep to the others.
+    pub jumps: String,
+    /// Faster than this, in meters per second, is moving.
+    pub from: f32,
+}
+
+impl Default for SpriteMoves {
+    fn default() -> Self {
+        Self {
+            stands: "idle".into(),
+            moves: "run".into(),
+            jumps: "jump".into(),
+            from: 0.4,
+        }
     }
 }
 

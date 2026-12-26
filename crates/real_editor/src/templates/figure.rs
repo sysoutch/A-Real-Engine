@@ -6,8 +6,7 @@ use std::f32::consts::FRAC_PI_2;
 use real_engine::glam::EulerRot;
 use real_engine::prelude::*;
 
-use super::build::{sprite, Build};
-use super::looks::Look;
+use super::build::{Build, Plan};
 use super::scene::Object;
 
 /// The box that the car bumps into things with, without its wheels, and how high
@@ -53,17 +52,6 @@ const STATES: &str = "(
                     ],
                 )";
 
-/// The player from the front as flat pictures, as parts of the body's sprite:
-/// name, look, middle and size.
-const FLAT_FIGURE: [(&str, Look, [f32; 2], [f32; 2]); 6] = [
-    ("Head", Look::Skin, [0.0, 0.2], [0.84, 0.4]),
-    ("Hair", Look::Band, [0.0, 0.42], [0.92, 0.18]),
-    ("Eye", Look::Dark, [-0.2, 0.2], [0.13, 0.13]),
-    ("Eye", Look::Dark, [0.2, 0.2], [0.13, 0.13]),
-    ("Belt", Look::Trousers, [0.0, -0.22], [1.0, 0.08]),
-    ("Legs", Look::Trousers, [0.0, -0.42], [0.8, 0.16]),
-];
-
 /// Someone two meters tall, made from numbers. In the Inspector they get other
 /// clothes and hair.
 fn person(name: &'static str) -> Object {
@@ -102,15 +90,14 @@ impl Build<'_> {
         self.scene.add(model.inside(body));
     }
 
-    /// The body of a 2D player, whose own sprite is the shirt.
+    /// The body of a 2D player: pictures of someone, which follow how the player moves.
     pub(super) fn flat_figure(&mut self, player: usize) {
-        for (name, look, at, size) in FLAT_FIGURE {
-            let part = Object::new(name)
-                .at(Vec3::new(at[0], at[1], 0.02))
-                .scale(size[0], size[1], 1.0)
-                .part("Sprite", sprite(look.color()));
-            self.scene.add(part.inside(player));
-        }
+        let (name, foot) = match self.plan() {
+            Plan::Side => ("hero", 0.55),
+            Plan::Ground => ("walker", 0.36),
+        };
+        let shown = self.show(player, name, 1.0, foot);
+        self.scene.get(shown).add_part("SpriteMoves", "()");
     }
 
     /// A car around the middle of its collider, with someone at the wheel. It

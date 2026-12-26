@@ -4,8 +4,8 @@ the directions their parts face:
     python games/tools/tiles/build.py [folder for a preview]
 
 Writes meadow.png, meadow_normal.png, meadow_pixel.png and meadow.tileset.ron to
-crates/real_editor/templates/tiles. Every tile is a few formulas, so it can be
-made at any size.
+crates/real_editor/templates/tiles, and the same for `island`, whose tiles are seen
+from above (island.py). Every tile is a few formulas, so it can be made at any size.
 """
 
 import sys
@@ -542,41 +542,69 @@ def few_colors(sheet, count):
     return Image.fromarray(np.dstack([rgb, solid]))
 
 
-def painted(key):
+def sheets():
+    # It uses what is above.
+    import island
+
+    return {
+        "meadow": (everything, TILESET, (COLUMNS, ROWS)),
+        "island": (island.everything, island.TILESET, (island.COLUMNS, island.ROWS)),
+    }
+
+
+def painted(sheet, key):
     """A tile in all three pictures."""
     result = []
     for size in (SIZE, NORMAL, PIXEL):
         p = Paint(size)
-        everything()[key](p)
+        sheets()[sheet][0]()[key](p)
         result.append(p.picture())
     (smooth, _), (_, ahead), (small, _) = result
     return key, smooth, ahead * 0.5 + 0.5, small
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    smooth = np.zeros((ROWS * SIZE, COLUMNS * SIZE, 4))
-    ahead = np.full((ROWS * NORMAL, COLUMNS * NORMAL, 3), (0.5, 0.5, 1.0))
-    small = np.zeros((ROWS * PIXEL, COLUMNS * PIXEL, 4))
-    with ProcessPoolExecutor(8) as workers:
-        for (column, row), *pictures in workers.map(painted, everything()):
-            for sheet, size, what in zip((smooth, ahead, small), (SIZE, NORMAL, PIXEL), pictures):
-                sheet[row * size : (row + 1) * size, column * size : (column + 1) * size] = what
+def write(name, workers, preview):
+    cells, tileset, (columns, rows) = sheets()[name]
+    smooth = np.zeros((rows * SIZE, columns * SIZE, 4))
+    ahead = np.full((rows * NORMAL, columns * NORMAL, 3), (0.5, 0.5, 1.0))
+    small = np.zeros((rows * PIXEL, columns * PIXEL, 4))
+    keys = list(cells())
+    for (column, row), *pictures in workers.map(painted, [name] * len(keys), keys):
+        for sheet, size, what in zip((smooth, ahead, small), (SIZE, NORMAL, PIXEL), pictures):
+            sheet[row * size : (row + 1) * size, column * size : (column + 1) * size] = what
     picture = Image.fromarray(bytes_of(smooth))
-    picture.save(OUT / "meadow.png", optimize=True)
-    Image.fromarray(bytes_of(ahead)).save(OUT / "meadow_normal.png", optimize=True)
+    picture.save(OUT / f"{name}.png", optimize=True)
+    Image.fromarray(bytes_of(ahead)).save(OUT / f"{name}_normal.png", optimize=True)
     pixels = few_colors(small, 40)
-    pixels.save(OUT / "meadow_pixel.png", optimize=True)
-    (OUT / "meadow.tileset.ron").write_text(TILESET, encoding="utf8", newline="\n")
-    for file in sorted(OUT.iterdir()):
-        print(file.name, file.stat().st_size // 1024, "KB")
-    if len(sys.argv) > 1:
-        folder = Path(sys.argv[1])
-        folder.mkdir(parents=True, exist_ok=True)
-        for name, image in (("smooth", picture), ("pixel", pixels.resize(picture.size, Image.Resampling.NEAREST))):
+    pixels.save(OUT / f"{name}_pixel.png", optimize=True)
+    (OUT / f"{name}.tileset.ron").write_text(tileset, encoding="utf8", newline="\n")
+    if preview:
+        for look, image in ((name, picture), (f"{name}_pixel", pixels.resize(picture.size, Image.Resampling.NEAREST))):
             back = Image.new("RGBA", picture.size, (150, 200, 240, 255))
             back.alpha_composite(image)
-            back.convert("RGB").save(folder / f"{name}.png")
+            back.convert("RGB").save(preview / f"{look}.png")
+
+
+def haze():
+    """The air at the horizon, which gets thicker down there."""
+    down = np.linspace(0, 1, 128)
+    picture = np.zeros((128, 4, 4), np.uint8)
+    picture[..., :3] = (236, 246, 252)
+    picture[..., 3] = (down * down * (3 - 2 * down) * 0.8 * 255).astype(np.uint8)[:, None]
+    Image.fromarray(picture).save(OUT / "haze.png", optimize=True)
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    preview = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if preview:
+        preview.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor(8) as workers:
+        haze()
+        for name in sheets():
+            write(name, workers, preview)
+    for file in sorted(OUT.iterdir()):
+        print(file.name, file.stat().st_size // 1024, "KB")
 
 
 if __name__ == "__main__":

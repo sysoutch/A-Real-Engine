@@ -115,6 +115,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<SpotCone>("SpotCone")
         .register::<Light2d>("Light2d")
         .register::<Shadow2d>("Shadow2d")
+        .register::<SpriteFoot>("SpriteFoot")
         .register::<Presence>("Presence")
         .register::<SnowTrail>("SnowTrail")
         .register::<EdgeBlend>("EdgeBlend")

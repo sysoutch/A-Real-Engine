@@ -106,6 +106,12 @@ impl Object {
         self
     }
 
+    /// Makes it from a prefab of the project.
+    pub fn made_from(mut self, prefab: &'static str) -> Self {
+        self.prefab = Some(prefab);
+        self
+    }
+
     /// Adds a component to an object that exists already.
     pub fn add_part(&mut self, name: &'static str, text: impl Into<String>) {
         self.parts.push((name, text.into()));
@@ -230,6 +236,14 @@ impl Scene {
 
     pub fn get(&mut self, index: usize) -> &mut Object {
         &mut self.objects[index]
+    }
+
+    /// Puts all objects into a new one.
+    pub fn gather(&mut self) {
+        for object in &mut self.objects {
+            object.parent = Some(object.parent.map_or(0, |parent| parent + 1));
+        }
+        self.objects.insert(0, Object::new("All"));
     }
 
     /// The names of all scripts that objects use.

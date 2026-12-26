@@ -242,21 +242,50 @@ fn below(start: &Start) -> f32 {
 }
 
 pub fn make(start: &Start) -> Volume {
-    let mut volume = Volume::empty(start.size, start.cell, below(start));
     let land = Land::new(start);
+    let depth = |place| land.depth(place);
+    shaped(start.size, start.cell, below(start), depth, None)
+}
+
+/// Says what lies on the ground at a place.
+pub type Paint<'a> = &'a (dyn Fn(Vec3) -> Layer + Sync);
+
+/// Ground of any shape. `depth` says roughly how many meters a place is inside of
+/// it, negative outside, and `paint` what lies there. `below` is how far the ground
+/// goes down.
+pub fn shaped(
+    size: UVec3,
+    cell: f32,
+    below: f32,
+    depth: impl Fn(Vec3) -> f32 + Sync,
+    paint: Option<Paint>,
+) -> Volume {
+    let mut volume = Volume::empty(size, cell, below);
     let count = volume.content.len();
     let filled = {
         let volume = &volume;
-        real_engine::background::each(count, |index| fill_block(volume, &land, index))
+        real_engine::background::each(count, |index| fill_block(volume, &depth, index))
     };
     for (index, depths) in filled.into_iter().enumerate() {
         volume.samples_mut(index).depth = depths;
         volume.tidy(index);
     }
+    if let Some(paint) = paint {
+        let (low, cell) = (volume.low(), volume.cell());
+        let all = crate::Region {
+            low: IVec3::ZERO,
+            high: volume.samples(),
+        };
+        volume.change(all, |sample, depth, old| {
+            let is_near = depth > OPEN && depth < DEEP;
+            let place = low + sample.as_vec3() * cell;
+            (depth, if is_near { paint(place) as u8 } else { old })
+        });
+    }
     volume
 }
 
-fn fill_block(volume: &Volume, land: &Land, index: usize) -> Box<[i8]> {
+fn fill_block(volume: &Volume, depth: &impl Fn(Vec3) -> f32, index: usize) -> Box<[i8]> {
     const WIDE: i32 = SIDE + 2;
     let first = volume.block_at(index) * SIDE;
     let cell = volume.cell();
@@ -267,7 +296,7 @@ fn fill_block(volume: &Volume, land: &Land, index: usize) -> Box<[i8]> {
         for z in 0..WIDE {
             for x in 0..WIDE {
                 let place = volume.place(first + IVec3::new(x, y, z) - 1);
-                rough[at(x, y, z)] = land.depth(place);
+                rough[at(x, y, z)] = depth(place);
             }
         }
     }

@@ -65,6 +65,11 @@ function Controls.change_plane(key)
 	return input.key_pressed(key) or input.pad_pressed("x") or Controls.tapped.Plane == true
 end
 
+-- True in the frame in which the player wants on an animal, or off again.
+function Controls.ride()
+	return input.key_pressed("e") or input.pad_pressed("x") or Controls.tapped.Ride == true
+end
+
 -- True in the frame in which the player wants to begin anew.
 function Controls.restart()
 	return input.key_pressed("r") or input.pad_pressed("b")

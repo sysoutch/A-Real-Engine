@@ -201,11 +201,14 @@ impl Workspace {
         id
     }
 
-    /// A large flat object from before, such as the lawn of a new project.
+    /// Ground or a large flat object from before, such as the island of a new project.
     fn ground_in_the_way(&self, new: Id) -> Option<String> {
         let ids = self.document.ids().iter().copied();
         let mut others = ids.filter_map(|id| {
             let node = self.document.get(id)?;
+            if node.components.contains_key("Terrain") {
+                return (id != new).then(|| node.name.clone());
+            }
             let text = node.components.get("MeshRenderer")?.to_string();
             let scale = node.transform().map_or(Vec3::ONE, |place| place.scale);
             let wide = scale.x.min(scale.z);

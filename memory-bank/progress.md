@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- New projects are places instead of boxes on a plane (Taskitty 252), after the owner found the demo projects basic. Each game has its own island, light, sky,
+  plants and things in the air: a morning by the sea, an arena in autumn, a race track, an airfield, a meadow in blossom, gardens at night, a temple in snow.
+  In 3D the ground is a terrain, which `real_terrain::shaped` makes from a function. In 2D, levels are tiles (new set `island` for worlds seen from above), and
+  everything on them is a picture taken from one of the engine's own 3D models, with bumps and a version in pixel art. New for all games: `SpriteMoves` (the
+  pictures of a figure follow its movement), `SpriteFoot` (who stands lower is in front) and `Parallax`. Checked: tests make and play every
+  preset in each language, and pictures of all of them, wide and as on a phone. Not checked: real phones, how fast the new worlds run
+  there and in browsers, and riding, swimming and climbing in them by hand.
 - Bricks, boulders, slabs and boards of platforms are drawn instead of built (Taskitty 250), after the owner saw a long wall whose bricks were all
   triangles. `covering.rs` puts pictures on flat sides, `surface.rs` draws color, bumps and depth once, and materials of the engine use the depth
   like the ground does. A bare wall of 4 m has about 1300 triangles; grass on top is most of what is left. `.glb` files of the engine keep the depth in
