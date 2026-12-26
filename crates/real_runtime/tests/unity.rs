@@ -378,7 +378,7 @@ public class Walker : MonoBehaviour
         "A Real Engine has no `Material.color`. Materials are files",
     );
     told(9, "Layers have no names here");
-    told(10, "the guide \"Scripts from Unity\" says what to use here");
+    told(10, "Its own functions are in the list of script functions");
 }
 
 #[test]

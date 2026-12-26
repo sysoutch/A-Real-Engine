@@ -591,7 +591,7 @@ fn explain(problem: String, files: &[(String, Arc<str>)]) -> String {
         "CS0103", "CS0117", "CS0234", "CS0246", "CS1061", "CS1501", "CS1739",
     ];
     if unknown.iter().any(|code| problem.contains(code)) {
-        return format!("{problem}. If Unity has this name, the guide \"Scripts from Unity\" says what to use here");
+        return format!("{problem}. If this is a name of UnityEngine, the engine does not have it. Its own functions are in the list of script functions");
     }
     problem
 }

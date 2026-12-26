@@ -464,7 +464,7 @@ function placeMenu(menu, button) {
 if (firstGem && "popover" in HTMLElement.prototype) {
   const menu = logoMenu();
   let opener = null;
-  for (const name of document.querySelectorAll(".name")) {
+  for (const name of document.querySelectorAll(".name:has(> .gem)")) {
     const button = make("button", { className: "gem-button", type: "button", title: "Change the logo" });
     button.setAttribute("aria-label", "Change the logo");
     button.setAttribute("aria-haspopup", "dialog");
