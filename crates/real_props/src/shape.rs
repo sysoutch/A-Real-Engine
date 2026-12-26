@@ -34,9 +34,27 @@ pub enum Skin {
     Glow,
     /// The warm light behind a window.
     Lamp,
+    /// A whole wall of hewn stones, drawn with their heights.
+    Bricks,
+    /// The same of raw stones.
+    Boulders,
+    /// A floor of slabs.
+    Paving,
+    /// Boards side by side.
+    Boards,
 }
 
-pub const SKINS: usize = 11;
+impl Skin {
+    /// Whether a picture shows its stones and boards, and not the mesh.
+    pub fn is_drawn(self) -> bool {
+        matches!(
+            self,
+            Self::Bricks | Self::Boulders | Self::Paving | Self::Boards
+        )
+    }
+}
+
+pub const SKINS: usize = 15;
 
 /// In the order of their numbers.
 pub const ALL: [Skin; SKINS] = [
@@ -51,6 +69,10 @@ pub const ALL: [Skin; SKINS] = [
     Skin::Glass,
     Skin::Glow,
     Skin::Lamp,
+    Skin::Bricks,
+    Skin::Boulders,
+    Skin::Paving,
+    Skin::Boards,
 ];
 
 /// How many meters one of the drawn pictures covers.

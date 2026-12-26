@@ -8,6 +8,7 @@
 mod body;
 mod boxes;
 mod build;
+mod covering;
 mod figure;
 mod grown;
 mod labels;
@@ -789,6 +790,12 @@ pub fn ground_of(world: &World, mesh: Entity) -> Option<Topping> {
     let part = world.get::<ChildOf>(mesh)?.parent();
     let prop = world.get::<Prop>(world.get::<ChildOf>(part)?.parent())?;
     let is_block = matches!(prop.kind, PropKind::Block | PropKind::IceBlock);
+    // Drawn floors are of the same stuff as built ones.
+    let skin = match skin {
+        shape::Skin::Paving => shape::Skin::Stone,
+        shape::Skin::Boards => shape::Skin::Wood,
+        skin => skin,
+    };
     Some(match skin {
         skin if prop.top.skin() == Some(skin) => prop.top,
         shape::Skin::Soft if is_block && prop.body == Body::Earth => Topping::Earth,
@@ -868,7 +875,8 @@ fn build_entity(world: &mut World, entity: Entity) {
                 LowPoly {
                     mesh: plain,
                     material: plain_look,
-                    distance: far,
+                    // What is drawn is simpler than what is built from stones.
+                    distance: if skin.is_drawn() { 0.0 } else { far },
                 },
                 ChildOf(part),
             ));

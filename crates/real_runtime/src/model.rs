@@ -58,6 +58,7 @@ pub(crate) fn insert_model(world: &mut World, name: &str, read: ReadModel) -> Re
         let material = Material {
             texture: image(read.texture),
             normal_texture: image(read.normal_texture),
+            height_texture: image(read.height_texture),
             surface_texture: image(read.surface_texture),
             emissive_texture: image(read.emissive_texture),
             ..read.material

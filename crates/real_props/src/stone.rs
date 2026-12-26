@@ -7,9 +7,10 @@ use real_engine::prelude::*;
 
 use crate::body::{self, Body};
 use crate::build::{Motion, Piece, Solid};
+use crate::covering;
 use crate::grown::rough;
 use crate::metal::coals;
-use crate::shape::{noise, Shape, Skin, Tone};
+use crate::shape::{noise, Face, Shape, Skin, Tone};
 use crate::topping::{self, Topping};
 use crate::wood::{append, deep, upright};
 use crate::{Prop, MOSS};
@@ -69,7 +70,7 @@ pub fn around(half: Vec2, part: f32) -> Vec3 {
     Vec3::new(place.x, 0.0, place.y)
 }
 
-/// Courses of bricks around a dark middle.
+/// Courses of bricks, or of raw stones.
 pub struct Wall {
     pub size: Vec3,
     pub courses: usize,
@@ -79,97 +80,105 @@ pub struct Wall {
     pub raw: bool,
 }
 
-pub fn wall(shape: &mut Shape, prop: &Prop, wall: Wall, color: Vec3) {
+pub fn wall(shape: &mut Shape, wall: Wall, color: Vec3) {
     let Wall {
         size,
         courses,
         bricks,
         raw,
     } = wall;
-    let skin = if raw { Skin::Rock } else { Skin::Stone };
-    let uneven = if raw { 0.24 } else { 0.16 };
+    if shape.fine {
+        let ([along, across], skin) = match raw {
+            true => (covering::BOULDERS, Skin::Boulders),
+            false => (covering::BRICKS, Skin::Bricks),
+        };
+        let one = size.x.max(size.z) / bricks as f32;
+        let show = |long: f32| (long / one).round().max(1.0) / along as f32;
+        // The picture is darker than its stones are.
+        let color = color * 1.22;
+        return covering::sides(
+            shape,
+            skin,
+            size,
+            show,
+            courses as f32 / across as f32,
+            color,
+        );
+    }
+    // The low-poly look has no pictures: a dark wall with a flat plate for each stone.
+    let (skin, uneven) = match raw {
+        true => (Skin::Boulders, 0.24),
+        false => (Skin::Bricks, 0.16),
+    };
     let tall = size.y / courses as f32;
-    let deep = (size.x.min(size.z) * 0.32).min(tall * 0.8);
     let joint = (tall * 0.055).min(0.03);
-    let mortar = Tone::new(Skin::Stone, color * 0.22).edge(0.0);
-    let core = size - Vec3::new(joint, 0.0, joint) * 5.0 - UP * joint * 2.0;
-    shape.board(core, 1, mortar, |at| UP * size.y * 0.5 + at);
+    let core = size - Vec3::new(PLATE, 0.0, PLATE) * 2.0;
+    covering::sides(shape, skin, core, |_| 1.0, 1.0, color * 0.22);
+    let most = size.x.max(size.z);
+    let mut plates = Vec::new();
     for course in 0..courses {
-        let y = tall * (course as f32 + 0.5);
         for side in 0..4 {
             let turn = Quat::from_rotation_y(side as f32 * FRAC_PI_2);
             let (long, far) = match side % 2 {
                 0 => (size.x, size.z * 0.5),
                 _ => (size.z, size.x * 0.5),
             };
-            let most = size.x.max(size.z);
             let count = ((bricks as f32 * long / most).round() as usize).max(1);
-            // Every other course is shifted, so corners lock into each other:
-            // each side leaves out the last corner, which the next one fills.
-            let from = -long * 0.5 + if course % 2 == 0 { 0.0 } else { deep };
-            let to = long * 0.5 - if course % 2 == 0 { deep } else { 0.0 };
-            let mut cuts = vec![from];
+            // Every other course is shifted by half a brick, and around the corner too.
+            let shift = if (course + side) % 2 == 0 { 0.0 } else { 0.5 };
+            let one = long / (count as f32 + shift);
+            let mut cuts = vec![-long * 0.5];
             for cut in 1..count {
-                let wide = (to - from) / count as f32;
-                cuts.push(from + wide * cut as f32 + shape.dice.about(wide * uneven));
+                let at = one * (cut as f32 + shift) - long * 0.5;
+                cuts.push(at + shape.dice.about(one * uneven));
             }
-            cuts.push(to);
+            cuts.push(long * 0.5);
             for pair in cuts.windows(2) {
-                let out = shape.dice.about(joint * 0.8) - joint * 0.4;
-                let one = Vec3::new(pair[1] - pair[0] - joint, tall - joint, deep);
-                let middle = Vec3::new((pair[0] + pair[1]) * 0.5, y, -far + deep * 0.5 - out);
-                // The gap at the corners is as wide as the others.
-                let first = shape.meshes[skin as usize].indices.len();
-                let place = |at: Vec3| turn * (middle + at);
-                match raw {
-                    true => raw_stone(shape, prop, one, color, place),
-                    false => brick(shape, prop, one, color, place),
-                }
-                // Nobody sees their backs.
-                let mesh = &mut shape.meshes[skin as usize];
-                let is_back = |index: &u32| {
-                    let at = Vec3::from(mesh.vertices[*index as usize].position);
-                    (turn.inverse() * at).z > middle.z + one.z * 0.2
+                let light = shape.dice.between(0.82, 1.18);
+                let warm = shape.dice.about(0.03);
+                let color = color * light * Vec3::new(1.0 + warm, 1.0, 1.0 - warm);
+                let half = Vec2::new(pair[1] - pair[0] - joint, tall - joint) * 0.5;
+                let middle =
+                    Vec2::new(pair[0] + half.x + joint * 0.5, (course as f32 + 0.5) * tall);
+                // Broken stones have lost their corners.
+                let cut = match raw {
+                    true => half.min_element() * shape.dice.between(0.35, 0.75),
+                    false => 0.0,
                 };
-                let added = mesh.indices.split_off(first);
-                let seen = added
-                    .chunks_exact(3)
-                    .filter(|three| !three.iter().all(is_back));
-                let seen: Vec<u32> = seen.flatten().copied().collect();
-                mesh.indices.extend(seen);
+                let corner = |x: f32, y: f32| {
+                    let at = middle + Vec2::new(x, y);
+                    let place = turn * Vec3::new(at.x, at.y, -far);
+                    (place, Vec2::ZERO, color)
+                };
+                let (x, y) = (half.x, half.y);
+                let mut quad = |corners: [Corner; 4]| plates.push(Face { corners });
+                if raw {
+                    quad([
+                        corner(-x, 0.0),
+                        corner(-x + cut, y),
+                        corner(x - cut, y),
+                        corner(x, 0.0),
+                    ]);
+                    quad([
+                        corner(-x + cut, -y),
+                        corner(-x, 0.0),
+                        corner(x, 0.0),
+                        corner(x - cut, -y),
+                    ]);
+                } else {
+                    quad([corner(-x, -y), corner(-x, y), corner(x, y), corner(x, -y)]);
+                }
             }
         }
     }
+    shape.faces(skin, &plates);
 }
 
-/// A stone as it broke, a little too large, so that it meets the others.
-fn raw_stone(
-    shape: &mut Shape,
-    prop: &Prop,
-    size: Vec3,
-    color: Vec3,
-    place: impl Fn(Vec3) -> Vec3,
-) {
-    // Deeper than it is, for the gaps at the corners.
-    let inward = Vec3::Z * size.z * 0.10;
-    let size = size * Vec3::new(1.07, 1.07, 1.20);
-    let cuts = shape.block_cuts(size, 0.07, 9 + (prop.wear * 5.0) as usize);
-    let light = shape.dice.between(0.78, 1.22);
-    let warm = shape.dice.about(0.05);
-    let color = color * light * Vec3::new(1.0 + warm, 1.0, 1.0 - warm);
-    let edge = 0.12 + prop.wear * 0.5;
-    let detail = shape.many(6, 2);
-    let soft = (size.min_element() * 0.22).min(0.09);
-    shape.stone(
-        size,
-        &cuts,
-        soft,
-        detail,
-        Skin::Rock,
-        |_, _, near| color * (1.0 + near * edge),
-        |at| place(at + inward),
-    );
-}
+/// A corner of a face: where it is, its place in the picture and its color.
+type Corner = (Vec3, Vec2, Vec3);
+
+/// How far plates of stones stand out of the wall behind them, in meters.
+const PLATE: f32 = 0.015;
 
 pub fn block(prop: &Prop) -> Vec<Piece> {
     let size = prop.size;
@@ -185,6 +194,9 @@ pub fn block(prop: &Prop) -> Vec<Piece> {
         };
         let below = size - Vec3::new(left + right, topping::thick(prop) * sunk, front + rear);
         body::fill(&mut shape, prop, below);
+        for skin in [Skin::Bricks, Skin::Boulders, Skin::Boards] {
+            shape.stain(skin, prop.wear);
+        }
         let shift = Vec3::new(left - right, 0.0, front - rear) * 0.5;
         shape.place_all(|at| at + shift, |normal| normal);
         // Green only where it can grow.
@@ -193,7 +205,15 @@ pub fn block(prop: &Prop) -> Vec<Piece> {
         } else {
             prop.moss
         };
-        for skin in [Skin::Stone, Skin::Rock, Skin::Soft, Skin::Wood] {
+        for skin in [
+            Skin::Stone,
+            Skin::Rock,
+            Skin::Soft,
+            Skin::Wood,
+            Skin::Bricks,
+            Skin::Boulders,
+            Skin::Boards,
+        ] {
             let less = if skin == Skin::Soft { 0.5 } else { 0.72 };
             shape.grow_moss(skin, 0, green * less, prop.accent, size.max_element() * 0.5);
         }

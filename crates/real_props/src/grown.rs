@@ -50,6 +50,16 @@ impl Shape {
         });
     }
 
+    /// Rain and years leave dark and washed out places on a wall.
+    pub fn stain(&mut self, skin: Skin, much: f32) {
+        let start = Vec3::splat(self.dice.between(0.0, 60.0));
+        // Streaks run down.
+        let streaks = Vec3::new(1.6, 0.45, 1.6);
+        self.tint(skin, 0, |at, _, color| {
+            color * (1.0 + rough(at * streaks + start) * much * 0.42)
+        });
+    }
+
     /// A flat blob with an uneven outline. `surface` says where a place of it
     /// comes, from the middle to about 1 away, and how high: 0 lies on the thing
     /// and 1 is the top of the blob.

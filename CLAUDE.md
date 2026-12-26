@@ -34,7 +34,8 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 - `real_props` makes things (crates, doors, rocks) and figures from numbers. No generated models
   come into this repository: their licenses do not allow it everywhere. The `.glb` files of the games that show things
   are written by `cargo run -p real_props --example game_models`, never by hand, then rebuild the games.
-  `cargo run -p real_props --example write -- <folder>` writes one of each kind to look at. A new kind also needs its picture for the
+  `cargo run -p real_props --example write -- <folder>` writes one of each kind to look at. Platforms of every body and topping in both looks, with their triangles:
+  `cargo run -p real_runtime --example platforms -- --shot <folder>`. A new kind also needs its picture for the
   menu: `cargo run -p real_editor -- --shot crates/real_editor/kinds kinds`.
 - `real_sprites` makes pictures from 3D models for the editor and the demos
   (desktop only). Games never contain it.

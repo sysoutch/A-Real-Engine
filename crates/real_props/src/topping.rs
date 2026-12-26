@@ -1,11 +1,12 @@
 //! What lies on top of a block: grass, snow, slabs and more. It follows every
 //! size, and hangs over the sides that are not joined to another block.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use real_engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::covering;
 use crate::grown::rough;
 use crate::shape::{noise, Face, Shape, Skin, Tone};
 use crate::{Prop, MOSS};
@@ -178,8 +179,21 @@ struct Edge {
 pub fn cover(shape: &mut Shape, prop: &Prop) {
     match prop.top.way() {
         Some(way) => return soft(shape, prop, way),
-        None if prop.top == Topping::Planks => planks(shape, prop),
-        None => slabs(shape, prop),
+        None => {
+            let (skin, color, build): (_, _, fn(&mut Shape, &Prop)) = match prop.top {
+                Topping::Planks => (Skin::Boards, prop.top_color, planks),
+                Topping::Bare => (Skin::Paving, prop.color, slabs),
+                _ => (Skin::Paving, prop.top_color, slabs),
+            };
+            if shape.fine {
+                drawn_floor(shape, prop, skin, color);
+                if prop.top != Topping::Bare {
+                    sprouts(shape, prop);
+                }
+            } else {
+                built_floor(shape, prop, skin, build);
+            }
+        }
     }
     let half = Vec2::new(prop.size.x, prop.size.z) * 0.5;
     scatter(shape, prop, half * 0.9, |_| Some(prop.size.y));
@@ -441,7 +455,7 @@ fn soft(shape: &mut Shape, prop: &Prop, way: Way) {
 /// How large the faces on top are. Large blocks have larger ones.
 fn shape_step(fine: bool, area: f32) -> f32 {
     match fine {
-        true => (area / 3400.0).sqrt().max(0.065),
+        true => (area / 2600.0).sqrt().max(0.08),
         false => (area / 220.0).sqrt().max(0.30),
     }
 }
@@ -592,18 +606,28 @@ impl Item {
                 });
             }
             Self::Crystal { color } => {
-                let long = tall * shape.dice.between(1.0, 2.2);
-                let lean = Vec3::new(shape.dice.about(0.4), 1.0, shape.dice.about(0.4));
-                let wide = long * 0.24;
-                let way = lean.normalize();
-                let line = [
-                    (at - way * 0.03, wide),
-                    (at + way * long * 0.65, wide * 0.8),
-                    (at + way * long, wide * 0.05),
-                ];
-                shape.tube(&line, 6, Skin::Ice, |row| {
-                    color * [1.5, 2.0][row.min(1)] * light
-                });
+                // A tall one in the middle, and smaller ones that lean away from it.
+                let count = if shape.fine { 5 } else { 3 };
+                let start = shape.dice.between(0.0, TAU);
+                for one in 0..count {
+                    let turn = start + one as f32 / (count - 1) as f32 * TAU;
+                    let (out, long) = match one {
+                        0 => (0.10, tall * shape.dice.between(1.7, 2.4)),
+                        _ => (0.75, tall * shape.dice.between(0.6, 1.4)),
+                    };
+                    let aside = Vec3::new(turn.cos(), 0.0, turn.sin());
+                    let way = (UP + aside * out).normalize();
+                    let wide = long * 0.13 + tall * 0.10;
+                    let from = at + aside * tall * out * 0.5;
+                    let line = [
+                        (from - way * 0.03, wide * 0.8),
+                        (from + way * long * 0.70, wide),
+                        (from + way * long, wide * 0.05),
+                    ];
+                    shape.tube(&line, 6, Skin::Ice, |row| {
+                        color * [1.6, 2.6][row.min(1)] * light
+                    });
+                }
             }
         }
     }
@@ -940,6 +964,66 @@ fn bed(shape: &mut Shape, prop: &Prop, color: Vec3) {
     shape.board(size, 1, tone, |at| middle + at);
 }
 
+/// A floor that a picture shows, with so many stones or boards of a wanted width.
+fn drawn_floor(shape: &mut Shape, prop: &Prop, skin: Skin, color: Vec3) {
+    let (low, high) = room(prop);
+    let sides = joined(prop);
+    // How far it stands back where it does not hang over.
+    let stay = match prop.top {
+        Topping::Bare => 0.0,
+        _ => set_back(prop) * (1.0 - prop.hang.clamp(0.0, 1.0)) + 0.01,
+    };
+    let [left, right, front, back] = sides.map(|joined| if joined { 0.0 } else { stay });
+    let (low, high) = (low + Vec2::new(left, front), high - Vec2::new(right, back));
+    let long = high - low;
+    let fit = |long: f32, one: f32| (long / one).round().max(1.0);
+    let is_wood = skin == Skin::Boards;
+    let many = match is_wood {
+        true => {
+            let across = fit(long.x, 0.24) / covering::BOARDS as f32;
+            Vec2::new(covering::along_boards(long.y), across)
+        }
+        false => {
+            let [along, across] = covering::PAVING.map(|count| count as f32);
+            Vec2::new(fit(long.x, 0.84) / along, fit(long.y, 0.62) / across)
+        }
+    };
+    let floor = covering::Floor {
+        low,
+        high,
+        top: prop.size.y,
+        thick: thick(prop),
+        joined: sides,
+    };
+    // Boards lie from front to back.
+    let picture = |part: Vec2| match is_wood {
+        true => Vec2::new(part.y, part.x) * many,
+        false => part * many,
+    };
+    covering::floor(shape, skin, floor, picture, color * 1.22);
+}
+
+/// The same from single ones, for the low-poly look.
+fn built_floor(shape: &mut Shape, prop: &Prop, skin: Skin, build: fn(&mut Shape, &Prop)) {
+    let mut built = Shape::new(false, prop.seed);
+    build(&mut built, prop);
+    covering::stand_in(shape, built, skin);
+}
+
+/// Green that comes up in the gaps.
+fn sprouts(shape: &mut Shape, prop: &Prop) {
+    let area = prop.size.x * prop.size.z;
+    for _ in 0..(prop.tufts * area * 3.0).min(160.0) as usize {
+        let at = Vec3::new(
+            shape.dice.about(prop.size.x * 0.46),
+            prop.size.y - 0.02,
+            shape.dice.about(prop.size.z * 0.46),
+        );
+        let tall = shape.dice.between(0.06, 0.13);
+        shape.tuft(at, tall, MOSS * 1.25);
+    }
+}
+
 fn slabs(shape: &mut Shape, prop: &Prop) {
     let thick = thick(prop);
     let is_bare = prop.top == Topping::Bare;
@@ -976,7 +1060,9 @@ fn slabs(shape: &mut Shape, prop: &Prop) {
                 prop.size.y - sink - size.y * 0.5,
                 (z[0] + z[1]) * 0.5,
             );
-            crate::stone::brick(shape, prop, size, color, |at| middle + at);
+            let light = shape.dice.between(0.84, 1.16);
+            let tone = Tone::new(Skin::Stone, color * light).edge(0.12);
+            shape.board(size, 1, tone, |at| middle + at);
         }
         if is_bare {
             continue;

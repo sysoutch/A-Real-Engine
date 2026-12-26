@@ -87,7 +87,8 @@ fn check(kind: PropKind) {
             let off = (high - low - prop.size).abs() / most;
             assert!(off.max_element() < 1.0, "{kind:?} {low} {high}");
         }
-        // The simple shape is one.
+        // The simple shape is one. Walls and floors are flat in both looks, and only their
+        // topping differs much.
         let count = |model: &Model| {
             model
                 .meshes
@@ -95,10 +96,13 @@ fn check(kind: PropKind) {
                 .map(|(_, mesh)| mesh.indices.len())
                 .sum::<usize>()
         };
-        assert!(
-            count(&low) * 2 < count(&full) || kind == PropKind::Spikes,
-            "{kind:?}"
-        );
+        let flat = matches!(kind, PropKind::Block | PropKind::Spikes);
+        let most = if flat {
+            count(&full) * 2
+        } else {
+            count(&full) / 2
+        };
+        assert!(count(&low) < most, "{kind:?} {:?}", prop.body);
     }
 }
 

@@ -4,6 +4,7 @@
 use real_engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::covering;
 use crate::grown::rough;
 use crate::shape::{noise, Face, Shape, Skin, Tone};
 use crate::stone::{wall, Wall};
@@ -83,7 +84,7 @@ fn stones(shape: &mut Shape, prop: &Prop, size: Vec3, tall: f32, raw: bool) {
         bricks,
         raw,
     };
-    wall(shape, prop, courses, prop.color);
+    wall(shape, courses, prop.color);
 }
 
 fn earth(shape: &mut Shape, prop: &Prop, size: Vec3) {
@@ -183,8 +184,18 @@ fn wood(shape: &mut Shape, prop: &Prop, size: Vec3) {
         count => count.min(40) as usize,
     };
     let core = size - Vec3::new(post, 0.02, post);
-    let dark = Tone::new(Skin::Wood, prop.color * 0.18).edge(0.0);
-    shape.board(core, 1, dark, |at| UP * size.y * 0.5 + at);
+    // The boards between the posts.
+    if shape.fine {
+        let across = rows as f32 / covering::BOARDS as f32;
+        let color = prop.color * 1.25;
+        let along = covering::along_boards;
+        covering::sides(shape, Skin::Boards, core, along, across, color);
+    } else {
+        let mut built = Shape::new(false, prop.seed);
+        let dark = Tone::new(Skin::Wood, prop.color * 0.18).edge(0.0);
+        built.board(core, 1, dark, |at| UP * size.y * 0.5 + at);
+        covering::stand_in(shape, built, Skin::Boards);
+    }
     let half = size * 0.5;
     for side in 0..4 {
         let around = Quat::from_rotation_y(side as f32 * std::f32::consts::FRAC_PI_2);
@@ -202,7 +213,9 @@ fn wood(shape: &mut Shape, prop: &Prop, size: Vec3) {
             let x = -half_of(long) + one * (beam as f32 + 0.5);
             let middle = around * Vec3::new(x, size.y * 0.5, -(far - post * 0.42));
             let wide = Vec3::new(one - post * 0.7, size.y, post * 0.5);
-            wood_row(shape, prop, middle, wide, around, rows);
+            if !shape.fine {
+                wood_row(shape, prop, middle, wide, around, rows);
+            }
             let x = x - one * 0.5;
             let is_corner = beam == 0;
             let inward = if is_corner { post * 0.5 } else { 0.0 };

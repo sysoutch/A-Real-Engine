@@ -81,6 +81,10 @@ toppings lie on a `Rock`, a `Jetty`, a `Raft`, an `IceBlock` and the foot of a `
 | `tufts` | How much of it, from 0 to 1 |
 | `join_left`, `join_right`, `join_front`, `join_back` | No edge on this side, because another block goes on there |
 
+Bricks, stones, slabs and boards are drawn, not built: pictures with bumps and depth lie on flat
+sides, as on the ground. A wall takes as few triangles as a box, however large it is. In the
+low poly look, bricks are thin plates in plain colors.
+
 Bricks, grass and drops keep their size when the block grows, so stretch it with `size`
 and not with the scale of the object.
 

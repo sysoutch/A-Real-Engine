@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- Bricks, boulders, slabs and boards of platforms are drawn instead of built (Taskitty 250), after the owner saw a long wall whose bricks were all
+  triangles. `covering.rs` puts pictures on flat sides, `surface.rs` draws color, bumps and depth once, and materials of the engine use the depth
+  like the ground does. A bare wall of 4 m has about 1300 triangles; grass on top is most of what is left. `.glb` files of the engine keep the depth in
+  the `extras` of a material (`real_engine_heights`), which other programs ignore. In the low poly look each brick is one thin plate. WebGL shows bumps without
+  depth. Checked: tests, and pictures of all bodies and toppings in both looks and of Coin rush. Not checked: browsers and phones; the
+  games on the website still have to be built again.
 - IK, swimming, climbing and horse riding (Taskitty 246 to 249). `Limbs` puts feet on steps and slopes and lets hands hold on and heads look (`reach`,
   `let_go`, `watch`). `Swimming`, `Climbing`, `Climbable` and `Mount` need no script but the one that walks. A horse is a new kind of `Figure`, with
   coats, a saddle, and idle, walk, trot, gallop, jump and graze. People got Swim, Float, Climb and Ride. In all script languages, the Create menu and

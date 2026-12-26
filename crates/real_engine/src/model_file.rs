@@ -8,7 +8,7 @@ use image::{ExtendedColorType, ImageEncoder};
 use serde_json::{json, Map, Value};
 
 use crate::animation::{Interpolation, Keys};
-use crate::model::{Model, ModelMaterial};
+use crate::model::{Model, ModelMaterial, HEIGHTS};
 use crate::render::{Image, Mesh, Transparency};
 
 /// How fine pictures are kept, from 1 to 100.
@@ -58,6 +58,7 @@ impl Model {
                     read.texture,
                     read.surface_texture,
                     read.normal_texture,
+                    read.height_texture,
                     read.emissive_texture,
                 ];
                 all.iter().any(Option::is_some)
@@ -215,6 +216,9 @@ fn described((name, read): &(String, ModelMaterial)) -> Value {
     one["pbrMetallicRoughness"] = surface;
     if let Some(texture) = read.normal_texture {
         one["normalTexture"] = json!({"index": texture, "scale": material.params.z});
+    }
+    if let Some(texture) = read.height_texture {
+        one["extras"] = json!({ HEIGHTS: {"index": texture, "depth": material.extra.y}});
     }
     if let Some(texture) = read.emissive_texture {
         one["emissiveTexture"] = json!({"index": texture});
@@ -425,6 +429,7 @@ mod tests {
         let mut material =
             Material::lit(Vec4::new(0.5, 0.25, 1.0, 1.0)).metallic_roughness(0.2, 0.7);
         material.emissive = Vec3::new(2.0, 1.0, 0.0);
+        material.extra.y = 0.04;
         let node = |name: &str, parent, mesh| ModelNode {
             name: name.into(),
             parent,
@@ -448,6 +453,7 @@ mod tests {
                     material,
                     texture: Some(0),
                     normal_texture: None,
+                    height_texture: Some(0),
                     surface_texture: None,
                     emissive_texture: None,
                 },
@@ -482,6 +488,10 @@ mod tests {
         let (_, material) = &read.materials[0];
         assert_eq!(material.material.emissive, Vec3::new(2.0, 1.0, 0.0));
         assert_eq!(material.material.params.y, 0.7);
+        assert_eq!(
+            (material.height_texture, material.material.extra.y),
+            (Some(0), 0.04)
+        );
         assert_eq!(read.animations[0].1.duration, 1.0);
     }
 }

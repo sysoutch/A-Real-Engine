@@ -36,6 +36,9 @@ pub struct ModelMaterial {
     pub material: Material,
     pub texture: Option<usize>,
     pub normal_texture: Option<usize>,
+    /// Heights that go `material.extra.y` deep. Only files of this engine have
+    /// them, in the `extras` of a material.
+    pub height_texture: Option<usize>,
     pub surface_texture: Option<usize>,
     pub emissive_texture: Option<usize>,
 }
@@ -314,6 +317,24 @@ fn read_all(
         return Err("the model contains nothing to show".into());
     }
     Ok(reader.model)
+}
+
+/// What the heights of a material are called in its `extras`.
+pub(crate) const HEIGHTS: &str = "real_engine_heights";
+
+/// Which texture has the heights of a material, and how deep they go.
+fn heights(material: &gltf::Material) -> Option<(usize, f32)> {
+    #[derive(serde::Deserialize)]
+    struct Heights {
+        index: usize,
+        depth: f32,
+    }
+    let extras = material.extras().as_ref()?;
+    let all: HashMap<String, serde_json::Value> = serde_json::from_str(extras.get()).ok()?;
+    let own: Heights = serde_json::from_value(all.get(HEIGHTS)?.clone()).ok()?;
+    own.depth
+        .is_finite()
+        .then_some((own.index, own.depth.clamp(0.0, 1.0)))
 }
 
 struct Reader<'a> {
@@ -732,10 +753,15 @@ impl<'a> Reader<'a> {
         // Without shading, the red channel can contain anything.
         result.params.w = shade.as_ref().map_or(0.0, |info| info.strength());
         let surface_texture = self.surface(shade.map(|info| info.texture()), rough);
+        let heights = heights(material).and_then(|(index, depth)| {
+            result.extra.y = depth;
+            self.image(&self.file.textures().nth(index)?)
+        });
         let read = ModelMaterial {
             material: result,
             texture: main.and_then(|info| self.image(&info.texture())),
             normal_texture: normal.and_then(|info| self.image(&info.texture())),
+            height_texture: heights,
             surface_texture,
             emissive_texture: glow.and_then(|info| self.image(&info.texture())),
         };

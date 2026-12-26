@@ -47,14 +47,23 @@ impl Hills {
 }
 
 /// A picture and its bumps, from a color and a height for every place.
-fn drawn(draw: impl Fn(f32, f32) -> (Vec3, f32), steep: f32) -> [Image; 2] {
-    let mut colors = Vec::with_capacity(SIZE * SIZE * 4);
-    let mut heights = Vec::with_capacity(SIZE * SIZE);
-    for row in 0..SIZE {
-        for column in 0..SIZE {
+fn drawn(draw: impl Fn(f32, f32) -> (Vec3, f32), steep: f32) -> Vec<Image> {
+    drawn_with(SIZE, draw, steep).0
+}
+
+/// The same in another size, with the heights.
+fn drawn_with(
+    size: usize,
+    draw: impl Fn(f32, f32) -> (Vec3, f32),
+    steep: f32,
+) -> (Vec<Image>, Vec<f32>) {
+    let mut colors = Vec::with_capacity(size * size * 4);
+    let mut heights = Vec::with_capacity(size * size);
+    for row in 0..size {
+        for column in 0..size {
             let (color, height) = draw(
-                (column as f32 + 0.5) / SIZE as f32,
-                (row as f32 + 0.5) / SIZE as f32,
+                (column as f32 + 0.5) / size as f32,
+                (row as f32 + 0.5) / size as f32,
             );
             let color = color.clamp(Vec3::ZERO, Vec3::ONE) * 255.0;
             colors.extend(color.to_array().map(|part| (part + 0.5) as u8));
@@ -62,12 +71,12 @@ fn drawn(draw: impl Fn(f32, f32) -> (Vec3, f32), steep: f32) -> [Image; 2] {
             heights.push(height);
         }
     }
-    let at = |x: usize, y: usize| heights[(y % SIZE) * SIZE + x % SIZE];
-    let mut bumps = Vec::with_capacity(SIZE * SIZE * 4);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let right = at(x + 1, y) - at(x + SIZE - 1, y);
-            let down = at(x, y + 1) - at(x, y + SIZE - 1);
+    let at = |x: usize, y: usize| heights[(y % size) * size + x % size];
+    let mut bumps = Vec::with_capacity(size * size * 4);
+    for y in 0..size {
+        for x in 0..size {
+            let right = at(x + 1, y) - at(x + size - 1, y);
+            let down = at(x, y + 1) - at(x, y + size - 1);
             let way = Vec3::new(-right * steep, down * steep, 1.0).normalize();
             bumps.extend(
                 way.to_array()
@@ -76,11 +85,274 @@ fn drawn(draw: impl Fn(f32, f32) -> (Vec3, f32), steep: f32) -> [Image; 2] {
             bumps.push(255);
         }
     }
-    [colors, bumps].map(|rgba| Image {
-        width: SIZE as u32,
-        height: SIZE as u32,
+    let image = |rgba| Image {
+        width: size as u32,
+        height: size as u32,
         rgba,
         nearest: false,
+    };
+    (vec![image(colors), image(bumps)], heights)
+}
+
+/// How deep the gaps between drawn stones and boards are, in meters.
+const DEEP: f32 = 0.045;
+/// How many pixels a picture with many stones has along a side.
+const LARGE: usize = 1024;
+
+/// Color, bumps and heights of a picture that covers so many meters. Heights go from 0, the
+/// ground of the gaps, to about 1.
+fn deep(meters: f32, draw: impl Fn(f32, f32) -> (Vec3, f32)) -> Vec<Image> {
+    let steep = DEEP * LARGE as f32 / (meters * 2.0);
+    let (mut images, heights) = drawn_with(LARGE, draw, steep);
+    // Half as large is enough for the heights.
+    let half = LARGE / 2;
+    let gray = (0..half * half).flat_map(|index| {
+        let (x, y) = (index % half * 2, index / half * 2);
+        let four = [(0, 0), (1, 0), (0, 1), (1, 1)];
+        let sum: f32 = four
+            .map(|(a, b)| heights[(y + b) * LARGE + x + a])
+            .iter()
+            .sum();
+        let level = (sum * 0.25).clamp(0.0, 1.0) * 255.0;
+        [level as u8, level as u8, level as u8, 255]
+    });
+    images.push(Image {
+        width: half as u32,
+        height: half as u32,
+        rgba: gray.collect(),
+        nearest: false,
+    });
+    images
+}
+
+/// Hewn stones in rows, each a little different.
+struct Laid {
+    /// Along a row, and rows.
+    count: [usize; 2],
+    /// How large a picture is, in meters.
+    meters: Vec2,
+    /// How wide the gaps are and how round the corners, in meters.
+    gap: f32,
+    round: f32,
+    /// How far a stone rises from its edge to its flat part, in meters.
+    slope: f32,
+    /// How uneven they are cut, as a share of their length.
+    uneven: f32,
+    /// How far the next row is shifted, as a share of a stone.
+    shift: fn(usize, &mut Dice) -> f32,
+    seed: u32,
+}
+
+fn laid(own: Laid) -> Vec<Image> {
+    let mut dice = Dice::new(own.seed);
+    let [along, rows] = own.count;
+    let shifts: Vec<f32> = (0..rows).map(|row| (own.shift)(row, &mut dice)).collect();
+    let cuts: Vec<f32> = (0..along * rows).map(|_| dice.about(own.uneven)).collect();
+    struct Stone {
+        light: f32,
+        warm: f32,
+        lean: Vec2,
+        high: f32,
+        grain: Vec2,
+    }
+    let stones: Vec<Stone> = (0..along * rows)
+        .map(|_| Stone {
+            light: dice.between(0.80, 1.0),
+            warm: dice.about(0.025),
+            lean: Vec2::new(dice.about(0.12), dice.about(0.12)),
+            high: dice.between(0.72, 0.88),
+            grain: Vec2::new(dice.roll(), dice.roll()),
+        })
+        .collect();
+    let edges = [23, 61].map(|cells| Hills::new([cells, cells], &mut dice));
+    let grain = stone_grain();
+    deep(own.meters.x, move |x, y| {
+        let row = ((y * rows as f32) as usize).min(rows - 1);
+        let place = x * along as f32 + shifts[row];
+        let cut = |index: i32| {
+            let wrapped = index.rem_euclid(along as i32) as usize;
+            index as f32 + cuts[row * along + wrapped]
+        };
+        let mut index = place.floor() as i32;
+        if place < cut(index) {
+            index -= 1;
+        } else if place >= cut(index + 1) {
+            index += 1;
+        }
+        let one = Vec2::new(own.meters.x / along as f32, own.meters.y / rows as f32);
+        let (from, to) = (cut(index), cut(index + 1));
+        let half = Vec2::new((to - from) * one.x, one.y) * 0.5;
+        let at = Vec2::new(
+            (place - (from + to) * 0.5) * one.x,
+            (y * rows as f32 - row as f32 - 0.5) * one.y,
+        );
+        let stone = &stones[row * along + index.rem_euclid(along as i32) as usize];
+        // How far inside of the stone it is. Its edges are chipped.
+        let chipped = edges[0].at(x, y) * 0.011 + edges[1].at(x, y) * 0.007;
+        let corner = at.abs() - (half - Vec2::splat(own.gap * 0.5 + own.round));
+        let outside = corner.max(Vec2::ZERO).length() + corner.max_element().min(0.0) - own.round;
+        let inside = -outside + chipped;
+        let up = ramp(0.0, own.slope, inside);
+        let (color, bump) = grain(x + stone.grain.x, y + stone.grain.y);
+        // Lighter where edges are worn, and dark in the gaps.
+        let worn = up * (1.0 - ramp(own.slope * 0.8, own.slope * 2.6, inside));
+        let light = stone.light * (1.0 + worn * 0.20);
+        let warm = Vec3::new(1.0 + stone.warm, 1.0, 1.0 - stone.warm);
+        let mortar = Vec3::splat(0.20 + 0.06 * edges[1].at(x, y));
+        let color = mortar.lerp(color * light * warm, ramp(0.05, 0.75, up));
+        let lean = stone.lean.dot(at / half);
+        let height = 0.10 + 0.03 * edges[1].at(x, y);
+        let top = stone.high + lean + bump * 0.045;
+        (color, height + (top - height) * up)
+    })
+}
+
+/// Hewn stones, every other row shifted by half of one.
+pub fn bricks() -> Vec<Image> {
+    laid(Laid {
+        count: crate::covering::BRICKS,
+        meters: Vec2::splat(3.2),
+        gap: 0.026,
+        round: 0.035,
+        slope: 0.030,
+        uneven: 0.07,
+        shift: |row, _| if row % 2 == 0 { 0.0 } else { 0.5 },
+        seed: 71,
+    })
+}
+
+/// Slabs of a floor.
+pub fn paving() -> Vec<Image> {
+    laid(Laid {
+        count: crate::covering::PAVING,
+        meters: Vec2::splat(2.5),
+        gap: 0.022,
+        round: 0.030,
+        slope: 0.018,
+        uneven: 0.13,
+        shift: |row, dice| row as f32 * 0.43 + dice.about(0.08),
+        seed: 73,
+    })
+}
+
+/// Raw stones that were put on each other as they were found.
+pub fn boulders() -> Vec<Image> {
+    let mut dice = Dice::new(77);
+    let [along, rows] = crate::covering::BOULDERS;
+    const METERS: f32 = 3.2;
+    struct Stone {
+        at: Vec2,
+        light: f32,
+        lean: Vec2,
+        /// Where its broken sides meet.
+        ridge: Vec2,
+        high: f32,
+    }
+    let stones: Vec<Stone> = (0..along * rows)
+        .map(|index| {
+            let shift = if index / along % 2 == 0 { 0.25 } else { 0.75 };
+            Stone {
+                at: Vec2::new(shift + dice.about(0.20), 0.5 + dice.about(0.17)),
+                light: dice.between(0.74, 1.0),
+                lean: Vec2::from_angle(dice.between(0.0, TAU)) * dice.between(0.10, 0.26),
+                ridge: Vec2::from_angle(dice.between(0.0, TAU)),
+                high: dice.between(0.72, 0.92),
+            }
+        })
+        .collect();
+    let bend = [(); 2].map(|_| Hills::new([13, 13], &mut dice));
+    let rough = [9, 21, 60].map(|cells| Hills::new([cells, cells], &mut dice));
+    let count = Vec2::new(along as f32, rows as f32);
+    deep(METERS, move |x, y| {
+        let bent = Vec2::new(bend[0].at(x, y), bend[1].at(x, y)) * 0.055;
+        let place = Vec2::new(x, y) * count + bent;
+        let cell = place.floor();
+        let mut near: Vec<(f32, Vec2, usize)> = Vec::with_capacity(25);
+        for down in -2..=2 {
+            for right in -2..=2 {
+                let other = cell + Vec2::new(right as f32, down as f32);
+                let wrapped = |value: f32, most: usize| value.rem_euclid(most as f32) as usize;
+                let index = wrapped(other.y, rows) * along + wrapped(other.x, along);
+                let at = other + stones[index].at;
+                near.push((at.distance_squared(place), at, index));
+            }
+        }
+        let first =
+            near.iter().copied().fold(
+                (f32::MAX, Vec2::ZERO, 0),
+                |a, b| if b.0 < a.0 { b } else { a },
+            );
+        // How far the line in the middle to the next stone is, rounded at the corners.
+        let mut edge = 1.0f32;
+        for (_, at, _) in &near {
+            let way = *at - first.1;
+            if way.length_squared() > 1e-6 {
+                let far = ((*at + first.1) * 0.5 - place).dot(way.normalize());
+                let soft = (0.10 - (edge - far).abs()).max(0.0) / 0.10;
+                edge = edge.min(far) - soft * soft * 0.025;
+            }
+        }
+        let stone = &stones[first.2];
+        let hills = rough[0].at(x, y) * 0.5 + rough[1].at(x, y) * 0.32 + rough[2].at(x, y) * 0.2;
+        let up = ramp(0.006, 0.075, edge + hills * 0.015);
+        let away = place - first.1;
+        // Two flat sides that meet in a blunt ridge.
+        let side = (away.dot(stone.ridge) + hills * 0.04).abs();
+        let lean = stone.lean.dot(away) - side * 0.22;
+        let which = ramp(-0.02, 0.02, away.dot(stone.ridge) + hills * 0.04);
+        let crest = 1.0 - ramp(0.0, 0.035, side);
+        let worn = up * (1.0 - ramp(0.08, 0.19, edge));
+        let light = stone.light * (0.87 + 0.10 * which + hills * 0.12 + worn * 0.14 + crest * 0.05);
+        let gap = Vec3::splat(0.15 + hills * 0.03);
+        let color = gap.lerp(Vec3::new(0.985, 0.99, 1.0) * light, ramp(0.05, 0.8, up));
+        let top = stone.high + lean + hills * 0.07;
+        (color, 0.06 + (top - 0.06) * up)
+    })
+}
+
+/// Boards with their grain along the picture, and nails where they end.
+pub fn boards() -> Vec<Image> {
+    const METERS: f32 = 1.92;
+    let mut dice = Dice::new(79);
+    struct Board {
+        light: f32,
+        shift: Vec2,
+        end: f32,
+        high: f32,
+        lean: f32,
+    }
+    let all: Vec<Board> = (0..crate::covering::BOARDS)
+        .map(|_| Board {
+            light: dice.between(0.76, 1.0),
+            shift: Vec2::new(dice.roll(), dice.roll()),
+            end: dice.roll(),
+            high: dice.between(0.74, 0.90),
+            lean: dice.about(0.08),
+        })
+        .collect();
+    let edges = Hills::new([19, 40], &mut dice);
+    let grain = wood_grain();
+    let one = METERS / all.len() as f32;
+    deep(METERS, move |x, y| {
+        let row = ((y * all.len() as f32) as usize).min(all.len() - 1);
+        let board = &all[row];
+        let across = (y * all.len() as f32 - row as f32 - 0.5) * one;
+        let along = ((x - board.end + 1.5).rem_euclid(1.0) - 0.5) * METERS;
+        let uneven = edges.at(x, y) * 0.0035;
+        let inside = (one * 0.5 - across.abs() - 0.005).min(along.abs() - 0.004) + uneven;
+        let up = ramp(0.0, 0.010, inside);
+        let (color, bump) = grain(x + board.shift.x, y * 0.5 + board.shift.y);
+        let worn = up * (1.0 - ramp(0.010, 0.026, inside));
+        let mut light = board.light * (1.0 + worn * 0.16);
+        // Two nails on each side of an end.
+        let nail = Vec2::new(along.abs() - 0.055, across.abs() - one * 0.24).length();
+        let is_nail = 1.0 - ramp(0.0085, 0.0115, nail);
+        light *= 1.0 - 0.35 * (1.0 - ramp(0.010, 0.022, nail));
+        let gap = Vec3::new(0.16, 0.145, 0.13);
+        let color = gap.lerp(color * light, ramp(0.05, 0.8, up));
+        let color = color.lerp(Vec3::new(0.30, 0.31, 0.34), is_nail);
+        let top = board.high + board.lean * across / one * 2.0 + bump * 0.07 + is_nail * 0.08;
+        (color, 0.08 + (top - 0.08) * up)
     })
 }
 
@@ -91,7 +363,7 @@ fn ramp(from: f32, to: f32, value: f32) -> f32 {
 }
 
 /// Broad strokes of grain, with a few knots and cracks.
-pub fn wood() -> [Image; 2] {
+fn wood_grain() -> impl Fn(f32, f32) -> (Vec3, f32) {
     let mut dice = Dice::new(31);
     let sway = Hills::new([3, 5], &mut dice);
     let broad = Hills::new([2, 14], &mut dice);
@@ -101,7 +373,7 @@ pub fn wood() -> [Image; 2] {
     let knots: Vec<(f32, f32, f32)> = (0..5)
         .map(|_| (dice.roll(), dice.roll(), dice.between(0.012, 0.024)))
         .collect();
-    let draw = |x: f32, y: f32| {
+    move |x: f32, y: f32| {
         let mut across = y + sway.at(x, y) * 0.022;
         let mut knot = 0.0f32;
         for &(at_x, at_y, size) in &knots {
@@ -127,18 +399,21 @@ pub fn wood() -> [Image; 2] {
         );
         let height = broad * 0.25 + hair * 0.16 - stroke * 0.55 - crack * 0.9 - knot * 0.5;
         (warm * light, height)
-    };
-    drawn(draw, 1.5)
+    }
+}
+
+pub fn wood() -> Vec<Image> {
+    drawn(wood_grain(), 1.5)
 }
 
 /// Worn stone with spots, small holes and a few thin cracks.
-pub fn stone() -> [Image; 2] {
+fn stone_grain() -> impl Fn(f32, f32) -> (Vec3, f32) {
     let mut dice = Dice::new(57);
     let layers: Vec<Hills> = [4, 9, 19, 41, 90]
         .map(|cells| Hills::new([cells, cells], &mut dice))
         .into();
     let bend = [Hills::new([5, 5], &mut dice), Hills::new([5, 5], &mut dice)];
-    let draw = |x: f32, y: f32| {
+    let draw = move |x: f32, y: f32| {
         let shares = [0.42, 0.28, 0.17, 0.09, 0.07];
         let hills = layers.iter().zip(shares);
         let hills: f32 = hills.map(|(hill, share)| hill.at(x, y) * share).sum();
@@ -152,11 +427,15 @@ pub fn stone() -> [Image; 2] {
         let cool = Vec3::new(0.99, 0.99, 1.0 - hills * 0.05);
         (cool * light, hills * 2.4 - crack * 1.5 - hole * 1.1)
     };
-    drawn(draw, 1.6)
+    draw
+}
+
+pub fn stone() -> Vec<Image> {
+    drawn(stone_grain(), 1.6)
 }
 
 /// Beaten metal: shallow dents and scratches.
-pub fn metal() -> [Image; 2] {
+pub fn metal() -> Vec<Image> {
     let mut dice = Dice::new(83);
     const DENTS: usize = 11;
     let dents: Vec<Vec2> = (0..DENTS * DENTS)
@@ -249,7 +528,7 @@ impl Plates {
 }
 
 /// Ice with white cracks and a few bubbles.
-pub fn ice() -> [Image; 2] {
+pub fn ice() -> Vec<Image> {
     let plates = Plates::new(19);
     let mut dice = Dice::new(20);
     let bubbles: Vec<(Vec2, f32)> = (0..22)
@@ -283,7 +562,7 @@ pub fn ice() -> [Image; 2] {
 }
 
 /// Raw stone that broke into plates, with dark cracks and light edges.
-pub fn rock() -> [Image; 2] {
+pub fn rock() -> Vec<Image> {
     let plates = Plates::new(43);
     let mut dice = Dice::new(44);
     let layers = [11, 27, 80].map(|cells| Hills::new([cells, cells], &mut dice));
@@ -302,7 +581,7 @@ pub fn rock() -> [Image; 2] {
     drawn(draw, 1.5)
 }
 
-type Drawn = fn() -> [Image; 2];
+type Drawn = fn() -> Vec<Image>;
 
 /// The name of a skin's pictures, and what draws them.
 fn drawing(skin: Skin) -> Option<(&'static str, Drawn)> {
@@ -312,13 +591,17 @@ fn drawing(skin: Skin) -> Option<(&'static str, Drawn)> {
         Skin::Rock => Some(("Rock", rock)),
         Skin::Iron => Some(("Metal", metal)),
         Skin::Ice => Some(("Ice", ice)),
+        Skin::Bricks => Some(("Bricks", bricks)),
+        Skin::Boulders => Some(("Boulders", boulders)),
+        Skin::Paving => Some(("Paving", paving)),
+        Skin::Boards => Some(("Boards", boards)),
         _ => None,
     }
 }
 
-/// The pictures of a skin, which are drawn only once.
-fn pictures(skin: Skin) -> Option<(&'static str, [Image; 2])> {
-    type Known = Vec<(&'static str, [Image; 2])>;
+/// The pictures of a skin, which are drawn only once: color, bumps, and for some heights.
+fn pictures(skin: Skin) -> Option<(&'static str, Vec<Image>)> {
+    type Known = Vec<(&'static str, Vec<Image>)>;
     static KNOWN: Mutex<Known> = Mutex::new(Vec::new());
     let (name, draw) = drawing(skin)?;
     let mut known = KNOWN.lock().unwrap_or_else(|broken| broken.into_inner());
@@ -337,8 +620,8 @@ fn material(skin: Skin, low: bool) -> Material {
         (Skin::Ice, _) => (0.0, 0.16),
         (Skin::Glow | Skin::Lamp, _) => (0.0, 0.6),
         (_, true) => (0.0, 0.82),
-        (Skin::Wood, _) => (0.0, 0.72),
-        (Skin::Stone | Skin::Rock, _) => (0.0, 0.86),
+        (Skin::Wood | Skin::Boards, _) => (0.0, 0.72),
+        (Skin::Stone | Skin::Rock | Skin::Bricks | Skin::Boulders | Skin::Paving, _) => (0.0, 0.86),
         (Skin::Iron, _) => (0.62, 0.46),
         (Skin::Paint, _) => (0.0, 0.34),
         (Skin::Soft, _) => (0.0, 0.92),
@@ -364,14 +647,21 @@ pub fn saved(skin: Skin, low: bool, images: &mut Vec<(String, Image)>) -> (Strin
         material: material(skin, low),
         texture: None,
         normal_texture: None,
+        height_texture: None,
         surface_texture: None,
         emissive_texture: None,
     };
-    if let Some((name, [colors, bumps])) = pictures(skin).filter(|_| !low) {
-        images.push((name.into(), colors));
-        images.push((format!("{name} bumps"), bumps));
-        saved.texture = Some(images.len() - 2);
-        saved.normal_texture = Some(images.len() - 1);
+    if let Some((name, all)) = pictures(skin).filter(|_| !low) {
+        let names = [
+            name.into(),
+            format!("{name} bumps"),
+            format!("{name} heights"),
+        ];
+        let first = images.len();
+        let place = |which: usize| (which < all.len()).then_some(first + which);
+        [saved.texture, saved.normal_texture, saved.height_texture] = [0, 1, 2].map(place);
+        saved.material.extra.y = DEEP;
+        images.extend(names.into_iter().zip(all));
     }
     (format!("{skin:?}"), saved)
 }
@@ -380,11 +670,13 @@ pub fn saved(skin: Skin, low: bool, images: &mut Vec<(String, Image)>) -> (Strin
 /// low-poly look.
 pub fn shared(world: &mut World, skin: Skin) -> [Handle<Material>; 2] {
     let mut full = material(skin, false);
-    if let Some((_, both)) = pictures(skin) {
+    if let Some((_, all)) = pictures(skin) {
         let mut images = world.resource_mut::<Assets<Image>>();
-        let [colors, bumps] = both.map(|image| images.add(image));
-        full.texture = Some(colors);
-        full.normal_texture = Some(bumps);
+        let mut all = all.into_iter().map(|image| images.add(image));
+        full.texture = all.next();
+        full.normal_texture = all.next();
+        full.height_texture = all.next();
+        full.extra.y = DEEP;
     }
     let mut materials = world.resource_mut::<Assets<Material>>();
     [full, material(skin, true)].map(|material| materials.add(material))

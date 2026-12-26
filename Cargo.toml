@@ -51,6 +51,7 @@ gilrs = "0.11.2"
 # Must match the version rapier uses.
 glam = { version = "0.33", features = ["bytemuck", "serde"] }
 gltf = { version = "1.4.1", default-features = false, features = [
+    "extras",
     "names",
     "utils",
     "KHR_materials_emissive_strength",
