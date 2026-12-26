@@ -26,7 +26,6 @@ use crate::{
     describe, is_csharp, new_resting, post, settings_from, Language, Letters, ScriptEvent,
     ScriptFiles, Scripts, Settings,
 };
-use real_scene::is_resting;
 
 /// What C# is asked to do, in the order of `Host.Op`.
 #[derive(Clone, Copy)]
