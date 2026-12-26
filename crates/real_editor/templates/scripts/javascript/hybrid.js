@@ -5,7 +5,6 @@ const LOOKS = [
 	{ name: "Low poly", style: "low poly", groups: ["World 3D", "Models"] },
 	{ name: "2D", style: "stylized", flat: true, pictures: true },
 	{ name: "Pixel art", style: "pixel art", flat: true, pictures: true },
-	{ name: "ASCII", style: "ascii", groups: ["World 3D", "Models"] },
 	{ name: "2D in 3D", style: "stylized", pictures: true, groups: ["World 3D", "Cutouts"] },
 	{ name: "Pixel art in 3D", style: "pixel art", pictures: true, groups: ["World 3D", "Cutouts"] },
 ];
@@ -28,6 +27,11 @@ function named (list, name) {
 	return list.find((one) => one.name === name) ?? list[0];
 }
 
+// What says whether this world is made of letters: flat ones have a choice of their own.
+function letters(look) {
+	return look.flat ? "ascii2d" : "ascii3d";
+}
+
 // The one after `name` for which `fits` is true.
 function after (list, name, fits) {
 	const index = list.indexOf(named(list, name));
@@ -44,8 +48,11 @@ function after (list, name, fits) {
 export default class Hybrid extends Script {
 	look = "3D"; // the names of the buttons in "Looks" and "Cameras"
 	view = "Third person";
+	ascii3d = false; // whether worlds with depth are made of letters
+	ascii2d = false; // and flat ones
 	lookKey = "l";
 	viewKey = "v";
+	asciiKey = "t";
 
 	start() {
 		this.show();
@@ -66,13 +73,17 @@ export default class Hybrid extends Script {
 			const fits = (view) => !look.flat || view.flatOffset !== undefined;
 			this.view = after(VIEWS, this.shownView(look).name, fits);
 			this.show();
+		} else if (input.keyPressed(this.asciiKey) || input.padPressed("b")) {
+			this[letters(look)] = !this[letters(look)];
+			this.show();
 		}
 	}
 
 	// One of the buttons was pressed.
 	onToggle(button, on) {
-		if (!on) return;
-		if (button.parent?.name === "Looks") this.look = button.name;
+		if (button.name === "ASCII") this[letters(named(LOOKS, this.look))] = on;
+		else if (!on) return;
+		else if (button.parent?.name === "Looks") this.look = button.name;
 		else this.view = button.name;
 		this.show();
 	}
@@ -81,6 +92,7 @@ export default class Hybrid extends Script {
 		const look = named(LOOKS, this.look);
 		const view = this.shownView(look);
 		style.set(look.style);
+		style.setAscii(this[letters(look)]);
 		this.showWorld(look, view);
 		this.showPlayer(look, view);
 		this.showCamera(look, view);
@@ -172,7 +184,18 @@ export default class Hybrid extends Script {
 		button.set("UiIcon", { color: on ? INK : PALE });
 	}
 
+	// It has an icon, its name, and for which worlds it is.
+	showAscii(button, on, world) {
+		button.on = on;
+		button.set("UiPanel", { color: on ? ON : OFF });
+		const [icon, name, where] = button.children;
+		icon.set("UiIcon", { color: on ? INK : PALE });
+		name.set("UiText", { color: on ? INK : PALE });
+		where.set("UiText", { color: on ? INK : PALE, text: world });
+	}
+
 	showButtons(look, view) {
+		const ascii = this[letters(look)];
 		for (const row of this.entity.children) {
 			if (row.name === "Looks") {
 				for (const button of row.children) this.showButton(button, button.name === look.name);
@@ -181,8 +204,10 @@ export default class Hybrid extends Script {
 					this.showButton(button, button.name === view.name);
 					button.visible = !look.flat || named(VIEWS, button.name).flatOffset !== undefined;
 				}
-			} else {
-				row.text = `${look.name}, ${view.name}`;
+			} else if (row.name === "ASCII") {
+				this.showAscii(row, ascii, look.flat ? "in 2D" : "in 3D");
+			} else if (row.name === "Chosen") {
+				row.text = `${look.name}${ascii ? ", ASCII" : ""}, ${view.name}`;
 			}
 		}
 	}

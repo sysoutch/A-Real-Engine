@@ -445,7 +445,7 @@ fn promises(summary: &Summary) -> Vec<(&'static str, String)> {
                 _ => "in third person",
             };
             let words = format!(
-                "All cameras: first person, third person, from the side, from above and isometric. L changes the look and V the camera while playing. It starts in {look}, {start}."
+                "All cameras: first person, third person, from the side, from above and isometric. While playing, L changes the look, T shows it in ASCII, and V changes the camera. It starts in {look}, {start}."
             );
             lines.push((icons::SWAP, words));
         }

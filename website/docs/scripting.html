@@ -193,6 +193,7 @@ find(<span class="s">&quot;Health&quot;</span>).value = 0.5 <span class="c">-- h
 <div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> door = find(<span class="s">&quot;House&quot;</span>).children[2]
 door.active = <span class="k">not</span> door.active</code></pre></div>
 <p>In the editor, click the eye next to an object's name in the hierarchy, or at the top of the inspector. The game then starts without it. The editor does not show it either, and its name is pale. Group things that belong together inside an empty object, and one line changes a whole world: the game type <a href="projects.html#hybrid">Hybrid</a> works like this. Objects that are switched off are still among the <code>children</code> of their parent, so that is how a script finds them.</p>
+<p>What is switched off is prepared too: its shapes are made, and its images and models come to the graphics card soon after the start, also those for the <a href="models.html">other styles</a>. So the game does not have to stop for that when you switch it on. It needs memory like everything else, so leave out what is never shown.</p>
 <h2 id="any-component">Any component</h2>
 <p>Everything in the inspector can be read and changed by its name in the scene file:</p>
 <div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self.entity:set(<span class="s">&quot;PointLight&quot;</span>, { intensity = 5 })

@@ -256,7 +256,7 @@ struct Seen;
 type IsToDo = Or<(Changed<MeshCollider>, With<Unfinished>, Without<Seen>)>;
 
 /// Colliders that were added by hand stay as they are.
-type CanBeSolid = Or<(Without<Collider>, With<Made>)>;
+type CanBeSolid = (Or<(Without<Collider>, With<Made>)>, Allow<Disabled>);
 
 pub(crate) fn plugin(app: &mut App) {
     app.add_systems(Stage::FixedPost, make_solid.before(PhysicsSet::Step));
@@ -264,8 +264,8 @@ pub(crate) fn plugin(app: &mut App) {
 
 fn make_solid(
     mut commands: Commands,
-    changed: Query<(Entity, Ref<MeshCollider>), IsToDo>,
-    children: Query<&Children>,
+    changed: Query<(Entity, Ref<MeshCollider>), (IsToDo, Allow<Disabled>)>,
+    children: Query<&Children, Allow<Disabled>>,
     shown: Query<(&MeshRenderer, Has<Made>), CanBeSolid>,
     meshes: Res<Assets<Mesh>>,
 ) {

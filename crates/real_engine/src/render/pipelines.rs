@@ -852,6 +852,18 @@ impl Pipelines {
         }
     }
 
+    /// Whether the last picture kept true light.
+    pub fn keeps_light(&self) -> bool {
+        self.light
+    }
+
+    /// The same for one kind of picture, whichever is drawn now.
+    pub fn warm_for(&mut self, device: &wgpu::Device, pipeline: Pipeline, light: bool) {
+        let now = std::mem::replace(&mut self.light, light);
+        self.warm(device, pipeline);
+        self.light = now;
+    }
+
     /// Chooses the kind of picture that the following programs are for.
     pub fn set_light(&mut self, device: &wgpu::Device, light: bool) {
         self.light = light;

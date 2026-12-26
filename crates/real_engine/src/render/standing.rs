@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use bevy_ecs::entity_disabling::Disabled;
 use bevy_ecs::prelude::*;
 use glam::{Mat3, Mat4, Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
@@ -89,6 +90,19 @@ pub(crate) struct StandingParts {
     materials: HashMap<(Option<u32>, Option<u32>, bool), Handle<Material>>,
 }
 
+impl StandingParts {
+    /// All shapes and materials so far, also those of the other style.
+    pub fn all(
+        &self,
+    ) -> (
+        impl Iterator<Item = Handle<Mesh>> + '_,
+        impl Iterator<Item = Handle<Material>> + '_,
+    ) {
+        let shapes = self.shapes.values().copied();
+        (shapes, self.materials.values().copied())
+    }
+}
+
 fn shape(size: Vec2, region: Vec4) -> Mesh {
     let normal = Vec3::new(0.0, LIT_FROM_ABOVE, 1.0).normalize();
     let corner = |x: f32, y: f32| {
@@ -111,8 +125,10 @@ fn shape(size: Vec2, region: Vec4) -> Mesh {
     }
 }
 
-/// Gives every standing sprite the shape and the material for its picture.
-#[allow(clippy::too_many_arguments)]
+/// Gives every standing sprite the shape and the material for its picture. The material
+/// for the other style is made too, and all of it for sprites that are switched off, so
+/// that it is there when it is needed.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn dress_standing_sprites(
     mut commands: Commands,
     mut parts: ResMut<StandingParts>,
@@ -121,13 +137,13 @@ pub(crate) fn dress_standing_sprites(
     style: Option<Res<ArtStyle>>,
     pixels: Option<Res<PixelImages>>,
     normals: Option<Res<NormalImages>>,
-    sprites: Query<(Entity, &Sprite, Option<&StandingLook>), With<Standing>>,
-    old: Query<Entity, (With<StandingLook>, Without<Standing>)>,
+    sprites: Query<(Entity, &Sprite, Option<&StandingLook>), (With<Standing>, Allow<Disabled>)>,
+    old: Query<Entity, (With<StandingLook>, Without<Standing>, Allow<Disabled>)>,
 ) {
     for entity in &old {
         commands.entity(entity).remove::<StandingLook>();
     }
-    let pixels = pixels.filter(|_| style.is_some_and(|style| *style == ArtStyle::PixelArt));
+    let in_pixels = style.is_some_and(|style| *style == ArtStyle::PixelArt);
     for (entity, sprite, look) in &sprites {
         let mut region = sprite.region;
         if sprite.flip_x {
@@ -150,23 +166,28 @@ pub(crate) fn dress_standing_sprites(
             .entry(key)
             .or_insert_with(|| meshes.add(shape(sprite.size, region)));
         let other = |image: Handle<Image>| pixels.as_ref()?.get(image);
-        let image = sprite.image.map(|image| other(image).unwrap_or(image));
-        let bumps = image.and_then(|image| normals.as_ref()?.get(image));
-        let key = (
-            image.map(|image| image.index),
-            bumps.map(|bumps| bumps.index),
-            sprite.unlit,
-        );
-        let material = *parts.materials.entry(key).or_insert_with(|| {
-            let mut material = Material::lit(Vec4::ONE);
-            material.params.y = ROUGHNESS;
-            material.texture = image;
-            material.normal_texture = bumps;
-            material.transparency = Transparency::Cutout(HOLE);
-            material.double_sided = true;
-            material.unlit = sprite.unlit;
-            materials.add(material)
-        });
+        let mut material_for = |image: Option<Handle<Image>>| {
+            let bumps = image.and_then(|image| normals.as_ref()?.get(image));
+            let key = (
+                image.map(|image| image.index),
+                bumps.map(|bumps| bumps.index),
+                sprite.unlit,
+            );
+            *parts.materials.entry(key).or_insert_with(|| {
+                let mut material = Material::lit(Vec4::ONE);
+                material.params.y = ROUGHNESS;
+                material.texture = image;
+                material.normal_texture = bumps;
+                material.transparency = Transparency::Cutout(HOLE);
+                material.double_sided = true;
+                material.unlit = sprite.unlit;
+                materials.add(material)
+            })
+        };
+        let plain = material_for(sprite.image);
+        let pixel = sprite.image.and_then(other);
+        let pixel = pixel.map(|image| material_for(Some(image)));
+        let material = pixel.filter(|_| in_pixels).unwrap_or(plain);
         let same = |look: &StandingLook| look.0.mesh == mesh && look.0.material == material;
         if !look.is_some_and(same) {
             let look = StandingLook(MeshRenderer { mesh, material });

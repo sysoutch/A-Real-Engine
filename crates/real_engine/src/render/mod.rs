@@ -37,7 +37,7 @@ mod trail;
 mod tune;
 mod water;
 
-pub use arrive::{Upload, Uploads};
+pub use arrive::{Preload, Upload, Uploads};
 pub use compress::ImageCompression;
 pub use decode::ImageReader;
 pub use gpu::{Eye, Renderer, WindowSurface};

@@ -113,10 +113,14 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Brings what is shown in line with the maps. Games do this by themselves,
-/// tools call it before they draw.
+/// tools call it before they draw. Maps that are switched off are made too, so that
+/// nothing stops when they are switched on.
 pub fn refresh(world: &mut World) {
     forget_gone(world);
-    for (entity, tilemap) in all(world) {
+    let mut all = world.query_filtered::<(Entity, &Tilemap), Allow<Disabled>>();
+    let mut all: Vec<_> = all.iter(world).map(|(e, t)| (e, *t)).collect();
+    all.sort_by_key(|(entity, _)| *entity);
+    for (entity, tilemap) in all {
         let Some(mut shown) = take(world, entity, &tilemap) else {
             continue;
         };

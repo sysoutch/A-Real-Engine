@@ -147,9 +147,9 @@ def hero(to, only=()):
 
 
 def hybrid(to):
-    """The world of the demo Hybrid in its looks, in the order of the buttons, side by side with slanted edges."""
-    run("examples/hybrid", "--shot", to, "2880x1620", "stylized", "plain")
-    looks = [Image.open(to / f"{name}.png").convert("RGB") for name in ("3d", "low_poly", "2d", "pixel_art", "ascii")]
+    """The world of the demo Hybrid in its looks, the last one in ASCII, side by side with slanted edges."""
+    run("examples/hybrid", "--shot", to, "2880x1620@2", "stylized", "plain")
+    looks = [Image.open(to / f"{name}.png").convert("RGB") for name in ("3d", "low_poly", "2d", "pixel_art", "ascii_2d")]
     # Where the next look begins: the hero of the 2D world stands in the middle.
     edges = (0.24, 0.43, 0.61, 0.8)
     width, height = looks[0].size

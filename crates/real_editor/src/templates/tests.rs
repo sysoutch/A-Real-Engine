@@ -752,7 +752,7 @@ fn a_hybrid_changes_everything_while_it_is_played(language: Language) {
         let ground = player(&mut app).y;
         let first = chosen(&mut app);
         let mut seen = std::collections::BTreeSet::new();
-        for _ in 0..7 {
+        for _ in 0..6 {
             let before = chosen(&mut app);
             for _ in 0..5 {
                 seen.insert(chosen(&mut app));
@@ -764,9 +764,46 @@ fn a_hybrid_changes_everything_while_it_is_played(language: Language) {
             hold(&mut app, KeyCode::KeyL, 2);
             assert_ne!(chosen(&mut app), before);
         }
-        // Five worlds with five cameras and two flat ones with two.
-        assert_eq!(seen.len(), 29, "{seen:?}");
+        // Four worlds with five cameras and two flat ones with two.
+        assert_eq!(seen.len(), 24, "{seen:?}");
         assert_eq!(chosen(&mut app).split(',').next(), first.split(',').next());
+
+        // Letters belong to all worlds with depth, or to all flat ones.
+        let in_letters = |app: &mut App| {
+            let on = app.world.resource::<Ascii>().0;
+            assert_eq!(chosen(app).contains(", ASCII, "), on, "{}", chosen(app));
+            on
+        };
+        assert!(!in_letters(&mut app));
+        hold(&mut app, KeyCode::KeyT, 2);
+        assert!(in_letters(&mut app));
+        for flat_too in [false, true] {
+            for _ in 0..6 {
+                hold(&mut app, KeyCode::KeyL, 2);
+                let flat = ["2D, ", "Pixel art, "]
+                    .iter()
+                    .any(|look| chosen(&mut app).starts_with(look));
+                let expected = flat_too || flat == (kind == Kind::TwoD);
+                assert_eq!(in_letters(&mut app), expected, "{}", chosen(&mut app));
+            }
+            // Now in the other kind of world.
+            if !flat_too {
+                let wanted = if kind == Kind::TwoD { "3D, " } else { "2D, " };
+                while !chosen(&mut app).starts_with(wanted) {
+                    hold(&mut app, KeyCode::KeyL, 2);
+                }
+                hold(&mut app, KeyCode::KeyT, 2);
+            }
+        }
+        // The button says it too.
+        let button = |app: &mut App| {
+            let mut all = app.world.query::<(&Name, &real_ui::UiToggle)>();
+            let mut all = all.iter(&app.world);
+            all.find(|(name, _)| name.as_str() == "ASCII").unwrap().1.on
+        };
+        assert!(button(&mut app));
+        hold(&mut app, KeyCode::KeyT, 2);
+        assert!(!button(&mut app) && !in_letters(&mut app));
 
         // From the side in a flat world: back from the water, which has no bottom there.
         while !chosen(&mut app).starts_with("2D, ") {

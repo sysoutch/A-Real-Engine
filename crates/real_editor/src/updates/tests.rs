@@ -202,7 +202,7 @@ fn a_stopped_download_keeps_what_is_there() {
     let mut updates = begin(&server, &folder);
     until(
         &mut updates,
-        |updates| matches!(updates.stage, Stage::Loading(have, _) if have >= 100_000),
+        |updates| matches!(updates.stage, Stage::Loading(have, _) if have >= 90_000),
     );
     // A second window leaves it alone.
     let mut other = Updates::trial(&server.address, &folder.0);
@@ -213,12 +213,16 @@ fn a_stopped_download_keeps_what_is_there() {
 
     updates.stop();
     until(&mut updates, settled);
-    assert_eq!(updates.stage, Stage::Stopped(100_000));
+    // The last bytes that came are not in the file yet: `curl` collects some.
+    let Stage::Stopped(have) = updates.stage else {
+        panic!("{:?}", updates.stage);
+    };
+    assert!((90_000..=100_000).contains(&have), "{have}");
     *server.mood.lock().unwrap() = Mood::Good;
     updates.download();
     until(&mut updates, settled);
     assert_eq!(updates.stage, Stage::Ready(folder.setup()));
-    assert_eq!(server.asked.lock().unwrap().last(), Some(&100_000));
+    assert_eq!(server.asked.lock().unwrap().last(), Some(&(have as usize)));
 }
 
 #[test]

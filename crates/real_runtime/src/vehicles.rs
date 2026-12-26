@@ -173,13 +173,15 @@ fn move_wheels(world: &mut World) {
 }
 
 /// A vehicle that changes gets new parts, so each body needs this only once.
-/// Those with a collider of their own keep that.
+/// Those with a collider of their own keep that. Also while they are switched off:
+/// later they would not be new any more.
+#[allow(clippy::type_complexity)]
 fn make_solid(
     mut commands: Commands,
-    built: Query<(Entity, &VehiclePart, &ChildOf), Added<VehiclePart>>,
-    cars: Query<&Car, Without<Collider>>,
-    ships: Query<&Ship, Without<Collider>>,
-    planes: Query<&Airplane, Without<Collider>>,
+    built: Query<(Entity, &VehiclePart, &ChildOf), (Added<VehiclePart>, Allow<Disabled>)>,
+    cars: Query<&Car, (Without<Collider>, Allow<Disabled>)>,
+    ships: Query<&Ship, (Without<Collider>, Allow<Disabled>)>,
+    planes: Query<&Airplane, (Without<Collider>, Allow<Disabled>)>,
 ) {
     for (body, part, parent) in &built {
         if *part != VehiclePart::Body {

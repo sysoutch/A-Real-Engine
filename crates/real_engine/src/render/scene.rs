@@ -1410,13 +1410,15 @@ pub enum ArtStyle {
     /// For 2D games. Sprites show the picture that [`PixelImages`] has for
     /// theirs. Everything else looks as in [`ArtStyle::Stylized`].
     PixelArt,
-    /// The finished picture is made of colored letters, as on an old terminal. The
-    /// interface stays as it is, so that it can be read.
-    Ascii,
 }
 
+/// Whether the finished picture is made of colored letters, as on an old terminal. It
+/// goes with every [`ArtStyle`]. The interface stays as it is, so that it can be read.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Ascii(pub bool);
+
 impl ArtStyle {
-    pub const ALL: [Self; 4] = [Self::Stylized, Self::LowPoly, Self::PixelArt, Self::Ascii];
+    pub const ALL: [Self; 3] = [Self::Stylized, Self::LowPoly, Self::PixelArt];
 
     /// The name for scripts and web pages.
     pub fn name(self) -> &'static str {
@@ -1424,7 +1426,6 @@ impl ArtStyle {
             Self::Stylized => "stylized",
             Self::LowPoly => "low poly",
             Self::PixelArt => "pixel art",
-            Self::Ascii => "ascii",
         }
     }
 
@@ -1437,7 +1438,7 @@ impl ArtStyle {
     pub fn other(self) -> Self {
         match self {
             Self::Stylized => Self::LowPoly,
-            Self::LowPoly | Self::PixelArt | Self::Ascii => Self::Stylized,
+            Self::LowPoly | Self::PixelArt => Self::Stylized,
         }
     }
 }

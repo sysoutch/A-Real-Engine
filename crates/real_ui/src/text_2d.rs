@@ -338,12 +338,13 @@ impl Paper {
     }
 }
 
-/// Takes texts apart that changed.
+/// Takes texts apart that changed, also those that are switched off.
+#[allow(clippy::type_complexity)]
 pub(crate) fn take_apart(
     mut commands: Commands,
     mut writer: ResMut<Writer>,
     fonts: Res<Assets<Font>>,
-    texts: Query<(Entity, &Text2d), Changed<Text2d>>,
+    texts: Query<(Entity, &Text2d), (Changed<Text2d>, Allow<Disabled>)>,
     mut gone: RemovedComponents<Text2d>,
 ) {
     for entity in gone.read() {

@@ -57,20 +57,15 @@ for name in ("orbit", "first_person"):
     assert found == 1, path
     text = text.replace("Click to catch the mouse, press Escape to let it go.", "pause.lua catches the mouse and lets it go.")
     (GAME / path).write_text(text, encoding="utf-8", newline="\n")
-change("scripts/hybrid.lua", ("function Hybrid:update()\n", """function Hybrid:next_look()
-	self.look = after(LOOKS, self.look, function()
-		return true
-	end)
+change("scripts/hybrid.lua", ("function Hybrid:update()\n", """-- For the coins. The other kind of world keeps its choice of letters.
+function Hybrid:show_look(name, ascii)
+	self.look = name
+	self[letters(named(LOOKS, name))] = ascii
 	self:show()
 end
 
 function Hybrid:update()
-"""), ("""		self.look = after(LOOKS, self.look, function()
-			return true
-		end)
-		self:show()
-	elseif""", "		self:next_look()\n	elseif"),
-       ("\t\t-- A view that turns with the mouse catches it again by itself.\n\t\tinput.lock_mouse(false)\n", ""))
+"""), ("\t\t-- A view that turns with the mouse catches it again by itself.\n\t\tinput.lock_mouse(false)\n", ""))
 
 # ---------------------------------------------------------------- the scene
 

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
+use bevy_ecs::entity_disabling::Disabled;
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::WorldId;
 use bytemuck::{Pod, Zeroable};
@@ -34,12 +35,17 @@ use super::*;
 use crate::assets::{Assets, Handle};
 use crate::time::Time;
 use crate::transform::{Generated, GlobalTransform};
+use crate::window::WindowState;
 
 pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-/// How many rows of letters fit on the shorter side of the screen, about, and how many
-/// dots high each is, see `letter_at` in the shader.
-const LETTER_ROWS: f32 = 64.0;
+/// How many dots high a letter is with the gap below it, see `letter_at` in the shader.
 const LETTER_PIXELS: f32 = 8.0;
+/// Displays with at least so many pixels to a point are those of phones, which are held
+/// closer. Letters are smaller there by [`LETTER_NEAR`].
+const LETTER_DENSE: f32 = 2.5;
+const LETTER_NEAR: f32 = 0.75;
+/// After how many pictures it is looked again for things that nothing shows yet.
+const UNSEEN_EVERY: u32 = 10;
 const SAMPLES: u32 = 4;
 /// Smaller shadow pictures are too blurred to be of use.
 const SMALLEST_SHADOWS: u32 = 256;
@@ -766,6 +772,13 @@ pub struct Renderer {
     samples: u32,
     /// Programs that are built ahead, one per frame.
     to_warm: Vec<Pipeline>,
+    /// Programs that nothing needs yet, but something that is switched off would, and
+    /// whether for a picture that keeps true light. All that were asked for, and those
+    /// still to be made.
+    unseen: HashSet<(Pipeline, bool)>,
+    unseen_to_warm: Vec<(Pipeline, bool)>,
+    /// Pictures since what is unseen was looked through.
+    since_unseen: u32,
     /// See [`Self::is_waiting`].
     waiting: bool,
     overlay: OverlayPass,
@@ -1164,6 +1177,9 @@ impl Renderer {
             warmed: 0,
             samples: SAMPLES,
             to_warm: Vec::new(),
+            unseen: HashSet::new(),
+            unseen_to_warm: Vec::new(),
+            since_unseen: UNSEEN_EVERY,
             waiting: false,
             overlay,
             shadow_maps,
@@ -1331,6 +1347,19 @@ impl Renderer {
             self.targets.clear();
             // The programs of all materials follow, one per frame.
             self.warmed = 0;
+            self.unseen.clear();
+            self.unseen_to_warm.clear();
+            self.since_unseen = UNSEEN_EVERY;
+        }
+        let preloads = self.arriving.is_some() || world.contains_resource::<Preload>();
+        if eye.is_none() && preloads {
+            self.since_unseen += 1;
+            if self.since_unseen > UNSEEN_EVERY {
+                self.since_unseen = 0;
+                let look = allowed(world).look;
+                let light = self.pipelines.keeps_light();
+                self.prepare_unseen(world, light, &look, &quality);
+            }
         }
         // A smaller or larger picture is made to fit at the end.
         let window = size;
@@ -1476,6 +1505,11 @@ impl Renderer {
                 true => self.to_warm.insert(0, pipeline),
                 false => self.pipelines.warm(&self.device, pipeline),
             }
+        } else if let Some((pipeline, light)) = self.unseen_to_warm.pop() {
+            match self.pipelines.has_to_wait(pipeline) {
+                true => self.unseen_to_warm.insert(0, (pipeline, light)),
+                false => self.pipelines.warm_for(&self.device, pipeline, light),
+            }
         }
         for draw in views.iter().flat_map(|view| &view.blended) {
             if let Some(mesh) = draw.mesh {
@@ -1578,13 +1612,13 @@ impl Renderer {
                 view.globals.mirror = around.mirror_uniforms(shown.map(|(mirror, _)| mirror));
             }
         }
-        // How many pixels high a letter is, if the picture is made of them. A phone's
-        // pixels are small, so it goes by the shorter side.
-        let in_letters = world.get_resource::<ArtStyle>() == Some(&ArtStyle::Ascii);
+        // How many pixels high a letter is, if the picture is made of them.
+        let in_letters = world.get_resource::<Ascii>().is_some_and(|ascii| ascii.0);
         if in_letters {
-            let times = (window.0.min(window.1) as f32 / LETTER_ROWS / LETTER_PIXELS).round();
+            let scale = world.get_resource::<WindowState>();
+            let height = letter_height(scale.map_or(1.0, |window| window.scale_factor));
             for view in &mut views {
-                view.globals.light_below.w = times.max(1.0) * LETTER_PIXELS;
+                view.globals.light_below.w = height;
             }
         }
         let finished = dived
@@ -2597,15 +2631,149 @@ impl Renderer {
         );
     }
 
+    /// Brings to the graphics card what no picture shows yet, but the next one might:
+    /// objects that are switched off, and what the other styles show instead of others.
+    /// So nothing stops when a game switches. Large things come little by little.
+    fn prepare_unseen(
+        &mut self,
+        world: &mut World,
+        light: bool,
+        look: &super::Look,
+        quality: &Quality,
+    ) {
+        let mut shapes = world
+            .query_filtered::<(&MeshRenderer, Option<&LowPoly>, Has<Disabled>), Allow<Disabled>>();
+        let shapes: Vec<(MeshRenderer, Option<LowPoly>, bool)> = shapes
+            .iter(world)
+            .map(|(shown, low, off)| (*shown, low.copied(), off))
+            .collect();
+        let mut sprites = world.query_filtered::<&Sprite, (Without<Standing>, Allow<Disabled>)>();
+        let mut images: HashSet<Option<Handle<Image>>> =
+            sprites.iter(world).map(|sprite| sprite.image).collect();
+        let mut tiles = world.query_filtered::<&TileBlock, Allow<Disabled>>();
+        let mut tiles: Vec<TileBlock> = tiles.iter(world).copied().collect();
+        let world = &*world;
+
+        let materials = world.resource::<Assets<Material>>();
+        let is_grass = |handle| {
+            let material = materials.get(handle);
+            material.is_some_and(|material| material.surface == Surface::Grass)
+        };
+        let simple = world.get_resource::<SimpleMeshes>();
+        let mut meshes: BTreeSet<u32> = BTreeSet::new();
+        let mut used: BTreeSet<u32> = BTreeSet::new();
+        for (shown, low, _) in &shapes {
+            let pairs = [
+                Some((shown.mesh, shown.material)),
+                low.map(|low| (low.mesh, low.material)),
+            ];
+            for (mesh, material) in pairs.into_iter().flatten() {
+                let instead = simple.and_then(|simple| simple.get(mesh));
+                let grass = is_grass(material);
+                meshes.insert(match grass {
+                    true => plants_of(mesh.index),
+                    false => mesh.index,
+                });
+                if let Some(instead) = instead {
+                    meshes.insert(instead.index);
+                } else if grass && low.is_none_or(|low| low.mesh == mesh) {
+                    meshes.insert(mesh.index);
+                }
+                used.insert(material.index);
+            }
+        }
+        if let Some(parts) = world.get_resource::<StandingParts>() {
+            let (shapes, looks) = parts.all();
+            meshes.extend(shapes.map(|mesh| mesh.index));
+            used.extend(looks.map(|material| material.index));
+        }
+        if let Some(pixels) = world.get_resource::<PixelImages>() {
+            let others = images.iter().filter_map(|image| pixels.get((*image)?));
+            let others: Vec<_> = others.map(Some).collect();
+            images.extend(others);
+            let others = tiles.iter().filter_map(|block| {
+                let pictures = pixels.get(block.pictures)?;
+                Some(TileBlock { pictures, ..*block })
+            });
+            let others: Vec<_> = others.collect();
+            tiles.extend(others);
+        }
+        for mesh in meshes {
+            self.prepare_mesh(world, mesh);
+        }
+        for material in &used {
+            self.prepare_material(world, *material, None);
+        }
+        for image in &images {
+            self.prepare_sprite(world, image.map(|image| image.index));
+        }
+        for block in &tiles {
+            self.prepare_tiles(world, block);
+        }
+
+        // A world without a sky is drawn into another kind of picture than one with it,
+        // and each needs programs of its own.
+        let mut wanted = Vec::new();
+        let steps = [BloomStep::Bright, BloomStep::Across, BloomStep::Down];
+        let is_off = |(.., off): &(MeshRenderer, Option<LowPoly>, bool)| *off;
+        if !light && self.wants_light(look, quality) && shapes.iter().any(is_off) {
+            let has_relief = self.has_relief(world);
+            for index in &used {
+                let Some((material, _)) = materials.versioned(*index) else {
+                    continue;
+                };
+                let own = learn(&mut self.pipelines, &self.device, world, material);
+                let mut look = Look::new(material, own, false, false).sketched(quality);
+                look.relief &= has_relief;
+                wanted.push((Pipeline::Mesh(look), true));
+            }
+            wanted.push((Pipeline::Sky, true));
+            wanted.extend(steps.map(|step| (Pipeline::Bloom(step), true)));
+        }
+        let kinds = match light || self.wants_light(look, quality) {
+            true => &[true, false][..],
+            false => &[false][..],
+        };
+        for kind in kinds {
+            if !images.is_empty() {
+                wanted.push((Pipeline::Sprite, *kind));
+            }
+            if !tiles.is_empty() {
+                wanted.push((Pipeline::Tiles, *kind));
+            }
+        }
+        if !images.is_empty() || !tiles.is_empty() {
+            let flat = [
+                Pipeline::Lines,
+                Pipeline::Billboard { additive: false },
+                Pipeline::Billboard { additive: true },
+            ];
+            wanted.extend(flat.map(|pipeline| (pipeline, false)));
+            wanted.extend(steps.map(|step| (Pipeline::Bloom(step), false)));
+        }
+        // It also makes pictures of letters.
+        wanted.push((Pipeline::Finish, false));
+        for pipeline in wanted {
+            if self.unseen.insert(pipeline) {
+                self.unseen_to_warm.push(pipeline);
+            }
+        }
+    }
+
+    /// Whether a view with a sky would keep true light.
+    fn wants_light(&self, look: &super::Look, quality: &Quality) -> bool {
+        let glow = quality.part(QualityPart::Glow) != Detail::Off;
+        let needed = !look.is_plain() && (look.bloom > 0.0 || look.exposure != 1.0);
+        let stays = self.light && (glow || quality.auto_tune);
+        self.can_light && (stays || (glow && needed))
+    }
+
     /// Whether this picture of a world keeps true light. Only glow and exposure
     /// need it. It does not go back and forth: building the programs for the
     /// other kind takes a browser seconds, so a scene keeps what it has when
     /// the look turns plain or a slow computer steps down by itself.
     fn keeps_light(&mut self, views: &[View], look: &super::Look, quality: &Quality) -> bool {
-        let glow = quality.part(QualityPart::Glow) != Detail::Off;
-        let needed = !look.is_plain() && (look.bloom > 0.0 || look.exposure != 1.0);
-        let stays = self.light && (glow || quality.auto_tune);
-        let wanted = self.can_light && (stays || (glow && needed));
+        let wanted = self.wants_light(look, quality);
         if wanted == self.light {
             return wanted;
         }
@@ -5372,6 +5540,17 @@ impl OwnInputs {
     }
 }
 
+/// How many pixels high a letter is on a display with so many pixels to a point. The size
+/// of the window does not matter: a larger one shows more letters, not larger ones. Each
+/// dot takes whole pixels, or it would be blurred.
+fn letter_height(scale: f32) -> f32 {
+    let dot = match scale >= LETTER_DENSE {
+        true => scale * LETTER_NEAR,
+        false => scale,
+    };
+    dot.round().max(1.0) * LETTER_PIXELS
+}
+
 /// Which shader file a material is drawn with, and gets that ready. What a
 /// graphics card or a browser finds wrong with it goes to the console.
 fn learn(
@@ -5787,6 +5966,23 @@ impl WindowSurface {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn letters_go_by_the_display() {
+        // Usual displays, dense ones, and phones.
+        for (scale, height) in [
+            (0.0, 8.0),
+            (1.0, 8.0),
+            (1.25, 8.0),
+            (1.5, 16.0),
+            (2.0, 16.0),
+            (2.625, 16.0),
+            (3.0, 16.0),
+            (4.0, 24.0),
+        ] {
+            assert_eq!(letter_height(scale), height, "{scale}");
+        }
+    }
 
     #[test]
     fn the_line_around_a_box_has_no_gaps() {

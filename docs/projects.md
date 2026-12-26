@@ -219,7 +219,7 @@ The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCam
 | Blocks | A meadow of blossom trees to build on | `blocks`, `aim` |
 | Adventure | Two walled gardens at night, with fires, signs, gems, a horse to ride in 3D, and a slime that [finds its way](walking.md) to the player | `sign`, `pickup`, `slime` |
 | Puzzle | A temple in the snow, with crates to push onto marks | `step`, `puzzle` |
-| Hybrid | A course of crates that is 3D, low poly, 2D, pixel art or ASCII, seen from every side | `hybrid`, `walk`, `follow` |
+| Hybrid | A course of crates that is 3D, low poly, 2D or pixel art, all of it also in ASCII, seen from every side | `hybrid`, `walk`, `follow` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
 scripts in its `scripts` folder. They are starting points, so change and
@@ -231,19 +231,22 @@ delete what you like. [Scripting](scripting.md) explains how they work.
 
 ### Hybrid
 
-One world, and whoever plays decides how it looks: 3D, low poly, 2D, pixel art, colored
-letters, or pictures that stand in the 3D world, painted or in pixel art. **L** changes the
-look, **V** the camera, and the buttons at the top do both, also with a finger. There is first person, third person, from the side, from above and isometric. The flat
+One world, and whoever plays decides how it looks: 3D, low poly, 2D, pixel art,
+or pictures that stand in the 3D world, painted or in pixel art. **L** changes the
+look, **V** the camera, and **T** shows whatever is seen as ASCII, made of colored letters. The buttons at the top
+do all of it, also with a finger. ASCII is remembered for the worlds with depth and for the flat ones separately:
+`ascii_3d` and `ascii_2d` of the script `hybrid` say how the game starts. There is first person, third person, from the side, from above and isometric. The flat
 worlds have those from the side and from above.
 
-![One small world in its looks side by side: 3D, low poly, 2D, pixel art and colored letters](../website/img/docs/hybrid.webp "One world in its looks, in the order in which the key L goes through them.")
+![One small world in its looks side by side: 3D, low poly, 2D, pixel art and colored letters](../website/img/docs/hybrid.webp "One world in several looks, the last of them in ASCII.")
 
 [Play it in the browser](https://arealengine.com/play/hybrid/): the project `games/hybrid` adds music, a menu for
-pauses and an end to it, and every coin turns the world into the next look.
+pauses and an end to it, and every coin shows the world in another look, some of them in ASCII.
 
 The player always moves in the same 3D world, with the same collisions. The object **World** holds a group for
 everything that is seen, and `hybrid` [switches the groups off and on](scripting.md#switch-objects-off-and-on),
-together with the look of all images and the settings of the camera. To make a game of your own from it, take out
+together with the look of all images and the settings of the camera. All of them are loaded ahead of time, so that
+changing the look does not stop the game. To make a game of your own from it, take out
 what you do not need: delete a group, its button in **Choices** and its line in the script. As 2D, the
 project starts with the flat look, and as 3D with the camera that you choose under **Default camera**.
 

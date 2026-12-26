@@ -35,7 +35,7 @@ pub mod prelude {
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::pace::FrameRate;
     pub use crate::render::{
-        srgb, AllTriangles, ArtStyle, Billboard, Billboards, Camera, Culling, Detail,
+        srgb, AllTriangles, ArtStyle, Ascii, Billboard, Billboards, Camera, Culling, Detail,
         DirectionalLight, DrawOrder, Drawing, EdgeBlend, Environment, FineGround, FogShape,
         FrameStats, FullShadow, Image, ImageCompression, Layers, Light2d, Light2dKind, Line, Lines,
         Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer, NoShadow, NormalImages,
@@ -49,6 +49,7 @@ pub mod prelude {
     pub use crate::time::Time;
     pub use crate::transform::{FixedMatrix, Generated, GlobalTransform, Transform};
     pub use crate::window::{WindowConfig, WindowState};
+    pub use bevy_ecs::entity_disabling::Disabled;
     pub use bevy_ecs::prelude::*;
     pub use glam::{Affine2, EulerRot, Mat4, Quat, Vec2, Vec3, Vec4};
 }
