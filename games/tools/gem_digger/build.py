@@ -312,11 +312,16 @@ def main():
                        Scripts=script(("first_person", ', values: {"turn": Number(-52)}')))
     # Whoever digs into the dark brings a lamp.
     scene.add("Headlamp", camera, at=(0, 0.15, 0.1), PointLight="(color: (1, 0.86, 0.66), intensity: 3.5, range: 11)")
-    hand = scene.add("Pickaxe", camera, at=(0.4, -0.34, -0.78), rotation=(-0.1, 0.13, 0.12, 0.98),
+    hand = scene.add("Pickaxe", camera, at=(0.36, -0.27, -0.76), rotation=(-0.1, 0.13, 0.12, 0.98),
                      scale=0.72)
     for part in ["handle", "head"]:
         scene.add(part.title(), hand, at=(0, 0, 0),
                   MeshRenderer=f'(mesh: "models/pickaxe.glb#{part}", material: "materials/{part}.material.ron")')
+    # The player's own arms, which hold on to it.
+    scene.add("Arms", camera, at=(0.2, -1.27, -0.36), scale=0.95,
+              Figure="(arms_only: true, shirt: (0.66, 0.58, 0.44))",
+              Limbs='(feet: false, fade: 0, reach: [(part: "Hand right", to: "Pickaxe", at: (0, -0.07, 0)), '
+                    '(part: "Hand left", to: "Pickaxe", at: (0, -0.24, 0))])')
 
     screen = scene.add("Interface", UiElement="(fill: (1, 1))", Scripts=script(("interface", ""), ("pause", "")))
     scene.add("Crosshair", screen, UiElement="(anchor: Center)", UiIcon='(name: "plus", size: 22, outline: 2)',

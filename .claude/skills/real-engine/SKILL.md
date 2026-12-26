@@ -128,6 +128,8 @@ written as in a scene file, which is RON:
 - `Limbs` beside the `AnimationPlayer` puts feet on steps and slopes. Hands hold on with `figure:reach("Hand right", object, { at = vec(..) })`
   until `let_go`, and `figure:watch(object)` turns the head. For something held all the time, set `reach` in the component. The scene view does
   not show it, only the running game.
+- First person: show the player's arms on the tool. As children of the camera, the tool and a person with `Figure: (arms_only: true)`, about 1.3 m below the camera, and
+  `Limbs: (feet: false, fade: 0, reach: [(part: "Hand right", to: "Tool", at: (..)), (part: "Hand left", to: "Tool", at: (..))])`. The closed hands go along when a script moves the tool.
 - `model_save` writes a thing or figure as a `.glb`, only for people who want the file.
 - The Kart preset lets players choose one of six cars, each a `Car` inside `Player`. Their
   sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives (`Kinds` in `Garage.cs` in C#).

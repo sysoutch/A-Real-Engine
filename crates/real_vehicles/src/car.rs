@@ -1163,6 +1163,12 @@ fn kart(kit: &mut Kit, car: &Car, plan: &Plan) {
     kit.plate(at, out, wide * 0.36, 24, (Skin::Matte, Vec3::splat(0.8)));
 }
 
+/// In the lowest part of the shell of a kart.
+pub fn seat(car: &Car, plan: &Plan) -> Option<Vec3> {
+    let [_, to, _, low] = plan.hole.filter(|_| car.kind == CarKind::Kart)?;
+    Some(Vec3::new(0.0, low + 0.08, to - 0.22))
+}
+
 /// Where the steering wheel is and how it is turned, for cars without a roof.
 pub fn steering_place(car: &Car, plan: &Plan) -> (Vec3, Quat) {
     let [from, ..] = plan.hole.unwrap_or_default();

@@ -17,6 +17,7 @@
             prefab: Some("models/hero.glb"),
             components: {
                 "Transform": (translation: (0, -1, 0)),
+                "Limbs": (),
                 "AnimationStates": (
                     states: [
                         (name: "Idle"),

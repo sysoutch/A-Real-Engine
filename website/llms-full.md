@@ -4274,6 +4274,7 @@ spikes that hides behind an iron mask.
 | `boots` | Tall ones instead of shoes |
 | `vest`, `scarf`, and `vest_color`, `scarf_color` | On or off, and their colors |
 | `bag`, `bag_color` | `None`, `Backpack` or `Satchel` |
+| `arms_only` | Shows only the arms, for a view out of someone's own eyes. [Hands that hold a tool](https://arealengine.com/docs/animation.md#arms-in-front-of-the-camera) |
 
 A figure stands on the ground at its object and looks along the blue arrow. It has no
 collision of its own: put it below a player with a `CharacterController`, half the
@@ -4853,6 +4854,23 @@ body:watch()
 moves. `strength` and `fade` make it softer. If something is held all the time, such as a
 steering wheel, set it under **reach** of Limbs, without a script. This only shows while the
 game runs, not in the scene view.
+
+### Arms in front of the camera
+
+In first person, players should see their own hands on the tool. Create a "Person" as a child of the
+camera and switch on **Arms only** of its Figure: only the arms are left, and the hands are closed
+around a handle. Then let Limbs hold on to the tool, which is another child of the camera:
+
+```ron
+"Figure": (arms_only: true, shirt: (0.16, 0.18, 0.21)),
+"Limbs": (feet: false, fade: 0, reach: [
+    (part: "Hand right", to: "Weapon", at: (0, -0.09, 0.08)),
+    (part: "Hand left", to: "Weapon", at: (0, -0.08, -0.1)),
+]),
+```
+
+Put the shoulders just below the view, about 1.3 meters below the camera for an adult. When
+a script swings the tool, the hands go along. `games/gem_digger` and `games/meltdown` do this.
 
 ## Swimming, climbing and riding
 

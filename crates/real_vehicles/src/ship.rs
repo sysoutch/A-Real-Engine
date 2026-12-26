@@ -1023,12 +1023,27 @@ fn flag(kit: &mut Kit, ship: &Ship, top: Vec3, size: f32) {
     }
 }
 
-/// The wheel to steer with.
-fn helm(kit: &mut Kit, ship: &Ship, plan: &Plan) {
-    // Behind the last mast.
+/// How high the middle of the wheel is above the deck, for a usual ship.
+const HELM: f32 = 0.95;
+
+/// The middle of the wheel to steer with, behind the last mast, and its size.
+fn helm_place(ship: &Ship, plan: &Plan) -> (Vec3, f32) {
     let z = plan.bow + 0.87 * ship.length;
     let size = plan.size.clamp(0.6, 1.3);
-    let at = Vec3::new(0.0, plan.deck(z) + 0.95 * size, z);
+    (Vec3::new(0.0, plan.deck(z) + HELM * size, z), size)
+}
+
+/// Where someone who steers stands, the middle of the wheel, and how large it is.
+pub fn at_helm(ship: &Ship) -> (Vec3, Vec3, f32) {
+    let plan = Plan::of(ship);
+    let (wheel, size) = helm_place(ship, &plan);
+    let z = wheel.z + 0.40 * size;
+    (Vec3::new(0.0, plan.deck(z), z), wheel, size)
+}
+
+/// The wheel to steer with.
+fn helm(kit: &mut Kit, ship: &Ship, plan: &Plan) {
+    let (at, size) = helm_place(ship, plan);
     let wood = (Skin::Matte, ship.wood_color * 0.6);
     let foot = at + Vec3::new(0.0, -0.48 * size, -0.14 * size);
     kit.block(

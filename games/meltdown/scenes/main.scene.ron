@@ -170,6 +170,15 @@
             },
         ),
         (
+            name: Some("Arms"),
+            parent: Some(16),
+            components: {
+                "Transform": (translation: (0.1, -1.09, -0.2), rotation: (0, 0, 0, 1), scale: (0.8, 0.8, 0.8)),
+                "Figure": (arms_only: true, shirt: (0.16, 0.18, 0.21)),
+                "Limbs": (feet: false, fade: 0, reach: [(part: "Hand right", to: "Weapon", at: (0, -0.09, 0.08)), (part: "Hand left", to: "Weapon", at: (0, -0.08, -0.1))]),
+            },
+        ),
+        (
             name: Some("Interface"),
             components: {
                 "UiElement": (fill: (1, 1)),
@@ -178,7 +187,7 @@
         ),
         (
             name: Some("Crosshair"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (anchor: Center),
                 "UiIcon": (name: "plus", size: 22, outline: 2),
@@ -186,7 +195,7 @@
         ),
         (
             name: Some("Count"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (anchor: TopLeft, position: (24, 20), padding: (18, 12)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 14),
@@ -196,7 +205,7 @@
         ),
         (
             name: Some("Pause"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (anchor: TopRight, position: (-24, 20), size: (56, 56)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 28),
@@ -206,7 +215,7 @@
         ),
         (
             name: Some("Help"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (anchor: BottomLeft, position: (24, -24)),
                 "UiText": (text: "Melt the rock to free the crystals\nHold the left mouse button to fire\nWASD to walk, Space to jump, P or Esc for a pause", size: 17, align: Left, outline: 2),
@@ -214,7 +223,7 @@
         ),
         (
             name: Some("Weapons"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (anchor: Bottom, position: (0, -24)),
                 "UiList": (gap: 10),
@@ -222,7 +231,7 @@
         ),
         (
             name: Some("Weapon name"),
-            parent: Some(23),
+            parent: Some(24),
             components: {
                 "UiElement": (),
                 "UiText": (text: "Heat beam", size: 22, outline: 2),
@@ -230,7 +239,7 @@
         ),
         (
             name: Some("Slots"),
-            parent: Some(23),
+            parent: Some(24),
             components: {
                 "UiElement": (),
                 "UiList": (direction: Right, gap: 10),
@@ -238,7 +247,7 @@
         ),
         (
             name: Some("Heat beam slot"),
-            parent: Some(25),
+            parent: Some(26),
             components: {
                 "UiElement": (size: (68, 68)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 16, border_color: (0.4, 0.7, 1, 1)),
@@ -248,7 +257,7 @@
         ),
         (
             name: Some("Key"),
-            parent: Some(26),
+            parent: Some(27),
             components: {
                 "UiElement": (anchor: TopLeft, position: (8, 4)),
                 "UiText": (text: "1", size: 14, color: (0.75, 0.8, 0.88, 1)),
@@ -256,7 +265,7 @@
         ),
         (
             name: Some("Laser slot"),
-            parent: Some(25),
+            parent: Some(26),
             components: {
                 "UiElement": (size: (68, 68)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 16, border_color: (1, 0.28, 0.22, 1)),
@@ -266,7 +275,7 @@
         ),
         (
             name: Some("Key"),
-            parent: Some(28),
+            parent: Some(29),
             components: {
                 "UiElement": (anchor: TopLeft, position: (8, 4)),
                 "UiText": (text: "2", size: 14, color: (0.75, 0.8, 0.88, 1)),
@@ -274,7 +283,7 @@
         ),
         (
             name: Some("Plasma slot"),
-            parent: Some(25),
+            parent: Some(26),
             components: {
                 "UiElement": (size: (68, 68)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 16, border_color: (0.62, 0.45, 1, 1)),
@@ -284,7 +293,7 @@
         ),
         (
             name: Some("Key"),
-            parent: Some(30),
+            parent: Some(31),
             components: {
                 "UiElement": (anchor: TopLeft, position: (8, 4)),
                 "UiText": (text: "3", size: 14, color: (0.75, 0.8, 0.88, 1)),
@@ -292,7 +301,7 @@
         ),
         (
             name: Some("Thermite slot"),
-            parent: Some(25),
+            parent: Some(26),
             components: {
                 "UiElement": (size: (68, 68)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 16, border_color: (1, 0.6, 0.2, 1)),
@@ -302,7 +311,7 @@
         ),
         (
             name: Some("Key"),
-            parent: Some(32),
+            parent: Some(33),
             components: {
                 "UiElement": (anchor: TopLeft, position: (8, 4)),
                 "UiText": (text: "4", size: 14, color: (0.75, 0.8, 0.88, 1)),
@@ -310,7 +319,7 @@
         ),
         (
             name: Some("Won"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (anchor: Center, position: (0, -150), padding: (30, 20), visible: false),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.75), corner: 18),
@@ -319,7 +328,7 @@
         ),
         (
             name: Some("Won title"),
-            parent: Some(34),
+            parent: Some(35),
             components: {
                 "UiElement": (),
                 "UiIcon": (name: "trophy", filled: true, size: 34, color: (1, 0.78, 0.25, 1)),
@@ -328,7 +337,7 @@
         ),
         (
             name: Some("Won text"),
-            parent: Some(34),
+            parent: Some(35),
             components: {
                 "UiElement": (),
                 "UiText": (text: "Melt on as you like, or start again.", size: 18),
@@ -336,7 +345,7 @@
         ),
         (
             name: Some("Touch"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (fill: (1, 1), visible: false),
                 "Scripts": [(file: "scripts/touch.lua")],
@@ -344,7 +353,7 @@
         ),
         (
             name: Some("Stick"),
-            parent: Some(37),
+            parent: Some(38),
             components: {
                 "UiElement": (anchor: BottomLeft, position: (28, -28), size: (196, 196)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 98),
@@ -353,7 +362,7 @@
         ),
         (
             name: Some("Knob"),
-            parent: Some(38),
+            parent: Some(39),
             components: {
                 "UiElement": (size: (84, 84)),
                 "UiPanel": (color: (0.8, 0.86, 0.95, 0.5), corner: 42),
@@ -361,7 +370,7 @@
         ),
         (
             name: Some("Fire"),
-            parent: Some(37),
+            parent: Some(38),
             components: {
                 "UiElement": (anchor: BottomRight, position: (-28, -28), size: (124, 124)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 62),
@@ -371,7 +380,7 @@
         ),
         (
             name: Some("Jump"),
-            parent: Some(37),
+            parent: Some(38),
             components: {
                 "UiElement": (anchor: BottomRight, position: (-44, -172), size: (92, 92)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.55), corner: 46),
@@ -381,7 +390,7 @@
         ),
         (
             name: Some("Pause menu"),
-            parent: Some(18),
+            parent: Some(19),
             components: {
                 "UiElement": (fill: (1, 1), visible: false),
                 "UiPanel": (color: (0, 0.005, 0.02, 0.6)),
@@ -389,7 +398,7 @@
         ),
         (
             name: Some("Pause card"),
-            parent: Some(42),
+            parent: Some(43),
             components: {
                 "UiElement": (anchor: Center, size: (340, 0), padding: (28, 26)),
                 "UiPanel": (color: (0.012, 0.018, 0.032, 0.94), corner: 24, border: 2, border_color: (1, 1, 1, 0.08)),
@@ -398,7 +407,7 @@
         ),
         (
             name: Some("Paused"),
-            parent: Some(43),
+            parent: Some(44),
             components: {
                 "UiElement": (padding: (0, 6)),
                 "UiText": (text: "Paused", size: 40),
@@ -406,7 +415,7 @@
         ),
         (
             name: Some("Continue"),
-            parent: Some(43),
+            parent: Some(44),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiPanel": (color: (1, 0.6, 0.06, 1), corner: 16),
@@ -417,7 +426,7 @@
         ),
         (
             name: Some("Start again"),
-            parent: Some(43),
+            parent: Some(44),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiPanel": (color: (0.06, 0.075, 0.11, 1), corner: 16),
@@ -428,7 +437,7 @@
         ),
         (
             name: Some("Quit"),
-            parent: Some(43),
+            parent: Some(44),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiPanel": (color: (0.06, 0.075, 0.11, 1), corner: 16),

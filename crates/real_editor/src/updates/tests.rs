@@ -93,7 +93,15 @@ impl Server {
                 visitor.write_all(&body[from..end]).ok();
                 match mood {
                     Mood::BreaksOff => *moods.lock().unwrap() = Mood::Good,
-                    Mood::Stalls => std::thread::sleep(Duration::from_secs(5)),
+                    // Until the test goes on, however slow the computer is.
+                    Mood::Stalls => {
+                        let since = Instant::now();
+                        while *moods.lock().unwrap() == Mood::Stalls
+                            && since.elapsed() < Duration::from_secs(60)
+                        {
+                            std::thread::sleep(Duration::from_millis(20));
+                        }
+                    }
                     _ => {}
                 }
             }

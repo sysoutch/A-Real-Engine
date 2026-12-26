@@ -260,7 +260,7 @@ pub struct Workspace {
     pub view_rect: egui::Rect,
 
     pub assets: Vec<(AssetKind, String)>,
-    pub stamps: HashMap<String, SystemTime>,
+    pub stamps: HashMap<String, Stamp>,
     looked: Instant,
     pub names: Names,
 
@@ -2029,10 +2029,12 @@ pub fn file_label(name: &str) -> String {
     file.split('.').next().unwrap_or(file).into()
 }
 
-fn stamp(path: &Path) -> Option<SystemTime> {
-    std::fs::metadata(path)
-        .and_then(|data| data.modified())
-        .ok()
+/// When a file was written, and its size: two quick changes can have the same time.
+pub type Stamp = (SystemTime, u64);
+
+pub fn stamp(path: &Path) -> Option<Stamp> {
+    let data = std::fs::metadata(path).ok()?;
+    Some((data.modified().ok()?, data.len()))
 }
 
 /// What makes a thing or a figure from numbers.

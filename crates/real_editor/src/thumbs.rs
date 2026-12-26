@@ -27,7 +27,7 @@ const EVERY: u32 = 2;
 /// What a picture was made from. Another one makes it out of date.
 #[derive(Clone)]
 enum Source {
-    File(Option<SystemTime>),
+    File(Option<crate::workspace::Stamp>),
     Material(Arc<MaterialFile>),
     /// An interface part, in this theme.
     Theme(Box<ThemeFile>),
@@ -164,7 +164,7 @@ impl Workspace {
     pub fn forget_thumbs(&mut self) {
         for thumb in self.thumbs.done.values_mut() {
             // No file is that old, and an old picture stays until then.
-            thumb.source = Source::File(Some(SystemTime::UNIX_EPOCH));
+            thumb.source = Source::File(Some((SystemTime::UNIX_EPOCH, 0)));
         }
     }
 

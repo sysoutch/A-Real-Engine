@@ -207,6 +207,11 @@ pub(crate) fn plugin(app: &mut App) {
         .hint("Limbs.fade", Hint::Range(0.0, 3.0))
         .hint("Limbs.reach.*.strength", Hint::Range(0.0, 1.0));
     functions(&mut app.world.resource_mut());
+    app.add_plugin(systems);
+}
+
+/// Only the movements, for games without scenes and scripts.
+pub(crate) fn systems(app: &mut App) {
     app.add_systems(Stage::PostUpdate, let_loose.before(Animate))
         .add_systems(
             Stage::PostUpdate,
@@ -465,11 +470,8 @@ fn limb_of(world: &World, entity: Entity, bone: Entity) -> Option<Bones> {
             // As long as the bone above it, and in the same direction.
             world.get::<Transform>(bone).map(|place| place.translation)
         };
-        let is_figure = || {
-            let mut below = below(world, entity).into_iter();
-            below.any(|part| world.get::<Figure>(part).is_some())
-        };
-        let known = real_props::person_tip(own).filter(|_| is_figure());
+        let mut below = below(world, entity).into_iter();
+        let known = below.find_map(|part| world.get::<Figure>(part)?.tip(own));
         return Some(Bones {
             upper: above,
             lower: bone,
@@ -758,6 +760,8 @@ fn functions(api: &mut ScriptApi) {
 
 #[cfg(test)]
 mod tests {
+    use real_engine::model::Model;
+
     use super::*;
 
     fn bone(app: &mut App, name: &str) -> Entity {
@@ -768,7 +772,7 @@ mod tests {
 
     fn tip(app: &mut App, name: &str) -> Vec3 {
         let end = bone(app, name);
-        let tip = real_props::person_tip(name).unwrap();
+        let tip = Figure::default().tip(name).unwrap();
         world_matrix(&app.world, end).transform_point3(tip)
     }
 
@@ -784,6 +788,50 @@ mod tests {
         let person = (Figure::default(), player, limbs);
         let person = app.world.spawn(person).id();
         (app, person)
+    }
+
+    /// Arms alone, as in front of a camera, close their hands around a handle.
+    #[test]
+    fn arms_alone_hold_a_tool() {
+        let hold = |part: &str, y: f32| Reach {
+            part: part.into(),
+            to: "Tool".into(),
+            at: Vec3::Y * y,
+            strength: 1.0,
+        };
+        let places = [("Hand right", 0.1), ("Hand left", -0.1)];
+        let limbs = Limbs {
+            feet: false,
+            fade: 0.0,
+            reach: places.map(|(part, y)| hold(part, y)).into(),
+            ..Limbs::default()
+        };
+        let (mut app, person) = person(limbs);
+        let arms = Figure {
+            arms_only: true,
+            ..Figure::default()
+        };
+        app.world.entity_mut(person).insert(arms);
+        let middle = Vec3::new(0.05, 1.0, -0.35);
+        let tool = Transform::from_translation(middle);
+        app.world.spawn((Name::new("Tool"), tool));
+        (0..5).for_each(|_| app.tick(0.02));
+        for (part, y) in places {
+            let end = bone(&mut app, part);
+            let held = arms.tip(part).unwrap();
+            let held = world_matrix(&app.world, end).transform_point3(held);
+            assert!(held.distance(middle + Vec3::Y * y) < 0.01, "{part} {held}");
+        }
+        let full = Figure::default().model(false);
+        let small = arms.model(false);
+        let lowest = |model: &Model| {
+            let all = model.meshes.iter().flat_map(|(_, mesh)| &mesh.vertices);
+            all.map(|vertex| vertex.position[1])
+                .fold(f32::MAX, f32::min)
+        };
+        // No legs, and hands at the ends of the arms.
+        assert!(lowest(&full) < 0.05);
+        assert!(lowest(&small) > 0.4);
     }
 
     #[test]

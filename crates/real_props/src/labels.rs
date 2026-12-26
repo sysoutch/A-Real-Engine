@@ -186,6 +186,7 @@ impl Figure {
             ("bag_color", Person) => "Bag color",
             ("eyes", Person) => "Eye color",
             ("freckles", Person) => "Freckles",
+            ("arms_only", Person) => "Arms only",
             _ => return None,
         })
     }

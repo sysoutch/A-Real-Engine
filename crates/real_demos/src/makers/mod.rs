@@ -5,6 +5,7 @@
 mod bot;
 mod camera;
 mod controls;
+mod crew;
 mod drive;
 mod panel;
 mod pause;
@@ -93,6 +94,7 @@ fn game(app: &mut App, at_sea: bool) {
         .add_plugin(real_audio::plugin)
         // Trees, vehicles and everything that lets them drive.
         .add_plugin(real_runtime::driving)
+        .add_plugin(real_runtime::people)
         .add_plugin(real_paths::plugin)
         .insert_resource(Maker::first(at_sea))
         .insert_resource(controls::Wanted::default())
@@ -108,6 +110,7 @@ fn game(app: &mut App, at_sea: bool) {
                 panel::arrange,
                 use_panel,
                 build,
+                crew::board,
                 controls::read,
                 (drive::hand_over, sail::hand_over, go_home).chain(),
                 (drive::drive, sail::steer, travel).chain(),

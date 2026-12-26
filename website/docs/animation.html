@@ -118,6 +118,14 @@ body:watch(find(<span class="s">&quot;Lever&quot;</span>))
 body:let_go()
 body:watch()</code></pre></div>
 <p><code>at</code> is a place on the object, in its own space. The hand goes along when the object moves. <code>strength</code> and <code>fade</code> make it softer. If something is held all the time, such as a steering wheel, set it under <strong>reach</strong> of Limbs, without a script. This only shows while the game runs, not in the scene view.</p>
+<h3 id="arms-in-front-of-the-camera">Arms in front of the camera</h3>
+<p>In first person, players should see their own hands on the tool. Create a &quot;Person&quot; as a child of the camera and switch on <strong>Arms only</strong> of its Figure: only the arms are left, and the hands are closed around a handle. Then let Limbs hold on to the tool, which is another child of the camera:</p>
+<div class="listing"><div class="code-head"><span>Scene file</span></div><pre tabindex="0"><code><span class="s">&quot;Figure&quot;</span>: (arms_only: <span class="k">true</span>, shirt: (0.16, 0.18, 0.21)),
+<span class="s">&quot;Limbs&quot;</span>: (feet: <span class="k">false</span>, fade: 0, reach: [
+    (part: <span class="s">&quot;Hand right&quot;</span>, to: <span class="s">&quot;Weapon&quot;</span>, at: (0, -0.09, 0.08)),
+    (part: <span class="s">&quot;Hand left&quot;</span>, to: <span class="s">&quot;Weapon&quot;</span>, at: (0, -0.08, -0.1)),
+]),</code></pre></div>
+<p>Put the shoulders just below the view, about 1.3 meters below the camera for an adult. When a script swings the tool, the hands go along. <code>games/gem_digger</code> and <code>games/meltdown</code> do this.</p>
 <h2 id="swimming-climbing-and-riding">Swimming, climbing and riding</h2>
 <p>These need a player with a Character Controller, and no other script than the one that walks: the velocity that it sets then means something else.</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Component</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>Swimming</code></td><td>In water that is deep enough, the player floats, and swims where they walk to. A velocity upwards leaps out, and one downwards dives</td></tr><tr><td><code>Climbing</code></td><td>Walks up and down what has a <code>Climbable</code>, and pulls the player over the edge at the top. A jump lets go</td></tr><tr><td><code>Climbable</code></td><td>On a wall or a ladder with a collider. <code>rungs</code> says how far apart they are, so that hands and feet find them. Turn <code>sideways</code> off for a ladder. Rungs of a ladder need no collider of their own</td></tr><tr><td><code>Mount</code></td><td>On an animal with a Character Controller, such as the &quot;Horse to ride&quot; from the Create menu. It has its own top speed, and turns and gets faster more slowly than people</td></tr></tbody></table></div>

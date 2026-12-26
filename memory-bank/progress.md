@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- Hands and feet that reach (IK) in the games that did not have them (Taskitty 277, GAME-16). The hero of Coin rush stands on slopes in all three languages. Gem digger and Meltdown show the
+  player's own arms, which hold the pickaxe and the weapons. In Car maker someone sits in the kart and turns its wheel, and in Ship maker someone stands at the helm (`makers/crew.rs`).
+  New for it: `arms_only` of a Figure leaves only sleeves and closed hands, finer than usual (`grip` in `figure/person.rs`), `Car::seat`, `Ship::helm`, and `real_runtime::people` for
+  games in Rust without scenes. Cars with a roof have dark glass and nobody in them. Glyph Mine and the Platformer are letters and pictures, and Sky garden has no figures.
+  Checked: a test holds a tool with both hands; pictures of all five games on a computer. Not checked: browsers and phones, for which the games have to be built anew first.
+- A test of the editor failed on GitHub after the last push: a script that was written twice at the same moment counted as unchanged. The editor now also compares the size of files.
+  That this was the cause is a guess, as it never happened here.
 - The way to the Discord server of URage (Taskitty 276): a button in the hub, an entry in the **File** menu, and on the website in the opening, in Get started, in the foot of every page and in the
   common questions. All of them use `https://urage.net/discord/`, which leads on to the invitation, so a new invitation needs no new version. `DISCORD` in `widgets.rs`, `discord` in `update.mjs`.
   Checked: hub and menu in two sizes, also with a newer version; the website from narrow phones to wide windows. Not checked: a click in the real window.

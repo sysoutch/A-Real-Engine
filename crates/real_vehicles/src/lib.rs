@@ -188,6 +188,12 @@ impl Car {
         }
     }
 
+    /// Where the driver of an open car sits.
+    pub fn seat(&self) -> Option<Vec3> {
+        let car = self.sound();
+        car::seat(&car, &car::Plan::of(&car))
+    }
+
     /// A box that stops what runs into it: its size, and its middle.
     pub fn solid_size(&self) -> Option<(Vec3, Vec3)> {
         let size = Vec3::new(self.width, self.height * 0.88, self.length);
@@ -418,6 +424,12 @@ impl Ship {
         self.cannons = self.cannons.min(12);
         self.sails = self.sails.clamp(0.0, 1.0);
         self
+    }
+
+    /// Where someone who steers stands, the middle of the wheel in front of them, and how
+    /// large it is compared to a usual ship.
+    pub fn helm(&self) -> (Vec3, Vec3, f32) {
+        ship::at_helm(&self.sound())
     }
 
     /// The decks and the hull, as few triangles to stand on and run into.

@@ -365,7 +365,7 @@
             name: Some("Pickaxe"),
             parent: Some(44),
             components: {
-                "Transform": (translation: (0.4, -0.34, -0.78), rotation: (-0.1, 0.13, 0.12, 0.98), scale: (0.72, 0.72, 0.72)),
+                "Transform": (translation: (0.36, -0.27, -0.76), rotation: (-0.1, 0.13, 0.12, 0.98), scale: (0.72, 0.72, 0.72)),
             },
         ),
         (
@@ -385,6 +385,15 @@
             },
         ),
         (
+            name: Some("Arms"),
+            parent: Some(44),
+            components: {
+                "Transform": (translation: (0.2, -1.27, -0.36), scale: (0.95, 0.95, 0.95)),
+                "Figure": (arms_only: true, shirt: (0.66, 0.58, 0.44)),
+                "Limbs": (feet: false, fade: 0, reach: [(part: "Hand right", to: "Pickaxe", at: (0, -0.07, 0)), (part: "Hand left", to: "Pickaxe", at: (0, -0.24, 0))]),
+            },
+        ),
+        (
             name: Some("Interface"),
             components: {
                 "UiElement": (fill: (1, 1)),
@@ -393,7 +402,7 @@
         ),
         (
             name: Some("Crosshair"),
-            parent: Some(49),
+            parent: Some(50),
             components: {
                 "UiElement": (anchor: Center),
                 "UiIcon": (name: "plus", size: 22, outline: 2),
@@ -402,7 +411,7 @@
         ),
         (
             name: Some("Status"),
-            parent: Some(49),
+            parent: Some(50),
             components: {
                 "UiElement": (anchor: TopLeft, position: (24, 20), padding: (16, 10)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.5), corner: 14),
@@ -411,7 +420,7 @@
         ),
         (
             name: Some("Count"),
-            parent: Some(51),
+            parent: Some(52),
             components: {
                 "UiElement": (),
                 "UiIcon": (name: "diamonds-four", filled: true, size: 26, color: (0.3, 0.9, 1, 1)),
@@ -420,7 +429,7 @@
         ),
         (
             name: Some("Nearest"),
-            parent: Some(51),
+            parent: Some(52),
             components: {
                 "UiElement": (),
                 "UiText": (text: "", size: 17, align: Left, color: (0.8, 0.86, 0.92, 1)),
@@ -428,7 +437,7 @@
         ),
         (
             name: Some("Help"),
-            parent: Some(49),
+            parent: Some(50),
             components: {
                 "UiElement": (anchor: BottomLeft, position: (24, -22)),
                 "UiText": (text: "Hold the left mouse button to dig, the right one to add ground\nWASD to walk, Space to jump and swim up, P or Esc for a pause", size: 17, align: Left, outline: 2),
@@ -436,7 +445,7 @@
         ),
         (
             name: Some("Won"),
-            parent: Some(49),
+            parent: Some(50),
             components: {
                 "UiElement": (anchor: Center, position: (0, -120), padding: (30, 20), visible: false),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.72), corner: 18),
@@ -445,7 +454,7 @@
         ),
         (
             name: Some("Won title"),
-            parent: Some(55),
+            parent: Some(56),
             components: {
                 "UiElement": (),
                 "UiIcon": (name: "trophy", filled: true, size: 34, color: (1, 0.78, 0.25, 1)),
@@ -454,7 +463,7 @@
         ),
         (
             name: Some("Won text"),
-            parent: Some(55),
+            parent: Some(56),
             components: {
                 "UiElement": (),
                 "UiText": (text: "Dig on as you like. R hides them again.", size: 18),
@@ -462,7 +471,7 @@
         ),
         (
             name: Some("Pause"),
-            parent: Some(49),
+            parent: Some(50),
             components: {
                 "UiElement": (anchor: TopRight, position: (-24, 20), size: (56, 56)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 28),
@@ -472,7 +481,7 @@
         ),
         (
             name: Some("Touch"),
-            parent: Some(49),
+            parent: Some(50),
             components: {
                 "UiElement": (fill: (1, 1)),
                 "Scripts": [(file: "scripts/touch.lua")],
@@ -480,7 +489,7 @@
         ),
         (
             name: Some("Left"),
-            parent: Some(59),
+            parent: Some(60),
             components: {
                 "UiElement": (anchor: BottomLeft, position: (28, -28), size: (96, 96)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
@@ -490,7 +499,7 @@
         ),
         (
             name: Some("Right"),
-            parent: Some(59),
+            parent: Some(60),
             components: {
                 "UiElement": (anchor: BottomLeft, position: (244, -28), size: (96, 96)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
@@ -500,7 +509,7 @@
         ),
         (
             name: Some("Up"),
-            parent: Some(59),
+            parent: Some(60),
             components: {
                 "UiElement": (anchor: BottomLeft, position: (136, -136), size: (96, 96)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
@@ -510,7 +519,7 @@
         ),
         (
             name: Some("Down"),
-            parent: Some(59),
+            parent: Some(60),
             components: {
                 "UiElement": (anchor: BottomLeft, position: (136, -28), size: (96, 96)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
@@ -520,7 +529,7 @@
         ),
         (
             name: Some("Jump"),
-            parent: Some(59),
+            parent: Some(60),
             components: {
                 "UiElement": (anchor: BottomRight, position: (-28, -28), size: (96, 96)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
@@ -530,7 +539,7 @@
         ),
         (
             name: Some("Dig"),
-            parent: Some(59),
+            parent: Some(60),
             components: {
                 "UiElement": (anchor: BottomRight, position: (-136, -28), size: (96, 96)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
@@ -540,7 +549,7 @@
         ),
         (
             name: Some("Add"),
-            parent: Some(59),
+            parent: Some(60),
             components: {
                 "UiElement": (anchor: BottomRight, position: (-28, -136), size: (96, 96)),
                 "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
@@ -550,7 +559,7 @@
         ),
         (
             name: Some("Pause menu"),
-            parent: Some(49),
+            parent: Some(50),
             components: {
                 "UiElement": (fill: (1, 1), visible: false),
                 "UiPanel": (color: (0, 0.005, 0.02, 0.6)),
@@ -558,7 +567,7 @@
         ),
         (
             name: Some("Pause card"),
-            parent: Some(67),
+            parent: Some(68),
             components: {
                 "UiElement": (anchor: Center, size: (340, 0), padding: (28, 26)),
                 "UiPanel": (color: (0.012, 0.018, 0.032, 0.94), corner: 24, border: 2, border_color: (1, 1, 1, 0.08)),
@@ -567,7 +576,7 @@
         ),
         (
             name: Some("Paused"),
-            parent: Some(68),
+            parent: Some(69),
             components: {
                 "UiElement": (padding: (0, 6)),
                 "UiText": (text: "Paused", size: 40),
@@ -575,7 +584,7 @@
         ),
         (
             name: Some("Continue"),
-            parent: Some(68),
+            parent: Some(69),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiPanel": (color: (1, 0.6, 0.06, 1), corner: 16),
@@ -586,7 +595,7 @@
         ),
         (
             name: Some("Start again"),
-            parent: Some(68),
+            parent: Some(69),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiPanel": (color: (0.06, 0.075, 0.11, 1), corner: 16),
@@ -597,7 +606,7 @@
         ),
         (
             name: Some("Quit"),
-            parent: Some(68),
+            parent: Some(69),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiPanel": (color: (0.06, 0.075, 0.11, 1), corner: 16),

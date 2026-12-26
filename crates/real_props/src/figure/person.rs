@@ -81,6 +81,20 @@ pub fn tip(bone: &str) -> Option<Vec3> {
     }
 }
 
+/// From a palm to the middle of what a closed hand holds: down the arm, and in.
+const GRIP: Vec2 = Vec2::new(0.030, 0.046);
+
+/// Like [`tip`], for hands that are closed around something.
+pub fn grip(bone: &str) -> Option<Vec3> {
+    let away = (WRIST - ELBOW).normalize() * GRIP.x + Vec3::NEG_X * GRIP.y;
+    let palm = tip(bone)?;
+    Some(match bone {
+        "Hand right" => palm + away,
+        "Hand left" => palm + away * Vec3::new(-1.0, 1.0, 1.0),
+        _ => palm,
+    })
+}
+
 /// How wide the body is. Usual is 1.
 pub fn wide(figure: &Figure) -> f32 {
     figure.width
@@ -215,6 +229,11 @@ pub fn trunk(at: Vec3, wide: f32) -> f32 {
 
 pub fn build(figure: &Figure, fine: bool) -> Body {
     let mut body = Body::new(fine);
+    if figure.arms_only {
+        clothes(&mut body, figure);
+        arms(&mut body, figure);
+        return body;
+    }
     face(&mut body, figure);
     hair(&mut body, figure);
     hat(&mut body, figure);
@@ -733,7 +752,11 @@ fn clothes(body: &mut Body, figure: &Figure) {
     let color = figure.shirt;
     let out = Vec3::X * (wide - 1.0) * 0.17;
     let (shoulder, elbow, wrist) = (SHOULDER + out, ELBOW + out, WRIST + out);
-    let cell = body.cell(0.025, 0.075);
+    // Arms alone are looked at from close by.
+    let cell = match figure.arms_only {
+        true => body.cell(0.014, 0.036),
+        false => body.cell(0.025, 0.075),
+    };
     let end = match figure.sleeves {
         true => wrist.lerp(elbow, 0.10),
         false => shoulder.lerp(elbow, 0.86),
@@ -919,15 +942,71 @@ fn arms(body: &mut Body, figure: &Figure) {
         );
         join(far, thumb, 0.016)
     };
+    // Closed around a bar from front to back.
+    let fist = |side: Vec3| {
+        let palm = wrist + down * 0.066;
+        let on = |along: f32, inward: f32, z: f32| {
+            palm + down * along + Vec3::NEG_X * inward + Vec3::Z * z
+        };
+        let local = side - palm;
+        let flat = Vec3::new(local.x * 1.42, local.y, local.z);
+        let mut far = egg(flat, Vec3::ZERO, Vec3::new(0.044, 0.060, 0.049)) * 0.74;
+        far = join(
+            far,
+            limb(side, (wrist - down * 0.02, 0.0385), (palm, 0.034)),
+            0.03,
+        );
+        let bent = |points: [Vec3; 4], thick: [f32; 4]| {
+            let parts = (0..3).map(|at| {
+                limb(
+                    side,
+                    (points[at], thick[at]),
+                    (points[at + 1], thick[at + 1]),
+                )
+            });
+            parts.fold(f32::MAX, |far, part| join(far, part, 0.006))
+        };
+        for finger in 0..4 {
+            let z = (finger as f32 / 3.0 * 2.0 - 1.0) * 0.036;
+            // The little finger is shorter.
+            let last = if finger == 3 { 0.004 } else { 0.0 };
+            let points = [
+                on(0.048, 0.004, z),
+                on(0.074 - last, 0.040, z),
+                on(0.054 - last, 0.082 - last, z),
+                on(0.020, 0.080 - last, z),
+            ];
+            far = join(far, bent(points, [0.0190, 0.0178, 0.0165, 0.0150]), 0.005);
+        }
+        let thumb = [
+            on(-0.012, 0.006, -0.030),
+            on(-0.018, 0.034, -0.050),
+            on(0.000, 0.066, -0.056),
+            on(0.028, 0.088, -0.046),
+        ];
+        join(far, bent(thumb, [0.0220, 0.0195, 0.0175, 0.0155]), 0.008)
+    };
     for sign in [-1.0, 1.0] {
         let middle = (wrist + down * 0.075) * Vec3::new(sign, 1.0, 1.0);
-        let half = Vec3::new(0.095, 0.120, 0.125);
+        let half = match figure.arms_only {
+            true => Vec3::new(0.125, 0.120, 0.125),
+            false => Vec3::new(0.095, 0.120, 0.125),
+        };
         body.soft(Part {
             skin: Skin::Soft,
             low: middle - half,
             high: middle + half,
-            cell: body.cell(0.0125, 0.032),
-            distance: |at: Vec3| hand(Vec3::new(at.x * sign, at.y, at.z)),
+            cell: match figure.arms_only {
+                true => body.cell(0.0065, 0.017),
+                false => body.cell(0.0125, 0.032),
+            },
+            distance: |at: Vec3| {
+                let side = Vec3::new(at.x * sign, at.y, at.z);
+                match figure.arms_only {
+                    true => fist(side),
+                    false => hand(side),
+                }
+            },
             color: paint,
             weigh: |_| only(if sign < 0.0 { 4 } else { 6 }),
         });

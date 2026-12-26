@@ -139,6 +139,7 @@ spikes that hides behind an iron mask.
 | `boots` | Tall ones instead of shoes |
 | `vest`, `scarf`, and `vest_color`, `scarf_color` | On or off, and their colors |
 | `bag`, `bag_color` | `None`, `Backpack` or `Satchel` |
+| `arms_only` | Shows only the arms, for a view out of someone's own eyes. [Hands that hold a tool](animation.md#arms-in-front-of-the-camera) |
 
 A figure stands on the ground at its object and looks along the blue arrow. It has no
 collision of its own: put it below a player with a `CharacterController`, half the

@@ -104,6 +104,14 @@ pub fn driving(app: &mut App) {
         .add_plugin(vehicles::plugin);
 }
 
+/// People who move and hold on to things, for games in Rust without scenes and
+/// scripts. It is part of [`plugin`] too, and needs the physics of [`driving`].
+pub fn people(app: &mut App) {
+    app.add_plugin(real_animation::plugin)
+        .add_plugin(real_props::plugin)
+        .add_plugin(limbs::systems);
+}
+
 /// Names of the materials that come with the engine.
 pub const BUILTIN_MATERIALS: [&str; 20] = [
     "default",

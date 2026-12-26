@@ -139,6 +139,11 @@ def main():
                        AudioListener="(ignore_z: false, pan_strength: 0.8)", Scripts=script("first_person"))
     scene.add("Weapon", camera, at=(0.2, -0.17, -0.42),
               MeshRenderer='(mesh: "heat beam", material: "heat beam")', MeltWeapon="()", Scripts=script("weapon"))
+    # The player's own arms, which hold on to it.
+    scene.add("Arms", camera, at=(0.1, -1.09, -0.2), scale=0.8,
+              Figure="(arms_only: true, shirt: (0.16, 0.18, 0.21))",
+              Limbs='(feet: false, fade: 0, reach: [(part: "Hand right", to: "Weapon", at: (0, -0.09, 0.08)), '
+                    '(part: "Hand left", to: "Weapon", at: (0, -0.08, -0.1))])')
 
     screen = scene.add("Interface", UiElement="(fill: (1, 1))",
                        Scripts='[(file: "scripts/interface.lua"), (file: "scripts/pause.lua")]')

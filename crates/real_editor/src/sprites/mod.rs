@@ -13,7 +13,7 @@ mod window;
 mod worker;
 
 use std::collections::{BTreeMap, HashMap};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use real_engine::prelude::*;
 use real_runtime::{AssetKind, PREFAB_END, SPRITE_END};
@@ -62,7 +62,7 @@ impl State {
 }
 
 pub struct Known {
-    stamp: Option<SystemTime>,
+    stamp: Option<crate::workspace::Stamp>,
     pub recipe: Result<SpriteRecipe, String>,
     pub state: State,
 }
@@ -81,7 +81,7 @@ enum Purpose {
 /// Something that was read to know whether it changed.
 struct Read {
     /// When its files were written.
-    stamps: Vec<(String, Option<SystemTime>)>,
+    stamps: Vec<(String, Option<crate::workspace::Stamp>)>,
     /// Of all files, because a prefab can name one that was not there yet.
     files: usize,
     number: u64,
@@ -335,9 +335,7 @@ impl Workspace {
         let stamps = |names: &mut dyn Iterator<Item = &str>| -> Vec<_> {
             let stamp = |name: &str| match self.stamps.get(name) {
                 Some(stamp) if name != palette => Some(*stamp),
-                _ => std::fs::metadata(project.path(name))
-                    .and_then(|data| data.modified())
-                    .ok(),
+                _ => crate::workspace::stamp(&project.path(name)),
             };
             names.map(|name| (name.to_string(), stamp(name))).collect()
         };
