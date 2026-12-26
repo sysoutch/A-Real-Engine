@@ -580,14 +580,23 @@ Smooth things mirror what is around them:
 Things that mirror show up in each other too, but without what they mirror
 themselves. Outlines of a cartoon look are not part of mirror images.
 
-What is on the screen is mirrored sharply. For the rest, such as the top of a
-tree or what stands behind the camera, the engine keeps a small picture of
+Flat things and water show a true mirror image: the engine draws the scene again
+as it is seen from behind them, with the lower sides of things that no camera
+sees. That is done for one flat surface at a time, the one that covers most of
+the picture. All tiles of a floor count as one, and so does all water of one
+height.
+
+Everything else, such as metal balls, a wall next to such a floor or a second
+mirror, finds its image on the screen. For what is not there, such as the top of
+a tree or what stands behind the camera, the engine keeps a small picture of
 everything around the camera and renews a part of it every few pictures. So
-things that move may lag a little in there. How much of this is done is the part
-**Reflections** of the [quality](models.md):
+things that move may lag a little in there. Rough things show softer images, also
+of the clouds. How much of this is done is the part **Reflections** of the
+[quality](models.md):
 
 - **Medium**: only what is on the screen. The sky shows for the rest.
-- **High**: also what is around the camera.
+- **High**: also the true image of the largest flat mirror or water, and what is
+  around the camera.
 - **Ultra**: the same, with finer pictures.
 
 They are off on Medium quality and below. **Mirror images** in the scene's

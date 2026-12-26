@@ -450,3 +450,32 @@ fn six_images_become_one_sky() {
     assert_eq!(color(32, 0), [0, 0, 255]);
     assert_eq!(color(32, 31), [255, 255, 0]);
 }
+
+#[test]
+fn pages_find_what_they_ask_the_browser_for() {
+    let page = r#"
+        import * as THREE from "three";
+        const asked = new URLSearchParams("?map=yard&name=a%20b&map=bar");
+        note([asked.get("map"), asked.get("name"), asked.get("no"), asked.getAll("map").length].join());
+        asked.set("map", "x y");
+        asked.append("one", 1);
+        note(`${asked} ${[...asked].length} ${new URLSearchParams({ a: 1 }).has("a")}`);
+        const watch = new MutationObserver(() => {});
+        watch.observe(document.body, { childList: true });
+        const choice = new Option("Easy", "easy");
+        note(`${choice.text} ${choice.value} ${watch.takeRecords().length}`);
+        const begin = performance.now();
+        while (performance.now() - begin < 20) {}
+        note("worked for a while");
+    "#;
+    let (_, all) = run(page, 1);
+    assert_eq!(
+        all,
+        [
+            "yard,a b,,2",
+            "map=x%20y&name=a%20b&one=1 3 true",
+            "Easy easy 0",
+            "worked for a while"
+        ]
+    );
+}

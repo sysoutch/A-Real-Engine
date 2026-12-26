@@ -101,6 +101,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-39 Cheaper programs for Low, for weak computers (Taskitty 161)
   - [x] REND-36 Load models and images in the background while the game runs
 - [x] REND-23 Mirror images of what is off screen, from a small picture of the surroundings
+- [x] Mirror images of flat things and water from a camera behind them (`mirror.rs`, Taskitty 254)
 - [x] REND-19 Texture mipmaps
 
 ### Volumetrics
@@ -269,7 +270,8 @@ tool.
 - [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
 - [x] GAME-22 Scripts written for three.js run in the engine (`docs/threejs.md`, `games/three_js`)
 - [x] GAME-23 three.js: canvases with everything they can do, pictures drawn into textures, skies of six images, turned textures, `depthTest: false`, `renderOrder`, more cameras on top (Taskitty 188)
-- [ ] GAME-24 three.js, what is left for Bottlefield: own shaders (`ShaderMaterial`, `onBeforeCompile`), clipping planes, `setViewport` and `setScissor`, `polygonOffset`, HTML
+- [x] GAME-24 three.js: clipping planes, `setViewport` and `setScissor`, `polygonOffset`, `alphaMap`, slanted near planes (Taskitty 192)
+- [ ] GAME-25 three.js, what is left for Bottlefield: own shaders (`ShaderMaterial`, `onBeforeCompile`), `depthTexture`, HTML
 - [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)
 - [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
 - [x] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI

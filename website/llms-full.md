@@ -1893,6 +1893,31 @@ Things can only be in one place, though: if you move one between two calls, both
 show where it was last. A picture drawn a single time waits until everything
 in it is loaded. Pages cannot read its pixels or a `depthTexture`.
 
+## Split screens and small pictures
+
+`setViewport`, `setScissor` and `setScissorTest` work, for two players on one
+screen or a map in a corner:
+
+```js
+renderer.setScissorTest(true);
+players.forEach(({ camera }, i) => {
+	const half = innerWidth / 2;
+	renderer.setViewport(i * half, 0, half, innerHeight);
+	renderer.setScissor(i * half, 0, half, innerHeight);
+	renderer.render(scene, camera);
+});
+```
+
+Each part is a picture of its own, so bloom and other effects of the whole screen
+do not reach into it. As in three.js, a `WebGLRenderer` counts from the bottom and a
+`WebGPURenderer` from the top.
+
+## Cut things open
+
+`clippingPlanes` of a material or of the renderer cut things, such as a drink at its
+level. Up to four count for one material, each cuts by itself, and shadows are cut too.
+A camera whose near plane was laid on a slanted plane, as for portals, works as well.
+
 ## What is different
 
 The editor's console says so when a page uses something that has no effect here.
@@ -1904,8 +1929,7 @@ The editor's console says so when a page uses something that has no effect here.
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.
-- **Effects** besides bloom are missing. So are `CubeCamera`, clipping planes, and
-  drawing into only a part of the screen with `setViewport` or `setScissor`.
+- **Effects** besides bloom are missing. So are `CubeCamera` and `clipIntersection`.
 - **Things from npm** do not work, except single files that need only `three`.
 - `fetch` and other ways into the internet do not exist.
 - Colors are a little different where light is very bright.
@@ -3895,7 +3919,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `soft edges` | Colors run into each other where things touch. Low with every quality, because finer ones cost a lot, and off with Lowest |
 | `corner shade` | Darker corners, off or high |
 | `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
-| `reflections` | Mirror images on water and polished things: off, medium (what is on the screen), high (also what is around the camera) or ultra (the same, finer) |
+| `reflections` | Mirror images on water and polished things: off, medium (what is on the screen), high (also a true image of the largest flat mirror or water, and what is around the camera) or ultra (the same, finer) |
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
@@ -5367,14 +5391,23 @@ Smooth things mirror what is around them:
 Things that mirror show up in each other too, but without what they mirror
 themselves. Outlines of a cartoon look are not part of mirror images.
 
-What is on the screen is mirrored sharply. For the rest, such as the top of a
-tree or what stands behind the camera, the engine keeps a small picture of
+Flat things and water show a true mirror image: the engine draws the scene again
+as it is seen from behind them, with the lower sides of things that no camera
+sees. That is done for one flat surface at a time, the one that covers most of
+the picture. All tiles of a floor count as one, and so does all water of one
+height.
+
+Everything else, such as metal balls, a wall next to such a floor or a second
+mirror, finds its image on the screen. For what is not there, such as the top of
+a tree or what stands behind the camera, the engine keeps a small picture of
 everything around the camera and renews a part of it every few pictures. So
-things that move may lag a little in there. How much of this is done is the part
-**Reflections** of the [quality](https://arealengine.com/docs/models.md):
+things that move may lag a little in there. Rough things show softer images, also
+of the clouds. How much of this is done is the part **Reflections** of the
+[quality](https://arealengine.com/docs/models.md):
 
 - **Medium**: only what is on the screen. The sky shows for the rest.
-- **High**: also what is around the camera.
+- **High**: also the true image of the largest flat mirror or water, and what is
+  around the camera.
 - **Ultra**: the same, with finer pictures.
 
 They are off on Medium quality and below. **Mirror images** in the scene's

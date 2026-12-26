@@ -27,9 +27,9 @@ const WAYS: [(Vec3, Vec3); SIDES] = [
 /// How wide and high a side is in pixels.
 pub(super) fn pixels(finest: bool) -> u32 {
     if finest {
-        256
+        384
     } else {
-        160
+        256
     }
 }
 

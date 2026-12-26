@@ -5,7 +5,7 @@
 import { colors, Context2D, FontFace, fonts, ImageData, Path2D, sheet } from "./canvas.js";
 export { colors, ImageData };
 
-const now = { time: 0, width: 1280, height: 720, scale: 1, touch: false, locked: false };
+const now = { time: 0, began: Date.now(), width: 1280, height: 720, scale: 1, touch: false, locked: false };
 const run = (owner, self, listener, ...values) => $engine.run(owner, self, listener, ...values);
 
 const hinted = new Set();
@@ -371,7 +371,13 @@ const lock = { wanted: null, held: false, sent: false };
 const observers = new Set();
 const buttons = new Set();
 
-const performance = { now: () => now.time, timeOrigin: 0, mark() {}, measure() {} };
+// Time stands still within a frame, so that a game does the same each time. Only
+// what takes long sees it pass: some pages work until a few milliseconds are over.
+const SHORT = 4;
+let latest = 0;
+const clock = () => (latest = Math.max(latest, now.time + Math.max(0, Date.now() - now.began - SHORT)));
+
+const performance = { now: clock, timeOrigin: 0, mark() {}, measure() {} };
 
 /** Texts that stay until the next time, in the saves of the game. */
 const kept = { all: null, changed: false };
@@ -467,6 +473,37 @@ const timer = (repeats) => (listener, wait = 0, ...values) => {
   return numbers;
 };
 
+// What follows the ? of an address. There is none here, but pages ask for it.
+class Query {
+  constructor(from = "") {
+    const pairs = typeof from === "string"
+      ? from.replace(/^\?/, "").split("&").filter(Boolean).map((pair) => {
+        const [name, ...value] = pair.split("=");
+        return [name, value.join("=")].map((text) => decodeURIComponent(text.replaceAll("+", " ")));
+      })
+      : [...(from[Symbol.iterator] ? from : Object.entries(from))];
+    this.pairs = pairs.map(([name, value]) => [String(name), String(value)]);
+  }
+  get size() { return this.pairs.length; }
+  get(name) { return this.pairs.find((pair) => pair[0] === name)?.[1] ?? null; }
+  getAll(name) { return this.pairs.filter((pair) => pair[0] === name).map((pair) => pair[1]); }
+  has(name) { return this.pairs.some((pair) => pair[0] === name); }
+  append(name, value) { this.pairs.push([String(name), String(value)]); }
+  delete(name) { this.pairs = this.pairs.filter((pair) => pair[0] !== name); }
+  set(name, value) {
+    const old = this.pairs.find((pair) => pair[0] === name);
+    this.pairs = this.pairs.filter((pair) => pair === old || pair[0] !== name);
+    if (old) old[1] = String(value);
+    else this.append(name, value);
+  }
+  forEach(visit) { this.pairs.forEach(([name, value]) => visit(value, name, this)); }
+  keys() { return this.pairs.map((pair) => pair[0]).values(); }
+  values() { return this.pairs.map((pair) => pair[1]).values(); }
+  entries() { return this.pairs.map((pair) => [...pair]).values(); }
+  [Symbol.iterator]() { return this.entries(); }
+  toString() { return this.pairs.map((pair) => pair.map(encodeURIComponent).join("=")).join("&"); }
+}
+
 const names = {
   window,
   self: window,
@@ -507,6 +544,16 @@ const names = {
     }
     unobserve(element) { this.all.delete(element); }
     disconnect() { observers.delete(this); }
+  },
+  // The page changes its elements itself, so nobody else has to tell it.
+  MutationObserver: class {
+    observe() {}
+    disconnect() {}
+    takeRecords() { return []; }
+  },
+  URLSearchParams: Query,
+  Option: function (text = "", value = text) {
+    return Object.assign(document.createElement("option"), { text, textContent: text, value });
   },
   getComputedStyle: (element) => element.style,
   matchMedia: (query) => ({
@@ -655,6 +702,7 @@ function look() {
   const info = $engine.command("window");
   const changed = info.width !== now.width || info.height !== now.height;
   Object.assign(now, {
+    began: Date.now(),
     time: info.time * 1000, scale: info.scale, touch: info.touch, locked: info.locked,
     // A window that is not open yet has no size.
     width: info.width || now.width, height: info.height || now.height,

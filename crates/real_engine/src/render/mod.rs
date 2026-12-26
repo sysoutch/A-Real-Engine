@@ -11,6 +11,7 @@ mod gpu;
 mod lamps;
 mod light_2d;
 mod mesh;
+mod mirror;
 mod mood;
 mod on_ground;
 mod overlay;

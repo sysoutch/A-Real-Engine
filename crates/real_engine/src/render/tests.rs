@@ -569,6 +569,61 @@ fn shiny_things_show_up_in_mirrors_like_dull_ones() {
     assert!(dull > 100 && shiny * 10 > dull * 8, "{dull} {shiny}");
 }
 
+/// The side of a thing that faces a floor is not in the picture. Only the scene
+/// drawn from behind the floor shows it.
+#[test]
+fn floors_mirror_what_the_camera_does_not_see() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+    app.world.resource_mut::<Environment>().reflections = true;
+    let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+    for mut place in cameras.iter_mut(&mut app.world) {
+        *place = Transform::from_xyz(0.0, 6.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y);
+    }
+    let mut put = |size: Vec3, height: f32, material: Material| {
+        let mesh = app.world.resource_mut::<Assets<Mesh>>();
+        let mesh = mesh.into_inner().add(Mesh::cuboid(size));
+        let materials = app.world.resource_mut::<Assets<Material>>();
+        let material = materials.into_inner().add(material);
+        let place = Transform::from_xyz(0.0, height, 0.0);
+        app.world.spawn((MeshRenderer { mesh, material }, place));
+    };
+    let mirror = Material {
+        params: Vec4::new(1.0, 0.05, 0.0, 0.0),
+        extra: Vec4::new(1.0, 0.0, 0.0, 0.0),
+        ..Material::lit(Vec4::new(0.0, 0.0, 0.0, 1.0))
+    };
+    put(Vec3::new(12.0, 0.4, 12.0), -0.2, mirror);
+    // White from above, and red from below.
+    put(Vec3::new(2.0, 0.1, 2.0), 1.55, plain(Vec3::ONE));
+    put(Vec3::new(1.9, 0.1, 1.9), 1.45, plain(Vec3::X));
+    let image = picture(&mut renderer, &mut app);
+    let all = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
+    let red = |(x, y): (u32, u32)| {
+        let [r, g, b] = pixel(&image, x, y);
+        r > 120 && g < 60 && b < 60
+    };
+    let red: Vec<_> = all.filter(|at| red(*at)).collect();
+    // As wide as the thing is, and right below it.
+    let low = red.iter().map(|(x, _)| *x).min().unwrap_or(0);
+    let high = red.iter().map(|(x, _)| *x).max().unwrap_or(0);
+    println!("{} red pixels from {low} to {high}", red.len());
+    let mut quality = app.world.resource_mut::<Quality>();
+    quality.set_part(QualityPart::Reflections, Some(Detail::Medium));
+    let image = picture(&mut renderer, &mut app);
+    let searched = (0..SIZE * SIZE).filter(|at| {
+        let [r, g, b] = pixel(&image, at % SIZE, at / SIZE);
+        r > 120 && g < 60 && b < 60
+    });
+    let searched = searched.count();
+    assert!(searched * 4 < red.len(), "{searched} on the screen");
+    assert!(red.len() > 200, "{} red pixels", red.len());
+    assert!((low + high).abs_diff(SIZE - 1) <= 2, "{low} to {high}");
+}
+
 #[test]
 fn large_things_come_little_by_little_and_then_look_the_same() {
     let Some(mut quick) = renderer(false) else {

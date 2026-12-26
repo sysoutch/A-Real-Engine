@@ -553,6 +553,11 @@ impl Shader {
         let flags = naga::valid::ValidationFlags::all();
         let can = naga::valid::Capabilities::empty();
         let checked = naga::valid::Validator::new(flags, can).validate(&module);
+        if let (Ok(_), Some(line)) = (&checked, mixed_logic(&text)) {
+            let message = "`&&` and `||` next to each other need parentheses, or browsers \
+                refuse the shader";
+            return Err(self.problem_at(Some(line), before, message));
+        }
         checked.map(|_| ()).map_err(|error| {
             // The innermost reason is the one an author can do something about.
             let mut reasons = vec![error.as_inner().to_string()];
@@ -789,6 +794,46 @@ fn renamed(code: &str, tokens: &[Token], own: &BTreeSet<&str>) -> String {
     text
 }
 
+/// The line where `&&` and `||` meet without parentheses. Only browsers insist
+/// on them, so nobody would notice on a computer.
+fn mixed_logic(text: &str) -> Option<usize> {
+    // What was used so far, for each bracket that is open.
+    let mut used = vec![None];
+    for (index, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or_default().as_bytes();
+        let mut at = 0;
+        while at < code.len() {
+            match code[at] {
+                b'(' | b'[' => used.push(None),
+                b')' | b']' if used.len() > 1 => {
+                    used.pop();
+                }
+                b';' | b'{' | b'}' => used = vec![None],
+                b',' | b'=' if code.get(at + 1) != Some(&b'=') => {
+                    // Not the end of `==`, `<=` and the like, which are parts of a condition.
+                    let compares = code[at] == b'='
+                        && at > 0
+                        && matches!(code[at - 1], b'=' | b'!' | b'<' | b'>');
+                    if let (false, Some(last)) = (compares, used.last_mut()) {
+                        *last = None;
+                    }
+                }
+                sign @ (b'&' | b'|') if code.get(at + 1) == Some(&sign) => {
+                    let last = used.last_mut().expect("one is always left");
+                    if last.is_some_and(|other| other != sign) {
+                        return Some(index + 1);
+                    }
+                    *last = Some(sign);
+                    at += 1;
+                }
+                _ => {}
+            }
+            at += 1;
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -831,6 +876,34 @@ fn vertex(point: Point) -> Point {
     return out;
 }
 ";
+
+    #[test]
+    fn browsers_get_parentheses_between_and_and_or() {
+        for text in [
+            include_str!("shader.wgsl"),
+            include_str!("terrain.wgsl"),
+            include_str!("melt.wgsl"),
+            include_str!("overlay.wgsl"),
+        ] {
+            assert_eq!(mixed_logic(text), None);
+        }
+        assert_eq!(mixed_logic("a\nb = c && d\n  || e;"), Some(3));
+        assert_eq!(mixed_logic("a = (b && c) || d; e = f && g;"), None);
+        assert_eq!(mixed_logic("f(a && b, c || d);"), None);
+        assert_eq!(mixed_logic("a && b == c || d"), Some(1));
+        let source = "fn surface(at: Place, look: Look) -> Look {
+            var out = look;
+            if at.front && look.color.x > 0.5 || look.color.y > 0.5 { out.color *= 2.0; }
+            return out;
+        }";
+        let problem = Shader::new(source).problem.expect("a browser refuses it");
+        assert_eq!(problem.line, Some(3));
+        assert!(
+            problem.message.contains("parentheses"),
+            "{}",
+            problem.message
+        );
+    }
 
     /// It cannot say how many sizes an image has, and the game stays black.
     #[test]

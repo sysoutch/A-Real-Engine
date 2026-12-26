@@ -5,6 +5,21 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- Browsers refused the shader since the clipping planes: `&&` and `||` next to each other need parentheses there, and Windows says nothing. No game would have
+  shown anything with WebGPU. Fixed before any of it was pushed. A test looks for it in the engine's shaders, and a game's own shader files are told so in the console.
+- First slice of Bottlefield (Taskitty 6): its own scripts, unchanged, build the map Yard and its drinks with faces and guns in the engine, and a drink walks
+  with the game's own movement. For that, pages for three.js got `MutationObserver`, `URLSearchParams` and `Option`, a `performance.now()` that goes on during long
+  work, and a minute instead of ten seconds to begin.
+- Better mirror images (Taskitty 254), after the owner's picture of the polished floor: the ball had a comb of gaps and stairs below it. Its lower half was
+  never on the screen, so looking there could not find it. Flat things and water now get a true image: the scene is drawn again from behind the one that
+  covers most of the picture (`mirror.rs`), with a slanted near plane, into the same texture as the surroundings, because browsers have no room for another.
+  Rough things see clouds and surroundings blurred, and thin things have no specks in round mirrors any more. The surroundings are finer.
+  Checked: tests (one looks at a red underside that only this shows), pictures before and after in both styles, cost: about a millisecond at 1920 x 1080 on this
+  computer, and nothing without a mirror or water in view. In Chrome with WebGPU and WebGL the plate and the lake show the same. Only one mirror at a time gets it. Water leaves itself out of its own image.
+- Rays no longer meet what was removed since the last step of physics (Taskitty 253). The rock of Glyph Mine met a crate that it had broken, its script failed and it
+  hung in its shaft, on screens faster than 60 pictures per second. Tests: physics in 2D and 3D, and the real level at 240 pictures per second.
+- three.js: `clippingPlanes`, `setViewport`, `setScissor`, `polygonOffset`, `alphaMap` and slanted near planes (Taskitty 192), for split screens, portals and
+  things cut open. Checked: tests, and the page `cuts` beside the real three.js, where four pixels differ clearly. Not checked: phones.
 - Cameras for screens, maps and mirrors in scene files, scripts and the editor (Taskitty 191). `CameraPicture` draws into the image `camera:<name>`, which
   sprites, materials and the interface name like any other, also before that camera is there (`real_scene::camera_image`). `Layers` count for all that is
   inside of an object, `on_top` in materials, `DrawOrder`, `OwnLight`, and `camera.draw` in all languages. The editor shows the pictures without

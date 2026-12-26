@@ -119,7 +119,7 @@ fn ground_picture() -> Image {
 
 /// Places worth looking from: a name, where the camera is and what it looks at.
 /// The number keys jump to them, and `--shot` takes a picture from each.
-const VIEWS: [(&str, Vec3, Vec3); 14] = [
+const VIEWS: [(&str, Vec3, Vec3); 15] = [
     (
         "bending",
         Vec3::new(-13.5, 3.4, 14.4),
@@ -169,6 +169,12 @@ const VIEWS: [(&str, Vec3, Vec3); 14] = [
         "mirror",
         Vec3::new(FLOOR.x + 6.0, 2.6, FLOOR.y + 5.5),
         Vec3::new(FLOOR.x, 1.0, FLOOR.y),
+    ),
+    // The floor has to show the lower half of the ball, which no camera sees.
+    (
+        "mirror_near",
+        Vec3::new(FLOOR.x + 0.5, 5.2, FLOOR.y + 4.4),
+        Vec3::new(FLOOR.x, 1.3, FLOOR.y),
     ),
     // Blades and flowers in front of water, whose edges have to stay clean.
     (
@@ -829,7 +835,8 @@ fn main() {
             return;
         }
         if arguments.get(1).map(String::as_str) == Some("--time") {
-            time_views(app);
+            // Any word after it leaves out the levels and measures only mirrors.
+            time_views(app, arguments.len() > 2);
             return;
         }
         if arguments.get(1).map(String::as_str) == Some("--clip") {
@@ -1134,7 +1141,7 @@ fn save_heroes(
 
 /// What a few views cost on every quality level.
 #[cfg(not(target_arch = "wasm32"))]
-fn time_views(mut app: App) {
+fn time_views(mut app: App, only_mirrors: bool) {
     const SIZE: (u32, u32) = (1920, 1080);
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
@@ -1143,7 +1150,7 @@ fn time_views(mut app: App) {
         "{:<8} {:<10} {:>8} {:>12} {:>7}",
         "", "", "ms", "triangles", "draws"
     );
-    for level in QualityLevel::ALL {
+    for level in QualityLevel::ALL.into_iter().filter(|_| !only_mirrors) {
         app.world.resource_mut::<Quality>().level = level;
         for (name, eye, target) in ["bending", "overview", "edges", "path"]
             .into_iter()
@@ -1167,7 +1174,8 @@ fn time_views(mut app: App) {
         }
     }
     // What mirror images cost: none, of the screen, and of the surroundings.
-    let views = ["mirror", "water", "overview"].map(|name| VIEWS.into_iter().find(|v| v.0 == name));
+    let views = ["mirror", "mirror_near", "water", "overview"]
+        .map(|name| VIEWS.into_iter().find(|v| v.0 == name));
     for detail in [Detail::Off, Detail::Medium, Detail::High, Detail::Ultra] {
         let mut quality = app.world.resource_mut::<Quality>();
         quality.level = QualityLevel::High;

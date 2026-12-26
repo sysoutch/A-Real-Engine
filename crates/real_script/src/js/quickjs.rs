@@ -19,7 +19,7 @@ use crate::data::Data;
 /// Much longer than a frame should take.
 const MAX_TIME: Duration = Duration::from_secs(1);
 /// For what makes a whole world at once.
-const MAX_TIME_OF_START: Duration = Duration::from_secs(10);
+const MAX_TIME_OF_START: Duration = Duration::from_secs(60);
 /// QuickJS asks after about 10,000 jumps and calls whether to go on. A computer
 /// that is busy with other things should not stop a script that did little.
 const MIN_QUESTIONS: u32 = 20;

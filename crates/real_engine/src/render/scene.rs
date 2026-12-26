@@ -394,7 +394,7 @@ pub struct Material {
 }
 
 /// Surfaces rougher than this mirror nothing. Also in `shader.wgsl`.
-const MIRROR_ROUGHEST: f32 = 0.45;
+pub(super) const MIRROR_ROUGHEST: f32 = 0.45;
 
 impl Material {
     /// Whether it shows mirror images of other things, and so must be drawn
