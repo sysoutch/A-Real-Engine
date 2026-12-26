@@ -25,14 +25,15 @@ Opens a project in the editor: a folder with a project.ron in it.
 
 Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.
 
-- `angle`: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.
-- `camera`: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.
+- `angle`: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Sidescroller, Top-down, Isometric.
+- `camera`: 3D only. Both if left out: the player changes between them with V. One of: First person, Third person, Both.
+- `default_camera`: Which one a game with both cameras starts with. The usual one of the game if left out. One of: First person, Third person.
 - `folder`, needed: The full path of the new project's folder.
 - `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
-- `scripts`: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, JavaScript, TypeScript, C#, Nodes.
+- `scripts`: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run. One of: Lua, JavaScript, TypeScript, C#, Nodes.
 - `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings

@@ -909,13 +909,23 @@ fn the_hub_makes_opens_and_forgets_projects() {
     assert_eq!(recipe.game, Game::Kart);
     assert_eq!(recipe.platforms, [Platform::Desktop, Platform::Mobile]);
     assert_eq!(
-        (recipe.camera, recipe.angle),
-        (Some(Camera::ThirdPerson), Some(Angle::Free))
+        (recipe.camera, recipe.default_camera, recipe.angle),
+        (
+            Some(Camera::Both),
+            Some(Camera::ThirdPerson),
+            Some(Angle::Free)
+        )
     );
+    click(&mut robot, "default First person");
+    let first = robot.editor.hub.recipe.first_camera();
+    assert_eq!(first, Some(Camera::FirstPerson));
+    click(&mut robot, "default Third person");
     // A kart cannot be seen from the side: the click changes nothing.
     click(&mut robot, "angle Sidescroller");
     assert_eq!(robot.editor.hub.recipe, recipe);
     click(&mut robot, "angle Isometric");
+    click(&mut robot, "camera Third person");
+    assert_eq!(robot.editor.hub.recipe.default_camera, None);
     click(&mut robot, "camera Both");
     assert_eq!(robot.editor.hub.recipe.angle, Some(Angle::Isometric));
     // First person has no angle, and 2D has neither.

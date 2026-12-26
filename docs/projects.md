@@ -66,7 +66,8 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Kind | 2D with flat pictures, or 3D with models, light and shadows |
 | Platforms | Desktop, web and mobile, as many as you like. Mobile adds buttons on the screen |
 | Game type | What the player does, see below |
-| Camera | First person, third person, or both with **V** to change. Only in 3D |
+| Camera | First person, third person, or both with **V** to change. New 3D projects start with both |
+| Default camera | Which of both the game starts with |
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
 | Scripts | What the game is written in: Lua, JavaScript, TypeScript, C# or nodes |
 
@@ -85,8 +86,8 @@ Lua, which is the shortest to read.
   Windows, in browsers and on phones.
 - C# needs the .NET SDK on your computer, and the page says so if that is missing. In browsers,
   it makes a game [larger to download](csharp.md#in-browsers).
-- [Nodes](visual-scripting.md) are connected with the mouse. So far, only **Jump and run** with
-  one camera is ready-made with them.
+- [Nodes](visual-scripting.md) are connected with the mouse. So far, only **Jump and run**
+  is ready-made with them.
 - [Rust](rust.md) is not among them, because it is compiled into a program of its own.
   The guide shows how to begin.
 

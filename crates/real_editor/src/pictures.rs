@@ -1175,7 +1175,8 @@ fn previews_tour(robot: &mut Robot, folder: &Path, only: &str) -> Result<(), Str
     );
     for recipe in Recipe::all(Platform::Desktop) {
         let name = recipe.slug();
-        if !name.starts_with(only) {
+        // Those with both cameras look like one that has only the first of them.
+        if !name.starts_with(only) || recipe.camera == Some(Camera::Both) {
             continue;
         }
         robot.editor.create(&made.join(&name), &recipe);

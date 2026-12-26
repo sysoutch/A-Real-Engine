@@ -305,17 +305,10 @@ fn plays_like_lua(language: Language) {
 #[test]
 fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua() {
     watch_problems();
-    let fits = |recipe: &Recipe| {
-        Language::Nodes
-            .problem(recipe.game, recipe.camera)
-            .is_none()
-    };
-    let recipes: Vec<Recipe> = Recipe::all(Platform::Desktop)
-        .into_iter()
-        .filter(fits)
-        .collect();
-    // From the side in 2D, first person, and from three angles.
-    assert_eq!(recipes.len(), 5);
+    let mut recipes = Recipe::all(Platform::Desktop);
+    recipes.retain(|recipe| Language::Nodes.problem(recipe.game).is_none());
+    // From the side in 2D, first person, from three angles, and those with both.
+    assert_eq!(recipes.len(), 8);
     for lua in recipes
         .iter()
         .cloned()
@@ -334,6 +327,19 @@ fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua() {
             seen.push(player(&mut app));
             hold(&mut app, KeyCode::Space, 14);
             seen.extend([player(&mut app), places(&mut app, "Camera")[0]]);
+            // To the other camera and back, where there are two.
+            for _ in 0..2 {
+                hold(&mut app, KeyCode::KeyV, 2);
+                // Cameras catch up in their own time.
+                run(&mut app, 150);
+                seen.push(places(&mut app, "Camera")[0]);
+                seen.push(places(&mut app, "Body").first().map_or(Vec3::ZERO, |_| {
+                    let world = &mut app.world;
+                    let mut all = world.query::<(&Name, &Transform)>();
+                    let mut all = all.iter(world);
+                    all.find(|(name, _)| name.as_str() == "Body").unwrap().1.scale
+                }));
+            }
             run(&mut app, 60);
             // One coin is right where the player is.
             let coin = places(&mut app, "Coin")[0];
@@ -586,7 +592,7 @@ fn phones_are_played_with_several_fingers(language: Language) {
                 Game::Shooter => "Shoot",
                 _ => "Build",
             };
-            if recipe.angle.is_none() {
+            if recipe.first_camera() == Some(Camera::FirstPerson) {
                 // Through the eyes: down, where there is ground within reach.
                 let at = start + Vec2::new(60.0, 230.0);
                 put(&mut app, 3, TouchPhase::Moved, at);
@@ -664,7 +670,7 @@ fn shooters_remove_targets(language: Language) {
     // First person looks straight at a target from the start.
     let mut recipe = recipe(Kind::ThreeD, Game::Shooter, language);
     recipe.camera = Some(Camera::FirstPerson);
-    recipe.angle = None;
+    recipe.settle();
     let mut app = game(&recipe);
     run(&mut app, 30);
     let targets = places(&mut app, "Target").len();
@@ -828,8 +834,34 @@ fn choices_that_do_not_fit_are_refused_and_settled() {
     recipe.camera = Some(Camera::Both);
     recipe.settle();
     assert_eq!(recipe.angle, Some(Angle::Free));
+    assert_eq!(recipe.first_camera(), Some(Camera::ThirdPerson));
 
     recipe.kind = Kind::TwoD;
     recipe.settle();
     assert_eq!((recipe.camera, recipe.angle), (None, Some(Angle::TopDown)));
+}
+
+/// Games with both cameras start with the one that was chosen, and V changes to the
+/// other one and back.
+#[test]
+fn games_with_both_cameras_start_with_the_chosen_one() {
+    watch_problems();
+    for language in [Language::Lua, Language::JavaScript, Language::Nodes] {
+        for camera in Camera::ONES {
+            let mut recipe = recipe(Kind::ThreeD, Game::Platformer, language);
+            assert_eq!(recipe.camera, Some(Camera::Both));
+            recipe.default_camera = Some(camera);
+            let mut app = game(&recipe);
+            let far = |app: &mut App| places(app, "Camera")[0].distance(player(app));
+            let mut seen = Vec::new();
+            for _ in 0..3 {
+                run(&mut app, 40);
+                seen.push(far(&mut app) < 1.0);
+                hold(&mut app, KeyCode::KeyV, 1);
+            }
+            let first = camera == Camera::FirstPerson;
+            assert_eq!(seen, [first, !first, first], "{language:?} {camera:?}");
+            no_problems(&recipe, "while changing the camera");
+        }
+    }
 }

@@ -138,6 +138,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Light2d>("Light2d")
         .register::<Shadow2d>("Shadow2d")
         .register::<SpriteFoot>("SpriteFoot")
+        .hint("Standing.lean", Hint::Range(0.0, 1.0))
+        .register::<Standing>("Standing")
         .register::<Presence>("Presence")
         .register::<SnowTrail>("SnowTrail")
         .register::<EdgeBlend>("EdgeBlend")

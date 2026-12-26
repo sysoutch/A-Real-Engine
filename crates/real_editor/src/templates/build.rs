@@ -833,7 +833,6 @@ impl<'a> Build<'a> {
         let camera = match self.recipe.camera {
             Some(Camera::FirstPerson) => self.first_person(rig, player).script(true),
             Some(Camera::ThirdPerson) | None => self.third_person(rig, player).script(true),
-            // Starts where the player can be seen.
             Some(Camera::Both) => {
                 let (first, third) = (
                     self.first_person(rig, player),
@@ -845,9 +844,15 @@ impl<'a> Build<'a> {
                     Language::CSharp => Vec::new(),
                     _ => vec![("first", first.name.into()), ("second", third.name.into())],
                 };
-                let camera = third.script(true);
-                let (name, values) = first.settings(false);
-                camera.script(name, &values).script("switch_view", &switch)
+                // It stands where the one that is on puts it.
+                let (on, off) = match self.recipe.first_camera() {
+                    Some(Camera::FirstPerson) => (first, third),
+                    _ => (third, first),
+                };
+                let (name, values) = off.settings(false);
+                on.script(true)
+                    .script(name, &values)
+                    .script("switch_view", &switch)
             }
         };
         self.scene.add(camera);

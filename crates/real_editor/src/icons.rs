@@ -116,6 +116,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "SpriteAnimation" => (FILM_STRIP, GREEN),
         "SpriteMoves" => (PERSON_SIMPLE_RUN, GREEN),
         "SpriteFoot" => (FOOTPRINTS, GREEN),
+        "Standing" => (PERSON_SIMPLE, GREEN),
         "Parallax" => (MOUNTAINS, GREEN),
         "CameraPicture" | "Screen" | "Camera for a screen" => (MONITOR, BLUE),
         "Layers" | "DrawOrder" => (STACK, BLUE),

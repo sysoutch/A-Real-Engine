@@ -63,9 +63,9 @@ fn know_movement(
 /// How a sprite with [`SpriteMoves`] moved.
 #[derive(Component, Debug)]
 struct Going {
-    place: Vec2,
+    place: Vec3,
     /// In meters per second, over the last few frames.
-    speed: Vec2,
+    speed: Vec3,
 }
 
 /// A sprite whose pictures follow how it moves.
@@ -76,6 +76,7 @@ type Moving = (
     &'static mut SpritePlayback,
     &'static mut Sprite,
     Option<&'static mut Going>,
+    Has<Standing>,
 );
 
 /// Shows sprites as they move, wherever that comes from: physics, a script that sets
@@ -87,6 +88,7 @@ fn move_sprites(
     places: Query<&GlobalTransform>,
     parents: Query<&ChildOf>,
     characters: Query<&CharacterState>,
+    cameras: Query<(&Camera, &GlobalTransform)>,
 ) {
     /// Physics moves things in steps, so some frames have none.
     const CALM: f32 = 0.06;
@@ -96,19 +98,25 @@ fn move_sprites(
     if delta <= 0.0 {
         return;
     }
-    for (entity, moves, mut animation, mut playback, mut sprite, going) in &mut sprites {
+    // Right and ahead for who looks at sprites that stand in a 3D world, on the ground.
+    let first = cameras.iter().min_by_key(|(camera, _)| camera.order);
+    let (right, ahead) = first.map_or((Vec3::X, Vec3::NEG_Z), |(_, eye)| {
+        let right = eye.0.x_axis.truncate().with_y(0.0).normalize_or(Vec3::X);
+        (right, Vec3::Y.cross(right))
+    });
+    for (entity, moves, mut animation, mut playback, mut sprite, going, stands) in &mut sprites {
         let Ok(place) = places.get(entity) else {
             continue;
         };
-        let place = place.translation().truncate();
+        let place = place.translation();
         let Some(mut going) = going else {
-            let speed = Vec2::ZERO;
+            let speed = Vec3::ZERO;
             commands.entity(entity).insert(Going { place, speed });
             continue;
         };
         let mut speed = (place - going.place) / delta;
         if speed.length() > JUMPED {
-            speed = Vec2::ZERO;
+            speed = Vec3::ZERO;
         }
         going.place = place;
         let part = 1.0 - (-delta / CALM).exp();
@@ -116,12 +124,13 @@ fn move_sprites(
 
         let mut above = std::iter::once(entity).chain(parents.iter_ancestors(entity));
         let character = above.find_map(|above| characters.get(above).ok());
-        let mut speed = going.speed;
-        if let Some(state) = character {
-            // Whoever stands on something that moves does not walk.
-            let own = state.velocity - state.ground_velocity;
-            speed = Vec2::new(own.x, 0.0);
-        }
+        // Whoever stands on something that moves does not walk.
+        let own = character.map(|state| state.velocity - state.ground_velocity);
+        let speed = match (own.unwrap_or(going.speed), stands) {
+            (speed, true) => Vec2::new(speed.dot(right), speed.dot(ahead)),
+            (speed, false) if own.is_some() => Vec2::new(speed.x, 0.0),
+            (speed, false) => speed.truncate(),
+        };
         let flies = character.is_some_and(|state| !state.grounded);
         let moving = speed.length() > moves.from;
         let wanted = match flies && !moves.jumps.is_empty() {

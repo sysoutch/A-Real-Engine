@@ -18,7 +18,9 @@ Every tool call that changes the scene shows at once and is one step of undo.
 2. No project yet? `project_create` makes one from a preset (2D or 3D; Empty,
    Jump and run, Shooter, Kart, Flying, Blocks, Adventure or Puzzle) and opens it.
    It can be played at once. `scripts` chooses what it is written in: Lua,
-   JavaScript, TypeScript, C# or Nodes. Ask the user if you do not know which one
+   JavaScript, TypeScript, C# or Nodes. 3D games come with a first and a third
+   person camera, and V changes between them; `default_camera` says which one
+   it starts with, and `camera` makes it only one. Ask the user if you do not know which one
    they like. C# makes a game for browsers about 3.5 MB larger.
 3. `scene_objects` shows the scene as a tree. Objects have a number and a
    name. Tools take either; use the number when names repeat.
@@ -659,6 +661,8 @@ for nodes, blocks or something without code. They run everywhere, also in browse
 - `other.position`, `this.velocity = [0, 5, 0]`, `other:destroy()`; formulas with
   `+ - * / %`, `== != > < >= <=`, `and or not`.
 - `nodes_from_markdown` without `markdown` answers with all rules.
+- `Set variable of another` reaches the variables of other scripts made of nodes. If several
+  on the object have one of that name, put the script first: `follow.active`.
 - While the game runs `nodes_get` also shows what variables hold and where it stopped.
 
 ## Playing

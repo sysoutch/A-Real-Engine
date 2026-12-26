@@ -1150,6 +1150,61 @@ fn who_stands_lower_is_in_front() {
 }
 
 #[test]
+fn sprites_can_stand_in_a_3d_world() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    // The left half of its picture is a hole.
+    let half = Image {
+        width: 2,
+        height: 1,
+        rgba: vec![255, 0, 0, 0, 255, 0, 0, 255],
+        nearest: true,
+    };
+    let image = app.world.resource_mut::<Assets<Image>>().add(half);
+    let sprite = Sprite {
+        image: Some(image),
+        size: Vec2::splat(4.0),
+        unlit: true,
+        ..Default::default()
+    };
+    app.world
+        .spawn((sprite, Standing::default(), Transform::default()));
+    let wall = app
+        .world
+        .resource_mut::<Assets<Material>>()
+        .add(plain(Vec3::Y));
+    let mesh = app
+        .world
+        .resource_mut::<Assets<Mesh>>()
+        .add(Mesh::cuboid(Vec3::splat(1.0)));
+    let behind = MeshRenderer {
+        mesh,
+        material: wall,
+    };
+    let behind = app
+        .world
+        .spawn((behind, Transform::from_xyz(0.0, 0.0, -5.0)))
+        .id();
+    // From wherever one looks, it shows its front, and what is behind the hole.
+    for (eye, wall) in [
+        (Vec3::new(0.0, 0.0, 10.0), Vec3::new(-1.0, 0.0, -5.0)),
+        (Vec3::new(10.0, 0.0, 0.0), Vec3::new(-5.0, 0.0, 1.0)),
+    ] {
+        let mut cameras = app.world.query::<(&Camera, &mut Transform)>();
+        let (_, mut camera) = cameras.iter_mut(&mut app.world).next().unwrap();
+        *camera = Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y);
+        app.world.get_mut::<Transform>(behind).unwrap().translation = wall;
+        let shown = picture(&mut renderer, &mut app);
+        let [r, g, _] = pixel(&shown, SIZE / 2 + SIZE / 16, SIZE / 2);
+        assert!(r > 150 && g < 50, "{eye}: {r} {g}");
+        let [r, g, _] = pixel(&shown, SIZE / 2 - SIZE / 16, SIZE / 2);
+        assert!(g > 150 && r < 50, "{eye}: {r} {g}");
+    }
+}
+
+#[test]
 fn images_can_be_turned() {
     let mut material = Material::lit(Vec4::ONE);
     material.uv = Vec4::new(2.0, 1.0, 0.0, 0.0);

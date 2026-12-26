@@ -109,6 +109,7 @@ const NODE_SCRIPTS: &[(&str, &str)] = node_scripts![
     "orbit",
     "pickup",
     "run",
+    "switch_view",
     "touch",
     "walk",
 ];

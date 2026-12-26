@@ -911,6 +911,8 @@ fn around_image(world: vec3<f32>, ray: vec3<f32>, blur: f32) -> vec4<f32> {
     var low = 0.0;
     var high = 0.0;
     var in_front = true;
+    var thick = 0.0;
+    var found = false;
     var halves = 0;
     var count = 1;
     for (var k = 0; k < AROUND_STEPS + AROUND_HALVES * 2; k++) {
@@ -933,11 +935,10 @@ fn around_image(world: vec3<f32>, ray: vec3<f32>, blur: f32) -> vec4<f32> {
                 continue;
             }
             // Far behind means that the ray passed behind something.
-            let thick = hit.away * 0.04 + 0.1;
+            thick = hit.away * 0.04 + 0.1;
             if deep < thick + AROUND_THICK {
-                let seen = around_blurred(hit, blur);
-                let solid = 1.0 - smoothstep(thick, thick + AROUND_THICK, deep);
-                return vec4<f32>(seen.rgb, hit.there * seen.a * solid);
+                found = true;
+                break;
             }
             in_front = false;
         } else if behind > 0.0 && in_front {
@@ -955,7 +956,14 @@ fn around_image(world: vec3<f32>, ray: vec3<f32>, blur: f32) -> vec4<f32> {
             break;
         }
     }
-    return vec4<f32>(0.0);
+    if !found {
+        return vec4<f32>(0.0);
+    }
+    // Out here and not in the loop: the older compiler of DirectX 12 writes out
+    // loops that have others inside, and gives up on this one.
+    let seen = around_blurred(hit, blur);
+    let solid = 1.0 - smoothstep(thick, thick + AROUND_THICK, deep);
+    return vec4<f32>(seen.rgb, hit.there * seen.a * solid);
 }
 
 // The image of the flat mirror at a place in its pixels. Blended by hand, because

@@ -117,11 +117,10 @@ impl Game {
     pub fn usual(self, kind: Kind) -> (Option<Camera>, Option<Angle>) {
         let three_d = match self {
             Self::Empty => (None, None),
-            Self::Platformer | Self::Kart | Self::Flying => {
-                (Some(Camera::ThirdPerson), Some(Angle::Free))
+            Self::Platformer | Self::Kart | Self::Flying | Self::Shooter | Self::Blocks => {
+                (Some(Camera::Both), Some(Angle::Free))
             }
-            Self::Shooter | Self::Blocks => (Some(Camera::FirstPerson), None),
-            Self::Adventure => (Some(Camera::ThirdPerson), Some(Angle::TopDown)),
+            Self::Adventure => (Some(Camera::Both), Some(Angle::TopDown)),
             Self::Puzzle => (None, Some(Angle::TopDown)),
         };
         let two_d = match self {
@@ -134,10 +133,20 @@ impl Game {
             Kind::TwoD => (None, two_d),
         }
     }
+
+    /// What a game with both cameras starts with.
+    fn starts_with(self) -> Camera {
+        match self {
+            Self::Shooter | Self::Blocks => Camera::FirstPerson,
+            _ => Camera::ThirdPerson,
+        }
+    }
 }
 
 impl Camera {
     pub const ALL: [Self; 3] = [Self::FirstPerson, Self::ThirdPerson, Self::Both];
+    /// What a game with both can start with.
+    pub const ONES: [Self; 2] = [Self::FirstPerson, Self::ThirdPerson];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -275,17 +284,14 @@ impl Language {
     }
 
     /// `None` if a preset has scripts of this kind, else why not.
-    pub fn problem(self, game: Game, camera: Option<Camera>) -> Option<&'static str> {
-        match (self, game, camera) {
-            (_, Game::Empty, _) => {
+    pub fn problem(self, game: Game) -> Option<&'static str> {
+        match (self, game) {
+            (_, Game::Empty) => {
                 Some("An empty project has no scripts. Add them later in any language.")
             }
-            (Self::Lua | Self::JavaScript | Self::TypeScript | Self::CSharp, ..) => None,
-            (Self::Nodes, Game::Platformer, Some(Camera::Both)) => {
-                Some("Changing between two cameras is not made of nodes yet. Choose one of them.")
-            }
-            (Self::Nodes, Game::Platformer, _) => None,
-            (Self::Nodes, ..) => {
+            (Self::Lua | Self::JavaScript | Self::TypeScript | Self::CSharp, _) => None,
+            (Self::Nodes, Game::Platformer) => None,
+            (Self::Nodes, _) => {
                 Some("Only Jump and run is ready-made with nodes. The other games come with code.")
             }
         }
@@ -301,6 +307,8 @@ pub struct Recipe {
     pub game: Game,
     /// `None` where no camera can be chosen.
     pub camera: Option<Camera>,
+    /// The one that a game with both cameras starts with, and `None` for others.
+    pub default_camera: Option<Camera>,
     /// `None` where no angle can be chosen.
     pub angle: Option<Angle>,
     pub language: Language,
@@ -309,7 +317,9 @@ pub struct Recipe {
 impl Recipe {
     pub fn new(name: &str, kind: Kind, game: Game) -> Self {
         let (camera, angle) = game.usual(kind);
+        let both = camera == Some(Camera::Both);
         Self {
+            default_camera: both.then(|| game.starts_with()),
             name: name.into(),
             kind,
             platforms: vec![Platform::Desktop],
@@ -340,12 +350,30 @@ impl Recipe {
 
     /// `None` if this project can have scripts of this kind, else why not.
     pub fn language_problem(&self, language: Language) -> Option<&'static str> {
-        language.problem(self.game, self.camera)
+        language.problem(self.game)
     }
 
     /// The usual camera and angle of the game, after the kind or game changed.
     pub fn reset_view(&mut self) {
         (self.camera, self.angle) = self.game.usual(self.kind);
+        self.default_camera = None;
+        self.settle_default();
+    }
+
+    /// The camera that the game starts with.
+    pub fn first_camera(&self) -> Option<Camera> {
+        match self.camera {
+            Some(Camera::Both) => Some(self.default_camera.unwrap_or(self.game.starts_with())),
+            other => other,
+        }
+    }
+
+    pub(crate) fn settle_default(&mut self) {
+        let chosen = self
+            .default_camera
+            .filter(|camera| Camera::ONES.contains(camera));
+        let both = self.camera == Some(Camera::Both);
+        self.default_camera = both.then(|| chosen.unwrap_or(self.game.starts_with()));
     }
 
     /// Replaces choices that do not fit the others, after one of them changed.
@@ -356,6 +384,7 @@ impl Recipe {
             let usual = self.game.usual(self.kind).0;
             self.camera = usual.or(cameras.first().copied());
         }
+        self.settle_default();
         let angles = self.angles();
         if !self.angle.is_some_and(|angle| angles.contains(&angle)) {
             let usual = self.game.usual(self.kind).1;
@@ -401,6 +430,7 @@ impl Recipe {
                 };
                 for camera in cameras {
                     recipe.camera = camera;
+                    recipe.settle_default();
                     let angles = recipe.angles();
                     let angles: Vec<_> = match angles.is_empty() {
                         true => vec![None],
@@ -426,5 +456,17 @@ impl Recipe {
         );
         parts.extend(self.angle.map(|angle| angle.label().to_lowercase()));
         parts.join("-")
+    }
+
+    /// The same with only the camera that it starts with, because that is what one
+    /// sees first.
+    pub fn at_the_start(&self) -> Self {
+        let mut start = self.clone();
+        start.camera = self.first_camera();
+        start.default_camera = None;
+        if start.camera == Some(Camera::FirstPerson) {
+            start.angle = None;
+        }
+        start
     }
 }

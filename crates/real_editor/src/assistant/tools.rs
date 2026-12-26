@@ -92,9 +92,10 @@ pub(super) const TOOLS: &[Tool] = &[
             "name": {"type": "string", "description": "The name of the game. The folder's name if left out."},
             "kind": {"enum": ["2D", "3D"]},
             "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Flying", "Blocks", "Adventure", "Puzzle"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
-            "camera": {"enum": ["First person", "Third person", "Both"], "description": "3D only. The usual one of the game if left out."},
-            "angle": {"enum": ["Free", "Side", "Top down", "Isometric"], "description": "Where a camera that is not in the player's head looks from. The usual one if left out."},
-            "scripts": {"enum": ["Lua", "JavaScript", "TypeScript", "C#", "Nodes"], "description": "What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run with one camera."},
+            "camera": {"enum": ["First person", "Third person", "Both"], "description": "3D only. Both if left out: the player changes between them with V."},
+            "default_camera": {"enum": ["First person", "Third person"], "description": "Which one a game with both cameras starts with. The usual one of the game if left out."},
+            "angle": {"enum": ["Free", "Sidescroller", "Top-down", "Isometric"], "description": "Where a camera that is not in the player's head looks from. The usual one if left out."},
+            "scripts": {"enum": ["Lua", "JavaScript", "TypeScript", "C#", "Nodes"], "description": "What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run."},
             "platforms": {"type": "array", "items": {"enum": ["Desktop", "Web", "Mobile"]}, "description": "Desktop if left out. Mobile adds buttons on the screen."},
             UNSAVED
         }, "required": ["folder", "kind", "game"]"#,
@@ -1302,6 +1303,17 @@ fn project_create(context: &mut Context, arguments: &Value) -> Answer {
     if let Some(camera) = text(arguments, "camera") {
         recipe.camera = Some(choice(camera, &Camera::ALL, Camera::label)?);
     }
+    // First person has no angle, and what the game starts with follows the rest.
+    recipe.default_camera = None;
+    if recipe.camera == Some(Camera::FirstPerson) {
+        recipe.angle = None;
+    }
+    if let Some(camera) = text(arguments, "default_camera") {
+        if recipe.camera != Some(Camera::Both) {
+            return Err("Only a game with both cameras has a default_camera.".into());
+        }
+        recipe.default_camera = Some(choice(camera, &Camera::ONES, Camera::label)?);
+    }
     if let Some(angle) = text(arguments, "angle") {
         recipe.angle = Some(choice(angle, &Angle::ALL, Angle::label)?);
     }
@@ -1323,6 +1335,7 @@ fn project_create(context: &mut Context, arguments: &Value) -> Answer {
             return Err(problem.into());
         }
     }
+    recipe.settle_default();
     if recipe.problem().is_some() {
         let cameras: Vec<&str> = recipe.cameras().into_iter().map(Camera::label).collect();
         let mut fitting = recipe.clone();

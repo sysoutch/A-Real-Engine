@@ -6,8 +6,9 @@ use crate::animation::AnimationClip;
 use crate::assets::Assets;
 use crate::input::Input;
 use crate::render::{
-    find_bones, leave_trails, tune_quality, ArtStyle, Billboards, Environment, Image, Lines,
-    Material, Mesh, NormalImages, Overlay, PixelImages, Quality, Shader, SimpleMeshes, SnowTrails,
+    dress_standing_sprites, find_bones, leave_trails, tune_quality, ArtStyle, Billboards,
+    Environment, Image, Lines, Material, Mesh, NormalImages, Overlay, PixelImages, Quality, Shader,
+    SimpleMeshes, SnowTrails, StandingParts,
 };
 use crate::time::Time;
 use crate::transform::propagate_transforms;
@@ -108,6 +109,8 @@ impl App {
                 .in_set(EngineSet::Transforms),
         );
         app.add_systems(Stage::PostUpdate, leave_trails.after(EngineSet::Transforms));
+        app.world.init_resource::<StandingParts>();
+        app.add_systems(Stage::PostUpdate, dress_standing_sprites);
         app.add_systems(Stage::PostUpdate, tune_quality);
         app
     }
@@ -166,6 +169,9 @@ impl App {
         self.world
             .run_system_cached(propagate_transforms)
             .expect("only needs components that always exist");
+        self.world
+            .run_system_cached(dress_standing_sprites)
+            .expect("only needs assets that always exist");
     }
 
     pub fn should_exit(&self) -> bool {

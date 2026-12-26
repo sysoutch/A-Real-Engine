@@ -839,7 +839,15 @@ impl Runtime {
         };
         let use_it = |instance: &mut Instance| {
             let mut variables = instance.program.graph.variables.iter();
-            let index = variables.position(|one| one.name == *name)?;
+            // `follow.active` is the one of that script, if several have it.
+            let of_this = |name: &'_ str| {
+                let (script, variable) = name.rsplit_once('.')?;
+                let file = instance.file.rsplit('/').next()?;
+                (file.strip_suffix(super::NODES_END)? == script).then(|| variable.to_string())
+            };
+            let named = of_this(name);
+            let index = variables
+                .position(|one| one.name == *name || named.as_deref() == Some(&*one.name))?;
             let place = &mut instance.variables[index];
             if let Some(new) = &new {
                 place.clone_from(new);
@@ -1524,7 +1532,7 @@ pub(crate) fn register(api: &mut ScriptApi) {
         world.insert_resource(runtime);
         result
     }
-    api.method("variable", "name", "What a variable of a script made of nodes on the object holds, or nil: `door:variable(\"is open\")`", |world, entity, args| {
+    api.method("variable", "name", "What a variable of a script made of nodes on the object holds, or nil: `door:variable(\"is open\")`. If several scripts have one of that name: `door:variable(\"lock.is open\")`", |world, entity, args| {
         use_variable(world, entity, args.text(0)?, None)
     })
     .method("set_variable", "name, [value]", "Changes a variable of a script made of nodes on the object: `door:set_variable(\"is open\", true)`", |world, entity, args| {

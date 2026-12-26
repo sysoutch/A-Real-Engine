@@ -26,6 +26,7 @@ mod scene;
 mod shadow;
 mod skin;
 mod sky;
+mod standing;
 mod steps;
 mod terrain;
 #[cfg(test)]
@@ -55,6 +56,8 @@ pub use scene::*;
 pub(crate) use skin::find_bones;
 pub use skin::{Bone, BoneWeights, Skin};
 pub use sky::{SkyPreset, Skybox};
+pub(crate) use standing::{dress_standing_sprites, StandingParts};
+pub use standing::{Standing, StandingLook};
 pub use tiles::TileBlock;
 pub(crate) use trail::leave_trails;
 pub use trail::{SnowTrail, SnowTrails, TrailKind};

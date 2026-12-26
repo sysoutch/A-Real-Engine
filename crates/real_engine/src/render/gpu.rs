@@ -2877,18 +2877,53 @@ impl Renderer {
                 object: object_of(world, entity, bones.is_some()),
             });
         }
+        let watched = cameras.first().map(|(camera, eye, ..)| (*camera, *eye));
+        for (entity, sprite, standing, look, transform, tint, no_shadow, layers) in world
+            .query::<(
+                Entity,
+                &Sprite,
+                &Standing,
+                &StandingLook,
+                &GlobalTransform,
+                Option<&Tint>,
+                Option<&NoShadow>,
+                Option<&Layers>,
+            )>()
+            .iter(world)
+        {
+            let (Some((camera, eye)), true) = (watched, layers_of(layers) & seen_layers != 0)
+            else {
+                continue;
+            };
+            models.push(Model {
+                renderer: look.0,
+                low_poly: None,
+                values: None,
+                variants: [0; 2],
+                matrix: standing.matrix(transform.0, sprite.size, &camera, eye),
+                tint: sprite.color * tint.map_or(Vec4::ONE, |tint| tint.0),
+                shades: no_shadow.is_none(),
+                solid_shadow: false,
+                unseen: false,
+                exact: true,
+                bones: None,
+                layers: layers_of(layers),
+                order: 0,
+                object: object_of(world, entity, false),
+            });
+        }
         let presences: Vec<Vec4> = world
             .query::<(&Presence, &GlobalTransform)>()
             .iter(world)
             .map(|(presence, transform)| transform.translation().extend(presence.radius.max(0.01)))
             .collect();
         let mut sprites: Vec<(Sprite, f32, Mat4, u32)> = world
-            .query::<(
+            .query_filtered::<(
                 &Sprite,
                 Option<&SpriteFoot>,
                 &GlobalTransform,
                 Option<&Layers>,
-            )>()
+            ), Without<Standing>>()
             .iter(world)
             .map(|(sprite, foot, transform, layers)| {
                 let back = foot.map_or(0.0, |foot| foot.back(transform.translation().y));

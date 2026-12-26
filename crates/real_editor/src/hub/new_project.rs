@@ -279,10 +279,27 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
         chosen: recipe.angle == Some(angle),
         problem: angle.problem(recipe.kind, recipe.game, recipe.camera),
     });
+    let defaults = Camera::ONES.map(|camera| Choice {
+        icon: icons::of_camera(camera),
+        label: camera.label(),
+        about: match camera {
+            Camera::FirstPerson => "The game starts through the eyes of the player",
+            _ => "The game starts with the player in the picture",
+        },
+        chosen: recipe.default_camera == Some(camera),
+        problem: None,
+    });
     let camera = |hub: &mut Hub, ui: &mut Ui| {
         widgets::section(ui, "Camera");
         if let Some(index) = chips(hub, ui, "camera", &cameras) {
             hub.recipe.camera = Some(Camera::ALL[index]);
+        }
+        if recipe.camera == Some(Camera::Both) {
+            ui.add_space(SECTION_GAP);
+            widgets::section(ui, "Default camera");
+            if let Some(index) = chips(hub, ui, "default", &defaults) {
+                hub.recipe.default_camera = Some(Camera::ONES[index]);
+            }
         }
     };
     let angle = |hub: &mut Hub, ui: &mut Ui| {
@@ -420,7 +437,11 @@ fn promises(summary: &Summary) -> Vec<(&'static str, String)> {
         }
         (Some(Camera::Both), Some(angle)) => {
             let angle = lower_first(angle.about());
-            let words = format!("Two cameras: first person, and {angle}. V changes between them.");
+            let start = recipe.default_camera.map_or("", Camera::label);
+            let words = format!(
+                "Two cameras: first person, and {angle}. V changes between them, and the game starts in {}.",
+                lower_first(start)
+            );
             lines.push((icons::SWAP, words));
         }
         (_, Some(angle)) if game != Game::Puzzle => {

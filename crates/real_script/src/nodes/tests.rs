@@ -394,6 +394,30 @@ fn other_languages_use_variables_of_nodes() {
 }
 
 #[test]
+fn a_variable_can_be_that_of_one_script() {
+    let lamp = |on: bool| {
+        format!(r#"(variables: [(name: "on", kind: Flag, usual: Some(Bool({on})))])"#)
+    };
+    let (red, green) = (lamp(true), lamp(false));
+    let mut app = app(&[
+        ("red.nodes.ron", &red),
+        ("green.nodes.ron", &green),
+        (
+            "a.lua",
+            "local A = {} function A:start() local e = self.entity e:set_variable('green.on', e:variable('red.on'))
+             e:set_variable('red.on', false)
+             note(tostring(e:variable('red.on'))) note(tostring(e:variable('green.on'))) end return A",
+        ),
+    ]);
+    let object = add(&mut app, "a", "a.lua");
+    let mut scripts = app.world.get_mut::<Scripts>(object).unwrap();
+    scripts.0.push(Script::new("red.nodes.ron"));
+    scripts.0.push(Script::new("green.nodes.ron"));
+    app.tick(0.1);
+    assert_eq!(notes(&mut app), ["false", "true"]);
+}
+
+#[test]
 fn only_what_matters_is_worked_out() {
     // Nothing has no name, and a missing object is not visible.
     let text = r#"(nodes: {
