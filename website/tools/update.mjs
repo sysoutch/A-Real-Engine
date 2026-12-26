@@ -598,7 +598,7 @@ writeFileSync(join(site, "llms.md"), `# A Real Engine
 - Games to try in a browser: ${online.map((id) => `${home}play/${id}/`).join(", ")}
 - [For AI agents](${home}agents.md): how to work in the editor through its MCP server
 - [Changelog](${home}changelog.md): what is new in each version
-- The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
+- The engine is young. Android, Linux, macOS and iOS are planned and do not work yet.
 
 ## Guides
 

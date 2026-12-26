@@ -4,7 +4,7 @@
 //   node web/check_export.mjs <folder for pictures> <exported folder>...
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { basename, extname, join } from "node:path";
+import { basename, extname, join, normalize } from "node:path";
 import { inChrome, wait } from "./chrome.mjs";
 
 const [pictures, ...folders] = process.argv.slice(2);
@@ -14,9 +14,11 @@ if (!folders.length) {
 }
 const kinds = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".png": "image/png" };
 const server = createServer(async (request, answer) => {
-  const [, folder, file] = new URL(request.url, "http://x").pathname.split("/");
-  const body = await readFile(join(folders[folder] ?? "", basename(file || "index.html"))).catch((error) => console.error(error.message));
-  answer.writeHead(body ? 200 : 404, { "Content-Type": kinds[extname(file || "index.html")] ?? "application/octet-stream" });
+  const [, folder, ...parts] = new URL(request.url, "http://x").pathname.split("/");
+  // The address has no ".." left, but Windows also takes "\\" for a folder.
+  const file = normalize(parts.join("/").replaceAll("\\", ""));
+  const body = await readFile(join(folders[folder] ?? "", file === "." ? "index.html" : file)).catch((error) => console.error(error.message));
+  answer.writeHead(body ? 200 : 404, { "Content-Type": kinds[file === "." ? ".html" : extname(file)] ?? "application/octet-stream" });
   answer.end(body);
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));

@@ -1,11 +1,19 @@
 //! Runs C# scripts with .NET. The folder `csharp` holds the part that is
-//! written in C#; its `Host.cs` is the other side of this file.
+//! written in C#; its `Host.cs` is the other side of this file. How the two reach
+//! each other is in `native.rs` on computers and in `browser.rs` in browsers.
+
+#[cfg(target_arch = "wasm32")]
+#[path = "csharp/browser.rs"]
+mod wire;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "csharp/native.rs"]
+mod wire;
 
 use std::any::Any;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -15,32 +23,10 @@ use real_engine::prelude::*;
 use crate::api::{Item, ScriptApi};
 use crate::core::is_resting;
 use crate::data::Data;
-use crate::dotnet::{self, Build};
 use crate::{
     describe, is_csharp, new_resting, post, settings_from, Language, Letters, ScriptEvent,
     ScriptFiles, Scripts, Settings,
 };
-
-/// [`Data`] as both sides see it in memory.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub(crate) struct Raw {
-    kind: i32,
-    length: i32,
-    a: u64,
-    b: u64,
-}
-
-const NIL: Raw = Raw {
-    kind: 0,
-    length: 0,
-    a: 0,
-    b: 0,
-};
-
-/// The one function of `Host.cs` that is called from here: the world's number,
-/// what to do, arguments and their count, and a place for the answer.
-pub(crate) type Enter = unsafe extern "system" fn(i64, i32, *const Raw, i32, *mut Raw) -> i32;
 
 /// What C# is asked to do, in the order of `Host.Op`.
 #[derive(Clone, Copy)]
@@ -54,6 +40,9 @@ enum Op {
     Deliver,
     Properties,
     Rest,
+    /// Only on computers, for exports.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    Needs,
 }
 
 // Calls to the engine that scripts do not see.
@@ -64,119 +53,17 @@ const SEND: i32 = -4;
 const RESTING: i32 = -5;
 const IS_PREFAB: i32 = -6;
 
+use wire::{build, is_ready, Build, Wire};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use wire::{needs, Enter};
+
 const COMPILING: &str = "The C# scripts are being compiled…";
-
-/// The memory of values that were handed to C#.
-#[derive(Default)]
-struct Held {
-    data: Vec<Data>,
-    lists: Vec<Vec<Raw>>,
-}
-
-impl Held {
-    /// The values stay valid as long as this exists and is not used again.
-    fn hold(data: Vec<Data>) -> (Self, Vec<Raw>) {
-        let mut held = Self {
-            data,
-            lists: Vec::new(),
-        };
-        let data = std::mem::take(&mut held.data);
-        let raw = data.iter().map(|value| held.write(value)).collect();
-        // Moves the list, but not the texts that `raw` points to.
-        held.data = data;
-        (held, raw)
-    }
-
-    fn text(text: &str) -> Raw {
-        Raw {
-            kind: 3,
-            length: text.len() as i32,
-            a: text.as_ptr() as u64,
-            b: 0,
-        }
-    }
-
-    fn list(&mut self, kind: i32, length: usize, items: Vec<Raw>) -> Raw {
-        let raw = Raw {
-            kind,
-            length: length as i32,
-            a: items.as_ptr() as u64,
-            b: 0,
-        };
-        self.lists.push(items);
-        raw
-    }
-
-    fn write(&mut self, data: &Data) -> Raw {
-        let simple = |kind, a| Raw { kind, a, ..NIL };
-        match data {
-            Data::Nil => NIL,
-            Data::Bool(value) => simple(1, *value as u64),
-            Data::Number(value) => simple(2, value.to_bits()),
-            Data::Text(text) => Self::text(text),
-            Data::Vector(v) => Raw {
-                kind: 4,
-                length: 0,
-                a: v.x.to_bits() as u64 | (v.y.to_bits() as u64) << 32,
-                b: v.z.to_bits() as u64,
-            },
-            Data::Entity(entity) => simple(5, entity.to_bits()),
-            Data::List(values) => {
-                let items = values.iter().map(|value| self.write(value)).collect();
-                self.list(6, values.len(), items)
-            }
-            Data::Map(values) => {
-                let mut items = Vec::with_capacity(values.len() * 2);
-                for (key, value) in values {
-                    items.push(Self::text(key));
-                    items.push(self.write(value));
-                }
-                self.list(7, values.len(), items)
-            }
-        }
-    }
-}
-
-/// # Safety
-/// `raw` must come from C#, during the call that it belongs to.
-unsafe fn read(raw: &Raw) -> Data {
-    let length = raw.length.max(0) as usize;
-    let part = |bits: u64| f32::from_bits(bits as u32);
-    match raw.kind {
-        1 => Data::Bool(raw.a != 0),
-        2 => Data::Number(f64::from_bits(raw.a)),
-        3 if length > 0 => {
-            let bytes = std::slice::from_raw_parts(raw.a as *const u8, length);
-            Data::Text(String::from_utf8_lossy(bytes).into_owned())
-        }
-        3 => Data::Text(String::new()),
-        4 => Data::Vector(Vec3::new(part(raw.a), part(raw.a >> 32), part(raw.b))),
-        5 => Entity::try_from_bits(raw.a).map_or(Data::Nil, Data::Entity),
-        6 if length > 0 => {
-            let items = std::slice::from_raw_parts(raw.a as *const Raw, length);
-            Data::List(items.iter().map(|item| read(item)).collect())
-        }
-        6 => Data::List(Vec::new()),
-        7 if length > 0 => {
-            let items = std::slice::from_raw_parts(raw.a as *const Raw, length * 2);
-            let pair = |pair: &[Raw]| match read(&pair[0]) {
-                Data::Text(key) => Some((key, read(&pair[1]))),
-                _ => None,
-            };
-            Data::Map(items.chunks(2).filter_map(pair).collect())
-        }
-        7 => Data::Map(BTreeMap::new()),
-        _ => Data::Nil,
-    }
-}
 
 /// What the engine lends to C# during a call.
 struct Lent<'a> {
     world: &'a mut World,
     items: &'a [Item],
     known: &'a mut HashSet<Entity>,
-    /// The last answer, which C# reads after the function returned.
-    held: Held,
     /// A crash in the engine must not travel through C#.
     panic: Option<Box<dyn Any + Send>>,
 }
@@ -186,36 +73,22 @@ thread_local! {
     static LENT: Cell<*mut Lent<'static>> = const { Cell::new(null_mut()) };
 }
 
-/// Everything C# asks the engine for ends up here.
-extern "system" fn answer(op: i32, args: *const Raw, count: i32, result: *mut Raw) -> i32 {
+/// Answers what C# asks while it runs. Both ways to reach C# come here.
+fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
     let pointer = LENT.replace(null_mut());
     if pointer.is_null() {
-        // Safety: C# always gives a place for the answer.
-        unsafe { *result = Held::text("the engine is busy") };
-        return 0;
+        return Err("the engine is busy".into());
     }
     // Safety: `enter` keeps this alive until C# returns, and taking the pointer
-    // away above makes sure that nobody else uses it. The arguments are valid
-    // during this call.
+    // away above makes sure that nobody else uses it.
     let lent = unsafe { &mut *pointer };
-    let data: Vec<Data> = match count {
-        1.. => unsafe { std::slice::from_raw_parts(args, count as usize) }
-            .iter()
-            .map(|raw| unsafe { read(raw) })
-            .collect(),
-        _ => Vec::new(),
-    };
-    let answer = catch_unwind(AssertUnwindSafe(|| lent.answer(op, &data)));
+    let answer = catch_unwind(AssertUnwindSafe(|| lent.answer(op, data)));
     let answer = answer.unwrap_or_else(|panic| {
         lent.panic.get_or_insert(panic);
         Err("the engine crashed".into())
     });
-    let good = answer.is_ok();
-    let (held, raw) = Held::hold(vec![answer.unwrap_or_else(Data::Text)]);
-    lent.held = held;
-    unsafe { *result = raw[0] };
     LENT.set(pointer);
-    good as i32
+    answer
 }
 
 impl Lent<'_> {
@@ -266,7 +139,7 @@ impl Lent<'_> {
 
 /// The C# scripts of one world.
 struct Runtime {
-    enter: Enter,
+    wire: Wire,
     /// How C# knows this world.
     number: i64,
     items: Vec<Item>,
@@ -286,36 +159,26 @@ struct Runtime {
 
 impl Drop for Runtime {
     fn drop(&mut self) {
-        // Safety: there are no arguments, and an answer is not used.
-        unsafe { (self.enter)(self.number, Op::Drop as i32, null(), 0, &mut { NIL }) };
+        self.wire.enter(self.number, Op::Drop, Vec::new()).ok();
     }
 }
 
 impl Runtime {
     fn new(world: &mut World) -> Result<Self, String> {
-        let enter = dotnet::start()?;
+        let wire = Wire::start()?;
         let items = world.resource::<ScriptApi>().items().to_vec();
         let names = items.iter().map(|item| {
             let kind = item.kind as i32 as f64;
             Data::List(vec![item.name.into(), kind.into()])
         });
-        let (_held, mut args) = Held::hold(vec![Data::Nil, Data::List(names.collect())]);
-        args[0] = Raw {
-            kind: 5,
-            a: answer as *const () as u64,
-            ..NIL
-        };
-        let mut result = NIL;
-        // Safety: the arguments live until the end of this function.
-        let number = unsafe {
-            let good = enter(0, Op::New as i32, args.as_ptr(), 2, &mut result);
-            match (good, read(&result)) {
-                (1, Data::Number(number)) => number as i64,
-                (_, problem) => return Err(format!("C# did not start: {problem:?}")),
-            }
+        // The first one is where to reach the engine, which only `wire` knows.
+        let args = vec![Data::Nil, Data::List(names.collect())];
+        let number = match wire.enter(0, Op::New, args) {
+            Ok(Data::Number(number)) => number as i64,
+            problem => return Err(format!("C# did not start: {problem:?}")),
         };
         Ok(Self {
-            enter,
+            wire,
             number,
             items,
             known: HashSet::new(),
@@ -331,34 +194,21 @@ impl Runtime {
 
     /// Lends the world to C# while it does something.
     fn enter(&mut self, world: &mut World, op: Op, args: Vec<Data>) -> Result<Data, String> {
-        let (_held, args) = Held::hold(args);
         let mut lent = Lent {
             world,
             items: &self.items,
             known: &mut self.known,
-            held: Held::default(),
             panic: None,
         };
-        let mut result = NIL;
         // A script can never run inside of another world's scripts, but if it
         // did, that world has to be there again afterwards.
         let before = LENT.replace((&raw mut lent).cast());
-        // Safety: `args` and `lent` live until C# returned, and its answer is
-        // valid until the next call.
-        let (good, answer) = unsafe {
-            let count = args.len() as i32;
-            let good = (self.enter)(self.number, op as i32, args.as_ptr(), count, &mut result);
-            (good != 0, read(&result))
-        };
+        let answer = self.wire.enter(self.number, op, args);
         LENT.set(before);
         if let Some(panic) = lent.panic {
             resume_unwind(panic);
         }
-        match (good, answer) {
-            (true, answer) => Ok(answer),
-            (false, Data::Text(problem)) => Err(problem),
-            (false, _) => Err("C# gave no reason".into()),
-        }
+        answer
     }
 
     /// Compiles files that changed, and loads them when that is done. The first
@@ -370,7 +220,7 @@ impl Runtime {
             self.version = files.version;
             let files = files.files.iter().filter(|(name, _)| is_csharp(name));
             let files = files.map(|(name, file)| (name.clone(), file.text.clone()));
-            self.next = Some(dotnet::build(files.collect()));
+            self.next = Some(build(files.collect()));
         }
         let Some(build) = &self.next else {
             return Ok(());
@@ -518,7 +368,7 @@ pub(crate) fn run(world: &mut World, method: &str, delta: f32, events: &[ScriptE
 }
 
 pub(crate) fn properties(world: &mut World, file: &str) -> Settings {
-    if world.resource::<Slot>().0.is_none() && !dotnet::is_ready() {
+    if world.resource::<Slot>().0.is_none() && !is_ready() {
         return Err(COMPILING.into());
     }
     with_runtime(world, |runtime, world| runtime.settings_of(world, file))

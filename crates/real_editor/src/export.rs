@@ -37,6 +37,21 @@ const HOME_SCREEN: &str = r#"<link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">"#;
 const WEB_PROGRAM: [&str; 2] = ["game.js", "game_bg.wasm"];
+/// Starts C# in the page.
+const WEB_CSHARP_START: &str = "start.js";
+/// The scripts, and what they use of .NET.
+const WEB_CSHARP_PACK: &str = "scripts.pack";
+/// .NET for browsers as Microsoft made it, with its licenses.
+const WEB_DOTNET: [&str; 6] = [
+    "dotnet.js",
+    "dotnet.runtime.js",
+    "dotnet.native.js",
+    "dotnet.native.wasm",
+    "LICENSE.TXT",
+    "THIRD-PARTY-NOTICES.TXT",
+];
+/// What the page loads itself, in the order that `web_csharp.js` wants.
+const WEB_CSHARP_LARGE: [&str; 2] = ["dotnet.native.wasm", WEB_CSHARP_PACK];
 /// How a page says that it is one of ours, and may be replaced.
 const OUR_PAGE: &str = r#"name="generator" content="A Real Engine""#;
 /// Used when the project's name has no letter that a file can have.
@@ -267,6 +282,62 @@ fn in_page(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// The C# scripts of a game, which have to be compiled for it.
+fn csharp_scripts(files: &Files) -> Result<Vec<(String, Arc<str>)>, String> {
+    let scripts: Vec<(String, Arc<str>)> = files
+        .iter()
+        .filter(|(name, _)| is_csharp(name))
+        .map(|(name, bytes)| (name.clone(), String::from_utf8_lossy(bytes).into()))
+        .collect();
+    if !scripts.is_empty() && !dotnet::can_compile() {
+        return Err(
+            "This game has C# scripts, and exporting compiles them. That needs the .NET SDK 10 \
+             or newer, from https://dotnet.microsoft.com/download. Install it and start the editor again."
+                .into(),
+        );
+    }
+    Ok(scripts)
+}
+
+fn not_compiled(problems: Vec<String>) -> String {
+    format!(
+        "The C# scripts could not be compiled into the game:\n{}",
+        problems.join("\n")
+    )
+}
+
+/// What the page needs for C#: .NET as it is, and the scripts with the
+/// libraries that they use. The names have the folder in front.
+fn web_csharp(
+    scripts: Vec<(String, Arc<str>)>,
+    runtime: &Path,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut files = vec![(
+        WEB_CSHARP_START.to_string(),
+        include_bytes!("web_csharp.js").to_vec(),
+    )];
+    for name in WEB_DOTNET {
+        let path = runtime.join(name);
+        let bytes = std::fs::read(&path).map_err(|_| {
+            format!(
+                ".NET for browsers is missing: {} does not exist. An installed editor has it. \
+                 Built from source, make it with `web\\build.ps1 -Player`.",
+                path.display()
+            )
+        })?;
+        files.push((name.to_string(), bytes));
+    }
+    let libraries = dotnet::export_web(scripts, runtime).map_err(not_compiled)?;
+    let mut pack = Vec::new();
+    real_runtime::write_pack(&libraries, &Files::new(), &mut pack)
+        .map_err(|error| format!("The C# scripts could not be packed: {error}"))?;
+    files.push((WEB_CSHARP_PACK.to_string(), pack));
+    let inside = files
+        .into_iter()
+        .map(|(name, bytes)| (format!("{COMPILED_FOLDER}/{name}"), bytes));
+    Ok(inside.collect())
+}
+
 /// Exports for browsers with a given player and file of licenses.
 pub fn export_web(
     project: &Project,
@@ -279,12 +350,7 @@ pub fn export_web(
         parts: model_parts,
         mut notes,
     } = contents_of(project)?;
-    if let Some((script, _)) = files.iter().find(|(name, _)| is_csharp(name)) {
-        return Err(format!(
-            "C# scripts do not run in browsers yet, and this game has some, such as {script}. \
-             Lua, JavaScript and TypeScript do. Export for Windows works with all."
-        ));
-    }
+    let scripts = csharp_scripts(&files)?;
     let icon = icon_of(project, &files)?;
     let mut program = Vec::new();
     for name in WEB_PROGRAM {
@@ -298,6 +364,11 @@ pub fn export_web(
         })?;
         program.push((name, bytes));
     }
+    let csharp = if scripts.is_empty() {
+        Vec::new()
+    } else {
+        web_csharp(scripts, &player.join(COMPILED_FOLDER))?
+    };
     // Somebody's website is not overwritten.
     let page = folder.join(PAGE);
     if page.exists() && !std::fs::read_to_string(&page).is_ok_and(|page| page.contains(OUR_PAGE)) {
@@ -327,19 +398,33 @@ pub fn export_web(
     let mut version = std::hash::DefaultHasher::new();
     pack.hash(&mut version);
     program.hash(&mut version);
-    let size = |name: &str| {
-        let part = program.iter().find(|(known, _)| *known == name);
-        part.map_or(0, |(_, bytes)| bytes.len())
-    };
+    csharp.hash(&mut version);
+    // What the page's bar shows. The rest is small.
+    let mut sizes = serde_json::Map::new();
+    sizes.insert(PAGE_PACK.into(), pack.len().into());
+    let parts = program.iter().map(|(name, bytes)| (*name, bytes));
+    let more = csharp.iter().map(|(name, bytes)| (name.as_str(), bytes));
+    for (name, bytes) in parts.chain(more) {
+        if name == WEB_PROGRAM[1] || WEB_CSHARP_LARGE.iter().any(|end| name.ends_with(end)) {
+            sizes.insert(name.into(), bytes.len().into());
+        }
+    }
     let full_screen = project.settings.full_screen_on_phones;
     let text = include_str!("web_page.html")
         .replace("{version}", &format!("{:x}", version.finish()))
-        .replace("{program_size}", &size(WEB_PROGRAM[1]).to_string())
-        .replace("{pack_size}", &pack.len().to_string())
+        .replace("{sizes}", &serde_json::Value::Object(sizes).to_string())
         .replace("{full_screen}", &full_screen.to_string())
         .replace("{home_screen}", if full_screen { HOME_SCREEN } else { "" })
         // Last, because it can be any text.
         .replace("{title}", &in_page(&project.settings.name));
+    let old = folder.join(COMPILED_FOLDER);
+    // Of an older export. A folder with something else stays.
+    if old.join(WEB_CSHARP_START).is_file() {
+        std::fs::remove_dir_all(&old).map_err(failed(&old))?;
+    }
+    if !csharp.is_empty() {
+        std::fs::create_dir_all(&old).map_err(failed(&old))?;
+    }
     let mut parts = vec![(PAGE, text.into_bytes()), (PAGE_PACK, pack)];
     parts.extend(program);
     parts.push((PAGE_ICON, icon));
@@ -365,6 +450,14 @@ pub fn export_web(
         let to = folder.join(name);
         std::fs::write(&to, &bytes).map_err(failed(&to))?;
         written.push((name.to_string(), bytes.len() as u64));
+    }
+    for (name, bytes) in &csharp {
+        let to = folder.join(name);
+        std::fs::write(&to, bytes).map_err(failed(&to))?;
+    }
+    if !csharp.is_empty() {
+        let size = csharp.iter().map(|(_, bytes)| bytes.len() as u64).sum();
+        written.push((COMPILED_FOLDER.to_string(), size));
     }
     Ok(Export {
         target: Target::Web,
@@ -410,18 +503,7 @@ pub fn export_with(
         mut notes,
     } = contents_of(project)?;
     let icon = icon_of(project, &files)?;
-    let scripts: Vec<(String, Arc<str>)> = files
-        .iter()
-        .filter(|(name, _)| is_csharp(name))
-        .map(|(name, bytes)| (name.clone(), String::from_utf8_lossy(bytes).into()))
-        .collect();
-    if !scripts.is_empty() && !dotnet::can_compile() {
-        return Err(
-            "This game has C# scripts, and exporting compiles them. That needs the .NET SDK 10 \
-             or newer, from https://dotnet.microsoft.com/download. Install it and start the editor again."
-                .into(),
-        );
-    }
+    let scripts = csharp_scripts(&files)?;
     let game = file_name(&project.settings.name);
     std::fs::create_dir_all(folder).map_err(failed(folder))?;
     let mut written = Vec::new();
@@ -435,12 +517,7 @@ pub fn export_with(
     std::fs::remove_dir_all(&compiled).ok();
     let has_scripts = !scripts.is_empty();
     if has_scripts {
-        dotnet::export(scripts, &compiled).map_err(|problems| {
-            format!(
-                "The C# scripts could not be compiled into the game:\n{}",
-                problems.join("\n")
-            )
-        })?;
+        dotnet::export(scripts, &compiled).map_err(not_compiled)?;
     }
 
     let program = format!("{game}{}", std::env::consts::EXE_SUFFIX);
@@ -804,7 +881,7 @@ mod tests {
         let page = std::fs::read_to_string(export.program()).unwrap();
         assert!(page.contains("<title>Salt &amp; &lt;pepper&gt;</title>"));
         let pack = std::fs::read(to.join(PAGE_PACK)).unwrap();
-        assert!(page.contains(&format!(r#""game.pack": {} "#, pack.len())));
+        assert!(page.contains(&format!(r#""game.pack":{}"#, pack.len())));
         assert!(!["{title}", "{version}", "_size}", "_screen}"]
             .iter()
             .any(|left| page.contains(left)));
@@ -829,9 +906,10 @@ mod tests {
         let page = std::fs::read_to_string(to.join(PAGE)).unwrap();
         assert_eq!(page, "<h1>My website</h1>");
 
+        // This player has no .NET next to it.
         project.write("scripts/spinner.cs", "").unwrap();
         let problem = export_web(&project, &to, &player, &licenses).unwrap_err();
-        assert!(problem.contains("scripts/spinner.cs"), "{problem}");
+        assert!(problem.contains(".NET"), "{problem}");
     }
 
     #[test]
@@ -946,6 +1024,47 @@ mod tests {
             .unwrap();
         let problem = export_with(&project, &to, &player, &licenses).unwrap_err();
         assert!(problem.contains("scripts/spinner.cs:1"), "{problem}");
+    }
+
+    #[test]
+    fn csharp_scripts_bring_dotnet_to_browsers() {
+        let player = web_player();
+        if !dotnet::can_compile() || !player.join(COMPILED_FOLDER).is_dir() {
+            println!("not checked, because the .NET SDK or the player for browsers is missing");
+            return;
+        }
+        let folder = Folder::new("csharp-web");
+        let (_, licenses) = stand_ins(&folder.0);
+        let project = Project::create(&folder.0.join("project"), Default::default()).unwrap();
+        project
+            .write("scenes/main.scene.ron", "(objects: [])")
+            .unwrap();
+        let save = |script: &str| project.write("scripts/spinner.cs", script).unwrap();
+        let libraries = |script: &str| {
+            save(script);
+            let scripts = vec![("scripts/spinner.cs".to_string(), script.into())];
+            let files = dotnet::export_web(scripts, &player.join(COMPILED_FOLDER)).unwrap();
+            files.into_iter().map(|(name, _)| name).collect::<Vec<_>>()
+        };
+        let json = "System.Text.Json.dll".to_string();
+        let plain = libraries("public class Spinner : Script {}");
+        for name in ["Game.dll", "RealEngine.dll", "System.Private.CoreLib.dll"] {
+            assert!(plain.contains(&name.to_string()), "{name} of {plain:?}");
+        }
+        assert!(!plain.contains(&json), "{plain:?}");
+        let uses = "using UnityEngine; public class Spinner : MonoBehaviour \
+                    { void Start() => Debug.Log(JsonUtility.ToJson(this)); }";
+        assert!(libraries(uses).contains(&json));
+
+        let to = folder.0.join("game");
+        export_web(&project, &to, &player, &licenses).unwrap();
+        for name in [WEB_CSHARP_START, WEB_CSHARP_PACK, "dotnet.js"] {
+            assert!(to.join(COMPILED_FOLDER).join(name).is_file(), "{name}");
+        }
+        // Without scripts in C#, none of it stays.
+        std::fs::remove_file(folder.0.join("project/scripts/spinner.cs")).unwrap();
+        export_web(&project, &to, &player, &licenses).unwrap();
+        assert!(!to.join(COMPILED_FOLDER).exists());
     }
 
     #[test]

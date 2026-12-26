@@ -87,9 +87,10 @@ and for browsers, see [below](#exporting-a-game). Apps for phones follow.
 Every game type comes in every language and plays the same in all of them. Not sure? Take
 Lua, which is the shortest to read.
 
-- [Lua](https://arealengine.com/docs/scripting.md), [JavaScript and TypeScript](https://arealengine.com/docs/javascript.md) run everywhere.
-- [C#](https://arealengine.com/docs/csharp.md) is for games on computers. If you choose **Web** or **Mobile**, it cannot be
-  chosen. It needs the .NET SDK, and the page says so if that is missing.
+- [Lua](https://arealengine.com/docs/scripting.md), [JavaScript and TypeScript](https://arealengine.com/docs/javascript.md) and [C#](https://arealengine.com/docs/csharp.md) run on
+  Windows, in browsers and on phones.
+- C# needs the .NET SDK on your computer, and the page says so if that is missing. In browsers,
+  it makes a game [larger to download](https://arealengine.com/docs/csharp.md#in-browsers).
 - [Nodes](https://arealengine.com/docs/visual-scripting.md) are connected with the mouse. So far, only **Jump and run** with
   one camera is ready-made with them.
 - [Rust](https://arealengine.com/docs/rust.md) is not among them, because it is compiled into a program of its own.
@@ -151,13 +152,14 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
 | `icon.png` | The project's icon, for the tab and for phones |
 | `manifest.json` | How a phone opens the game from its home screen |
 | `licenses.txt` | The license texts of the libraries |
+| `csharp` | The compiled C# scripts, and .NET to run them. Only when the game has some |
 
 Browsers do not start a game from a file. **Start the game** in the message after
 the export shows it on your own computer. For others, upload the whole folder to a
 website. Any host for plain files works, and pages like itch.io take it as a zip.
 
-- Scripts can be in Lua, JavaScript, TypeScript or made of nodes. C# scripts do not run in
-  browsers yet, and the export says so.
+- Scripts can be in any language. With C# scripts, .NET comes along in the folder `csharp`,
+  and exporting needs the .NET SDK.
 - It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
   the address to see how it looks there.
 - What scripts [save](https://arealengine.com/docs/scripting.md#saving) stays in the browser of each player.
@@ -167,7 +169,7 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   Browsers on iPhones do not allow it: there, players choose **Add to Home Screen**
   and start the game from its icon. To keep the address bar, turn off **Phone full
   screen** in the project's settings.
-- The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
+- The engine is about 28 MB, and about 9 MB or less when the website compresses it (gzip
   or Brotli). Most hosts do. `game.pack` is compressed already.
 - With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
   Windows, a 3D game takes about ten seconds the first time, and a 2D game two.
@@ -452,7 +454,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
-- `scripts`: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# is for games on computers only, not for Web and Mobile. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, JavaScript, TypeScript, C#, Nodes.
+- `scripts`: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, JavaScript, TypeScript, C#, Nodes.
 - `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
@@ -476,7 +478,7 @@ Lists the project's files that the engine uses: scenes, prefabs, materials, imag
 
 ## project_export
 
-Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website. C# scripts bring .NET along, and exporting them needs the .NET SDK. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
 
 - `folder`, needed: The folder to write the game into. It is created if needed.
 - `target`: windows if left out. One of: windows, web.
@@ -1940,13 +1942,27 @@ level of Coin rush, with a simple menu.
 Scripts that were written for Unity mostly work as they are:
 [Scripts from Unity](https://arealengine.com/docs/unity.md) says what is different.
 
-C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones
-yet, so use Lua or [JavaScript](https://arealengine.com/docs/javascript.md) for games that go there.
+C# runs on Windows and [in browsers](#in-browsers), also on phones. Linux and macOS are not
+tested yet.
 
 ## What you need
 
 The .NET SDK 10 or newer from <https://dotnet.microsoft.com/download>. Start the
 editor again after installing it. Nothing else is downloaded.
+
+## In browsers
+
+[Export](https://arealengine.com/docs/projects.md#for-browsers) the game for browsers as any other. Players need nothing
+but the browser, because a small .NET comes with the game. Only you need the .NET SDK.
+
+- The game is about 3.5 MB larger to download than one without C#, if the website compresses
+  files as most do. Games in Lua or [JavaScript](https://arealengine.com/docs/javascript.md) do not have that.
+- It starts a little later, by less than a second on a fast computer.
+- What C# scripts ask the engine for has to be copied from one memory to the other. That is
+  quick enough for hundreds of objects that move in every frame. If a phone has too much
+  to do, look up less in each `Update`, and keep what `Find` returned.
+- A browser has no threads and no files of the computer. Keep things with `Save`
+  instead, and use `After` for what comes later.
 
 ## A new game in C#
 
@@ -3170,8 +3186,8 @@ cargo run --release --example editor -- --export project dist/web web
 
 - Browsers do not open a game from a file. Any small web server works to try it out,
   such as `python -m http.server` in the folder of the game.
-- C# does not run in browsers, and files cannot be read from the disk there. Use
-  `include_bytes!`, or a project.
+- Files cannot be read from the disk there. Use `include_bytes!`, or a project. C# scripts
+  only run in a project that the editor exports.
 - Sound starts with the first click or key, because browsers want it so.
 
 If your game is an example inside of the engine's own source code,
@@ -6389,8 +6405,7 @@ On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS
 and iOS are planned, and nobody has built or tested them yet.
 
 The editor exports a finished game for Windows with one click, and for
-[browsers](https://arealengine.com/docs/projects.md#for-browsers) too. C#
-scripts do not run in browsers yet, so use Lua or JavaScript there.
+[browsers](https://arealengine.com/docs/projects.md#for-browsers) too, whichever language its scripts are in.
 
 ## Can an AI assistant make games with it?
 

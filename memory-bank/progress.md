@@ -5,6 +5,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- C# runs in browsers, also on phones (Taskitty 245). The export compiles the scripts against .NET for browsers and puts that next to the page: Microsoft's
+  files as they are, and one pack with the scripts and only the libraries that they use. `web\build.ps1 -Player` fetches .NET from nuget.org
+  (`web/dotnet`), and the installer brings it along, so people who make games only need the .NET SDK as before, and players nothing. .NET and the engine
+  have a memory each there: `web_csharp.js` copies between `csharp/browser.rs` and `Browser.cs`; computers keep the fast way (`native.rs`, `Native.cs`).
+  The presets in C# got buttons for fingers. A game is about 3.5 MB larger with it, compressed. In Chrome on this computer the scripts of a
+  preset take about 0.4 ms a picture, and 300 objects that a script moves 2 ms. Checked: every kind of preset, Coin rush in C# and a script from Unity in Chrome as
+  a phone, two of them also with WebGL and moved with a finger. In browsers, a mistake names the function and not the line. Not checked: real phones,
+  Firefox and Safari, a new installer, and the build on GitHub.
 - New projects can be written in Lua, JavaScript, TypeScript, C# or nodes (Taskitty 243), after the owner missed the other languages on that page.
   The preset scripts exist in TypeScript, from which `tools/javascript.mjs` makes those in JavaScript, and in C#, where camera scripts share a class
   `View` and `Entity.Scripts<T>()` is new. C# cannot be chosen for browsers and phones, and has no buttons for fingers. Rust is compiled, so the page

@@ -90,14 +90,14 @@ pub(super) fn tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         robot.wait(3);
     }
 
-    // C# fits games for computers only.
+    // C# fits browsers and phones too.
     robot.editor.hub.page = Page::NewProject;
     let mut recipe = Recipe::new("For browsers", Kind::ThreeD, Game::Shooter);
-    recipe.platforms = vec![Platform::Desktop, Platform::Web];
+    recipe.platforms = vec![Platform::Desktop, Platform::Web, Platform::Mobile];
     robot.editor.hub.choose(recipe);
     to_scripts(robot);
     let chip = robot.hub_spot("scripts C#")?;
     robot.click(chip);
     robot.wait(3);
-    robot.save_picture(&folder.join("6-no-c-sharp-in-browsers.png"))
+    robot.save_picture(&folder.join("6-c-sharp-everywhere.png"))
 }

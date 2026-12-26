@@ -45,6 +45,7 @@
 | Target | Bottlefield running in this engine. A small shipped game comes first | Decided with the user on 2026-12-22. The small game forces export, crash reports and speed work that Bottlefield needs too |
 | Leading platform | The browser. Every feature works there first, desktop gets extras | Bottlefield is a browser game. Ray tracing and the like stay optional |
 | Next script language | JavaScript/TypeScript, before C# in the browser | Bottlefield is JavaScript and stays so. The browser runs scripts itself; desktop brings a small JavaScript engine. One script API for all languages, with generated TypeScript types |
+| C# in browsers | .NET itself comes with the game, not a conversion to JavaScript | Scripts behave the same everywhere, with all of C# and its libraries. The price is a larger download, only for games with C# |
 | Bottlefield | A fresh slice, not a port: the `bar` map, the cola drink with its rifle, waypoint bots | The game is 175,000 lines of plain JavaScript tied to three.js and the DOM. Data tables and ideas carry over, the structure does not. The full game is decided once the slice exists |
 | First shipped game | Coin rush as a complete game: five levels, menu, settings for volume and quality, saved progress, win screen. On arealengine.com first, itch.io later | It exists, with a hero, a test bot and a C# twin, so effort goes into shipping |
 | Speed target | 60 frames per second at 1080p on integrated laptop graphics with the Low preset | Low-end machines must win too |

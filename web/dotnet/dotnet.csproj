@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Only fetches .NET for browsers from nuget.org, for `web/build.ps1 -Player`. Nothing is built from this.
+       The libraries of exported games come from this version, whichever SDK compiles their scripts. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <BaseIntermediateOutputPath>../../target/dotnet/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.NETCore.App.Runtime.Mono.browser-wasm" Version="[10.0.16]" />
+  </ItemGroup>
+</Project>

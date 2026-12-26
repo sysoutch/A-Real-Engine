@@ -7,13 +7,27 @@ level of Coin rush, with a simple menu.
 Scripts that were written for Unity mostly work as they are:
 [Scripts from Unity](unity.md) says what is different.
 
-C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones
-yet, so use Lua or [JavaScript](javascript.md) for games that go there.
+C# runs on Windows and [in browsers](#in-browsers), also on phones. Linux and macOS are not
+tested yet.
 
 ## What you need
 
 The .NET SDK 10 or newer from <https://dotnet.microsoft.com/download>. Start the
 editor again after installing it. Nothing else is downloaded.
+
+## In browsers
+
+[Export](projects.md#for-browsers) the game for browsers as any other. Players need nothing
+but the browser, because a small .NET comes with the game. Only you need the .NET SDK.
+
+- The game is about 3.5 MB larger to download than one without C#, if the website compresses
+  files as most do. Games in Lua or [JavaScript](javascript.md) do not have that.
+- It starts a little later, by less than a second on a fast computer.
+- What C# scripts ask the engine for has to be copied from one memory to the other. That is
+  quick enough for hundreds of objects that move in every frame. If a phone has too much
+  to do, look up less in each `Update`, and keep what `Find` returned.
+- A browser has no threads and no files of the computer. Keep things with `Save`
+  instead, and use `After` for what comes later.
 
 ## A new game in C#
 

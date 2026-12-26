@@ -94,7 +94,7 @@ pub(super) const TOOLS: &[Tool] = &[
             "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Flying", "Blocks", "Adventure", "Puzzle"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
             "camera": {"enum": ["First person", "Third person", "Both"], "description": "3D only. The usual one of the game if left out."},
             "angle": {"enum": ["Free", "Side", "Top down", "Isometric"], "description": "Where a camera that is not in the player's head looks from. The usual one if left out."},
-            "scripts": {"enum": ["Lua", "JavaScript", "TypeScript", "C#", "Nodes"], "description": "What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# is for games on computers only, not for Web and Mobile. Nodes are for people who do not write code, so far only for Jump and run with one camera."},
+            "scripts": {"enum": ["Lua", "JavaScript", "TypeScript", "C#", "Nodes"], "description": "What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# makes a game for browsers about 3.5 MB larger. Nodes are for people who do not write code, so far only for Jump and run with one camera."},
             "platforms": {"type": "array", "items": {"enum": ["Desktop", "Web", "Mobile"]}, "description": "Desktop if left out. Mobile adds buttons on the screen."},
             UNSAVED
         }, "required": ["folder", "kind", "game"]"#,
@@ -120,7 +120,7 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_export",
-        about: "Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
+        about: "Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website. C# scripts bring .NET along, and exporting them needs the .NET SDK. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
         input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}, "target": {"type": "string", "enum": ["windows", "web"], "description": "windows if left out."}}, "required": ["folder"]"#,
         run: project_export,
     },

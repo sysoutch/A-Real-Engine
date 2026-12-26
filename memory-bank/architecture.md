@@ -79,6 +79,11 @@ the playing game do not share static fields. Compiled files are kept in the user
 cache folder and reused. Calls between languages are `Letters`, because neither
 can run inside of the other.
 
+In browsers, .NET and the engine have a memory each. What is the same everywhere is in `csharp.rs` and `Host.cs`; the wire
+between them is `csharp/native.rs` and `Native.cs` on computers, and `csharp/browser.rs` and `Browser.cs` in browsers,
+where values are written as bytes and the editor's `web_csharp.js` copies them. The page starts .NET before the
+game. `BrowserStart.cs` registers the functions by hand, which .NET's own generator would do otherwise.
+
 Nodes: `real_script/src/nodes`. `graph.rs` is the file, `kind.rs` and `catalogue.rs` make a
 node of every script function, `builtin.rs` has those for flow and maths, `compile.rs` turns a graph
 into steps and finds mistakes, `run.rs` runs them, `text.rs` writes Lua and JavaScript, and
@@ -250,6 +255,9 @@ to the game (`Game.dll`, `RealEngine.dll` and its settings), and
 `dotnet::use_compiled` makes the player take them from there instead of
 compiling: the computer then needs the .NET Runtime, not the SDK. A game that
 cannot start says why in a message box, because it has no console.
+For browsers, `dotnet::export_web` compiles them against .NET for browsers and packs them with
+the libraries that they use, which `Libraries.Needed` in `Native.cs` finds by following the references. `System.Text.Json`
+is left out unless a script uses `JsonUtility`, because it is large.
 `licenses.txt` is copied from next to the editor, where the installer puts it.
 
 Several sessions may work in this folder at once:

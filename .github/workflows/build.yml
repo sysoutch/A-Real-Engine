@@ -156,6 +156,10 @@ jobs:
             target/web_player
           key: web-player-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: web-player-${{ steps.rust.outputs.version }}-
+      # Fetches .NET for browsers, for games with C# scripts.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
       - name: Build the player
         shell: pwsh
         run: .\web\build.ps1 -Player

@@ -212,7 +212,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-7 Play, pause, step, and restore on stop
 - [x] EDIT-8 Asset browser with import and drag into scene
 - [x] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
-- [x] Presets in JavaScript, TypeScript and C# too (Taskitty 243). Next: C# in browsers and on phones (245), a start in Rust (244)
+- [x] Presets in JavaScript, TypeScript and C# too (Taskitty 243). Next: a start in Rust (244)
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [~] EDIT-10 Tilemap, particle and animation editors (tilemaps done)
 - [x] EDIT-11 Autosave and crash recovery
@@ -274,7 +274,7 @@ tool.
 ## 10. Shipping
 
 - [x] SHIP-1 One-click Windows build with packed assets (File → "Export…", tool `project_export`; the pack is compressed; open: the game's own icon)
-- [x] SHIP-2 Web build with one click: a page, the engine and the pack (File → "Export…", For browsers). WebGPU, with WebGL2 fallback. Open: C# scripts, a faster first start of 3D games with WebGL2
+- [x] SHIP-2 Web build with one click: a page, the engine and the pack (File → "Export…", For browsers). WebGPU, with WebGL2 fallback. C# scripts bring .NET along (Taskitty 245). Open: a faster first start of 3D games with WebGL2
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
 - [x] SHIP-18 The editor tells when a newer version is on the website

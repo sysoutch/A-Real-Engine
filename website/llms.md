@@ -7,7 +7,7 @@
 - Games to try in a browser: https://arealengine.com/play/coin_rush/, https://arealengine.com/play/platformer/, https://arealengine.com/play/glyph_mine/, https://arealengine.com/play/meltdown/, https://arealengine.com/play/gem_digger/, https://arealengine.com/play/car_maker/, https://arealengine.com/play/ship_maker/, https://arealengine.com/play/landscape/
 - [For AI agents](https://arealengine.com/agents.md): how to work in the editor through its MCP server
 - [Changelog](https://arealengine.com/changelog.md): what is new in each version
-- The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
+- The engine is young. Android, Linux, macOS and iOS are planned and do not work yet.
 
 ## Guides
 

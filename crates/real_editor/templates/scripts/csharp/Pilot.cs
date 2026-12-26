@@ -22,11 +22,11 @@ public class Pilot : Script
         if (plane.Grounded)
         {
             if (flew && all)
-                return "What a landing! Press R to fly again";
+                return Input.Touch() ? "What a landing!" : "What a landing! Press R to fly again";
             if (plane.AirSpeed > stall * 1.05f && flies.Throttle > 0.5f)
-                return "Now hold the up arrow to take off";
+                return Input.Touch() ? "Now hold the arrow up to take off" : "Now hold the up arrow to take off";
             if (flies.Throttle < 0.9f && !flew)
-                return "Hold W for full throttle";
+                return Input.Touch() ? "Hold the plus for full throttle" : "Hold W for full throttle";
             return null;
         }
         // Off the ground for good, and not only over a bump.

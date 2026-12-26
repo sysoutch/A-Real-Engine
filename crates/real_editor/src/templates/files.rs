@@ -64,19 +64,10 @@ const SCRIPTS: &[Texts] = scripts![
     "slime" "Slime",
     "step" "Step",
     "switch_view" "SwitchView",
+    "touch" "Touch",
     "walk" "Walk",
     "walk_2d" "Walk2D",
 ];
-
-/// The buttons for fingers. C# does not run on phones, so it has none.
-const TOUCH: Texts = Texts {
-    name: "touch",
-    class: "Touch",
-    lua: text!("", "touch", ".lua"),
-    javascript: text!("javascript/", "touch", ".js"),
-    typescript: text!("typescript/", "touch", ".ts"),
-    csharp: "",
-};
 
 /// What the camera scripts have in common in C#, where a script is found by its
 /// class and not by the name of its file.
@@ -129,8 +120,7 @@ fn node_script(name: &str) -> &'static str {
 }
 
 fn texts(name: &str) -> &'static Texts {
-    let mut all = SCRIPTS.iter().chain([&TOUCH]);
-    let found = all.find(|known| known.name == name);
+    let found = SCRIPTS.iter().find(|known| known.name == name);
     found.unwrap_or_else(|| panic!("there is no script `{name}`"))
 }
 
@@ -206,5 +196,5 @@ pub fn required(text: &'static str, language: Language) -> Vec<&'static str> {
 
 #[cfg(test)]
 pub fn all_scripts() -> impl Iterator<Item = &'static str> {
-    SCRIPTS.iter().chain([&TOUCH]).map(|script| script.name)
+    SCRIPTS.iter().map(|script| script.name)
 }

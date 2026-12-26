@@ -81,9 +81,10 @@ and for browsers, see [below](#exporting-a-game). Apps for phones follow.
 Every game type comes in every language and plays the same in all of them. Not sure? Take
 Lua, which is the shortest to read.
 
-- [Lua](scripting.md), [JavaScript and TypeScript](javascript.md) run everywhere.
-- [C#](csharp.md) is for games on computers. If you choose **Web** or **Mobile**, it cannot be
-  chosen. It needs the .NET SDK, and the page says so if that is missing.
+- [Lua](scripting.md), [JavaScript and TypeScript](javascript.md) and [C#](csharp.md) run on
+  Windows, in browsers and on phones.
+- C# needs the .NET SDK on your computer, and the page says so if that is missing. In browsers,
+  it makes a game [larger to download](csharp.md#in-browsers).
 - [Nodes](visual-scripting.md) are connected with the mouse. So far, only **Jump and run** with
   one camera is ready-made with them.
 - [Rust](rust.md) is not among them, because it is compiled into a program of its own.
@@ -145,13 +146,14 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
 | `icon.png` | The project's icon, for the tab and for phones |
 | `manifest.json` | How a phone opens the game from its home screen |
 | `licenses.txt` | The license texts of the libraries |
+| `csharp` | The compiled C# scripts, and .NET to run them. Only when the game has some |
 
 Browsers do not start a game from a file. **Start the game** in the message after
 the export shows it on your own computer. For others, upload the whole folder to a
 website. Any host for plain files works, and pages like itch.io take it as a zip.
 
-- Scripts can be in Lua, JavaScript, TypeScript or made of nodes. C# scripts do not run in
-  browsers yet, and the export says so.
+- Scripts can be in any language. With C# scripts, .NET comes along in the folder `csharp`,
+  and exporting needs the .NET SDK.
 - It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
   the address to see how it looks there.
 - What scripts [save](scripting.md#saving) stays in the browser of each player.
@@ -161,7 +163,7 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   Browsers on iPhones do not allow it: there, players choose **Add to Home Screen**
   and start the game from its icon. To keep the address bar, turn off **Phone full
   screen** in the project's settings.
-- The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
+- The engine is about 28 MB, and about 9 MB or less when the website compresses it (gzip
   or Brotli). Most hosts do. `game.pack` is compressed already.
 - With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
   Windows, a 3D game takes about ten seconds the first time, and a 2D game two.

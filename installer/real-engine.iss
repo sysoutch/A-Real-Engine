@@ -66,6 +66,8 @@ Source: "{#Files}\real_mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The player that games exported for browsers get a copy of.
 Source: "{#WebPlayer}\game.js"; DestDir: "{app}\web_player"; Flags: ignoreversion
 Source: "{#WebPlayer}\game_bg.wasm"; DestDir: "{app}\web_player"; Flags: ignoreversion
+; .NET for games with C# scripts there. Only tests of updates leave it out, build.ps1 looks for it.
+Source: "{#WebPlayer}\csharp\*"; DestDir: "{app}\web_player\csharp"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "license.txt"; Flags: ignoreversion
 ; The licenses of the libraries in the programs, written by licenses.mjs.
 Source: "{#Licenses}"; DestDir: "{app}"; DestName: "licenses.txt"; Flags: ignoreversion

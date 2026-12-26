@@ -64,7 +64,7 @@
   // A new export has a new version, so no browser mixes old and new files.
   const version = "?v={version}";
   // The sizes are known, because a server that compresses does not tell them.
-  const sizes = { "game_bg.wasm": {program_size}, "game.pack": {pack_size} };
+  const sizes = {sizes};
   const total = Object.values(sizes).reduce((sum, size) => sum + size, 0);
   const start = document.getElementById("start");
   const bar = start.querySelector("progress");
@@ -88,13 +88,18 @@
   };
   try {
     if (location.protocol !== "file:") {
-      const [{ default: run }, program, pack] = await Promise.all([
-        import("./game.js" + version), load("game_bg.wasm"), load("game.pack"),
+      const csharp = Object.keys(sizes).filter((name) => name.startsWith("csharp/"));
+      const [{ default: run }, program, pack, ...dotnet] = await Promise.all([
+        import("./game.js" + version), load("game_bg.wasm"), load("game.pack"), ...csharp.map(load),
       ]);
       // The browser gets the graphics ready now, which can take some seconds.
       bar.removeAttribute("value");
       bar.setAttribute("aria-label", "Getting ready");
       await new Promise((done) => setTimeout(done, 50));
+      if (dotnet.length) {
+        const { start } = await import("./csharp/start.js" + version);
+        await start(...dotnet, version);
+      }
       // The program takes it from here.
       globalThis.realPack = pack;
       await run({ module_or_path: program });

@@ -954,8 +954,8 @@ cargo run --release --example editor -- --export project dist/web web
 
 - Browsers do not open a game from a file. Any small web server works to try it out,
   such as `python -m http.server` in the folder of the game.
-- C# does not run in browsers, and files cannot be read from the disk there. Use
-  `include_bytes!`, or a project.
+- Files cannot be read from the disk there. Use `include_bytes!`, or a project. C# scripts
+  only run in a project that the editor exports.
 - Sound starts with the first click or key, because browsers want it so.
 
 If your game is an example inside of the engine's own source code,

@@ -19,7 +19,7 @@ Every tool call that changes the scene shows at once and is one step of undo.
    Jump and run, Shooter, Kart, Flying, Blocks, Adventure or Puzzle) and opens it.
    It can be played at once. `scripts` chooses what it is written in: Lua,
    JavaScript, TypeScript, C# or Nodes. Ask the user if you do not know which one
-   they like. C# does not run in browsers and on phones, so not with those platforms.
+   they like. C# makes a game for browsers about 3.5 MB larger.
 3. `scene_objects` shows the scene as a tree. Objects have a number and a
    name. Tools take either; use the number when names repeat.
 4. `catalog` lists the kinds of objects, particle effects, meshes, materials
@@ -520,7 +520,7 @@ fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, c
 Scripts are files in the project's `scripts` folder, in Lua (`.lua`),
 JavaScript (`.js`), TypeScript (`.ts`), C# (`.cs`) or made of nodes (`.nodes.ron`, see
 below). Use the language that the
-project already uses. C# does not run in browsers. A C# file is named like
+project already uses. All of them run in browsers too. A C# file is named like
 its class: `scripts/BigEnemy.cs` has the class `BigEnemy`. Write them with your normal file tools. The editor notices new and
 changed files by itself, also while the game runs. Then give a script to an
 object with `scripts` in `objects_create` or `object_change`.

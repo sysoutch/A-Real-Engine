@@ -21,6 +21,14 @@ const MISSING: &str = "C# scripts need the .NET SDK 10 or newer, from https://do
 /// For a game that brings its compiled scripts along.
 const MISSING_RUNTIME: &str = "This game needs .NET 10 or newer, which is free: https://dotnet.microsoft.com/download. Install the \".NET Runtime\" and start the game again";
 
+/// How C# reaches the engine on computers.
+const NATIVE: [(&str, &str); 1] = [("Native.cs", include_str!("../csharp/Native.cs"))];
+/// The same in browsers.
+const BROWSER: [(&str, &str); 2] = [
+    ("Browser.cs", include_str!("../csharp/Browser.cs")),
+    ("BrowserStart.cs", include_str!("../csharp/BrowserStart.cs")),
+];
+
 const ENGINE: [(&str, &str); 22] = [
     ("Values.cs", include_str!("../csharp/Values.cs")),
     ("Api.cs", include_str!("../csharp/Api.cs")),
@@ -208,18 +216,26 @@ fn hash(value: impl Hash) -> u64 {
     hasher.finish()
 }
 
-/// Compiles files into a library. The problems name file and line. In error
+fn engine_files(wire: &[(&str, &str)]) -> Vec<(String, Arc<str>)> {
+    let all = ENGINE.iter().chain(wire);
+    all.map(|(name, text)| (name.to_string(), (*text).into()))
+        .collect()
+}
+
+/// Compiles files into a library, for the .NET whose own libraries are in
+/// `library`, or for the one on this computer. The problems name file and line. In error
 /// messages of running code, `label` is the folder of the files.
 fn compile(
     files: &[(String, Arc<str>)],
     options: &[String],
+    library: Option<&Path>,
     label: &str,
     output: &Path,
 ) -> Result<(), Vec<String>> {
     let failed = |error: std::io::Error| vec![format!("could not compile C#: {error}")];
     let tools = DOTNET.as_ref().and_then(|dotnet| {
-        let (compiler, library) = dotnet.tools.as_ref()?;
-        Some((dotnet, compiler, library))
+        let (compiler, own) = dotnet.tools.as_ref()?;
+        Some((dotnet, compiler, library.unwrap_or(own)))
     });
     let (dotnet, compiler, library) = tools.ok_or_else(|| vec![MISSING.to_string()])?;
 
@@ -404,14 +420,14 @@ fn library() -> Result<&'static Path, String> {
     static FOLDER: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     let folder = FOLDER.get_or_init(|| {
         let version = DOTNET.as_ref().ok_or(MISSING)?.version;
-        let folder = cache()?.join(format!("engine-{:016x}", hash((ENGINE, version))));
+        let folder = cache()?.join(format!("engine-{:016x}", hash((ENGINE, NATIVE, version))));
         let library = folder.join("RealEngine.dll");
         let describe = |error: std::io::Error| format!("could not prepare C#: {error}");
         std::fs::create_dir_all(&folder).map_err(describe)?;
         if !library.exists() {
-            let files = ENGINE.map(|(name, text)| (name.to_string(), text.into()));
+            let files = engine_files(&NATIVE);
             let help = format!("-doc:{}", folder.join("RealEngine.xml").display());
-            compile(&files, &[help], "/engine", &library).map_err(|all| all.join("\n"))?;
+            compile(&files, &[help], None, "/engine", &library).map_err(|all| all.join("\n"))?;
         }
         // "Invariant": numbers look the same on every computer, as in Lua.
         let settings = format!(
@@ -580,7 +596,7 @@ fn explain(problem: String, files: &[(String, Arc<str>)]) -> String {
     problem
 }
 
-fn build_game(mut files: Vec<(String, Arc<str>)>, key: u64) -> BuildResult {
+fn build_game(files: Vec<(String, Arc<str>)>, key: u64) -> BuildResult {
     if let Some(folder) = COMPILED.get() {
         return Ok(folder.join(GAME_LIBRARY));
     }
@@ -590,16 +606,77 @@ fn build_game(mut files: Vec<(String, Arc<str>)>, key: u64) -> BuildResult {
         return Ok(output);
     }
     forget_old(engine);
+    compile_game(files, &engine.join(ENGINE_LIBRARY), None, &output)?;
+    Ok(output)
+}
+
+/// Compiles the scripts of a game, which use the engine's library.
+fn compile_game(
+    mut files: Vec<(String, Arc<str>)>,
+    engine: &Path,
+    library: Option<&Path>,
+    output: &Path,
+) -> Result<(), Vec<String>> {
     prefer_unity(&mut files);
     files.push(("(engine).cs".into(), USINGS.into()));
-    let engine = format!("-r:{}", engine.join("RealEngine.dll").display());
-    compile(&files, &[engine], "/project", &output).map_err(|problems| {
+    let engine = format!("-r:{}", engine.display());
+    compile(&files, &[engine], library, "/project", output).map_err(|problems| {
         let explained = problems.into_iter();
-        explained
-            .map(|one| explain(one, &files))
-            .collect::<Vec<_>>()
-    })?;
-    Ok(output)
+        explained.map(|one| explain(one, &files)).collect()
+    })
+}
+
+/// The folder with .NET's own libraries in what [`export_web`] takes.
+pub const WEB_LIBRARIES: &str = "libraries";
+
+/// Compiles the C# scripts of a game for browsers. `runtime` is the folder with
+/// .NET for browsers that comes with the editor. Returns all libraries that the
+/// page has to load, with their names.
+pub fn export_web(
+    files: Vec<(String, Arc<str>)>,
+    runtime: &Path,
+) -> Result<Vec<(String, Vec<u8>)>, Vec<String>> {
+    let failed = |problem: String| vec![problem];
+    let libraries = runtime.join(WEB_LIBRARIES);
+    let core = libraries.join("System.Private.CoreLib.dll");
+    // Another version of .NET needs its own.
+    let version = std::fs::read(&core)
+        .map(hash)
+        .map_err(|error| failed(format!("{}: {error}", core.display())))?;
+    let key = hash((ENGINE, BROWSER, version));
+    let folder = cache().map_err(failed)?.join(format!("browser-{key:016x}"));
+    std::fs::create_dir_all(&folder)
+        .map_err(|error| failed(format!("could not prepare C#: {error}")))?;
+    let engine = folder.join(ENGINE_LIBRARY);
+    if !engine.exists() {
+        let files = engine_files(&BROWSER);
+        compile(&files, &[], Some(&libraries), "/engine", &engine)?;
+    }
+    // In a folder of its own, because a library is called like its file.
+    let own = folder.join(format!("game-{:016x}", hash(&files)));
+    let game = own.join(GAME_LIBRARY);
+    std::fs::create_dir_all(&own)
+        .map_err(|error| failed(format!("could not prepare C#: {error}")))?;
+    let built = compile_game(files, &engine, Some(&libraries), &game).and_then(|()| {
+        let needed = crate::csharp::needs(&libraries, &[&engine, &game]).map_err(failed)?;
+        let needed = needed
+            .iter()
+            .map(|name| libraries.join(format!("{name}.dll")));
+        [engine, game]
+            .into_iter()
+            .chain(needed)
+            .map(|path| {
+                let name = path.file_name().unwrap_or_default();
+                let name = name.to_string_lossy().into_owned();
+                let bytes = std::fs::read(&path);
+                bytes
+                    .map(|bytes| (name, bytes))
+                    .map_err(|error| failed(format!("{}: {error}", path.display())))
+            })
+            .collect()
+    });
+    std::fs::remove_dir_all(&own).ok();
+    built
 }
 
 /// Every change makes a new file, so remove those that nobody needs any more.

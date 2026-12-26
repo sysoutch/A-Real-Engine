@@ -122,7 +122,6 @@ in_language!(
     TypeScript,
     every_project_runs_and_its_player_can_be_moved
 );
-// C# does not run on phones.
 in_language!(
     lua_phones,
     Lua,
@@ -132,6 +131,12 @@ in_language!(
 in_language!(
     javascript_phones,
     JavaScript,
+    phones_are_played_with_several_fingers,
+    every_project_for_phones_runs_too
+);
+in_language!(
+    csharp_phones,
+    CSharp,
     phones_are_played_with_several_fingers,
     every_project_for_phones_runs_too
 );
@@ -301,7 +306,7 @@ fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua() {
     watch_problems();
     let fits = |recipe: &Recipe| {
         Language::Nodes
-            .problem(recipe.game, recipe.camera, &recipe.platforms)
+            .problem(recipe.game, recipe.camera)
             .is_none()
     };
     let recipes: Vec<Recipe> = Recipe::all(Platform::Desktop)

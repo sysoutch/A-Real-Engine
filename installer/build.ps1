@@ -40,7 +40,7 @@ try {
         & (Join-Path $root 'web\build.ps1') -Player
     }
     $web = Join-Path $root 'dist\web_player'
-    foreach ($file in 'game.js', 'game_bg.wasm') {
+    foreach ($file in 'game.js', 'game_bg.wasm', 'csharp\dotnet.native.wasm', 'csharp\libraries\System.Private.CoreLib.dll') {
         if (-not (Test-Path (Join-Path $web $file))) { throw "$file is missing. Run without -SkipBuild." }
     }
     foreach ($program in $programs) {

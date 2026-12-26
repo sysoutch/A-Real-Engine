@@ -33,7 +33,7 @@ Other programs that speak MCP over standard input and output can start the serve
 
 - Change scenes with the tools, not by editing scene files by hand. Each step then shows at once and can be undone.
 - Do not guess names of fields or functions. Look them up in the tools and in the list of script functions.
-- Scripts can be written in Lua, JavaScript, TypeScript or C#, or made of nodes. C# does not run in browsers yet.
+- Scripts can be written in Lua, JavaScript, TypeScript or C#, or made of nodes. All of them run in browsers too.
 - Trees, cars, ships, crates, doors, rocks and people are built in and made from numbers. Look in `catalog` before you make or load a model.
 - Games run on Windows and in browsers. Android, Linux, macOS and iOS do not work yet.
 - The engine is under the [MIT license](https://arealengine.com/license.txt), also for games that are sold. The code is at <https://github.com/sysoutch/A-Real-Engine>.

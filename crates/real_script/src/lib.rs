@@ -8,9 +8,19 @@
 mod api;
 mod component;
 mod core;
-#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 mod csharp;
-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_arch = "wasm32"
+)))]
 #[path = "csharp_missing.rs"]
 mod csharp;
 mod data;
@@ -141,7 +151,12 @@ impl Language {
     }
 }
 
-#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_arch = "wasm32"
+))]
 fn is_csharp(file: &str) -> bool {
     Language::of(file) == Language::CSharp
 }

@@ -21,6 +21,22 @@ if ($Player) {
         New-Item -ItemType Directory -Force $out | Out-Null
         wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section --out-dir $out --out-name game "$target\wasm32-unknown-unknown\release\real_player.wasm"
         if ($LASTEXITCODE) { throw 'wasm-bindgen failed' }
+        # .NET for browsers, for games with C# scripts, as Microsoft made it.
+        dotnet restore (Join-Path $PSScriptRoot 'dotnet\dotnet.csproj') --verbosity quiet
+        if ($LASTEXITCODE) { throw '.NET for browsers could not be fetched' }
+        $package = 'microsoft.netcore.app.runtime.mono.browser-wasm'
+        $version = [regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'dotnet\dotnet.csproj')), 'Version="\[([^\]]+)\]"').Groups[1].Value
+        $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
+        $from = Join-Path $packages "$package\$version"
+        $csharp = Join-Path $out 'csharp'
+        $libraries = Join-Path $csharp 'libraries'
+        New-Item -ItemType Directory -Force $libraries | Out-Null
+        Copy-Item "$from\LICENSE.TXT", "$from\THIRD-PARTY-NOTICES.TXT" $csharp
+        foreach ($name in 'dotnet.js', 'dotnet.runtime.js', 'dotnet.native.js', 'dotnet.native.wasm') {
+            Copy-Item "$from\runtimes\browser-wasm\native\$name" $csharp
+        }
+        Copy-Item "$from\runtimes\browser-wasm\native\System.Private.CoreLib.dll" $libraries
+        Copy-Item "$from\runtimes\browser-wasm\lib\net10.0\*.dll" $libraries -Exclude 'Microsoft.VisualBasic*'
         # At the start of a word only, as in every path: other words may hold a name too.
         $name = '(?i)(?<![a-z])' + [regex]::Escape($env:USERNAME)
         foreach ($file in Get-ChildItem $out -File) {

@@ -267,30 +267,18 @@ impl Language {
             Self::Lua => "Simple, and runs everywhere",
             Self::JavaScript => "The language of the web. Runs everywhere",
             Self::TypeScript => "JavaScript with types, for more help from code editors",
-            Self::CSharp => "Like in Unity, for games on computers",
+            Self::CSharp => "Like in Unity. In browsers, the game gets larger with it",
             Self::Nodes => "Connected with the mouse, without writing code",
         }
     }
 
     /// `None` if a preset has scripts of this kind, else why not.
-    pub fn problem(
-        self,
-        game: Game,
-        camera: Option<Camera>,
-        platforms: &[Platform],
-    ) -> Option<&'static str> {
+    pub fn problem(self, game: Game, camera: Option<Camera>) -> Option<&'static str> {
         match (self, game, camera) {
             (_, Game::Empty, _) => {
                 Some("An empty project has no scripts. Add them later in any language.")
             }
-            (Self::Lua | Self::JavaScript | Self::TypeScript, ..) => None,
-            (Self::CSharp, ..) if platforms.contains(&Platform::Web) => {
-                Some("C# does not run in browsers. Take JavaScript or Lua for them.")
-            }
-            (Self::CSharp, ..) if platforms.contains(&Platform::Mobile) => {
-                Some("C# does not run on phones. Take JavaScript or Lua for them.")
-            }
-            (Self::CSharp, ..) => None,
+            (Self::Lua | Self::JavaScript | Self::TypeScript | Self::CSharp, ..) => None,
             (Self::Nodes, Game::Platformer, Some(Camera::Both)) => {
                 Some("Changing between two cameras is not made of nodes yet. Choose one of them.")
             }
@@ -350,7 +338,7 @@ impl Recipe {
 
     /// `None` if this project can have scripts of this kind, else why not.
     pub fn language_problem(&self, language: Language) -> Option<&'static str> {
-        language.problem(self.game, self.camera, &self.platforms)
+        language.problem(self.game, self.camera)
     }
 
     /// The usual camera and angle of the game, after the kind or game changed.

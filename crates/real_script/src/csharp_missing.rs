@@ -1,11 +1,10 @@
-//! Stands in for C# where it cannot run yet: in browsers and on phones.
+//! Stands in for C# where it cannot run yet: in apps for phones. Browsers have it.
 
 use real_engine::prelude::*;
 
 use crate::{Language, Letters, ScriptEvent, Scripts, Settings};
 
-const MISSING: &str =
-    "C# scripts do not run in browsers and on phones yet, only Lua and JavaScript do";
+const MISSING: &str = "C# scripts do not run in apps for phones yet, only Lua and JavaScript do";
 
 /// Whether the problem was reported.
 #[derive(Resource, Default)]

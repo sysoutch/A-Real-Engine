@@ -1,4 +1,5 @@
-// The connection to the engine, whose other half is `src/csharp.rs`.
+// Runs the scripts of a game, as `src/csharp.rs` asks for it. How the two reach
+// each other is in `Native.cs` on computers and in `Browser.cs` in browsers.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -6,133 +7,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text;
 
 namespace RealEngine.Internal;
-
-/// <summary><see cref="Data"/> as both sides see it in memory.</summary>
-[StructLayout(LayoutKind.Sequential)]
-public struct Raw
-{
-    public int Kind;
-    public int Length;
-    public ulong A;
-    public ulong B;
-}
-
-/// <summary>Memory for one call. What is in it stays valid until the next one.</summary>
-unsafe class Arena
-{
-    const int Size = 1 << 16;
-    readonly List<(IntPtr Start, int Size)> blocks = [];
-    int block, used;
-
-    public void Clear() => block = used = 0;
-
-    byte* Take(int size)
-    {
-        size = (size + 7) & ~7;
-        while (true)
-        {
-            if (block == blocks.Count)
-            {
-                var length = Math.Max(size, Size);
-                blocks.Add(((IntPtr)NativeMemory.Alloc((nuint)length), length));
-            }
-            var (start, room) = blocks[block];
-            if (used + size <= room)
-            {
-                used += size;
-                return (byte*)start + used - size;
-            }
-            block++;
-            used = 0;
-        }
-    }
-
-    public Raw* Array(int count) => (Raw*)Take(Math.Max(count, 1) * sizeof(Raw));
-
-    public Raw Write(Data data)
-    {
-        var raw = new Raw { Kind = (int)data.Kind };
-        switch (data.Kind)
-        {
-            case Data.Kinds.Bool or Data.Kinds.Number:
-                raw.A = BitConverter.DoubleToUInt64Bits(data.Value);
-                break;
-            case Data.Kinds.Text:
-                var text = (string)data.Inner;
-                raw.Length = Encoding.UTF8.GetByteCount(text);
-                var bytes = Take(raw.Length);
-                Encoding.UTF8.GetBytes(text, new Span<byte>(bytes, raw.Length));
-                raw.A = (ulong)bytes;
-                break;
-            case Data.Kinds.Vector:
-                var place = data.Place;
-                raw.A = BitConverter.SingleToUInt32Bits(place.X) | (ulong)BitConverter.SingleToUInt32Bits(place.Y) << 32;
-                raw.B = BitConverter.SingleToUInt32Bits(place.Z);
-                break;
-            case Data.Kinds.Entity:
-                raw.A = ((Entity)data.Inner).Id;
-                break;
-            case Data.Kinds.List:
-                var list = data.List;
-                var items = Array(list.Count);
-                for (var i = 0; i < list.Count; i++)
-                    items[i] = Write(list[i]);
-                (raw.Length, raw.A) = (list.Count, (ulong)items);
-                break;
-            case Data.Kinds.Map:
-                var map = data.Map;
-                var pairs = Array(map.Count * 2);
-                var next = 0;
-                foreach (var (key, value) in map)
-                {
-                    pairs[next++] = Write(key);
-                    pairs[next++] = Write(value);
-                }
-                (raw.Length, raw.A) = (map.Count, (ulong)pairs);
-                break;
-        }
-        return raw;
-    }
-
-    public static Data Read(in Raw raw)
-    {
-        switch ((Data.Kinds)raw.Kind)
-        {
-            case Data.Kinds.Bool: return raw.A != 0;
-            case Data.Kinds.Number: return BitConverter.UInt64BitsToDouble(raw.A);
-            case Data.Kinds.Text: return Encoding.UTF8.GetString((byte*)raw.A, raw.Length);
-            case Data.Kinds.Vector:
-                return new Vector(
-                    BitConverter.UInt32BitsToSingle((uint)raw.A),
-                    BitConverter.UInt32BitsToSingle((uint)(raw.A >> 32)),
-                    BitConverter.UInt32BitsToSingle((uint)raw.B));
-            case Data.Kinds.Entity: return new Entity(raw.A);
-            case Data.Kinds.List:
-                var list = new List<Data>(raw.Length);
-                for (var i = 0; i < raw.Length; i++)
-                    list.Add(Read(((Raw*)raw.A)[i]));
-                return list;
-            case Data.Kinds.Map:
-                var map = new Dictionary<string, Data>(raw.Length);
-                for (var i = 0; i < raw.Length; i++)
-                    map[Read(((Raw*)raw.A)[i * 2]).Text] = Read(((Raw*)raw.A)[i * 2 + 1]);
-                return map;
-            default: return default;
-        }
-    }
-}
-
-/// <summary>The compiled scripts of a game. They can be thrown away when a new version is there.</summary>
-class Scripts() : AssemblyLoadContext("scripts", isCollectible: true)
-{
-    protected override Assembly Load(AssemblyName name) =>
-        name.Name == typeof(Host).Assembly.GetName().Name ? typeof(Host).Assembly : null;
-}
 
 /// <summary>One object with one script.</summary>
 sealed partial class State
@@ -146,10 +24,10 @@ sealed partial class State
 }
 
 /// <summary>All scripts of one world.</summary>
-public sealed unsafe partial class Host
+public sealed partial class Host
 {
     internal enum Kinds { Function, Method, Get, Set }
-    enum Op { New, Drop, Load, Create, Forget, Run, Deliver, Properties, Rest }
+    enum Op { New, Drop, Load, Create, Forget, Run, Deliver, Properties, Rest, Needs }
 
     // Calls to the engine that scripts do not see.
     const int ScriptsOf = -1, ReportOp = -2, LogOp = -3, SendOp = -4, RESTING = -5, IsPrefabOp = -6;
@@ -158,9 +36,7 @@ public sealed unsafe partial class Host
     static long last;
     /// <summary>The world that lends itself to scripts at the moment, on this thread only.</summary>
     [ThreadStatic] static Host current;
-    [ThreadStatic] static Arena arena;
 
-    readonly delegate* unmanaged<int, Raw*, int, Raw*, int> engine;
     readonly Dictionary<string, int>[] items = [[], [], [], []];
     readonly Dictionary<ulong, List<State>> byObject = [];
     readonly Dictionary<string, Type> types = [];
@@ -168,51 +44,29 @@ public sealed unsafe partial class Host
     readonly Dictionary<Type, object> fresh = [];
     readonly Dictionary<(Type, string), MethodInfo[]> methods = [];
     List<State> order = [];
-    Scripts scripts;
+    /// <summary>Where the compiled scripts are, if they can be thrown away.</summary>
+    AssemblyLoadContext scripts;
     Assembly assembly;
 
-    Host(IntPtr engine, List<Data> list)
+    Host(List<Data> list)
     {
-        this.engine = (delegate* unmanaged<int, Raw*, int, Raw*, int>)engine;
         for (var i = 0; i < list.Count; i++)
             items[(int)list[i][1].Number][list[i][0].Text] = i;
     }
 
     // ---------------------------------------------------------- from the engine
 
-    /// <summary>Everything the engine asks for. Returns 0 if the answer is a problem.</summary>
-    [UnmanagedCallersOnly]
-    public static int Enter(long id, int op, Raw* args, int count, Raw* answer)
-    {
-        arena ??= new Arena();
-        var before = current;
-        try
-        {
-            var values = new Data[count];
-            for (var i = 0; i < count; i++)
-                values[i] = Arena.Read(args[i]);
-            var result = Do(id, (Op)op, values);
-            arena.Clear();
-            *answer = arena.Write(result);
-            return 1;
-        }
-        catch (Exception problem)
-        {
-            arena.Clear();
-            *answer = arena.Write(Describe(problem));
-            return 0;
-        }
-        finally
-        {
-            current = before;
-        }
-    }
+    /// <summary>Tells how to reach the engine, if that is not known.</summary>
+    partial void Connect(Data engine);
 
     static Data Do(long id, Op op, Data[] values)
     {
+        if (op == Op.Needs)
+            return Libraries.Needed(values[0].Text, values[1].List.Select(file => file.Text));
         if (op == Op.New)
         {
-            var host = new Host((IntPtr)values[0].Entity.Id, values[1].List);
+            var host = new Host(values[1].List);
+            host.Connect(values[0]);
             lock (hosts)
             {
                 if (last == 0)
@@ -341,32 +195,26 @@ public sealed unsafe partial class Host
 
     internal static bool IsPrefab(string name) => Current.Ask(IsPrefabOp, out var answer, name) && answer.Bool;
 
-    bool Ask(int op, out Data answer, params ReadOnlySpan<Data> values)
-    {
-        arena.Clear();
-        var args = arena.Array(values.Length);
-        for (var i = 0; i < values.Length; i++)
-            args[i] = arena.Write(values[i]);
-        Raw result = default;
-        var good = engine(op, args, values.Length, &result) != 0;
-        answer = Arena.Read(result);
-        return good;
-    }
-
     // ----------------------------------------------------------------- problems
 
     static string Describe(Exception problem, string help = "")
     {
         var text = (problem is ScriptException ? problem.Message : $"{problem.Message} ({problem.GetType().Name})") + help;
         var lines = new List<string>();
+        var functions = new List<string>();
         foreach (var frame in new StackTrace(problem, true).GetFrames())
         {
+            if (frame.GetMethod() is { DeclaringType: { } type } method && type.Assembly == current?.assembly)
+                functions.Add($"`{type.Name}.{method.Name}`");
             var file = frame.GetFileName()?.Replace('\\', '/');
             const string start = "/project/";
             if (file == null || !file.StartsWith(start))
                 continue;
             lines.Add($"{file[start.Length..]}:{frame.GetFileLineNumber()}");
         }
+        // Browsers do not know the lines.
+        if (lines.Count == 0 && functions.Count > 0)
+            return $"{text}, in {string.Join(", called from ", functions)}";
         if (lines.Count == 0)
             return text;
         var rest = lines.Skip(1).Select(line => $"\n    called from {line}");
@@ -550,10 +398,7 @@ public sealed unsafe partial class Host
 
     void Load(string path, List<string> files)
     {
-        var next = new Scripts();
-        Assembly loaded;
-        using (var stream = new MemoryStream(File.ReadAllBytes(path)))
-            loaded = next.LoadFromStream(stream);
+        var (next, loaded) = Open(path);
         var known = loaded.GetTypes().Where(type => !type.IsAbstract && !type.ContainsGenericParameters
             && (type.IsSubclassOf(typeof(Script)) || type.IsSubclassOf(typeof(UnityEngine.MonoBehaviour)))).ToList();
         var (oldScripts, oldAssembly) = (scripts, assembly);
@@ -632,7 +477,7 @@ public sealed unsafe partial class Host
                 if (state.Body != null && state.Shown)
                     Tell(state, "OnEnable");
         }
-        oldScripts.Unload();
+        oldScripts?.Unload();
         Ask(LogOp, out _, "The C# scripts were loaded again");
     }
 }

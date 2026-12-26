@@ -163,7 +163,9 @@ cargo fmt --check
 - New Phosphor icons for the website: `python website/tools/icons.py <name>`.
 - The player for games exported to browsers: `web\build.ps1 -Player` writes it to
   `dist/web_player`, where an editor built from source finds it. Build it again
-  after changes to the engine.
+  after changes to the engine. It also puts .NET for browsers there (`web/dotnet` names its version), which games
+  with C# scripts bring along. How C# is reached is in `crates/real_script`: `Native.cs` and `native.rs` on computers,
+  `Browser.cs`, `browser.rs` and the editor's `web_csharp.js` in browsers. Change them together.
 - Windows installer: `installer\build.ps1` builds the programs for release and
   packs them with Inno Setup into `dist\installer` (needs
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the
