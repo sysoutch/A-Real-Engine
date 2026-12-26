@@ -4,8 +4,7 @@ them from there (fetch_games.sh), and a visitor does if the server has none.
     python website/tools/publish_games.py            upload what is new
     python website/tools/publish_games.py --check    only see whether all are there
 Run games.py first, and deploy the website after it: play.js names the version
-of each game. The version before stays, because the website that is
-online still loads it. The repository only ever has one commit, or it would grow
+of each game. The version that the website loads until then stays too. The repository only ever has one commit, or it would grow
 by all games with each upload."""
 import hashlib
 import re
@@ -23,6 +22,7 @@ play = root / "website/play"
 copy = root / "dist/games"
 REPOSITORY = "https://github.com/sysoutch/A-Real-Engine-Games.git"
 SITE = "https://sysoutch.github.io/A-Real-Engine-Games"
+LIVE = "https://arealengine.com/play/games.txt"
 README = """# Games of A Real Engine
 
 The browser programs of the games on [arealengine.com](https://arealengine.com). The website
@@ -61,6 +61,16 @@ def is_online(game):
         return False
 
 
+def on_website():
+    """The versions that visitors get now, or None if the website does not say."""
+    try:
+        with urllib.request.urlopen(LIVE, timeout=20) as response:
+            lines = response.read().decode().split("\n")
+        return dict(line.split() for line in lines if len(line.split()) == 2) or None
+    except (urllib.error.URLError, TimeoutError):
+        return None
+
+
 def missing():
     with ThreadPoolExecutor(8) as pool:
         return [game for game, there in zip(games, pool.map(is_online, games)) if not there]
@@ -76,18 +86,19 @@ def publish():
     for key in ("user.name", "user.email"):
         value = subprocess.run(["git", "-C", root, "config", key], check=True, capture_output=True, text=True).stdout.strip()
         git("config", key, value)
+    live = on_website()
     for game, version in games.items():
         built = play / game / "game_bg.wasm"
         there = copy / game / f"{version}.wasm"
         if not there.exists():
             assert built.exists(), f"{built} is missing: build the game and run games.py"
             assert hashlib.sha256(built.read_bytes()).hexdigest()[:16] == version, f"{game} is another version than play.js says: run games.py"
-            # What was the newest until now stays, older ones go.
+            # What visitors load now stays, and all others go. Without an answer, all stay.
             listed = (copy / game / "versions.txt")
             before = listed.read_text().split() if listed.exists() else []
             there.parent.mkdir(exist_ok=True)
             shutil.copyfile(built, there)
-            keep = [version, *before[:1]]
+            keep = [version, *(old for old in before if live is None or old == live.get(game))]
             listed.write_text("\n".join(keep) + "\n", newline="\n")
             for old in there.parent.glob("*.wasm"):
                 if old.stem not in keep:
