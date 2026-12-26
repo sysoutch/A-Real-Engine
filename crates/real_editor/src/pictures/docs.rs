@@ -15,6 +15,8 @@ use crate::assistant::{call, note, Outcome, State};
 use crate::export::Target;
 use crate::panels::find_by_name;
 use crate::scripts::ScriptLanguage;
+use real_physics::Velocity;
+
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
 use crate::workspace::{Action, Dialog, Next, Tab};
 
@@ -200,7 +202,10 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
     robot.make(folder, &kart)?;
     robot.workspace().start();
     robot.wait(PLAY_FRAMES);
-    let mut corner = 0;
+    let road = crate::templates::kart::middle_of_road().along(LOOKS_AHEAD);
+    let track: Vec<[f32; 2]> = road.iter().map(|(at, _)| [at.x, at.z]).collect();
+    // The first places are behind the start.
+    let mut corner = 3;
     robot.film_game(&folder.join("kart"), 400, true, |robot, frame| {
         // First through some of the cars.
         let press = match frame {
@@ -217,7 +222,7 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
             }
         }
         if frame > 130 {
-            drive(robot, &TRACK, &mut corner)
+            drive(robot, &track, &mut corner)
         }
     })?;
     robot.workspace().stop();
@@ -288,27 +293,23 @@ fn rust(robot: &mut Robot, folder: &Path) -> Done {
 /// Turns sharper than this are a drift.
 const DRIFTS: f32 = 0.5;
 
-/// Places along the middle of the kart's track, clockwise from the start.
-const TRACK: [[f32; 2]; 8] = [
-    [-22.0, -9.0],
-    [-17.0, -14.5],
-    // Over the ramp.
-    [-10.0, -17.4],
-    [5.0, -17.4],
-    [16.0, -14.0],
-    [22.0, -8.0],
-    [22.0, 9.0],
-    [16.0, 14.0],
-];
+/// Places on the middle of the kart's road are this far apart.
+const LOOKS_AHEAD: f32 = 5.0;
+/// Where a bend begins that is too sharp for more than this speed.
+const BENDS: f32 = 0.22;
+const SLOW: f32 = 13.0;
 
 /// Holds the keys that bring the kart to the next place on the track.
 pub(super) fn drive(robot: &mut Robot, track: &[[f32; 2]], corner: &mut usize) {
     let world = &mut robot.workspace().shown().app.world;
-    let mut karts = world.query::<(&Name, &GlobalTransform)>();
+    let mut karts = world.query::<(&Name, &GlobalTransform, Option<&Velocity>)>();
     let kart = karts
         .iter(world)
-        .find(|(name, _)| name.as_str() == "Player");
-    let Some((_, place)) = kart else { return };
+        .find(|(name, ..)| name.as_str() == "Player");
+    let Some((_, place, moves)) = kart else {
+        return;
+    };
+    let fast = moves.is_some_and(|moves| moves.linear.length() > SLOW);
     let (at, ahead) = (place.0.w_axis.truncate(), -place.0.z_axis.truncate());
     let target = |corner: usize| {
         let [x, z] = track[corner % track.len()];
@@ -318,7 +319,7 @@ pub(super) fn drive(robot: &mut Robot, track: &[[f32; 2]], corner: &mut usize) {
         *corner += 1;
     }
     let turn = ahead.cross(target(*corner).normalize()).y;
-    robot.key(KeyCode::KeyW, true);
+    robot.key(KeyCode::KeyW, !fast || turn.abs() < BENDS);
     robot.key(KeyCode::KeyA, turn > 0.08);
     robot.key(KeyCode::KeyD, turn < -0.08);
     robot.key(KeyCode::Space, turn.abs() > DRIFTS);

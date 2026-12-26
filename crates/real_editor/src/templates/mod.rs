@@ -24,7 +24,7 @@ use std::path::Path;
 use real_runtime::{Project, ProjectSettings};
 
 pub(crate) use art::make as make_art;
-pub(crate) use games::{flying, platformer};
+pub(crate) use games::{flying, kart, platformer};
 pub use options::{
     platform_about, platform_label, Angle, Camera, Game, Kind, Language, Platform, Recipe,
     PLATFORMS,

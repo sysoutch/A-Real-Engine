@@ -86,6 +86,11 @@ GAMES = [
     ("Adventure", "3d-adventure-third-person-free"), ("Puzzle", "3d-puzzle-top-down"),
     ("Flying in 2D", "2d-flying-sidescroller"),
 ]
+GAMES_2D = [
+    ("Jump and run", "2d-jump-and-run-sidescroller"), ("Shooter from the side", "2d-shooter-sidescroller"),
+    ("Shooter from above", "2d-shooter-top-down"), ("Kart", "2d-kart-top-down"), ("Flying", "2d-flying-sidescroller"),
+    ("Blocks", "2d-blocks-sidescroller"), ("Adventure", "2d-adventure-top-down"), ("Puzzle", "2d-puzzle-top-down"),
+]
 CAMERAS = [
     ("First person", "3d-jump-and-run-first-person"), ("Third person, free", "3d-jump-and-run-third-person-free"),
     ("Third person, sidescroller", "3d-jump-and-run-third-person-sidescroller"),
@@ -184,6 +189,7 @@ def take(guide):
             # A drift, for the guide about driving.
             save(Image.open(sorted((taken / "kart").iterdir())[DRIFT]), "driving")
             grid("games", 4, [(label, previews / f"{file}.jpg") for label, file in GAMES])
+            grid("games-2d", 4, [(label, previews / f"{file}.jpg") for label, file in GAMES_2D])
             grid("cameras", 3, [(label, previews / f"{file}.jpg") for label, file in CAMERAS])
         if guide == "interface":
             run = [root / "target/release/examples/interface_parts", "--tour", folder, "1280x720"]

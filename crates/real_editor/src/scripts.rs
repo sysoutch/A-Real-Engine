@@ -181,7 +181,7 @@ impl ScriptLanguage {
                 "For computers and browsers. In browsers, the browser itself runs it"
             }
             Self::TypeScript => "JavaScript with types, for more help from code editors",
-            Self::CSharp => "For Windows, Linux and macOS. Not in browsers and on phones yet",
+            Self::CSharp => "For computers, browsers and phones. Makes games for browsers larger",
         }
     }
 

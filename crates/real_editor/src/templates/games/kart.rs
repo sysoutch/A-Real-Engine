@@ -60,6 +60,17 @@ const ROAD: [[f32; 2]; 16] = [
     [-5.0, 13.0],
     [-14.0, 19.0],
 ];
+
+/// The line that the road follows.
+pub fn middle_of_road() -> Pathway {
+    Pathway {
+        points: ROAD.map(|[x, z]| Vec3::new(x, 0.0, z)).to_vec(),
+        smooth: true,
+        closed: true,
+        ..Default::default()
+    }
+}
+
 const ROAD_WIDTH: f32 = 8.0;
 const ROAD_SETTINGS: &str =
     "surface: Asphalt, lines: MiddleAndSides, smooth: true, closed: true, uneven: 0";
@@ -254,13 +265,7 @@ fn road(build: &mut Build) -> [f32; 2] {
 
 /// Red and white stones along both edges of every bend.
 fn curbs(build: &mut Build) {
-    let path = Pathway {
-        points: ROAD.map(|[x, z]| Vec3::new(x, 0.0, z)).to_vec(),
-        smooth: true,
-        closed: true,
-        ..Default::default()
-    };
-    let along = path.along(CURB);
+    let along = middle_of_road().along(CURB);
     let count = along.len();
     let bends = |index: usize| {
         let (way, next) = (along[index % count].1, along[(index + 1) % count].1);

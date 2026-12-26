@@ -201,6 +201,8 @@ delete what you like. [Scripting](scripting.md) explains how they work.
 
 ![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make, most of them in 3D here.")
 
+![The same kinds of games in 2D: from the side with trees, hills and clouds behind, and from above with roads, paths, walls and snow](../website/img/docs/games-2d.webp "The game types in 2D. All pictures in them are taken from 3D models of the engine.")
+
 ### What is around the game
 
 Every game type has a place of its own, with its own light, sky and weather. All of it can

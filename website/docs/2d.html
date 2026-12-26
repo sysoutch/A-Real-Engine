@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Depth, lights and shadows for flat pictures, and one game smooth or as pixel art.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-2d.jpg">
 <link rel="alternate" type="text/markdown" href="2d.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"2D games","item":"https://arealengine.com/docs/2d.html"}]},{"@type":"TechArticle","headline":"2D games with lights, shadows and pixel art","description":"Depth, lights and shadows for flat pictures, and one game smooth or as pixel art.","url":"https://arealengine.com/docs/2d.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/clips/docs/lamp.webp","https://arealengine.com/img/docs/lights-2d.webp","https://arealengine.com/clips/docs/lamp-circle.webp","https://arealengine.com/img/docs/maps-2d.webp","https://arealengine.com/img/docs/looks-2d.webp","https://arealengine.com/img/docs/sprite-menu.webp","https://arealengine.com/img/docs/sprite-recipe.webp","https://arealengine.com/img/docs/sprite-sides.webp","https://arealengine.com/img/docs/sprite-palettes.webp","https://arealengine.com/img/docs/letters.webp","https://arealengine.com/clips/docs/painting.webp","https://arealengine.com/img/docs/tileset.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"2D games","item":"https://arealengine.com/docs/2d.html"}]},{"@type":"TechArticle","headline":"2D games with lights, shadows and pixel art","description":"Depth, lights and shadows for flat pictures, and one game smooth or as pixel art.","url":"https://arealengine.com/docs/2d.html","inLanguage":"en","dateModified":"2026-12-26","image":["https://arealengine.com/clips/docs/lamp.webp","https://arealengine.com/img/docs/lights-2d.webp","https://arealengine.com/clips/docs/lamp-circle.webp","https://arealengine.com/img/docs/maps-2d.webp","https://arealengine.com/img/docs/looks-2d.webp","https://arealengine.com/img/docs/sprite-menu.webp","https://arealengine.com/img/docs/sprite-recipe.webp","https://arealengine.com/img/docs/sprite-sides.webp","https://arealengine.com/img/docs/sprite-palettes.webp","https://arealengine.com/img/docs/letters.webp","https://arealengine.com/clips/docs/painting.webp","https://arealengine.com/img/docs/tileset.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -78,23 +78,10 @@
 <h2 id="sprites">Sprites</h2>
 <p>Drag an image from the project into the scene, or add <strong>2D &gt; Sprite</strong> and choose its image. <code>size</code> is in meters. <code>region</code> shows only a part of an image: <code>(0, 0, 0.5, 1)</code> is its left half, and <code>(0, 0, 4, 1)</code> repeats it four times.</p>
 <p>What is in front is decided by the position's Z: higher is closer to the viewer. Sprites that move and change their picture are part of the guide about <a href="animation.html">animation</a>.</p>
+<p>In a world seen from above, one walks behind a tree and in front of it. Give the player and the tree the component <strong>SpriteFoot</strong> and the same Z: whoever stands lower in the picture is then in front. <code>below</code> says how far below the middle of the object its foot is.</p>
 <h2 id="depth">Depth</h2>
 <p>Three things make a flat scene deep:</p>
-<ul><li><p><strong>Layers that move at different speeds.</strong> Mountains hardly move when the camera walks past, hills a little more, and leaves close to the viewer move faster than the ground. A script on each layer is enough:</p>
-<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="c">-- 0 moves with the level, 1 stays with the camera, and below 0 it is closer</span>
-<span class="c">-- to the viewer than the level.</span>
-<span class="k">local</span> Layer = { follow = 0.7 }
-
-<span class="k">function</span> Layer:start()
-    self.home = self.entity.position
-<span class="k">end</span>
-
-<span class="k">function</span> Layer:update(dt)
-    <span class="k">local</span> moved = find(<span class="s">&quot;Camera&quot;</span>).position.x * self.follow
-    self.entity.position = self.home + vec(moved, 0, 0)
-<span class="k">end</span>
-
-<span class="k">return</span> Layer</code></pre></div></li></ul>
+<ul><li><strong>Layers that move at different speeds.</strong> Mountains hardly move when the camera walks past, hills a little more, and leaves close to the viewer move faster than the ground. Put each layer into an object with the component <strong>Parallax</strong>. Its <code>follow</code> says how much it moves with the camera, to the side and up: 0 stays with the level, 1 stays with the camera, and below 0 it is closer to the viewer than the level. In the scene, place it as it looks with the camera at 0, 0.</li></ul>
 <ul><li><strong>Air.</strong> What is far away takes on the color of the sky. Give those sprites a paler <code>color</code>.</li><li><strong>Something in front.</strong> Grass, water or dark leaves with a higher Z than the player.</li></ul>
 <h2 id="light">Light</h2>
 <p>Add one of these from <strong>Light</strong> in the menu for new objects. All three are the component <code>Light2d</code> with another <code>kind</code>:</p>

@@ -192,20 +192,39 @@ The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCam
 
 | Game type | You get | Scripts to look at |
 | --- | --- | --- |
-| Empty | A camera, a light and boxes that fall | none |
-| Jump and run | Platforms and coins, in 2D on a [level of tiles](https://arealengine.com/docs/2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
-| Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
-| Kart | A track around an island, and cars to choose from | `kart`, `garage`, `chase` |
+| Empty | A small island, a camera, a light and boxes that fall | none |
+| Jump and run | An island in the morning with platforms and coins, in 2D a [level of tiles](https://arealengine.com/docs/2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
+| Shooter | An old arena in autumn, with targets | `shoot`, `bullet`, `aim` |
+| Kart | A track over an island, with spectators, a pond and a ramp, and cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
-| Blocks | A grid to build on | `blocks`, `aim` |
-| Adventure | Two rooms, signs, gems, and a slime that [finds its way](https://arealengine.com/docs/walking.md) to the player | `sign`, `pickup`, `slime` |
-| Puzzle | Crates to push onto marks | `step`, `puzzle` |
+| Blocks | A meadow of blossom trees to build on | `blocks`, `aim` |
+| Adventure | Two walled gardens at night, with fires, signs, gems, a horse to ride in 3D, and a slime that [finds its way](https://arealengine.com/docs/walking.md) to the player | `sign`, `pickup`, `slime` |
+| Puzzle | A temple in the snow, with crates to push onto marks | `step`, `puzzle` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
 scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) explains how they work.
 
 ![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make, most of them in 3D here.")
+
+![The same kinds of games in 2D: from the side with trees, hills and clouds behind, and from above with roads, paths, walls and snow](https://arealengine.com/img/docs/games-2d.webp "The game types in 2D. All pictures in them are taken from 3D models of the engine.")
+
+### What is around the game
+
+Every game type has a place of its own, with its own light, sky and weather. All of it can
+be changed, and nothing in it is special to a new project:
+
+- In 3D, the island is [ground that can be shaped](https://arealengine.com/docs/terrain.md) from the folder `terrain`: press
+  **T** and pull up a hill. Trees, bushes, rocks and ruins are made [from numbers](https://arealengine.com/docs/objects.md),
+  and paths and roads follow [points that you move](https://arealengine.com/docs/landscape.md). What only decorates lies in **Scenery** in the
+  hierarchy.
+- In 2D, the ground is a [level of tiles](https://arealengine.com/docs/2d.md#levels-painted-with-tiles) that you paint on. Worlds
+  seen from above use the tiles **island**, with grass, sand, paths, roads, water, snow and walls. Everything
+  that stands on it is a picture from the folder `images`, made from one of the engine's 3D
+  models. Each has bumps for [light](https://arealengine.com/docs/2d.md) and a version in pixel art, which
+  `style.set("pixel art")` shows.
+- The player in 2D has **Sprite Moves**, which picks the pictures by how the player moves, and
+  **Sprite Foot**, so that players walk in front of a tree and behind it.
 
 The figure and the crates of 3D projects are made [from numbers](https://arealengine.com/docs/objects.md), so they
 need no files. Select **Figure** in the hierarchy to give it other clothes, hair and
@@ -245,7 +264,7 @@ Each way of looking at the game is one script on the camera:
 | `chase`, `seat` | Behind a car, and out of it |
 | `fly_camera`, `cockpit` | Behind a plane, and over its nose |
 | `switch_view` | Changes between two of them with a key |
-| `camera_2d` | Keeps the player in the picture of a 2D game |
+| `camera_2d` | Keeps the player in the picture of a 2D game. **Lowest** stops it from going further down |
 
 ![The same kind of game from different cameras: first person, free, from the side, isometric, from above and from a driver's seat](https://arealengine.com/img/docs/cameras.webp "Different ways of looking at a game.")
 
@@ -4224,30 +4243,21 @@ What is in front is decided by the position's Z: higher is closer to the
 viewer. Sprites that move and change their picture are part of the guide about
 [animation](https://arealengine.com/docs/animation.md).
 
+In a world seen from above, one walks behind a tree and in front of it. Give the
+player and the tree the component **SpriteFoot** and the same Z: whoever stands lower
+in the picture is then in front. `below` says how far below the middle of the object
+its foot is.
+
 ## Depth
 
 Three things make a flat scene deep:
 
 - **Layers that move at different speeds.** Mountains hardly move when the
   camera walks past, hills a little more, and leaves close to the viewer move
-  faster than the ground. A script on each layer is enough:
-
-  ```lua
-  -- 0 moves with the level, 1 stays with the camera, and below 0 it is closer
-  -- to the viewer than the level.
-  local Layer = { follow = 0.7 }
-
-  function Layer:start()
-      self.home = self.entity.position
-  end
-
-  function Layer:update(dt)
-      local moved = find("Camera").position.x * self.follow
-      self.entity.position = self.home + vec(moved, 0, 0)
-  end
-
-  return Layer
-  ```
+  faster than the ground. Put each layer into an object with the component
+  **Parallax**. Its `follow` says how much it moves with the camera, to the side and
+  up: 0 stays with the level, 1 stays with the camera, and below 0 it is closer to the
+  viewer than the level. In the scene, place it as it looks with the camera at 0, 0.
 
 - **Air.** What is far away takes on the color of the sky. Give those sprites a
   paler `color`.
@@ -4757,6 +4767,13 @@ the image has. Each clip has a name, the number of its first picture (counted fr
 
 `play`, `animation`, `animations` and `on_animation_end` work the same way.
 `fade` and `loop` do not apply, because each clip has its own setting for looping.
+
+With **Sprite Moves** next to it, a figure needs no script for its pictures: it shows
+`idle` while it stands, `run` while it moves and `jump` while a character is in the air.
+Other names are set in the inspector. If its clips have sides, such as `run left` and
+`run up`, it turns to where it goes. If they have none, it is mirrored when it goes to the
+left, so draw it looking to the right. This works however the object moves: by
+physics, by a script or by finding its way, also if the sprite is a part of what moves.
 
 ## Not yet
 
@@ -5461,8 +5478,9 @@ The two with a river bring their water. The ground is a file in the project's
 `terrain` folder, and appears under **Grounds** in the content. It is 96 meters
 wide and long.
 
-A new 3D project has a lawn at height zero. Where new ground reaches down below
-that, as rivers do, the lawn covers it: the editor says so, and you delete the lawn.
+A new 3D project has an island already, which is ground of this kind too: shape that one, or
+delete it with the **Sea** and what stands on it before you make other ground. If a large flat object covers the new
+ground, the editor says so.
 
 ## Shape it
 

@@ -151,6 +151,13 @@ the image has. Each clip has a name, the number of its first picture (counted fr
 `play`, `animation`, `animations` and `on_animation_end` work the same way.
 `fade` and `loop` do not apply, because each clip has its own setting for looping.
 
+With **Sprite Moves** next to it, a figure needs no script for its pictures: it shows
+`idle` while it stands, `run` while it moves and `jump` while a character is in the air.
+Other names are set in the inspector. If its clips have sides, such as `run left` and
+`run up`, it turns to where it goes. If they have none, it is mirrored when it goes to the
+left, so draw it looking to the right. This works however the object moves: by
+physics, by a script or by finding its way, also if the sprite is a part of what moves.
+
 ## Not yet
 
 Shape keys (often used for faces), and moving a character by the movement inside
