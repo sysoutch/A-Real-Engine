@@ -732,6 +732,22 @@ impl Renderer {
     }
 }
 
+/// How the first camera draws pixel art, if it does. The picture in letters has a grid of
+/// its own.
+fn pixel_grid(world: &mut World, window: (u32, u32)) -> Option<PixelGrid> {
+    if world.get_resource::<Ascii>().is_some_and(|ascii| ascii.0) {
+        return None;
+    }
+    let mut cameras = world.query::<(&Camera, &GlobalTransform)>();
+    let first = cameras
+        .iter(world)
+        .min_by_key(|(camera, _)| camera.order)
+        .map(|(camera, place)| (*camera, place.0));
+    let (camera, place) = first?;
+    let place = place.w_axis.truncate().truncate();
+    PixelGrid::new(&camera, place, window, shows_pixels(world))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -752,20 +768,4 @@ mod tests {
             assert_eq!(letter_height(scale), height, "{scale}");
         }
     }
-}
-
-/// How the first camera draws pixel art, if it does. The picture in letters has a grid of
-/// its own.
-fn pixel_grid(world: &mut World, window: (u32, u32)) -> Option<PixelGrid> {
-    if world.get_resource::<Ascii>().is_some_and(|ascii| ascii.0) {
-        return None;
-    }
-    let mut cameras = world.query::<(&Camera, &GlobalTransform)>();
-    let first = cameras
-        .iter(world)
-        .min_by_key(|(camera, _)| camera.order)
-        .map(|(camera, place)| (*camera, place.0));
-    let (camera, place) = first?;
-    let place = place.w_axis.truncate().truncate();
-    PixelGrid::new(&camera, place, window, shows_pixels(world))
 }
