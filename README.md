@@ -93,6 +93,10 @@ node web/serve.mjs
 
 Then open http://localhost:8080/coin_rush/.
 
+## Help
+
+Bug reports and code are welcome. [Contributing](CONTRIBUTING.md) says how to build it, what to test and what GitHub does.
+
 ## License
 
 [MIT](LICENSE). Icons are from Phosphor, also under the

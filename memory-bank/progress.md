@@ -3,6 +3,10 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: A guide for contributors
+
+- Taskitty 346: `CONTRIBUTING.md`, linked in the README. Contributors test only the crates they changed, GitHub tests on Linux, we test on Windows.
+
 ## 2026-12-29: Pull request 2 is merged locally
 
 - Taskitty 344. The three conflicts: smooth cameras (`shell.rs`, `window.rs`) and the depth of fake 3D sprites (`pipelines.rs`) are now
