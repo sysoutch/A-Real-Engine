@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Fan 4"),
+            components: {
+                "Sprite": (image:Some("images/Fan 4.png"),size:(0.875,1.8125),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
+                "Standing": (turns:true,lean:0.5),
+            },
+        ),
+    ],
+)

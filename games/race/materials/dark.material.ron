@@ -1,0 +1,6 @@
+(
+    surface: Lit,
+    color: (0.01, 0.01, 0.0153, 1),
+    emissive: (0, 0, 0),
+    params: (0, 0.5, 0, 0),
+)

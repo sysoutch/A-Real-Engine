@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Rival"),
+            components: {
+                "Sprite": (image:Some("images/Rival.png"),size:(4.0,3.5),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
+                "SpriteViews": (columns:19,rows:4,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,size_steps:0,pose:0,origin:(-0.0,-0.05059886),reach:(0.8579812,1.8000001),below:0.5,depth:3.899122,smooth:true),
+            },
+        ),
+    ],
+)

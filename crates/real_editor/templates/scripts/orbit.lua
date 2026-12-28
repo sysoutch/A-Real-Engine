@@ -8,6 +8,7 @@ local Orbit = {
 	turn = 0, -- degrees around the player at the start
 	tilt = 20, -- degrees above the player at the start
 	look_speed = 1, -- 2 turns twice as fast
+	softness = 0.25, -- seconds to go back after a wall was in the way
 }
 
 function Orbit:update(dt)
@@ -32,7 +33,11 @@ function Orbit:update(dt)
 	local middle = player.position + vec(0, self.height, 0)
 	-- Never behind a wall: comes closer if something is in the way.
 	local hit = physics.raycast(middle, away, self.distance, player)
-	local distance = hit and math.max(hit.distance - 0.3, 0.5) or self.distance
+	local room = hit and math.max(hit.distance - 0.3, 0.5) or self.distance
+	-- At once, so that the wall is never seen from inside, and back softly.
+	local near = self.near or room
+	local distance = math.min(room, near + (room - near) * (1 - math.exp(-dt / self.softness)))
+	self.near = distance
 	self.entity.position = middle + away * distance
 	self.entity:look_at(middle)
 end

@@ -10,7 +10,9 @@ export default class Orbit extends Script {
 	turn = 0; // degrees around the player at the start
 	tilt = 20; // degrees above the player at the start
 	lookSpeed = 1; // 2 turns twice as fast
+	softness = 0.25; // seconds to go back after a wall was in the way
 	private _free = false;
+	private _near = -1; // how far away it is, once it is known
 
 	update(dt: number): void {
 		const player = find(this.target);
@@ -31,7 +33,11 @@ export default class Orbit extends Script {
 		const middle = player.position.plus(vec(0, this.height, 0));
 		// Never behind a wall: comes closer if something is in the way.
 		const hit = physics.raycast(middle, away, this.distance, player);
-		const distance = hit ? Math.max(hit.distance - 0.3, 0.5) : this.distance;
+		const room = hit ? Math.max(hit.distance - 0.3, 0.5) : this.distance;
+		// At once, so that the wall is never seen from inside, and back softly.
+		const near = this._near < 0 ? room : this._near;
+		const distance = Math.min(room, near + (room - near) * (1 - Math.exp(-dt / this.softness)));
+		this._near = distance;
 		this.entity.position = middle.plus(away.times(distance));
 		this.entity.lookAt(middle);
 	}

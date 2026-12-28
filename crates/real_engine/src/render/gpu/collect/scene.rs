@@ -201,7 +201,7 @@ fn add_standing(
 }
 
 impl Scene {
-    pub fn read(world: &mut World, eye: Option<&Eye>) -> Self {
+    pub fn read(world: &mut World, eye: Option<&Eye>, grid: Option<PixelGrid>) -> Self {
         // With its own light, and which layers it sees.
         let mut cameras: Vec<(Camera, Mat4, Option<PlainLight>, u32)> = match eye {
             Some(eye) => vec![(eye.camera, eye.transform, None, eye.layers)],
@@ -224,6 +224,9 @@ impl Scene {
                 .collect(),
         };
         cameras.sort_by_key(|(camera, ..)| camera.order);
+        if let (Some(grid), Some((camera, place, ..))) = (&grid, cameras.first_mut()) {
+            (*camera, *place) = camera.on_grid(grid, *place);
+        }
         let seen_layers = cameras.iter().fold(0, |all, (.., layers)| all | layers);
         // Lights without layers shine for every camera.
         let shines_for = |layers: Option<&Layers>| layers.map_or(!0, |layers| layers.0);

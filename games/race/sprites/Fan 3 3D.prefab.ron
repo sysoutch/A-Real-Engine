@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Wave"),
+                "Figure": (hat: Straw, shirt: (0.05, 0.26, 0.60)),
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

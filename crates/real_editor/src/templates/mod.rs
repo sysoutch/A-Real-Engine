@@ -10,7 +10,7 @@ mod finished;
 mod flat;
 mod games;
 mod garage;
-mod input;
+pub mod input;
 mod land;
 mod looks;
 mod options;

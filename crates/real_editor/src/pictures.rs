@@ -29,6 +29,7 @@ mod outside;
 mod panels;
 mod paths;
 mod props;
+mod race;
 mod textures;
 mod tiles;
 mod updates;
@@ -475,6 +476,8 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         some if some == "hybrid" || some.starts_with("hybrid ") => {
             hybrid::tour(&mut robot, folder, some["hybrid".len()..].trim())
         }
+        "race project" => race::project(&mut robot, folder),
+        "race" => race::project(&mut robot, folder).and_then(|()| race::play(&mut robot, folder)),
         "export" => export_tour(&mut robot, folder),
         "web" => web_tour(&mut robot, folder),
         "letters" => letters_tour(&mut robot, folder),

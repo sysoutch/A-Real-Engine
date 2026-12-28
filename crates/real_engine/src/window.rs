@@ -7,7 +7,11 @@ use gilrs::{EventType, Gilrs};
 use glam::Vec2;
 use web_time::Instant;
 
-use crate::pace::{FrameRate, Pacer};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::pace::wait_for_display;
+#[cfg(target_arch = "wasm32")]
+use crate::pace::Beat;
+use crate::pace::{even_rate, FrameRate, Pacer, Steady};
 use winit::application::ApplicationHandler;
 use winit::error::EventLoopError;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
@@ -71,7 +75,11 @@ impl Default for WindowState {
 
 /// A picture in a browser may come so much too early.
 #[cfg(target_arch = "wasm32")]
-const ALMOST: std::time::Duration = std::time::Duration::from_millis(3);
+/// As a part of a turn of the display.
+const ALMOST: f32 = 0.5;
+/// Turns a second, until it is known how fast a display is.
+#[cfg(target_arch = "wasm32")]
+const SLOWEST_DISPLAY: f32 = 60.0;
 
 /// Connected gamepads.
 pub struct Gamepads(Option<Gilrs>);
@@ -149,6 +157,9 @@ struct Runner {
     gamepads: Gamepads,
     last_frame: Instant,
     pacer: Pacer,
+    steady: Steady,
+    #[cfg(target_arch = "wasm32")]
+    beat: Beat,
     /// Of the display that the window is on.
     #[cfg(not(target_arch = "wasm32"))]
     refresh_rate: Option<f32>,
@@ -270,6 +281,9 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
         gamepads: Gamepads::default(),
         last_frame: Instant::now(),
         pacer: Pacer::default(),
+        steady: Steady::default(),
+        #[cfg(target_arch = "wasm32")]
+        beat: Beat::default(),
         #[cfg(not(target_arch = "wasm32"))]
         refresh_rate: None,
         writing: Helper::default(),
@@ -530,7 +544,16 @@ impl Runner {
     fn rate(&self) -> f32 {
         let state = self.app.world.resource::<WindowState>();
         let in_front = state.focused || cfg!(target_arch = "wasm32");
-        self.app.world.resource::<FrameRate>().now(in_front) as f32
+        let most = self.app.world.resource::<FrameRate>().now(in_front) as f32;
+        even_rate(most, self.display())
+    }
+
+    /// How many pictures a second the display shows, if that is known.
+    fn display(&self) -> Option<f32> {
+        #[cfg(target_arch = "wasm32")]
+        return self.beat.rate();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.refresh_rate
     }
 
     fn draw(&mut self) {
@@ -667,21 +690,40 @@ impl Runner {
         if self.is_without_graphics(event_loop) {
             return;
         }
+        #[cfg(target_arch = "wasm32")]
+        self.beat.turn(Instant::now());
         let rate = self.rate();
         #[cfg(target_arch = "wasm32")]
         if let Some(left) = self.pacer.wait(Instant::now(), rate, None) {
             // The browser comes by as often as its display shows pictures, and
             // never exactly on time.
-            if left > ALMOST {
+            let turn = 1.0
+                / self
+                    .display()
+                    .unwrap_or(SLOWEST_DISPLAY)
+                    .max(SLOWEST_DISPLAY);
+            if left.as_secs_f32() > ALMOST * turn {
                 return;
             }
         }
+        #[cfg(target_arch = "wasm32")]
         self.pacer.drawn(Instant::now(), rate);
+        #[cfg(not(target_arch = "wasm32"))]
+        match self.display().is_some_and(|display| display > rate + 1.0) {
+            true => self.pacer.drawn_with_display(Instant::now()),
+            false => self.pacer.drawn(Instant::now(), rate),
+        }
         self.gamepads
             .poll(&mut self.app.world.resource_mut::<Input>());
         let now = Instant::now();
         let delta = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
+        let shown = if rate > 0.0 {
+            Some(rate)
+        } else {
+            self.display()
+        };
+        let delta = self.steady.step(delta, shown);
         // Before the game runs, so that what it reads from a saved game when it
         // starts comes after what the page starts with.
         #[cfg(target_arch = "wasm32")]
@@ -802,9 +844,19 @@ impl ApplicationHandler for Runner {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let now = Instant::now();
-            if let Some(left) = self.pacer.wait(now, self.rate(), self.refresh_rate) {
+            let rate = self.rate();
+            let left = match self.refresh_rate {
+                Some(display) => self.pacer.wait_before_turn(now, rate, display),
+                None => self.pacer.wait(now, rate, None),
+            };
+            if let Some(left) = left {
                 _event_loop.set_control_flow(ControlFlow::WaitUntil(now + left));
                 return;
+            }
+            // Without a limit, drawing itself waits for the display.
+            let waits = |display: f32| rate > 0.0 && display > rate + 1.0;
+            if self.refresh_rate.is_some_and(waits) {
+                wait_for_display();
             }
             _event_loop.set_control_flow(ControlFlow::Poll);
         }

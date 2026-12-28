@@ -119,7 +119,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
 - `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
 - `quality.set(name)`: Changes the quality to `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
-- `quality.set_frame_limit(most)`: Draws at most so many pictures a second, such as 30, 60 or 120. Saves power and keeps a computer or phone cool. 0 is as many as the display shows. The project's settings say what a game starts with
+- `quality.set_frame_limit(most)`: Draws at most about so many pictures a second, such as 30, 60 or 120: the nearest rate at which each stays on the display equally long, so 72 at 144 Hz. Saves power and keeps a computer or phone cool. 0 is as many as the display shows. The project's settings say what a game starts with
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil

@@ -123,7 +123,7 @@ impl Workspace {
                 ui.end_row();
             }
             inspector::name(ui, "Frame limit");
-            let hint = "The game draws at most so many pictures a second. Without a limit, a fast screen keeps the graphics card busy and loud for little. A script can change it with quality.set_frame_limit, for a menu.";
+            let hint = "The game draws at most about so many pictures a second. It takes the nearest rate at which each stays on the screen equally long, so that movement looks even: 72 instead of 60 on a screen with 144 Hz. Without a limit, a fast screen keeps the graphics card busy and loud for little. A script can change it with quality.set_frame_limit, for a menu.";
             let limits = [30, 60, 90, 120, 144, 240, 0];
             frames(ui, "frame limit", &mut settings.most_frames, &limits, hint);
             ui.end_row();

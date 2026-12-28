@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Player"),
+            components: {
+                "Sprite": (image:Some("images/Player.png"),size:(5.0,4.6666665),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
+                "SpriteViews": (columns:15,rows:5,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,size_steps:0,pose:0,origin:(-0.0,-0.21254015),reach:(1.017576,2.232),below:0.5,depth:5.0505557,smooth:true),
+            },
+        ),
+    ],
+)

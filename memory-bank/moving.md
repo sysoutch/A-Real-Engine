@@ -24,7 +24,7 @@ Conversations with Claude do not come along. What it needs to know is in
 
 ## Check that it works
 
-1. `cargo test --workspace`. The first time takes long, because it builds
+1. `cargo quick --workspace`, which is `cargo test` without building the examples. The first time takes long, because it builds
    everything. Without the .NET SDK 10, tests of C# are skipped and still count
    as passed: `cargo test -p real_script csharp -- --nocapture` prints "skipped"
    then. An older SDK is not enough.

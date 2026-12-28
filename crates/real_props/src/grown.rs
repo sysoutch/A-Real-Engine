@@ -4,8 +4,9 @@
 use std::f32::consts::TAU;
 
 use real_engine::prelude::*;
+use real_engine::render::Vertex;
 
-use crate::shape::{noise, Shape, Skin};
+use crate::shape::{bytes, noise, Shape, Skin};
 
 /// Two layers of [`noise`], from about -1 to 1.
 pub fn rough(at: Vec3) -> f32 {
@@ -106,6 +107,93 @@ impl Shape {
             |_, _| color,
             |up, out| surface(Vec2::new(out.x, out.y * flip) * outline(out), up),
         );
+    }
+
+    /// A place where the paint has come off down to the metal. It lies on the wall, but light
+    /// falls on it as into a hollow: the edge of the paint leans inward, and the metal is
+    /// flat. `surface` gives a place of it, from the middle to about 1 away, where the
+    /// wall faces there, and the color of its paint.
+    pub fn bare_spot(
+        &mut self,
+        uneven: f32,
+        detail: usize,
+        metal: Vec3,
+        surface: impl Fn(Vec2) -> (Vec3, Vec3, Vec3),
+    ) {
+        /// How far out, how much the edge leans inward, and how much of the paint's color
+        /// is left there. From the paint to the metal.
+        const EDGE: [(f32, f32, f32); 4] = [
+            (1.17, 0.0, 1.0),
+            (1.12, 1.1, 0.9),
+            (1.04, 1.5, 0.45),
+            (1.0, 0.7, 0.25),
+        ];
+        let waves: [(f32, f32, f32); 4] = [2.0, 3.0, 5.0, 7.0].map(|times| {
+            let strong = uneven * self.dice.between(0.35, 1.0) / (times * 0.5);
+            (times, strong, self.dice.between(0.0, TAU))
+        });
+        let shift = Vec2::new(self.dice.roll(), self.dice.roll());
+        let (middle, facing, _) = surface(Vec2::ZERO);
+        let push = |shape: &mut Self, skin: Skin, at: Vec3, normal: Vec3, color: Vec3| {
+            let uv = shift + Vec2::new(at.x + at.z, at.y);
+            let mut vertex = Vertex::new(at, normal, uv);
+            vertex.color = bytes(color);
+            let vertices = &mut shape.meshes[skin as usize].vertices;
+            vertices.push(vertex);
+            vertices.len() as u32 - 1
+        };
+        let place = |side: usize, far: f32| {
+            let turn = (side % detail) as f32 / detail as f32 * TAU;
+            let wave =
+                |(times, strong, start): &(f32, f32, f32)| strong * (turn * times + start).sin();
+            let far = far * (1.0 + waves.iter().map(wave).sum::<f32>());
+            surface(Vec2::from_angle(turn) * far)
+        };
+        // Whether the sides go around to the left, seen from outside.
+        let [a, b] = [place(0, 1.0).0, place(detail / 4, 1.0).0];
+        let left = (a - middle).cross(b - middle).dot(facing) > 0.0;
+        let quad = |shape: &mut Self, skin: Skin, [a, b, c]: [u32; 3]| {
+            let indices = &mut shape.meshes[skin as usize].indices;
+            indices.extend(if left { [a, b, c] } else { [a, c, b] });
+        };
+        let mut rings = Vec::new();
+        for (far, leans, left_over) in EDGE {
+            let ring: Vec<u32> = (0..detail)
+                .map(|side| {
+                    let (at, normal, paint) = place(side, far);
+                    let inward = (middle - at).normalize_or_zero();
+                    let normal = (normal + inward * leans).normalize_or(normal);
+                    push(self, Skin::Paint, at, normal, paint * left_over)
+                })
+                .collect();
+            rings.push(ring);
+        }
+        for pair in rings.windows(2) {
+            for side in 0..detail {
+                let next = (side + 1) % detail;
+                let [outer, inner] = [&pair[0], &pair[1]];
+                quad(self, Skin::Paint, [outer[side], outer[next], inner[next]]);
+                quad(self, Skin::Paint, [outer[side], inner[next], inner[side]]);
+            }
+        }
+        // The metal, in rings, so that it is as round as the wall behind it.
+        let core = push(self, Skin::Iron, middle, facing, metal);
+        let rings = [(0.34, 1.0), (0.67, 1.0), (1.0, 0.8)].map(|(far, light)| {
+            let ring = (0..detail).map(|side| {
+                let (at, normal, _) = place(side, far);
+                push(self, Skin::Iron, at, normal, metal * light)
+            });
+            ring.collect::<Vec<u32>>()
+        });
+        for side in 0..detail {
+            let next = (side + 1) % detail;
+            quad(self, Skin::Iron, [core, rings[0][side], rings[0][next]]);
+            for pair in rings.windows(2) {
+                let [inner, outer] = [&pair[0], &pair[1]];
+                quad(self, Skin::Iron, [outer[side], outer[next], inner[next]]);
+                quad(self, Skin::Iron, [outer[side], inner[next], inner[side]]);
+            }
+        }
     }
 
     /// A few blades of grass.

@@ -298,7 +298,7 @@ tool.
 - [x] GAME-34 True depth for every pixel of fake 3D sprites (Taskitty 333)
 - [x] GAME-35 Fake 3D: smooth pictures are compressed on the graphics card (Taskitty 331)
 - [x] GAME-36 In a 3D project every sprite turns to the camera, and with 4 or 8 sides shows the one that is seen (Taskitty 334)
-- [ ] GAME-33 Fake 3D: a race with sprite cars (328), a background taken with its
+- [ ] GAME-33 Fake 3D: a race with sprite cars (328, done), a background taken with its
   depth for a fixed camera (332), and how fast many of them are (329)
 - [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
 - [x] GAME-27 ASCII for any game, in every style (`style.set_ascii(true)`)

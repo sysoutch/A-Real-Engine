@@ -1,0 +1,11 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "Prop": (kind: Rock, seed: 1, size: (1.2, 0.8495, 1.02)),
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

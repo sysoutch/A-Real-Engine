@@ -1,0 +1,18 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Car"),
+            parent: Some(0),
+            components: {
+                "Car": (kind:Sports,seed:1,length:4.3,width:1.92,height:1.2,wheels:1.0,color:(0.62,0.02,0.01),accent:(0.87,0.83,0.75),stripes:Two,spoiler:true,rack:false,solid:false),
+                "Transform": (translation: (0, -0.5, 0)),
+            },
+        ),
+    ],
+)

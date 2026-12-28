@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Cheer"),
+                "Figure": (height: 1.3, head: 1.2, hair: Curly, hat: None, shirt: (0.86, 0.52, 0.035)),
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

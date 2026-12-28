@@ -40,6 +40,10 @@ const songs = {
     file: "games/hybrid/sounds/music.ogg", genre: "lofi", bpm: 98, key: "D major", seed: 21, mix: { ...soft, kick: 0.45, snare: 0.3, clap: 0, hats: 0.24, bass: 0.5 },
     parts: [["groove", 8, "A"], ["break", 4, "A", "keys"], ["groove", 8, "B"], ["drop", 8, "B"]],
   },
+  race: {
+    file: "games/race/sounds/music.ogg", genre: "synthwave", bpm: 118, key: "A minor", seed: 34, mix: { ...soft, kick: 0.5, snare: 0.35, clap: 0, hats: 0.28, bass: 0.65 },
+    parts: [["groove", 8, "A"], ["drop", 8, "B"], ["break", 4, "B", "keys"], ["groove", 8, "B"], ["drop", 8, "A"]],
+  },
 };
 
 // Runs in the page of the Beat Maker.

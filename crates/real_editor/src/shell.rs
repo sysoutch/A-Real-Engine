@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use real_engine::app::App;
 use real_engine::input::Input;
-use real_engine::pace::Pacer;
+use real_engine::pace::{even_rate, wait_for_display, Pacer, Steady};
 use real_engine::prelude::{FrameRate, Vec2};
 use real_engine::render::{Renderer, WindowSurface};
 use real_engine::{refresh_rate, set_cursor_lock, Comeback, Gamepads, Step};
@@ -82,6 +82,10 @@ struct Shell {
     focused: bool,
     error: Option<String>,
     pacer: Pacer,
+    steady: Steady,
+    /// The cursor is held because the mouse turns the camera of the scene, which began here.
+    turning: Option<winit::dpi::PhysicalPosition<f64>>,
+    cursor: winit::dpi::PhysicalPosition<f64>,
     /// When mouse or keyboard were touched last.
     touched: Instant,
     /// When the interface wants to be drawn again by itself.
@@ -121,6 +125,9 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>, link: Option<&str>) -> R
         focused: true,
         error: None,
         pacer: Pacer::default(),
+        steady: Steady::default(),
+        turning: None,
+        cursor: Default::default(),
         touched: Instant::now(),
         wanted: None,
         moves: false,
@@ -287,7 +294,8 @@ impl Shell {
         if let Some(play) = play.filter(|play| !play.paused) {
             // As often as the finished game would.
             let limit = play.live.app.world.resource::<FrameRate>();
-            return limit.now(self.focused || assistant::is_watched()) as f32;
+            let most = limit.now(self.focused || assistant::is_watched()) as f32;
+            return even_rate(most, self.display);
         }
         // A window behind others is still looked at while an assistant works
         // in it: the user types to the assistant and watches the editor.
@@ -309,10 +317,22 @@ impl Shell {
         }
     }
 
+    /// Whether a game plays that draws fewer pictures than the display shows. Each begins
+    /// with a turn of the display then.
+    fn waits_for_display(&self) -> bool {
+        let playing = self.editor.workspace.as_ref();
+        let playing = playing.is_some_and(|w| w.play.as_ref().is_some_and(|play| !play.paused));
+        let rate = self.rate();
+        playing && rate > 0.0 && self.display.is_some_and(|display| display > rate + 1.0)
+    }
+
     /// How long nothing has to be drawn. `None` is no time at all.
     fn rest(&self) -> Option<Duration> {
         let now = Instant::now();
-        let left = self.pacer.wait(now, self.rate(), self.display)?;
+        let left = match self.display.filter(|_| self.waits_for_display()) {
+            Some(display) => self.pacer.wait_before_turn(now, self.rate(), display)?,
+            None => self.pacer.wait(now, self.rate(), self.display)?,
+        };
         // Something in the interface moves, or a cursor blinks.
         let playing = self.editor.workspace.as_ref();
         let playing = playing.is_some_and(|w| w.play.as_ref().is_some_and(|play| !play.paused));
@@ -323,10 +343,45 @@ impl Shell {
         Some(left.min(wanted)).filter(|left| !left.is_zero())
     }
 
+    /// Holds the cursor where it is while the mouse turns the camera of the scene, and
+    /// gives it back at the same place.
+    fn hold_cursor(&mut self) {
+        let camera = self.editor.workspace.as_mut().map(|open| &mut open.camera);
+        let camera = camera.map(|camera| {
+            camera.settle();
+            &*camera
+        });
+        if camera.is_some_and(|camera| camera.is_used()) {
+            // Holding a key sends nothing after a while, but every picture counts.
+            self.touched = Instant::now();
+        }
+        let turns = self.focused && !self.locked && camera.is_some_and(|camera| camera.turns());
+        let Some(graphics) = &self.graphics else {
+            return;
+        };
+        match (turns, self.turning) {
+            (true, None) => {
+                self.turning = Some(self.cursor);
+                set_cursor_lock(&graphics.window, true);
+            }
+            (false, Some(place)) => {
+                self.turning = None;
+                if !self.locked {
+                    set_cursor_lock(&graphics.window, false);
+                }
+                let _ = graphics.window.set_cursor_position(place);
+            }
+            _ => {}
+        }
+    }
+
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         if self.is_without_card(event_loop) {
             return;
         }
+        let rate = Some(self.rate())
+            .filter(|rate| *rate > 0.0)
+            .or(self.display);
         let Some(graphics) = &mut self.graphics else {
             return;
         };
@@ -340,6 +395,7 @@ impl Shell {
         let now = Instant::now();
         let delta = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
+        let delta = self.steady.step(delta, rate);
         let playing = self.editor.workspace.as_ref();
         let delta = match playing.is_some_and(|workspace| workspace.play.is_some()) {
             true => delta,
@@ -417,6 +473,7 @@ impl Shell {
             self.locked = lock;
             set_cursor_lock(&graphics.window, lock);
         }
+        self.hold_cursor();
         if self.editor.quit {
             self.finish();
             event_loop.exit();
@@ -447,11 +504,21 @@ impl ApplicationHandler for Shell {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         if matches!(event, WindowEvent::RedrawRequested) {
-            self.pacer.drawn(Instant::now(), self.rate());
+            match self.waits_for_display() {
+                true => self.pacer.drawn_with_display(Instant::now()),
+                false => self.pacer.drawn(Instant::now(), self.rate()),
+            }
             self.frame(event_loop);
             return;
         }
         self.touched = Instant::now();
+        // The camera reads the mouse itself, and the held cursor must not wander.
+        if let WindowEvent::CursorMoved { position, .. } = &event {
+            if self.turning.is_some() {
+                return;
+            }
+            self.cursor = *position;
+        }
         let Some(graphics) = &mut self.graphics else {
             return;
         };
@@ -500,6 +567,11 @@ impl ApplicationHandler for Shell {
             return;
         };
         if let Some(workspace) = &mut self.editor.workspace {
+            if self.turning.is_some() {
+                let moved = Vec2::new(delta.0 as f32, delta.1 as f32);
+                workspace.camera.mouse_moved(moved);
+                self.touched = Instant::now();
+            }
             if let (true, Some(play)) = (workspace.game_focus, &mut workspace.play) {
                 let mut input = play.live.app.world.resource_mut::<Input>();
                 input.mouse_delta += Vec2::new(delta.0 as f32, delta.1 as f32);
@@ -546,6 +618,9 @@ impl ApplicationHandler for Shell {
             None => ControlFlow::Poll,
         });
         if rest.is_none() {
+            if !hidden && self.waits_for_display() {
+                wait_for_display();
+            }
             graphics.window.request_redraw();
         }
     }

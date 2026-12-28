@@ -1,0 +1,11 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "Plant": (kind: Leafy, leaf_color: (0.24, 0.50, 0.05), height: 6.8, width: 5.984, trunk: 0.306),
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

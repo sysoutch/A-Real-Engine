@@ -70,6 +70,7 @@ pub fn camera_ray(world: &mut World, point: Vec2) -> Option<(Vec3, Vec3)> {
     let (entity, camera) = main_camera(world)?;
     let window = world.resource::<WindowState>();
     let size = Vec2::new(window.width as f32, window.height as f32).max(Vec2::ONE);
+    let camera = camera.in_window(world, (window.width, window.height));
     let view = world_matrix(world, entity);
     let matrix = view * camera.matrix(size.x / size.y).inverse();
     let at = Vec2::new(point.x / size.x * 2.0 - 1.0, 1.0 - point.y / size.y * 2.0);
@@ -435,7 +436,7 @@ fn game(api: &mut ScriptApi) {
     .function("quality.frame_limit", "", "How many pictures a second the game draws at most, 0 for as many as the display shows", |world, _| {
         Ok(world.resource::<FrameRate>().most as f32)
     })
-    .function("quality.set_frame_limit", "most", "Draws at most so many pictures a second, such as 30, 60 or 120. Saves power and keeps a computer or phone cool. 0 is as many as the display shows. The project's settings say what a game starts with", |world, args| {
+    .function("quality.set_frame_limit", "most", "Draws at most about so many pictures a second, such as 30, 60 or 120: the nearest rate at which each stays on the display equally long, so 72 at 144 Hz. Saves power and keeps a computer or phone cool. 0 is as many as the display shows. The project's settings say what a game starts with", |world, args| {
         world.resource_mut::<FrameRate>().most = args.number(0)?.clamp(0.0, 1000.0).round() as u32;
         Ok(())
     })

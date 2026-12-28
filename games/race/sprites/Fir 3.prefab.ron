@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Fir 3"),
+            components: {
+                "Sprite": (image:Some("images/Fir 3.png"),size:(6.0,11.666667),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
+                "SpriteViews": (columns:60,rows:2,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,size_steps:0,pose:0,origin:(-0.0,-3.124782),reach:(2.6209908,2.5516353),below:0.8274487,depth:15.510539,smooth:true),
+            },
+        ),
+    ],
+)

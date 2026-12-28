@@ -73,11 +73,7 @@ pub fn middle_of_road() -> Pathway {
 
 const ROAD_WIDTH: f32 = 8.0;
 const ROAD_SETTINGS: &str =
-    "surface: Asphalt, lines: MiddleAndSides, smooth: true, closed: true, uneven: 0";
-/// How long a red or white stone at the edge of a bend is.
-const CURB: f32 = 1.4;
-/// Where the road turns more than this between two stones, it has them.
-const BEND: f32 = 0.045;
+    "surface: Asphalt, sides: Curbs, lines: MiddleAndSides, smooth: true, closed: true, uneven: 0";
 
 /// The bends of the 2D track, from the straight on the left where one starts, and how
 /// many tiles of road there are on both sides of them.
@@ -254,40 +250,12 @@ fn beside_the_track(build: &mut Build) {
 fn road(build: &mut Build) -> [f32; 2] {
     build.floor(0.0, 0.0);
     build.path("Road", &ROAD, ROAD_WIDTH, ROAD_SETTINGS);
-    curbs(build);
     // One can jump over it, or drive around it.
     build.ramp(RAMP.0, RAMP.1, RAMP.2);
     let start = ROAD[1];
     start_line(build, start);
     around(build);
     [start[0], -start[1]]
-}
-
-/// Red and white stones along both edges of every bend.
-fn curbs(build: &mut Build) {
-    let along = middle_of_road().along(CURB);
-    let count = along.len();
-    let bends = |index: usize| {
-        let (way, next) = (along[index % count].1, along[(index + 1) % count].1);
-        way.angle_to(next).abs() > BEND
-    };
-    for (index, (at, way)) in along.iter().enumerate() {
-        // They begin a little before the bend and end after it.
-        if !(0..=4).any(|near| bends(index + count + near - 2)) {
-            continue;
-        }
-        let look = [Look::Target, Look::White][index % 2];
-        let turn = Quat::from_rotation_y(-way.y.atan2(way.x));
-        for side in [-1.0, 1.0] {
-            let edge = Vec3::new(-way.y, 0.0, way.x) * side * (ROAD_WIDTH * 0.5 + 0.2);
-            let curb = Object::new("Curb")
-                .at(*at + edge + Vec3::Y * 0.03)
-                .rotation(turn)
-                .scale(CURB, 0.14, 0.5);
-            let curb = build.mesh(curb, "cube", look);
-            build.decorate(curb);
-        }
-    }
 }
 
 /// Squares across the road, and an arch over them.

@@ -228,14 +228,19 @@ struct Row {
     right: Vec2,
     /// From the middle to both borders, left and right.
     half: [f32; 2],
+    /// Where the inside of a tight bend is, for the rows that share it as their border.
+    inside: [Option<Vec2>; 2],
     height: f32,
 }
 
 impl Row {
     /// `side` goes from -1 at the left border to 1 at the right one.
     fn at(&self, side: f32) -> Vec2 {
-        let half = self.half[(side > 0.0) as usize];
-        self.middle + self.right * (half * side)
+        let index = (side > 0.0) as usize;
+        match self.inside[index] {
+            Some(inside) => self.middle.lerp(inside, side.abs()),
+            None => self.middle + self.right * (self.half[index] * side),
+        }
     }
 }
 
@@ -310,6 +315,7 @@ fn rows(path: &Pathway, line: &Line, step: f32) -> Vec<Row> {
             middle: flat(middle),
             right: right_of(line.way(far)),
             half: [border(0), border(1)],
+            inside: [None; 2],
             height: middle.y,
         }
     });
@@ -327,8 +333,54 @@ fn rows(path: &Pathway, line: &Line, step: f32) -> Vec<Row> {
             most[row][side] = most[row][side].min(room);
         }
     }
-    for (row, most) in rows.iter_mut().zip(most) {
-        row.half = [0, 1].map(|side| row.half[side].min(most[side].max(0.02)));
+    let is_cut = |row: &Row, index: usize, side: usize| row.half[side] > most[index][side];
+    for side in [0, 1] {
+        let sign = [-1.0, 1.0][side];
+        let mut index = 0;
+        while index < rows.len() {
+            let from = index;
+            while index < rows.len() && is_cut(&rows[index], index, side) {
+                index += 1;
+            }
+            if index == from {
+                index += 1;
+                continue;
+            }
+            // They all end in one corner, which lies between the rows before and after
+            // them. Cut off one by one, they would leave slits there. Rows that still
+            // cross there belong to them too.
+            let mut first = from;
+            let mut corner = None;
+            while let Some(before) = first.checked_sub(1).filter(|_| index < rows.len()) {
+                let (a, b) = (&rows[before], &rows[index]);
+                let ends = [a.at(sign), b.at(sign)];
+                let on = b.middle - a.middle;
+                let is_between = |at: &Vec2| {
+                    // How far it is in front of a row, seen the way the path goes.
+                    let front = |row: &Row| {
+                        let way = right_of(row.right);
+                        (*at - row.middle).dot(way * way.dot(on).signum())
+                    };
+                    front(a) > -1e-3 && front(b) < 1e-3
+                };
+                let places = [ends[0].midpoint(ends[1]), ends[0], ends[1]];
+                corner = places.into_iter().find(is_between);
+                if corner.is_some() {
+                    corner = corner.filter(|_| ends[0].distance(ends[1]) < half * 0.5);
+                    break;
+                }
+                first = before;
+                index += 1;
+            }
+            let from = first;
+            for (row, most) in rows[from..index].iter_mut().zip(&most[from..]) {
+                row.inside[side] = corner;
+                row.half[side] = match corner {
+                    Some(corner) => row.middle.distance(corner),
+                    None => most[side].max(0.02),
+                };
+            }
+        }
     }
     rows
 }
@@ -507,8 +559,17 @@ pub fn surface(path: &Pathway, line: &Line, place: &Place) -> Mesh {
             let uv = Vec2::new(far / path.width, 0.5 + across / path.width * 0.5);
             (uv, Vec3::splat(shade))
         };
-        for sides in [[-1.0, -0.72], [-0.72, 0.72], [0.72, 1.0]] {
-            place.sheet(&mut mesh, &between([from, to], sides), near, LIFT, look);
+        // Where rows end in one corner, they have a kink in the middle.
+        let bent = [from, to]
+            .iter()
+            .any(|row| row.inside.iter().any(Option::is_some));
+        let middle: &[[f32; 2]] = match bent {
+            true => &[[-0.72, 0.0], [0.0, 0.72]],
+            false => &[[-0.72, 0.72]],
+        };
+        for sides in [[-1.0, -0.72]].iter().chain(middle).chain(&[[0.72, 1.0]]) {
+            let outline = between([from, to], *sides);
+            place.sheet(&mut mesh, &outline, near, LIFT, look);
         }
     }
     skirts(&mut mesh, &rows, line, place, Vec3::splat(dark * 0.8));
@@ -763,6 +824,7 @@ fn pebbles(
 pub fn lines(path: &Pathway, line: &Line, place: &Place, simple: bool) -> Option<Mesh> {
     const WIDE: f32 = 0.12;
     const DASH: f32 = 1.5;
+    const CROSSED: f32 = 0.04;
     if path.lines == RoadLines::None {
         return None;
     }
@@ -780,6 +842,10 @@ pub fn lines(path: &Pathway, line: &Line, place: &Place, simple: bool) -> Option
                 middle + right_of(line.way(far)) * (side + out * WIDE * 0.5)
             };
             let (from, to) = (far(step), far(step + 1));
+            // In a bend that is tighter than the line is far out, it would cross itself.
+            if line.distance(corner((from + to) * 0.5, 0.0)) < side.abs() - CROSSED {
+                continue;
+            }
             let outline = [
                 corner(from, -1.0),
                 corner(to, -1.0),
@@ -799,7 +865,7 @@ pub fn lines(path: &Pathway, line: &Line, place: &Place, simple: bool) -> Option
     }
     if path.lines == RoadLines::MiddleAndSides {
         // What lies along the sides reaches in a little.
-        let room = if path.sides == PathSide::None {
+        let room = if matches!(path.sides, PathSide::None | PathSide::Curbs) {
             1.6
         } else {
             3.6
@@ -809,6 +875,139 @@ pub fn lines(path: &Pathway, line: &Line, place: &Place, simple: bool) -> Option
         stripe(0.0, length, -side);
     }
     Some(mesh)
+}
+
+/// How far curbs reach beyond the border of a road.
+pub const CURB_WIDTH: f32 = 0.55;
+
+/// A row across a curb.
+enum Piece {
+    Row([(Vec3, Vec2); 4]),
+    /// It would lie on the road, on the inside of a tight bend.
+    Folded,
+    /// Another path or no ground is there.
+    Nothing,
+}
+
+/// Red and white stones along both sides of every bend, as one strip that follows it.
+/// `taken` is that of [`edges`].
+pub fn curbs(path: &Pathway, line: &Line, place: &Place, taken: impl Fn(Vec2) -> bool) -> Mesh {
+    const STONE: f32 = 1.3;
+    /// Where the road turns more than this in a meter, in radians, it has them.
+    const BEND: f32 = 0.032;
+    /// How many stones before and after a bend.
+    const MORE: i32 = 2;
+    const STEPS: usize = 6;
+    /// How much closer that is, in meters. Bends are made of short straight pieces.
+    const FOLDED: f32 = 0.01;
+    const COLORS: [Vec3; 2] = [Vec3::new(0.62, 0.022, 0.018), Vec3::new(0.80, 0.80, 0.78)];
+    /// From the road outward, and how high: a slope, a top and the back.
+    const PROFILE: [(f32, f32); 4] = [
+        (0.0, 0.004),
+        (0.16, 0.055),
+        (CURB_WIDTH - 0.04, 0.07),
+        (CURB_WIDTH, -0.06),
+    ];
+    let mut mesh = Mesh::default();
+    let length = line.length();
+    // An even number, so that the colors also change where a closed road begins.
+    let count = ((length / STONE * 0.5).round().max(1.0) * 2.0) as i32;
+    let each = length / count as f32;
+    let bends = |stone: i32| {
+        let from = stone as f32 * each;
+        if !line.closed && !(0.0..length).contains(&from) {
+            return false;
+        }
+        let turn = line.way(from).angle_to(line.way(from + each));
+        turn.abs() > BEND * each
+    };
+    let has = |stone: i32| {
+        let inside = line.closed || (0..count).contains(&stone);
+        inside && (-MORE..=MORE).any(|near| bends(stone + near))
+    };
+    let base = if path.on_ground {
+        LIFT + place.lift
+    } else {
+        LIFT
+    };
+    // The last row on both sides. Over those that would fold, the strip goes
+    // straight on from it to the next good one.
+    let mut last: [Option<[(Vec3, Vec2); 4]>; 2] = [None; 2];
+    for stone in 0..count {
+        if !has(stone) {
+            last = [None; 2];
+            continue;
+        }
+        let color = COLORS[stone.rem_euclid(2) as usize];
+        // The first and the last one rise out of the ground.
+        let ends = [has(stone - 1), has(stone + 1)];
+        let high = |step: usize| {
+            let part = step as f32 / STEPS as f32;
+            let first = if ends[0] { 1.0 } else { part };
+            let last = if ends[1] { 1.0 } else { 1.0 - part };
+            first.min(last)
+        };
+        for (side, last) in [-1.0, 1.0].into_iter().zip(&mut last) {
+            // Rows across the stone, one behind the other.
+            let row = |step: usize| -> Piece {
+                let far = (stone as f32 + step as f32 / STEPS as f32) * each;
+                let middle = line.at(far);
+                let out = right_of(line.way(far)) * side;
+                let border = flat(middle) + out * path.width * 0.5;
+                let outer = border + out * CURB_WIDTH;
+                // On the inside of a tight bend, the strip would fold over itself. Its end is then
+                // closer to another part of the road than to its own.
+                let least = path.width * 0.5 + CURB_WIDTH - FOLDED;
+                if taken(outer) {
+                    return Piece::Nothing;
+                }
+                if line.distance(outer) < least {
+                    return Piece::Folded;
+                }
+                let mut corners = [(Vec3::ZERO, out); 4];
+                for (corner, (away, up)) in corners.iter_mut().zip(PROFILE) {
+                    let at = border + out * away;
+                    let Some(ground) = place.height(at, middle.y) else {
+                        return Piece::Nothing;
+                    };
+                    let up = if up > 0.0 { up * high(step) } else { up };
+                    corner.0 = Vec3::new(at.x, ground + base + up, at.y);
+                }
+                Piece::Row(corners)
+            };
+            for step in 0..=STEPS {
+                // The stone before ended here.
+                if step == 0 && last.is_some() {
+                    continue;
+                }
+                let to = match row(step) {
+                    Piece::Row(row) => row,
+                    Piece::Folded => continue,
+                    Piece::Nothing => {
+                        *last = None;
+                        continue;
+                    }
+                };
+                let Some(from) = last.replace(to) else {
+                    continue;
+                };
+                for part in 0..PROFILE.len() - 1 {
+                    let across = PROFILE[part + 1].0 - PROFILE[part].0;
+                    let up = PROFILE[part + 1].1 - PROFILE[part].1;
+                    let normal = |out: Vec2| Vec3::new(-out.x * up, across, -out.y * up);
+                    let corners = [from[part], from[part + 1], to[part + 1], to[part]];
+                    let [a, b, c, d] = corners.map(|(at, out)| {
+                        place.push(&mut mesh, at, normal(out), Vec2::splat(0.5), color)
+                    });
+                    match side > 0.0 {
+                        true => mesh.indices.extend([a, b, c, a, c, d]),
+                        false => mesh.indices.extend([a, c, b, a, d, c]),
+                    }
+                }
+            }
+        }
+    }
+    mesh
 }
 
 /// What lies along both sides of a path. `taken` says where nothing may lie,

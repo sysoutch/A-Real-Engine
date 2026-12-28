@@ -35,13 +35,14 @@ fn room() {
 
 /// The demos that new projects can start from as they are, by their folders.
 const GAMES: &str = "../../games";
-const FINISHED: [&str; 10] = [
+const FINISHED: [&str; 11] = [
     "landscape",
     "gem_digger",
     "meltdown",
     "coin_rush",
     "glyph_mine",
     "crate_crash",
+    "race",
     "coin_party",
     "three_js",
     "custom_shaders",

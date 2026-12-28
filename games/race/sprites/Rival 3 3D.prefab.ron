@@ -1,0 +1,18 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Sam"),
+            parent: Some(0),
+            components: {
+                "Car": (kind:Pickup,seed:1,length:5.0,width:1.95,height:1.8,wheels:1.0,color:(0.02,0.09,0.46),accent:(0.87,0.83,0.75),stripes:r#None,spoiler:false,rack:false,solid:false),
+                "Transform": (translation:(0.0,-0.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

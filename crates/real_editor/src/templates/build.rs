@@ -38,6 +38,8 @@ const ORBIT_TILT: f32 = 20.0;
 const AIM_TILT: f32 = 6.0;
 /// How many world units a 2D camera shows from top to bottom.
 pub(super) const FLAT_VIEW: f32 = 14.0;
+/// Of the tiles and pictures in pixel art.
+const PIXELS_PER_METER: f32 = 16.0;
 /// The same for a world to fly through.
 const WIDE_VIEW: f32 = 46.0;
 /// How low the camera of that goes.
@@ -822,7 +824,7 @@ impl<'a> Build<'a> {
         if self.flat() {
             let view = if self.wide() { WIDE_VIEW } else { FLAT_VIEW };
             let camera = format!(
-                "(projection: Orthographic(height: {view}), sky: false, clear: Some({}))",
+                "(projection: Orthographic(height: {view}), sky: false, clear: Some({}), pixels_per_meter: {PIXELS_PER_METER})",
                 color(self.sky_2d())
             );
             let up = match self.wide() {
@@ -935,7 +937,7 @@ impl<'a> Build<'a> {
         let clear = color(behind);
         let settings = match flat {
             true => format!(
-                "(projection: Orthographic(height: {FLAT_VIEW}), sky: false, clear: Some({clear}))"
+                "(projection: Orthographic(height: {FLAT_VIEW}), sky: false, clear: Some({clear}), pixels_per_meter: {PIXELS_PER_METER})"
             ),
             false => format!("(clear: Some({clear}))"),
         };

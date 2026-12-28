@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Rock 4"),
+            components: {
+                "Sprite": (image:Some("images/Rock 4.png"),size:(2.25,1.875),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
+                "Standing": (turns:true,lean:0.5),
+            },
+        ),
+    ],
+)

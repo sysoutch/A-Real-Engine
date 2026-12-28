@@ -62,6 +62,7 @@ struct Globals {
     mirrored: array<vec4<f32>, 3>, // what smooth things mirror in place of the sky: from above, the horizon and below; it is there
     lens: vec4<f32>,          // how much it blurs, where it is sharp or 0 for the middle, how much the eye adapts, below 0 without a meter
     air: vec4<f32>,           // how much light a meter of air sends on, how many looks, it was looked for
+    pixels: vec4<f32>,        // pixel art: how often it is enlarged or 0, where its corner is in the window
 };
 
 struct Material {

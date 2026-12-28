@@ -60,6 +60,7 @@ pub(super) struct Globals {
     pub(super) mirrored: [Vec4; 3],
     pub(super) lens: Vec4,
     pub(super) air: Vec4,
+    pub(super) pixels: Vec4,
 }
 
 #[repr(C)]
@@ -387,6 +388,7 @@ impl Renderer {
                 0.0,
                 0.0,
             ),
+            pixels: Vec4::ZERO,
         }
     }
 

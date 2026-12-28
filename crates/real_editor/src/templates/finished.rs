@@ -25,6 +25,7 @@ pub enum Finished {
     CoinRush,
     GlyphMine,
     CrateCrash,
+    Race,
     CoinParty,
     SkyGarden,
     CustomShaders,
@@ -32,13 +33,14 @@ pub enum Finished {
 }
 
 impl Finished {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Landscape,
         Self::GemDigger,
         Self::Meltdown,
         Self::CoinRush,
         Self::GlyphMine,
         Self::CrateCrash,
+        Self::Race,
         Self::CoinParty,
         Self::SkyGarden,
         Self::CustomShaders,
@@ -53,6 +55,7 @@ impl Finished {
             Self::CoinRush => "Coin rush",
             Self::GlyphMine => "Glyph Mine",
             Self::CrateCrash => "Crate crash",
+            Self::Race => "Race",
             Self::CoinParty => "Coin party",
             Self::SkyGarden => "Sky garden",
             Self::CustomShaders => "Custom shaders",
@@ -68,6 +71,7 @@ impl Finished {
             Self::CoinRush => "Run and jump through levels, with a menu and enemies",
             Self::GlyphMine => "A mine made of ASCII letters, with torches and traps",
             Self::CrateCrash => "Two players at one computer, and keys that can be changed",
+            Self::Race => "Three laps against others, with cars as sprites or as models",
             Self::CoinParty => "Collect coins together over the network",
             Self::SkyGarden => "Islands in the sky, written with three.js",
             Self::CustomShaders => "Glass, liquid and bullet holes from your own shader files",
@@ -98,6 +102,7 @@ impl Finished {
             Self::CoinRush => "coin_rush",
             Self::GlyphMine => "glyph_mine",
             Self::CrateCrash => "crate_crash",
+            Self::Race => "race",
             Self::CoinParty => "coin_party",
             Self::SkyGarden => "three_js",
             Self::CustomShaders => "custom_shaders",

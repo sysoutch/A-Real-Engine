@@ -17,7 +17,22 @@ pub struct EditorCamera {
     center: Vec2,
     /// World units from top to bottom in 2D.
     height: f32,
+    /// How fast it flies now, in the world.
+    velocity: Vec3,
+    /// How the mouse itself moved since the last frame, while it turns the camera. The
+    /// cursor is held then, so it does not stop at the edge of the screen.
+    mouse: Option<Vec2>,
+    turning: bool,
+    used: bool,
+    /// The scene was shown since [`EditorCamera::settle`].
+    shown: bool,
 }
+
+/// Seconds until flying has most of its speed, and until it has stopped.
+const FASTER: f32 = 0.07;
+const SLOWER: f32 = 0.05;
+/// Slower than this part of its usual speed, it stands still.
+const STANDS: f32 = 0.004;
 
 impl Default for EditorCamera {
     fn default() -> Self {
@@ -30,6 +45,11 @@ impl Default for EditorCamera {
             fly_speed: 8.0,
             center: Vec2::ZERO,
             height: 12.0,
+            velocity: Vec3::ZERO,
+            mouse: None,
+            turning: false,
+            used: false,
+            shown: false,
         };
         camera.position = Vec3::Y - camera.forward() * camera.distance;
         camera
@@ -43,6 +63,32 @@ impl EditorCamera {
 
     fn forward(&self) -> Vec3 {
         self.rotation() * Vec3::NEG_Z
+    }
+
+    /// Whether the mouse turns it now. The cursor should be held and hidden then.
+    pub fn turns(&self) -> bool {
+        self.turning
+    }
+
+    /// Whether it moves or somebody holds it, so that every picture counts.
+    pub fn is_used(&self) -> bool {
+        self.used || self.velocity != Vec3::ZERO
+    }
+
+    /// Call it after each frame. Without a scene on the screen nothing uses the camera, also
+    /// if somebody left it in the middle of a flight.
+    pub fn settle(&mut self) {
+        if !std::mem::take(&mut self.shown) {
+            (self.velocity, self.mouse) = (Vec3::ZERO, None);
+            (self.turning, self.used) = (false, false);
+        }
+    }
+
+    /// Tells how the mouse itself moved, in its own steps.
+    pub fn mouse_moved(&mut self, by: Vec2) {
+        if self.turning {
+            *self.mouse.get_or_insert(Vec2::ZERO) += by;
+        }
     }
 
     /// The point new objects appear at.
@@ -62,6 +108,7 @@ impl EditorCamera {
     /// Turns to an object of this size.
     pub fn look_at(&mut self, center: Vec3, radius: f32) {
         let radius = radius.max(0.5);
+        self.velocity = Vec3::ZERO;
         self.center = center.truncate();
         self.height = radius * 4.0;
         self.distance = radius * 3.0;
@@ -132,8 +179,13 @@ impl EditorCamera {
         let middle = response.dragged_by(PointerButton::Middle);
         let zoom = if response.hovered() { scroll } else { 0.0 };
         let pixel = Vec2::new(delta.x, delta.y);
+        let turned = self.mouse.take().unwrap_or(pixel);
+        self.turning = false;
+        self.shown = true;
+        self.used = secondary || middle;
 
         if self.two_d {
+            self.velocity = Vec3::ZERO;
             let unit = self.height / response.rect.height().max(1.0);
             if secondary || middle {
                 self.center += Vec2::new(-pixel.x, pixel.y) * unit;
@@ -151,12 +203,15 @@ impl EditorCamera {
 
         let rotation = self.rotation();
         let orbit = alt && response.dragged_by(PointerButton::Primary);
+        self.turning = orbit || secondary;
+        self.used |= orbit;
+        let mut wanted = Vec3::ZERO;
         if orbit {
             let focus = self.focus();
-            self.turn(pixel);
+            self.turn(turned);
             self.position = focus - self.forward() * self.distance;
         } else if secondary {
-            self.turn(pixel);
+            self.turn(turned);
             if zoom != 0.0 {
                 self.fly_speed = (self.fly_speed * (zoom * 0.004).exp()).clamp(0.2, 500.0);
             }
@@ -171,17 +226,34 @@ impl EditorCamera {
                     axis(Key::W, Key::S),
                 ) * fast
             });
-            self.position += self.rotation() * direction * self.fly_speed * seconds;
+            wanted = self.rotation() * direction * self.fly_speed;
         } else if middle {
             let unit = 2.0 * (FOV * 0.5).tan() * self.distance / response.rect.height().max(1.0);
             self.position += rotation * Vec3::new(-pixel.x, pixel.y, 0.0) * unit;
         }
+        self.fly(wanted, seconds);
         if zoom != 0.0 && !secondary {
             let distance = (self.distance * (-zoom * 0.003).exp()).clamp(0.2, 2000.0);
             self.position += self.forward() * (self.distance - distance);
             self.distance = distance;
         }
         secondary || middle || orbit
+    }
+
+    /// Gets faster and slower softly. The way that this makes in `seconds` is worked out
+    /// exactly, so it does not matter how many pictures there are.
+    fn fly(&mut self, wanted: Vec3, seconds: f32) {
+        let time = match wanted == Vec3::ZERO {
+            true => SLOWER,
+            false => FASTER,
+        };
+        let left = (-seconds / time).exp();
+        let apart = self.velocity - wanted;
+        self.position += wanted * seconds + apart * time * (1.0 - left);
+        self.velocity = wanted + apart * left;
+        if wanted == Vec3::ZERO && self.velocity.length() < self.fly_speed * STANDS {
+            self.velocity = Vec3::ZERO;
+        }
     }
 
     fn turn(&mut self, pixel: Vec2) {
@@ -264,5 +336,45 @@ impl Screen {
             Unit::Fixed(unit) => unit,
             Unit::PerDistance(unit) => unit * (point - self.eye).dot(self.forward).max(0.01),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flying_starts_and_ends_softly_and_is_the_same_at_any_frame_rate() {
+        let flown = |pictures: u32| {
+            let mut camera = EditorCamera::default();
+            let start = camera.position;
+            let each = 1.0 / pictures as f32;
+            let mut most = 0.0f32;
+            for picture in 0..pictures * 2 {
+                let before = camera.velocity;
+                let wanted = match picture < pictures {
+                    true => Vec3::X * camera.fly_speed,
+                    false => Vec3::ZERO,
+                };
+                camera.fly(wanted, each);
+                most = most.max((camera.velocity - before).length());
+            }
+            assert!(!camera.is_used(), "it stands still in the end");
+            (camera.position.x - start.x, most)
+        };
+        let ((slow, _), (fast, step)) = (flown(30), flown(144));
+        assert!((slow - fast).abs() < 0.02, "{slow} and {fast} meters");
+        assert!(step < 8.0 * 0.15, "no jerk: {step}");
+    }
+
+    #[test]
+    fn only_a_held_mouse_turns_it() {
+        let mut camera = EditorCamera::default();
+        camera.mouse_moved(Vec2::X);
+        assert_eq!(camera.mouse, None);
+        camera.turning = true;
+        camera.mouse_moved(Vec2::X);
+        camera.mouse_moved(Vec2::Y);
+        assert_eq!(camera.mouse, Some(Vec2::ONE));
     }
 }

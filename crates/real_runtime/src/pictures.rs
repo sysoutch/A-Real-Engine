@@ -45,6 +45,7 @@ impl CameraPicture {
             clear: Some(self.clear),
             sky: self.sky,
             near_plane: None,
+            pixels_per_meter: 0.0,
         }
     }
 }

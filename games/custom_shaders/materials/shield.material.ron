@@ -1,0 +1,1 @@
+(surface: Lit, color: (0, 0, 0, 1), params: (0, 1, 0, 0), shader: Some("shaders/force_field.wgsl"), values: {"tint": (0.06, 0.9, 0.3, 1)}, transparency: Blend)

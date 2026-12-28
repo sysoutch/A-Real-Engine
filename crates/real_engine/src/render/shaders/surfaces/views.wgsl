@@ -93,6 +93,8 @@ struct ViewPlace {
     side: f32,
     // How sure it is that this picture shows it.
     trust: f32,
+    // From 0 to 1, how much the line of sight goes sideways through the picture.
+    askew: f32,
     // How far behind the sprite it is on the line of sight. Below 0 it is in front of it.
     along: f32,
 };
@@ -136,6 +138,10 @@ const UNKNOWN: f32 = 0.01;
 // How far behind what is in the picture that begins, as a part of all its depth.
 const HIDDEN_FROM: f32 = 0.0125;
 const HIDDEN_TO: f32 = 0.05;
+// How far sideways a line of sight goes on each meter before the outline of a picture
+// says nothing anymore about what is behind it.
+const ASKEW_FROM: f32 = 0.03;
+const ASKEW_TO: f32 = 0.1;
 // How far in front of the ground it is at least, as a part of how far it reaches.
 const GROUND_ROOM: f32 = 0.01;
 // How far toward the sun shadows are looked for, as a part of that too. Pictures that are
@@ -246,7 +252,9 @@ fn view_place(
     if material.cuts[3].z > 0.0 {
         out.turn = turned_x(above) * turned_y(-angle) * turned_x(-eye.x);
         let reach = in_view_box(place, way, around, eye.x);
-        let hit = view_hit(out.turn * place, out.turn * way, reach, cell, out.side, pixel_x, pixel_y);
+        let ray = out.turn * way;
+        let hit = view_hit(out.turn * place, ray, reach, cell, out.side, pixel_x, pixel_y);
+        out.askew = smoothstep(ASKEW_FROM, ASKEW_TO, length(ray.xy)) * hit.solid;
         place = hit.place;
         out.inside = hit.solid;
         out.trust = hit.trust;
@@ -268,6 +276,13 @@ fn view_place(
         }
     }
     return out;
+}
+
+// How much a picture counts where it is this solid. A line that comes in over its outline
+// meets an empty rim first. The picture does not know what is behind that, such as the
+// roof of a car that it shows from the side, so another one may.
+fn known_share(place: ViewPlace, solid: f32) -> f32 {
+    return place.trust * mix(1.0, UNKNOWN, place.askew * (1.0 - solid));
 }
 
 struct ViewMix {
@@ -359,16 +374,19 @@ fn view_shape(uv: vec2<f32>, view: vec4<f32>, eye: vec2<f32>) -> ViewShape {
     var alpha = 0.0;
     var along = 0.0;
     var all_shares = 0.0;
+    var asked = 0.0;
     for (var turn = 0; turn < 8; turn++) {
         let k = turn & 3;
-        let share = asked_share(parts.shares[k], turn, all_shares);
+        let share = asked_share(parts.shares[k], turn, asked);
         if share > 0.0 {
             let place = view_place_of(uv, view, eye, parts, k, pixel_x, pixel_y);
             let seen = textureSampleGrad(color_texture, color_sampler, place.uv, pixel_x, pixel_y).a;
-            let solid = seen * place.inside * share * place.trust;
+            let counts = share * known_share(place, seen);
+            let solid = seen * place.inside * counts;
             alpha += solid;
             along += place.along * solid;
-            all_shares += share * place.trust;
+            all_shares += counts;
+            asked += share * place.trust;
         }
     }
     return ViewShape(alpha / max(all_shares, 0.0001), along / max(alpha, 0.0001));
@@ -389,9 +407,10 @@ fn view_surface(uv: vec2<f32>, view: vec4<f32>, eye: vec2<f32>) -> ViewSurface {
     var n = vec3<f32>(0.0);
     var along = 0.0;
     var all_shares = 0.0;
+    var asked = 0.0;
     for (var turn = 0; turn < 8; turn++) {
         let k = turn & 3;
-        let share = asked_share(parts.shares[k], turn, all_shares);
+        let share = asked_share(parts.shares[k], turn, asked);
         if share > 0.0 {
             let place = view_place_of(uv, view, eye, parts, k, pixel_x, pixel_y);
             let seen = textureSampleGrad(color_texture, color_sampler, place.uv, pixel_x, pixel_y);
@@ -399,8 +418,10 @@ fn view_surface(uv: vec2<f32>, view: vec4<f32>, eye: vec2<f32>) -> ViewSurface {
             bump.x *= place.side;
             // Back from the picture, so by the matrix the other way round.
             let turned = bump * place.turn;
-            let solid = seen.a * place.inside * share * place.trust;
-            all_shares += share * place.trust;
+            let counts = share * known_share(place, seen.a);
+            let solid = seen.a * place.inside * counts;
+            all_shares += counts;
+            asked += share * place.trust;
             color += vec4<f32>(seen.rgb * solid, solid);
             n += turned * solid;
             along += place.along * solid;

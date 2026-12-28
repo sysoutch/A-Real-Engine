@@ -9,6 +9,8 @@ use image::{imageops, RgbaImage};
 use real_textures::{ball, Ball, Cover, Drawn, Look, TextureKind, TextureRecipe};
 
 const SIZE: u32 = 300;
+/// Images of pixel art are this small here, so that one sees the pixels on small balls.
+const PIXELS: u32 = 32;
 
 fn show(drawn: &Drawn, look: Look, size: u32) -> RgbaImage {
     let how = Ball {
@@ -84,11 +86,11 @@ fn main() {
     for look in Look::ALL {
         let begun = Instant::now();
         let balls = TextureKind::ALL.map(|kind| {
-            show(
-                &TextureRecipe::new(kind, look).small(512).draw(),
-                look,
-                SIZE,
-            )
+            let mut recipe = TextureRecipe::new(kind, look).small(512);
+            if look == Look::PixelArt {
+                recipe.size = PIXELS;
+            }
+            show(&recipe.draw(), look, SIZE)
         });
         println!("{look:?}: {:?}", begun.elapsed());
         save(format!("{look:?}.png"), sheet(&balls, 6));

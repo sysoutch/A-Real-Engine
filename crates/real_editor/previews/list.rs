@@ -53,4 +53,5 @@ pub const ALL: &[(&str, &[u8])] = &[
     ("finished-sky-garden", include_bytes!("finished-sky-garden.jpg")),
     ("finished-custom-shaders", include_bytes!("finished-custom-shaders.jpg")),
     ("finished-interface-parts", include_bytes!("finished-interface-parts.jpg")),
+    ("finished-race", include_bytes!("finished-race.jpg")),
 ];

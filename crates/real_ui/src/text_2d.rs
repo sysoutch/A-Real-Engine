@@ -388,7 +388,14 @@ pub fn write_for(world: &mut World, camera: Option<(Camera, Mat4)>, screen: Vec2
     world
         .run_system_cached(take_apart)
         .expect("only needs commands");
-    let grid = camera.and_then(|(camera, place)| Grid::new(&camera, place, screen));
+    let window = screen.as_uvec2();
+    let grid = camera.and_then(|(camera, place)| {
+        Grid::new(
+            &camera.in_window(world, (window.x, window.y)),
+            place,
+            screen,
+        )
+    });
     let mut texts: Vec<(Entity, Mat4)> = world
         .query_filtered::<(Entity, &GlobalTransform), With<Text2d>>()
         .iter(world)

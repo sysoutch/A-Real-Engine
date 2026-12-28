@@ -11,6 +11,10 @@ use crate::wood::{append, rope};
 use crate::Prop;
 
 const UP: Vec3 = Vec3::Y;
+/// How far bare spots are in front of the wall, so that they are seen.
+const SPOT_LIFT: f32 = 0.0025;
+/// Half the height of a rib, as a part of the drum's.
+const RIB_HALF: f32 = 0.04;
 
 /// Around something round that stands on the ground.
 fn round_hull(size: Vec3, line: &[(f32, f32)]) -> Solid {
@@ -106,7 +110,7 @@ pub fn drum(prop: &Prop) -> Vec<Piece> {
                 pair[0].1 + (pair[1].1 - pair[0].1) * part
             })
         };
-        // Bare metal where the paint is gone, with rust around it.
+        // Bare metal where the paint is gone.
         let count = shape.many((prop.wear * 34.0) as usize, (prop.wear * 12.0) as usize);
         for spot in 0..count {
             let turn = shape.dice.between(0.0, TAU);
@@ -126,31 +130,32 @@ pub fn drum(prop: &Prop) -> Vec<Piece> {
                 large * shape.dice.between(0.5, 1.0),
             );
             let detail = shape.many(18, 7);
-            let layers = [
-                (
-                    1.28,
-                    0.0016,
-                    Skin::Paint,
-                    prop.color * 0.30 + Vec3::new(0.035, 0.012, 0.003),
-                ),
-                (1.0, 0.0034, Skin::Iron, Vec3::new(0.42, 0.44, 0.47)),
-            ];
-            let before = shape.dice.clone();
-            for (grown, lift, skin, color) in layers {
-                // The same outline for both.
-                shape.dice = before.clone();
-                shape.patch(0.42, detail, skin, color, |out, high| {
-                    let up = (up + out.y * tall * grown).clamp(0.05, 0.95);
-                    let turn = turn + out.x * across * grown * 2.0;
-                    let far = radius(up);
-                    let lift = lift * high.max(0.0) * 2.0;
-                    Vec3::new(
-                        turn.cos() * (size.x * 0.5 * far + lift),
-                        up * size.y,
-                        turn.sin() * (size.z * 0.5 * far + lift),
-                    )
-                });
-            }
+            let metal = Vec3::new(0.42, 0.44, 0.47);
+            // Where the wall is even: between two ribs, or between one and an end.
+            let field = (up * (ribs as f32 + 1.0)).floor().min(ribs as f32);
+            let end = |index: f32| index / (ribs as f32 + 1.0);
+            let low = (end(field) + RIB_HALF).max(0.055);
+            let high = (end(field + 1.0) - RIB_HALF).min(0.945);
+            shape.bare_spot(0.42, detail, metal, |out| {
+                let up = (up + out.y * tall).clamp(low, high);
+                let turn = turn + out.x * across * 2.0;
+                let (way, far) = (Vec2::from_angle(turn), radius(up));
+                // How the wall leans there, above and below a rib.
+                let near = 0.004;
+                let leans =
+                    (radius(up + near) - radius(up - near)) * size.x * 0.5 / (near * 2.0 * size.y);
+                let facing = Vec3::new(way.x, -leans, way.y).normalize_or(Vec3::Y);
+                let at = Vec3::new(
+                    way.x * size.x * 0.5 * far,
+                    up * size.y,
+                    way.y * size.z * 0.5 * far,
+                );
+                let paint = match stripe(up) {
+                    true => prop.accent,
+                    false => prop.color,
+                };
+                (at + facing * SPOT_LIFT, facing, paint)
+            });
         }
         // Two plugs in its lid.
         for (at, large) in [

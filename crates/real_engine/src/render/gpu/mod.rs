@@ -125,6 +125,8 @@ pub struct Renderer {
     unseen_to_warm: Vec<(Pipeline, bool)>,
     /// Pictures since what is unseen was looked through.
     since_unseen: u32,
+    /// Pictures since one was drawn in the pixels of a [`PixelGrid`].
+    since_grid: u32,
     /// See [`Self::is_waiting`].
     waiting: bool,
     overlay: OverlayPass,

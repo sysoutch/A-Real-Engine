@@ -1,0 +1,8 @@
+[alias]
+# Tests without building the examples, which have none: `cargo quick -p real_paths`,
+# or `cargo quick --workspace` for all. `cargo test` also builds every example.
+quick = "test --lib --bins --tests"
+
+# Comes with Rust, and joins programs much faster than the linker of Visual Studio.
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"

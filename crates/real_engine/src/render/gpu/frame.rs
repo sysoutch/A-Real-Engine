@@ -9,6 +9,10 @@ pub(super) const LETTER_PIXELS: f32 = 8.0;
 pub(super) const LETTER_DENSE: f32 = 2.5;
 pub(super) const LETTER_NEAR: f32 = 0.75;
 
+/// Small pictures of a game in pixel art, such as its map, are drawn in between. They do as
+/// its large ones do, so that not everything is made anew each time.
+const GRID_KEPT: u32 = 8;
+
 /// Looks at the world without needing a camera in it, for tools.
 pub struct Eye<'a> {
     pub camera: Camera,
@@ -128,11 +132,19 @@ impl Renderer {
         let quality = quality_of(world);
         self.waiting = false;
         self.pipelines.go_on(&self.device);
+        let grid = match eye {
+            Some(_) => None,
+            None => pixel_grid(world, window),
+        };
+        self.since_grid = match grid {
+            Some(_) => 0,
+            None => self.since_grid.saturating_add(1),
+        };
         self.go_by_quality(world, &quality);
         if eye.is_none() {
             self.look_for_unseen(world, &quality);
         }
-        let size = self.inner_size(window, &quality);
+        let size = grid.map_or_else(|| self.inner_size(window, &quality), |grid| grid.size);
         self.upload_trails(world);
         self.resized = 0;
         self.go_on_loading(world);
@@ -141,7 +153,13 @@ impl Renderer {
 
         let mut instances = Vec::new();
         let mut bones = Vec::new();
-        let mut views = self.collect(world, size, eye, false, &mut instances, &mut bones);
+        let mut views = self.collect(world, size, (eye, grid), false, &mut instances, &mut bones);
+        if let Some(grid) = grid {
+            let corner = grid.corner.as_vec2();
+            for view in &mut views {
+                view.globals.pixels = Vec4::new(grid.times as f32, corner.x, corner.y, 0.0);
+            }
+        }
         let world_now = &*world;
         let mode = world_now.get_resource::<ViewMode>();
         let mode = mode.copied().unwrap_or_default();
@@ -250,8 +268,13 @@ impl Renderer {
             allowed(world).shadow_resolution,
             shadow::count(quality.part(QualityPart::Shadows)),
         );
-        if quality.samples() != self.samples {
-            self.samples = quality.samples();
+        // Soft edges would be large blurred pixels once the picture is enlarged.
+        let samples = match self.since_grid < GRID_KEPT {
+            true => 1,
+            false => quality.samples(),
+        };
+        if samples != self.samples {
+            self.samples = samples;
             self.pipelines.set_samples(self.samples);
             self.targets.clear();
             // The programs of all materials follow, one per frame.
@@ -729,4 +752,20 @@ mod tests {
             assert_eq!(letter_height(scale), height, "{scale}");
         }
     }
+}
+
+/// How the first camera draws pixel art, if it does. The picture in letters has a grid of
+/// its own.
+fn pixel_grid(world: &mut World, window: (u32, u32)) -> Option<PixelGrid> {
+    if world.get_resource::<Ascii>().is_some_and(|ascii| ascii.0) {
+        return None;
+    }
+    let mut cameras = world.query::<(&Camera, &GlobalTransform)>();
+    let first = cameras
+        .iter(world)
+        .min_by_key(|(camera, _)| camera.order)
+        .map(|(camera, place)| (*camera, place.0));
+    let (camera, place) = first?;
+    let place = place.w_axis.truncate().truncate();
+    PixelGrid::new(&camera, place, window, shows_pixels(world))
 }

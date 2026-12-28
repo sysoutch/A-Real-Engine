@@ -11,8 +11,8 @@
         (
             name: Some("Camera"),
             components: {
-                "Transform": (translation: (0, 2.9, 5.2)),
-                "Camera": (),
+                "Transform": (translation: (-14, 2.5, 7)),
+                "Camera": (projection: Perspective(fov_y: 0.72, near: 0.1, far: 200)),
                 "Scripts": [(file: "scripts/game.lua")],
             },
         ),
@@ -33,7 +33,7 @@
         (
             name: Some("Floor"),
             components: {
-                "Transform": (translation: (0, -0.1, 0), scale: (30, 0.2, 14)),
+                "Transform": (translation: (0, -0.1, 0), scale: (70, 0.2, 70)),
                 "MeshRenderer": (mesh: "cube", material: "materials/floor.material.ron"),
                 "Collider": (shape: Box(size: (1, 1, 1))),
             },
@@ -41,7 +41,7 @@
         (
             name: Some("Wall"),
             components: {
-                "Transform": (translation: (0, 5, -2.6), scale: (30, 10, 0.4)),
+                "Transform": (translation: (0, 20, -2.6), scale: (70, 40, 0.4)),
                 "MeshRenderer": (mesh: "cube", material: "materials/wall.material.ron"),
                 "Collider": (shape: Box(size: (1, 1, 1))),
             },
@@ -183,21 +183,22 @@
             name: Some("Interface"),
             components: {
                 "UiElement": (fill: (1, 1)),
+                "Scripts": [(file: "scripts/buttons.lua")],
             },
         ),
         (
             name: Some("Hint"),
             parent: Some(22),
             components: {
-                "UiElement": (anchor: Bottom, position: (0, -26)),
-                "UiText": (text: "Click the wall to shoot, or a glass to drink", size: 20, color: (1, 1, 1, 1)),
+                "UiElement": (anchor: Bottom, position: (0, -92)),
+                "UiText": (text: "Click the shield, the statue or the wall", size: 20, color: (1, 1, 1, 1)),
             },
         ),
         (
             name: Some("Life"),
             parent: Some(22),
             components: {
-                "UiElement": (anchor: TopLeft, position: (28, 22)),
+                "UiElement": (anchor: TopRight, position: (-32, 22), visible: false),
                 "UiText": (text: "Health", size: 20, color: (1, 1, 1, 1)),
             },
         ),
@@ -205,8 +206,238 @@
             name: Some("Health"),
             parent: Some(22),
             components: {
-                "UiElement": (anchor: TopLeft, position: (28, 46)),
+                "UiElement": (anchor: TopRight, position: (-32, 46), visible: false),
                 "UiText": (text: "80", size: 46, color: (1, 0.35, 0.33, 1)),
+            },
+        ),
+        (
+            name: Some("Step"),
+            components: {
+                "Transform": (translation: (-14, 0.75, -1.2), scale: (8.6, 1.5, 1.5)),
+                "MeshRenderer": (mesh: "cube", material: "materials/stage.material.ron"),
+                "Collider": (shape: Box(size: (1, 1, 1))),
+            },
+        ),
+        (
+            name: Some("Step"),
+            components: {
+                "Transform": (translation: (-14, 0.2, 0.45), scale: (8.6, 0.4, 1.8)),
+                "MeshRenderer": (mesh: "cube", material: "materials/stage.material.ron"),
+                "Collider": (shape: Box(size: (1, 1, 1))),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-17, 1.55, -1.1), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-17, 0.45, 0.6), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-15, 1.55, -1.1), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-15, 0.45, 0.6), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-13, 1.55, -1.1), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-13, 0.45, 0.6), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-11, 1.55, -1.1), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Base"),
+            components: {
+                "Transform": (translation: (-11, 0.45, 0.6), scale: (1.25, 0.1, 1.25)),
+                "MeshRenderer": (mesh: "cylinder", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Comic ball"),
+            components: {
+                "Transform": (translation: (-17, 2.3, -1.1), scale: (1.4, 1.4, 1.4)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/comic_dots.material.ron"),
+            },
+        ),
+        (
+            name: Some("Portal"),
+            components: {
+                "Transform": (translation: (-15, 2.35, -1.1), rotation: (0.70710678, 0, 0, 0.70710678), scale: (1.36, 1, 1.36)),
+                "MeshRenderer": (mesh: "plane", material: "materials/portal.material.ron"),
+            },
+        ),
+        (
+            name: Some("Portal ring"),
+            components: {
+                "Transform": (translation: (-15, 2.35, -1.1), scale: (1.42, 1.42, 2)),
+                "MeshRenderer": (mesh: "ring", material: "materials/brass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Hologram"),
+            components: {
+                "Transform": (translation: (-13, 1.62, -1.1), scale: (0.62, 0.62, 0.62)),
+                "Scripts": [(file: "scripts/turn.lua")],
+            },
+        ),
+        (
+            name: Some("Paint"),
+            parent: Some(39),
+            components: {
+                "Transform": (),
+                "MeshRenderer": (mesh: "models/horse.glb#Paint", material: "materials/hologram.material.ron"),
+            },
+        ),
+        (
+            name: Some("Soft"),
+            parent: Some(39),
+            components: {
+                "Transform": (),
+                "MeshRenderer": (mesh: "models/horse.glb#Soft", material: "materials/hologram.material.ron"),
+            },
+        ),
+        (
+            name: Some("Gold"),
+            parent: Some(39),
+            components: {
+                "Transform": (),
+                "MeshRenderer": (mesh: "models/horse.glb#Gold", material: "materials/hologram.material.ron"),
+            },
+        ),
+        (
+            name: Some("Planet"),
+            components: {
+                "Transform": (translation: (-11, 2.3, -1.1), rotation: (0, 0, 0.2, 0.98), scale: (1.45, 1.45, 1.45)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/planet.material.ron"),
+            },
+        ),
+        (
+            name: Some("Comic box"),
+            components: {
+                "Transform": (translation: (-17, 1.02, 0.6), rotation: (0, 0.42, 0, 0.9075), scale: (0.95, 0.95, 0.95)),
+                "MeshRenderer": (mesh: "cube", material: "materials/comic_lines.material.ron"),
+            },
+        ),
+        (
+            name: Some("Statue"),
+            components: {
+                "Transform": (translation: (-15, 0.5, 0.6), rotation: (0, 0.985, 0, 0.174), scale: (0.92, 0.92, 0.92)),
+                "Collider": (shape: Box(size: (0.9, 1.8, 0.7)), offset: (0, 0.9, 0)),
+                "Scripts": [(file: "scripts/statue.lua")],
+            },
+        ),
+        (
+            name: Some("Paint"),
+            parent: Some(45),
+            components: {
+                "Transform": (),
+                "MeshRenderer": (mesh: "models/person.glb#Paint", material: "materials/statue.material.ron"),
+            },
+        ),
+        (
+            name: Some("Soft"),
+            parent: Some(45),
+            components: {
+                "Transform": (),
+                "MeshRenderer": (mesh: "models/person.glb#Soft", material: "materials/statue.material.ron"),
+            },
+        ),
+        (
+            name: Some("Gold"),
+            parent: Some(45),
+            components: {
+                "Transform": (),
+                "MeshRenderer": (mesh: "models/person.glb#Gold", material: "materials/statue.material.ron"),
+            },
+        ),
+        (
+            name: Some("Foil"),
+            components: {
+                "Transform": (translation: (-13, 1.1800000000000002, 0.6), scale: (1.3, 1.3, 1.3)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/foil.material.ron"),
+            },
+        ),
+        (
+            name: Some("Shield"),
+            components: {
+                "Transform": (translation: (-11, 1.2000000000000002, 0.6), scale: (1.45, 1.45, 1.45)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/shield.material.ron"),
+                "Collider": (shape: Sphere(radius: 0.5)),
+                "Scripts": [(file: "scripts/shield.lua")],
+            },
+        ),
+        (
+            name: Some("Chest"),
+            prefab: Some("models/chest_low.glb"),
+            components: {
+                "Transform": (translation: (-11, 0.8200000000000001, 0.6), scale: (0.62, 0.62, 0.62)),
+            },
+        ),
+        (
+            name: Some("Lamp"),
+            components: {
+                "Transform": (translation: (-10.5, 4.2, 3.4)),
+                "PointLight": (color: (1, 0.8, 0.6), intensity: 9, range: 11),
+            },
+        ),
+        (
+            name: Some("Places"),
+            parent: Some(22),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0, -24), size: (320, 52)),
+                "UiList": (direction: Right, gap: 12),
+            },
+        ),
+        (
+            name: Some("Shapes"),
+            parent: Some(53),
+            components: {
+                "UiElement": (size: (154, 52)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.8), corner: 14),
+                "UiText": (text: "Shapes", size: 22, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "shapes", filled: true, size: 24, gap: 10),
+                "UiButton": (hover_color: (1, 1, 1, 0.16), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Bar"),
+            parent: Some(53),
+            components: {
+                "UiElement": (size: (154, 52)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.8), corner: 14),
+                "UiText": (text: "Bar", size: 22, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "wine", filled: true, size: 24, gap: 10),
+                "UiButton": (hover_color: (1, 1, 1, 0.16), pressed_color: (0, 0, 0, 0.2)),
             },
         ),
     ],

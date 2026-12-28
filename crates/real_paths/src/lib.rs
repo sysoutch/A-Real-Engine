@@ -33,12 +33,14 @@ pub enum PathSide {
     Dirt,
     Snow,
     Ice,
+    /// Red and white stones in the bends, as beside a race track.
+    Curbs,
 }
 
 impl PathSide {
     pub fn edge(self) -> Option<PathEdge> {
         Some(match self {
-            Self::None => return None,
+            Self::None | Self::Curbs => return None,
             Self::Stones => PathEdge::Stones,
             Self::Cobblestones => PathEdge::Cobblestones,
             Self::Grass => PathEdge::Grass,
@@ -245,6 +247,7 @@ enum MaterialKey {
     Surface(Road, Vec3),
     Plain,
     Side(PathEdge),
+    Curbs,
     Lines,
 }
 
@@ -608,6 +611,7 @@ fn material(state: &mut AllLaid, world: &mut World, key: MaterialKey) -> Handle<
             grass
         }
         MaterialKey::Side(edge) => edge.material(),
+        MaterialKey::Curbs => Material::lit(Vec4::ONE),
         MaterialKey::Lines => {
             let mut material = earth(Vec3::splat(0.72));
             material.params.y = 0.2;
@@ -663,16 +667,22 @@ fn lay(
                 MaterialKey::Plain,
             ],
         ));
+        let taken = |at: Vec2| {
+            let others = lines
+                .iter()
+                .enumerate()
+                .filter(|(other, _)| *other != order);
+            others.flat_map(|(_, other)| other).any(|(other, line)| {
+                other.on_ground == path.on_ground && line.distance(at) < other.width * 0.5 + 0.1
+            })
+        };
+        if path.sides == PathSide::Curbs {
+            let made = places
+                .each_ref()
+                .map(|place| shape::curbs(path, line, place, taken));
+            parts[1] = Some((made, [MaterialKey::Curbs; 2]));
+        }
         if let Some(edge) = path.sides.edge() {
-            let taken = |at: Vec2| {
-                let others = lines
-                    .iter()
-                    .enumerate()
-                    .filter(|(other, _)| *other != order);
-                others.flat_map(|(_, other)| other).any(|(other, line)| {
-                    other.on_ground == path.on_ground && line.distance(at) < other.width * 0.5 + 0.1
-                })
-            };
             let made = [false, true].map(|simple| {
                 shape::edges(path, edge, line, &places[simple as usize], simple, taken)
             });
@@ -684,6 +694,9 @@ fn lay(
         }
         if path.on_ground {
             half = path.width * 0.5 + 0.05;
+            if path.sides == PathSide::Curbs {
+                half += shape::CURB_WIDTH;
+            }
             middle = line.on(&places[0]);
         }
     }
@@ -709,8 +722,8 @@ fn lay(
             Pool::put(world, entity, place, mesh);
         }
         let [full, simple] = keys.map(|key| material(state, world, key));
-        if PARTS[index] == PathPart::Lines {
-            // Too thin to melt into the road.
+        if PARTS[index] == PathPart::Lines || keys[0] == MaterialKey::Curbs {
+            // Too thin to melt into the road, and painted with hard borders.
             world.entity_mut(shown).insert(EdgeBlend { amount: 0.0 });
         }
         if let [Some(mesh), Some(low)] = meshes {
@@ -807,41 +820,45 @@ mod tests {
 
     #[test]
     fn a_tight_bend_has_no_holes() {
-        let points = [
-            [-6.0, 0.0],
-            [-2.0, 0.0],
-            [1.0, 4.0],
-            [3.0, -1.0],
-            [6.0, 0.0],
-        ];
-        let path = Pathway {
-            width: 2.4,
-            uneven: 0.0,
-            surface: Road::Cobblestones,
-            on_ground: false,
-            ..Pathway::new(points.map(|[x, z]| Vec3::new(x, 0.0, z)))
-        };
-        let (mut app, _) = shown(path);
-        let both = meshes(&mut app).remove(0).1;
-        for mesh in both {
-            let corner = |index: &u32| {
-                let at = mesh.vertices[*index as usize].position;
-                Vec2::new(at[0], at[2])
+        // Small stones, and a road that is wide for its bend.
+        for (width, large, surface) in [(2.4, 1.0, Road::Cobblestones), (8.0, 2.2, Road::Asphalt)] {
+            let points = [
+                [-6.0, 0.0],
+                [-2.0, 0.0],
+                [1.0, 4.0],
+                [3.0, -1.0],
+                [6.0, 0.0],
+            ];
+            let path = Pathway {
+                width,
+                uneven: 0.0,
+                surface,
+                on_ground: false,
+                ..Pathway::new(points.map(|[x, z]| Vec3::new(x, 0.0, z) * large))
             };
-            let covers = |at: Vec2| {
-                mesh.indices.chunks_exact(3).any(|three| {
-                    let [a, b, c] = [0, 1, 2].map(|index| corner(&three[index]));
-                    let sides = [(a, b), (b, c), (c, a)];
-                    let sides = sides.map(|(a, b)| (b - a).perp_dot(at - a));
-                    sides.iter().all(|side| *side >= -1e-4)
-                        || sides.iter().all(|side| *side <= 1e-4)
-                })
-            };
-            // All around the bend at the third point.
-            for step in 0..200 {
-                let turn = Vec2::from_angle(step as f32 * 2.4);
-                let at = Vec2::new(1.0, 4.0) + turn * (step as f32 / 200.0) * 0.95;
-                assert!(covers(at), "{at}");
+            let (mut app, _) = shown(path);
+            let both = meshes(&mut app).remove(0).1;
+            for mesh in both {
+                let corner = |index: &u32| {
+                    let at = mesh.vertices[*index as usize].position;
+                    Vec2::new(at[0], at[2])
+                };
+                let covers = |at: Vec2| {
+                    mesh.indices.chunks_exact(3).any(|three| {
+                        let [a, b, c] = [0, 1, 2].map(|index| corner(&three[index]));
+                        let sides = [(a, b), (b, c), (c, a)];
+                        let sides = sides.map(|(a, b)| (b - a).perp_dot(at - a));
+                        sides.iter().all(|side| *side >= -1e-4)
+                            || sides.iter().all(|side| *side <= 1e-4)
+                    })
+                };
+                // All around the bend at the third point.
+                for step in 0..4000 {
+                    let turn = Vec2::from_angle(step as f32 * 2.4);
+                    let at =
+                        Vec2::new(1.0, 4.0) * large + turn * (step as f32 / 4000.0) * width * 0.4;
+                    assert!(covers(at), "{at}");
+                }
             }
         }
     }
@@ -883,5 +900,40 @@ mod tests {
             .world
             .resource::<PathPlaces>()
             .covers(Vec3::new(1.0, 0.5, 2.0)));
+    }
+
+    #[test]
+    fn curbs_stand_only_in_bends_and_do_not_cross_themselves() {
+        let path = |points: &[[f32; 2]], closed| Pathway {
+            sides: PathSide::Curbs,
+            closed,
+            width: 8.0,
+            on_ground: false,
+            ..Pathway::new(points.iter().map(|[x, z]| Vec3::new(*x, 0.0, *z)))
+        };
+        let made = |path: &Pathway| {
+            let line = Line::new(path, Mat4::IDENTITY).expect("a line");
+            let place = Place {
+                ground: None,
+                inverse: Mat4::IDENTITY,
+                lift: 0.0,
+            };
+            shape::curbs(path, &line, &place, |_| false)
+        };
+        let straight = made(&path(&[[0.0, 0.0], [20.0, 0.0], [40.0, 0.0]], false));
+        assert!(straight.indices.is_empty(), "no curbs where nobody turns");
+        let ring = path(&[[0.0, 0.0], [30.0, 0.0], [30.0, 20.0], [0.0, 20.0]], true);
+        let line = Line::new(&ring, Mat4::IDENTITY).expect("a line");
+        let bend = made(&ring);
+        assert!(!bend.indices.is_empty());
+        // So tight that the strip on the inside would fold.
+        let tight = path(&[[0.0, 0.0], [12.0, 0.0], [12.0, 3.0], [0.0, 9.0]], true);
+        let inside = Line::new(&tight, Mat4::IDENTITY).expect("a line");
+        for (mesh, line) in [(bend, line), (made(&tight), inside)] {
+            for corner in &mesh.vertices {
+                let far = line.distance(Vec2::new(corner.position[0], corner.position[2]));
+                assert!(far > 3.94, "{far} meters from the middle is on the road");
+            }
+        }
     }
 }

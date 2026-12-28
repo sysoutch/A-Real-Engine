@@ -1,0 +1,18 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Jo"),
+            parent: Some(0),
+            components: {
+                "Car": (kind:OffRoad,seed:1,length:3.9,width:1.85,height:1.9,wheels:1.0,color:(0.07,0.3,0.05),accent:(0.87,0.83,0.75),stripes:r#None,spoiler:false,rack:true,solid:false),
+                "Transform": (translation:(0.0,-0.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

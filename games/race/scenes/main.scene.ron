@@ -1,0 +1,2494 @@
+(
+    version: 1,
+    environment: Some((
+        sky: (0.0134, 0.1473, 0.7484, 1.0),
+        horizon: (0.5071, 0.7484, 0.9331, 1.0),
+        skybox: (
+            clouds: 0.46,
+            cloud_softness: 0.35,
+            cloud_size: 1.0,
+            cloud_speed: 1.0,
+            cloud_color: (1.0, 0.9774019, 0.9331069, 1.0),
+            cloud_shade: (0.34239164, 0.4623614, 0.67385954, 1.0),
+            glow: (1.0, 0.26327342, 0.05087609, 1.0),
+            glow_strength: 0.0,
+            sun_size: 1.0,
+            moon: false,
+            stars: 0.0,
+            aurora: 0.0,
+            image: "",
+            image_turn: 0.0,
+            image_brightness: 1.0,
+        ),
+        ambient: 0.8,
+        fog_density: 0.002,
+        air_light: 0.0,
+        shadow_distance: 36.0,
+        shadow_resolution: 4096,
+        shadow_softness: 1.5,
+        shadow_strength: 0.85,
+        ambient_occlusion: 0.7,
+        ambient_occlusion_radius: 0.8,
+        edge_blend: 0.15,
+        relief: 1.0,
+        reflections: true,
+        look: (
+            exposure: 1.0,
+            contrast: 1.08,
+            saturation: 1.12,
+            temperature: 0.08,
+            bloom: 0.3,
+            bloom_threshold: 0.8,
+            vignette: 0.15,
+            fade: 0.0,
+            grain: 0.0,
+            blur: 0.0,
+            focus: 0.0,
+            adaptation: 0.0,
+        ),
+        trail_center: (0.0, 0.0),
+        trail_size: 64.0,
+        trail_refill: 0.0,
+    )),
+    entities: [
+        (
+            name: Some("Sun"),
+            components: {
+                "DirectionalLight": (color: (1, 0.95, 0.86), intensity: 3),
+                "Transform": (translation: (0, 8, 0), rotation: (-0.39959, 0.29506, 0.13759, 0.85693)),
+            },
+        ),
+        (
+            name: Some("Ground"),
+            components: {
+                "Terrain": (ground: "terrain/racetrack.terrain", material: "materials/land.material.ron", grass: Some("materials/meadow.material.ron"), grass_height: 0.3, grass_amount: 26),
+                "Transform": (translation: (6, 0, 0)),
+            },
+        ),
+        (
+            name: Some("Post"),
+            components: {
+                "Fake3d": (sprite:"sprites/Post.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Prop": (kind: Block, size: (1, 0.8, 1), body: Bricks, color: (0.3424, 0.3547, 0.4064), moss: 0.1, top: Slabs, thick: 0.18, hang: 0.35),
+                "Transform": (translation: (-26.9, 0, -2)),
+            },
+        ),
+        (
+            name: Some("Post"),
+            components: {
+                "Fake3d": (sprite:"sprites/Post.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Prop": (kind: Block, size: (1, 0.8, 1), body: Bricks, color: (0.3424, 0.3547, 0.4064), moss: 0.1, top: Slabs, thick: 0.18, hang: 0.35),
+                "Transform": (translation: (-17.1, 0, -2)),
+            },
+        ),
+        (
+            name: Some("Wall"),
+            components: {
+                "Prop": (kind: Block, size: (0.8, 1, 14), body: Bricks, color: (0.3424, 0.3547, 0.4064), moss: 0.1, top: Slabs, thick: 0.18, hang: 0.35),
+                "Transform": (translation: (-28, 0, -1)),
+            },
+        ),
+        (
+            name: Some("Player"),
+            components: {
+                "CarPhysics": (top_speed:22.0,reverse_speed:7.0,acceleration:11.0,braking:16.0,driven:Back,steering:0.6,grip:1.9,slide:0.75,drift:0.4,help:0.6,downforce:4.0,travel:0.12,stiffness:2.0,damping:0.6,lean:0.25,wheel_base:2.2,wheel_gap:1.4,wheel_radius:0.3,ride_height:0.5),
+                "Collider": (shape:Box(size:(1.92,0.7,4.3)),offset:(0.0,0.0,0.0),friction:0.2,restitution:0.0,density:1.0,sensor:false,one_way:false,layers:(memberships:1,mask:4294967295)),
+                "Fake3d": (sprite:"sprites/Player.prefab.ron",with_inside:true,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Presence": (radius: 1.6),
+                "RigidBody": (),
+                "Scripts": [(file: "scripts/kart.lua")],
+                "TireMarks": (),
+                "Transform": (translation:(-20.3,0.5,14.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Car"),
+            parent: Some(5),
+            components: {
+                "Car": (kind:Sports,seed:1,length:4.3,width:1.92,height:1.2,wheels:1.0,color:(0.62,0.02,0.01),accent:(0.87,0.83,0.75),stripes:Two,spoiler:true,rack:false,solid:false),
+                "Transform": (translation: (0, -0.5, 0)),
+            },
+        ),
+        (
+            name: Some("Camera"),
+            components: {
+                "AudioListener": (ignore_z: false, pan_strength: 0.8),
+                "Camera": (),
+                "Scripts": [(file: "scripts/chase.lua"), (file: "scripts/seat.lua", values: {"active": Bool(false)}), (file: "scripts/switch_view.lua", values: {"first": Text("seat"), "second": Text("chase")})],
+                "Transform": (translation: (-22, 4, 8), rotation: (-0.15086, -0.00000, -0.00000, 0.98855)),
+            },
+        ),
+        (
+            name: Some("Interface"),
+            components: {
+                "Scripts": [(file:"scripts/buttons.lua",enabled:true)],
+                "UiElement": (fill: (1, 1)),
+            },
+        ),
+        (
+            name: Some("Touch"),
+            parent: Some(8),
+            components: {
+                "Scripts": [(file: "scripts/touch.lua", values: {"only_on_phones": Bool(true)})],
+                "UiElement": (fill: (1, 1)),
+            },
+        ),
+        (
+            name: Some("Left"),
+            parent: Some(9),
+            components: {
+                "TouchControl": (control: "left"),
+                "UiButton": (keyboard: false),
+                "UiElement": (anchor: BottomLeft, position: (28, -28), size: (96, 96)),
+                "UiIcon": (name: "arrow-left", filled: true, size: 44),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+            },
+        ),
+        (
+            name: Some("Right"),
+            parent: Some(9),
+            components: {
+                "TouchControl": (control: "right"),
+                "UiButton": (keyboard: false),
+                "UiElement": (anchor: BottomLeft, position: (244, -28), size: (96, 96)),
+                "UiIcon": (name: "arrow-right", filled: true, size: 44),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+            },
+        ),
+        (
+            name: Some("Up"),
+            parent: Some(9),
+            components: {
+                "TouchControl": (control: "up"),
+                "UiButton": (keyboard: false),
+                "UiElement": (anchor: BottomLeft, position: (136, -136), size: (96, 96)),
+                "UiIcon": (name: "arrow-up", filled: true, size: 44),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+            },
+        ),
+        (
+            name: Some("Down"),
+            parent: Some(9),
+            components: {
+                "TouchControl": (control: "down"),
+                "UiButton": (keyboard: false),
+                "UiElement": (anchor: BottomLeft, position: (136, -28), size: (96, 96)),
+                "UiIcon": (name: "arrow-down", filled: true, size: 44),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+            },
+        ),
+        (
+            name: Some("Handbrake"),
+            parent: Some(9),
+            components: {
+                "TouchControl": (control: "handbrake"),
+                "UiButton": (keyboard: false),
+                "UiElement": (anchor: BottomRight, position: (-28, -28), size: (96, 96)),
+                "UiIcon": (name: "hand-palm", filled: true, size: 44),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+            },
+        ),
+        (
+            name: Some("View"),
+            parent: Some(9),
+            components: {
+                "TouchControl": (control: "view"),
+                "UiButton": (keyboard: false),
+                "UiElement": (anchor: BottomRight, position: (-28, -136), size: (96, 96)),
+                "UiIcon": (name: "eye", filled: true, size: 44),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.45), corner: 48),
+            },
+        ),
+        (
+            name: Some("Scenery"),
+            components: {
+                "Transform": (),
+            },
+        ),
+        (
+            name: Some("Water"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "water plane", material: "materials/lake.material.ron"),
+                "Transform": (translation: (0, -1.1, 0), scale: (10, 1, 10)),
+            },
+        ),
+        (
+            name: Some("Lake bed"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "plane", material: "materials/sand.material.ron"),
+                "Transform": (translation: (0, -4, 0), scale: (240, 1, 240)),
+            },
+        ),
+        (
+            name: Some("Road"),
+            parent: Some(16),
+            components: {
+                "Pathway": (points: [(-22, 0, 10), (-22, 0, 0), (-22, 0, -10), (-15, 0, -19), (-4, 0, -21), (7, 0, -19), (13, 0, -11), (21, 0, -9), (29, 0, -14), (35, 0, -4), (32, 0, 9), (20, 0, 13), (10, 0, 7), (1, 0, 6), (-5, 0, 13), (-14, 0, 19)], width: 8, surface: Asphalt, sides: Curbs, lines: MiddleAndSides, smooth: true, closed: true, uneven: 0),
+                "Transform": (),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-25.6, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-24.8, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-24, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-23.2, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-22.4, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-21.6, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-20.8, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-20, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-19.2, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-18.4, 0.03, -2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-25.6, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-24.8, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-24, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-23.2, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-22.4, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-21.6, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-20.8, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-20, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-19.2, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Start line"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-18.4, 0.03, -1.2), scale: (0.8, 0.05, 0.8)),
+            },
+        ),
+        (
+            name: Some("Post"),
+            parent: Some(16),
+            components: {
+                "Collider": (),
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-26.9, 2.7, -2), scale: (0.3, 4, 0.3)),
+            },
+        ),
+        (
+            name: Some("Post"),
+            parent: Some(16),
+            components: {
+                "Collider": (),
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-17.1, 2.7, -2), scale: (0.3, 4, 0.3)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/target.material.ron"),
+                "Transform": (translation: (-22, 4.8, -2), scale: (10.4, 1, 0.3)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-26.9111, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-26.3333, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-25.7556, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-25.1778, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-24.6, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-24.0222, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-23.4444, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-22.8667, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-22.2889, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-21.7111, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-21.1333, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-20.5556, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-19.9778, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-19.4, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-18.8222, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-18.2444, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-17.6667, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-17.0889, 4.65, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-26.9111, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-26.3333, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-25.7556, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-25.1778, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-24.6, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-24.0222, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-23.4444, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-22.8667, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-22.2889, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-21.7111, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-21.1333, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-20.5556, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-19.9778, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-19.4, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-18.8222, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-18.2444, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/dark.material.ron"),
+                "Transform": (translation: (-17.6667, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(16),
+            components: {
+                "EdgeBlend": (amount: 0),
+                "MeshRenderer": (mesh: "cube", material: "materials/white.material.ron"),
+                "Transform": (translation: (-17.0889, 4.95, -2), scale: (0.5778, 0.3, 0.36)),
+            },
+        ),
+        (
+            name: Some("Fan"),
+            parent: Some(16),
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Cheer"),
+                "Fake3d": (sprite:"sprites/Fan.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.9375,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999094,1.0,0.99999094)),
+                "Figure": (shirt: (0.74, 0.07, 0.05), hat: Cap),
+                "Transform": (translation: (-29.6, 0, 4.2), rotation: (0.00000, -0.70711, 0.00000, 0.70711)),
+            },
+        ),
+        (
+            name: Some("Fan"),
+            parent: Some(16),
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Cheer"),
+                "Fake3d": (sprite:"sprites/Fan 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.7173914,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999094,1.0,0.99999094)),
+                "Figure": (height: 1.3, head: 1.2, hair: Curly, hat: None, shirt: (0.86, 0.52, 0.035)),
+                "Transform": (translation: (-29.6, 0, 2.6), rotation: (0.00000, -0.70711, 0.00000, 0.70711)),
+            },
+        ),
+        (
+            name: Some("Fan"),
+            parent: Some(16),
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Wave"),
+                "Fake3d": (sprite:"sprites/Fan 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.9,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999094,1.0,0.99999094)),
+                "Figure": (hat: Straw, shirt: (0.05, 0.26, 0.60)),
+                "Transform": (translation: (-29.6, 0, 0.8), rotation: (0.00000, -0.70711, 0.00000, 0.70711)),
+            },
+        ),
+        (
+            name: Some("Fan"),
+            parent: Some(16),
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Cheer"),
+                "Fake3d": (sprite:"sprites/Fan 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.90625,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999094,1.0,0.99999094)),
+                "Figure": (hair: Curly, hat: None, shirt: (0.10, 0.42, 0.20), scarf: true),
+                "Transform": (translation: (-29.6, 0, -1.4), rotation: (0.00000, -0.70711, 0.00000, 0.70711)),
+            },
+        ),
+        (
+            name: Some("Fan"),
+            parent: Some(16),
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Wave"),
+                "Fake3d": (sprite:"sprites/Fan 5.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.9375,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999094,1.0,0.99999094)),
+                "Figure": (hat: Cap, shirt: (0.40, 0.12, 0.50)),
+                "Transform": (translation: (-29.6, 0, -3.4), rotation: (0.00000, -0.70711, 0.00000, 0.70711)),
+            },
+        ),
+        (
+            name: Some("Fan"),
+            parent: Some(16),
+            components: {
+                "AnimationPlayer": (model: "Person", clip: "Cheer"),
+                "Fake3d": (sprite:"sprites/Fan 6.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.725,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999094,1.0,0.99999094)),
+                "Figure": (height: 1.35, head: 1.2, hat: Straw, shirt: (0.80, 0.24, 0.05)),
+                "Transform": (translation: (-29.6, 0, -5.4), rotation: (0.00000, -0.70711, 0.00000, 0.70711)),
+            },
+        ),
+        (
+            name: Some("Parked car"),
+            parent: Some(16),
+            components: {
+                "Car": (kind: Van),
+                "Fake3d": (sprite:"sprites/Parked car.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000031,1.0,1.0000031)),
+                "Transform": (translation: (-33.6, 0, 6), rotation: (0.00000, 0.64279, 0.00000, 0.76604)),
+            },
+        ),
+        (
+            name: Some("Parked car"),
+            parent: Some(16),
+            components: {
+                "Car": (kind: Pickup),
+                "Fake3d": (sprite:"sprites/Parked car 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000044,1.0,1.0000044)),
+                "Transform": (translation: (-33.8, 0, 1), rotation: (0.00000, 0.76604, 0.00000, 0.64279)),
+            },
+        ),
+        (
+            name: Some("Parked car"),
+            parent: Some(16),
+            components: {
+                "Car": (kind: Small),
+                "Fake3d": (sprite:"sprites/Parked car 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000072,1.0,1.0000072)),
+                "Transform": (translation: (-34, 0, -4), rotation: (0.00000, 0.66913, 0.00000, 0.74314)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000088,1.0,1.0000088)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (-20.4, 0.3548, -21), rotation: (0.00000, -0.74314, 0.00000, 0.66913)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000004,1.0,1.0000004)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (-18.8, 0.1382, -22.6), rotation: (0.00000, -0.27564, 0.00000, 0.96126)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000012,1.0,1.0000012)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (-17, 0, -23.8), rotation: (0.00000, 0.34202, 0.00000, 0.93969)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (36, 0, -13.4), rotation: (0.00000, 0.00000, 0.00000, 1.00000)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999774,1.0,0.99999774)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (37.6, 0, -11.6), rotation: (0.00000, 0.52992, 0.00000, 0.84805)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999905,1.0,0.99999905)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (38.8, 0, -9.4), rotation: (0.00000, 0.82904, 0.00000, 0.55919)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9999988,1.0,0.9999988)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (34.6, 0, 14.4), rotation: (0.00000, -0.46947, 0.00000, 0.88295)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.000008,1.0,1.000008)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (32.6, 0, 15.8), rotation: (0.00000, -0.92718, 0.00000, 0.37461)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000038,1.0,1.0000038)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (-20.6, 0, 21.6), rotation: (0.00000, -0.78801, 0.00000, 0.61566)),
+            },
+        ),
+        (
+            name: Some("Drum"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Drum.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000032,1.0,1.0000032)),
+                "Prop": (kind: Drum),
+                "Transform": (translation: (-22.6, 0, 20), rotation: (0.00000, -0.99939, 0.00000, -0.03490)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.8749981,0.875,0.8749981)),
+                "Plant": (kind: Leafy, height: 5.6, width: 4.928, trunk: 0.252),
+                "Transform": (translation: (-14.8, -0.08, 4), rotation: (0.00000, 0.99618, 0.00000, 0.08733)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.73529786,0.7352941,0.73529786)),
+                "Plant": (kind: Leafy, leaf_color: (0.24, 0.50, 0.05), height: 5, width: 4.4, trunk: 0.225),
+                "Transform": (translation: (-14.6, -0.08, -8), rotation: (0.00000, 0.86397, 0.00000, 0.50354)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.7941174,0.7941176,0.7941174)),
+                "Plant": (kind: Leafy, leaf_color: (0.24, 0.50, 0.05), height: 5.4, width: 4.752, trunk: 0.243),
+                "Transform": (translation: (1.6, -0.08, -10.4), rotation: (0.00000, 0.14673, 0.00000, 0.98918)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.62000114,0.54545456,0.62000114)),
+                "Plant": (kind: Fir, height: 4.8, width: 2.976, trunk: 0.216),
+                "Transform": (translation: (-1, -0.2538, 0), rotation: (0.00000, 0.34554, 0.00000, 0.93840)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.72332114,0.6363636,0.72332114)),
+                "Plant": (kind: Fir, height: 5.6, width: 3.472, trunk: 0.252),
+                "Transform": (translation: (21, 1.8382, 3), rotation: (0.00000, 0.96698, 0.00000, 0.25487)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.78124917,0.78125,0.78124917)),
+                "Plant": (kind: Leafy, height: 5, width: 4.4, trunk: 0.225),
+                "Transform": (translation: (25.6, 1.6526, 0.6), rotation: (0.00000, 0.92964, 0.00000, 0.36847)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.7187488,0.71875,0.7187488)),
+                "Plant": (kind: Leafy, height: 4.6, width: 4.048, trunk: 0.207),
+                "Transform": (translation: (23.8, 0.9952, 5.4), rotation: (0.00000, 0.65150, 0.00000, -0.75865)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.8525015,0.75,0.8525015)),
+                "Plant": (kind: Fir, height: 6.6, width: 4.092, trunk: 0.297),
+                "Transform": (translation: (-30, -0.08, -16), rotation: (0.00000, 0.48218, 0.00000, 0.87607)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9374997,0.9375,0.9374997)),
+                "Plant": (kind: Leafy, height: 6, width: 5.28, trunk: 0.27),
+                "Transform": (translation: (-26, 5.4967, -24), rotation: (0.00000, 0.20711, 0.00000, 0.97832)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000001,1.0,1.0000001)),
+                "Plant": (kind: Leafy, height: 6.4, width: 5.632, trunk: 0.288),
+                "Transform": (translation: (-9, -0.08, -29), rotation: (0.00000, 0.11098, 0.00000, -0.99382)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.87832755,0.77272725,0.87832755)),
+                "Plant": (kind: Fir, height: 6.8, width: 4.216, trunk: 0.306),
+                "Transform": (translation: (3, 2.3171, -29.6), rotation: (0.00000, 0.90917, 0.00000, -0.41643)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.93749267,0.9375,0.93749267)),
+                "Plant": (kind: Leafy, height: 6, width: 5.28, trunk: 0.27),
+                "Transform": (translation: (14, 0.312, -26), rotation: (0.00000, 0.99006, 0.00000, -0.14066)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999917,1.0,0.99999917)),
+                "Plant": (kind: Leafy, height: 6.4, width: 5.632, trunk: 0.288),
+                "Transform": (translation: (22, -0.08, -21), rotation: (0.00000, 0.53110, 0.00000, -0.84731)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000001,1.0,1.0000001)),
+                "Plant": (kind: Leafy, leaf_color: (0.24, 0.50, 0.05), height: 6.8, width: 5.984, trunk: 0.306),
+                "Transform": (translation: (36, 4.9557, -23), rotation: (0.00000, 0.08580, 0.00000, 0.99631)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.93750775,0.9375,0.93750775)),
+                "Plant": (kind: Leafy, height: 6, width: 5.28, trunk: 0.27),
+                "Transform": (translation: (43.4, -0.08, -12), rotation: (0.00000, 0.73265, 0.00000, 0.68060)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000033,1.0,1.0000033)),
+                "Plant": (kind: Leafy, height: 6.4, width: 5.632, trunk: 0.288),
+                "Transform": (translation: (44, -0.08, 3), rotation: (0.00000, 0.57078, 0.00000, -0.82110)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.7233339,0.6363636,0.7233339)),
+                "Plant": (kind: Fir, height: 5.6, width: 3.472, trunk: 0.252),
+                "Transform": (translation: (41, 2.2735, 14), rotation: (0.00000, 0.25190, 0.00000, 0.96775)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9687501,0.96874994,0.9687501)),
+                "Plant": (kind: Leafy, height: 6.2, width: 5.456, trunk: 0.279),
+                "Transform": (translation: (25, -0.08, 22), rotation: (0.00000, 0.15886, 0.00000, 0.98730)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.90625095,0.90625,0.90625095)),
+                "Plant": (kind: Leafy, height: 5.8, width: 5.104, trunk: 0.261),
+                "Transform": (translation: (12, -0.08, 18), rotation: (0.00000, 0.91421, 0.00000, -0.40524)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9705807,0.9705882,0.9705807)),
+                "Plant": (kind: Leafy, leaf_color: (0.24, 0.50, 0.05), height: 6.6, width: 5.808, trunk: 0.297),
+                "Transform": (translation: (4, -0.08, 24), rotation: (0.00000, 0.91171, 0.00000, -0.41084)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Tree 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9374996,0.9375,0.9374996)),
+                "Plant": (kind: Leafy, height: 6, width: 5.28, trunk: 0.27),
+                "Transform": (translation: (-8, -0.08, 27), rotation: (0.00000, 0.83147, 0.00000, -0.55557)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.7491573,0.65909094,0.7491573)),
+                "Plant": (kind: Fir, height: 5.8, width: 3.596, trunk: 0.261),
+                "Transform": (translation: (-28, 0.2425, 18), rotation: (0.00000, 0.90660, 0.00000, 0.42200)),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.82667774,0.72727275,0.82667774)),
+                "Plant": (kind: Fir, height: 6.4, width: 3.968, trunk: 0.288),
+                "Transform": (translation: (-36, -0.1134, -10), rotation: (0.00000, 0.94154, 0.00000, 0.33689)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Bush 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Plant": (kind: Bush, seed: 3),
+                "Transform": (translation: (-1.6, -0.2253, -8.6), scale: (1.2, 1.2, 1.2)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Bush 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Plant": (kind: Bush, seed: 3),
+                "Transform": (translation: (-13, -0.6802, -2), scale: (1.1, 1.1, 1.1)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Bush 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Plant": (kind: Bush, seed: 3),
+                "Transform": (translation: (18, 0.3846, 0.6), scale: (1.3, 1.3, 1.3)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Bush 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Plant": (kind: Bush, seed: 3),
+                "Transform": (translation: (6.6, 0, 13), scale: (1.4, 1.4, 1.4)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Bush.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Plant": (kind: Bush, seed: 1),
+                "Transform": (translation: (6, 1.8, -26), scale: (1.5, 1.5, 1.5)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Bush 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Plant": (kind: Bush, seed: 3),
+                "Transform": (translation: (28, 0, -21), scale: (1.4, 1.4, 1.4)),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Bush.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Plant": (kind: Bush, seed: 1),
+                "Transform": (translation: (-28.4, 0, 12), scale: (1.3, 1.3, 1.3)),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Rock.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.69662094,-0.0),turned:(-0.0,0.0,0.0),scale:(0.9999994,1.0,0.9999994)),
+                "Prop": (kind: Rock, seed: 1, size: (1.4, 1.2581, 1.19)),
+                "Transform": (translation: (-4, -1.576, -8.4), rotation: (0.00000, 0.18304, 0.00000, 0.98311)),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Rock 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.4975878,-0.0),turned:(-0.0,0.0,0.0),scale:(1.0000019,1.0,1.0000019)),
+                "Prop": (kind: Rock, seed: 1, size: (1.2, 0.8495, 1.02)),
+                "Transform": (translation: (-11.4, -0.5799, 1), rotation: (0.00000, 0.43862, 0.00000, 0.89867)),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Rock 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.59656733,0.0),turned:(-0.0,0.0,0.0),scale:(0.99998236,1.0,0.99998236)),
+                "Prop": (kind: Rock, seed: 3, size: (1.6, 1.0331, 1.36)),
+                "Transform": (translation: (28, 0.1259, 3.4), rotation: (0.00000, 0.98079, 0.00000, -0.19509)),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Rock 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.93227196,0.0),turned:(-0.0,0.0,0.0),scale:(0.99999833,1.0,0.99999833)),
+                "Prop": (kind: Rock, seed: 2, size: (2.2, 1.6882, 1.87)),
+                "Transform": (translation: (40.6, -0.22, 9.6), rotation: (0.00000, 0.93946, 0.00000, 0.34266)),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Rock 5.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,1.1364694,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000064,1.0,1.0000064)),
+                "Prop": (kind: Rock, seed: 2, size: (2.6, 2.0627, 2.21)),
+                "Transform": (translation: (-31, 1.6376, -20), rotation: (0.00000, 0.84812, 0.00000, 0.52980)),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Rock 6.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.5964939,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000035,1.0,1.0000035)),
+                "Prop": (kind: Rock, seed: 3, size: (1.8, 1.0552, 1.53)),
+                "Transform": (translation: (16, -0.18, 21), rotation: (0.00000, 0.99131, 0.00000, -0.13154)),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+                "Transform": (translation: (-88, -4.5, -90), rotation: (0.00000, 0.25882, 0.00000, 0.96593), scale: (91.8, 8.16, 74.8)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+                "Transform": (translation: (-88, -5.18, -90), rotation: (0.00000, 0.25882, 0.00000, 0.96593), scale: (34, 42.5, 34)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5833333,0.5681818,0.5833333)),
+                "Plant": (kind: Fir, seed: 1, height: 5.0, width: 2.8),
+                "Transform": (translation: (-83.6047, 22.94, -92.5376)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.8367348,0.84269667,0.8367348)),
+                "Plant": (kind: Fir, seed: 2, height: 7.5, width: 4.1),
+                "Transform": (translation: (-91.0531, 20.3599, -83.0658), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000191,1.0,1.0000191)),
+                "Plant": (kind: Fir, seed: 4, height: 8.4, width: 4.6),
+                "Transform": (translation: (-77.5031, 16.5725, -86.9467), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79165703,0.7840909,0.79165703)),
+                "Plant": (kind: Fir, seed: 1, height: 6.9, width: 3.8),
+                "Transform": (translation: (-100.9631, 21.3825, -84.7769), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5918403,0.6067416,0.5918403)),
+                "Plant": (kind: Fir, seed: 2, height: 5.4, width: 2.9),
+                "Transform": (translation: (-79.999, 18.9419, -102.3069), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000002,1.0,1.0000002)),
+                "Plant": (kind: Fir, seed: 3, height: 7.8, width: 4.3),
+                "Transform": (translation: (-85.2821, 16.8098, -76.5529), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.76086885,0.75000006,0.76086885)),
+                "Plant": (kind: Fir, seed: 4, height: 6.3, width: 3.5),
+                "Transform": (translation: (-101.6219, 16.5206, -96.9431), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000098,1.0,1.0000098)),
+                "Plant": (kind: Fir, seed: 1, height: 8.8, width: 4.8),
+                "Transform": (translation: (-69.7329, 16.0967, -94.4578), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.81632406,0.80898875,0.81632406)),
+                "Plant": (kind: Fir, seed: 2, height: 7.2, width: 4.0),
+                "Transform": (translation: (-101.1527, 16.8304, -75.2509), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.72094274,0.7307692,0.72094274)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.1),
+                "Transform": (translation: (-87.8983, 13.3625, -107.9069), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.978261,0.9761905,0.978261)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+                "Transform": (translation: (-73.6989, 8.262, -78.5873), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.77083313,0.7613636,0.77083313)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+                "Transform": (translation: (-110.0915, 15.9181, -88.0179), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.57142836,0.57303375,0.57142836)),
+                "Plant": (kind: Fir, seed: 2, height: 5.1, width: 2.8),
+                "Transform": (translation: (-69.6377, 12.0406, -105.3943), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9767433,0.9743589,0.9767433)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+                "Transform": (translation: (-92.2772, 12.1211, -68.6112), rotation: (0.00000, 0.65699, 0.00000, 0.75390)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.71738714,0.7261905,0.71738714)),
+                "Plant": (kind: Fir, seed: 4, height: 6.1, width: 3.3),
+                "Transform": (translation: (-101.1459, 7.3688, -106.1178), rotation: (0.00000, 0.93800, 0.00000, 0.34664)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.97916013,0.97727275,0.97916013)),
+                "Plant": (kind: Fir, seed: 1, height: 8.6, width: 4.7),
+                "Transform": (translation: (-63.4407, 9.8912, -88.2873), rotation: (0.00000, 0.98936, 0.00000, -0.14550)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79591596,0.7865169,0.79591596)),
+                "Plant": (kind: Fir, seed: 2, height: 7.0, width: 3.9),
+                "Transform": (translation: (-111.3303, 11.7597, -75.481), rotation: (0.00000, 0.79849, 0.00000, -0.60201)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.6976742,0.7051282,0.6976742)),
+                "Plant": (kind: Fir, seed: 3, height: 5.5, width: 3.0),
+                "Transform": (translation: (-78.6267, 11.2058, -113.8246), rotation: (0.00000, 0.41212, 0.00000, -0.91113)),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+                "Transform": (translation: (30, -5.3, -128), rotation: (0.00000, 0.98481, 0.00000, -0.17365), scale: (113.4, 10.08, 92.4)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+                "Transform": (translation: (30, -6.14, -128), rotation: (0.00000, 0.98481, 0.00000, -0.17365), scale: (42, 52.5, 42)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5833333,0.5681818,0.5833333)),
+                "Plant": (kind: Fir, seed: 1, height: 5.0, width: 2.8),
+                "Transform": (translation: (24.5251, 28.7878, -126.0073)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.8367348,0.84269667,0.8367348)),
+                "Plant": (kind: Fir, seed: 2, height: 7.5, width: 4.1),
+                "Transform": (translation: (34.834, 25.8655, -135.2309), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.7674463,0.75641024,0.7674463)),
+                "Plant": (kind: Fir, seed: 3, height: 5.9, width: 3.3),
+                "Transform": (translation: (32.3094, 25.404, -118.5547), rotation: (0.00000, 0.84147, 0.00000, 0.54030)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000191,1.0,1.0000191)),
+                "Plant": (kind: Fir, seed: 4, height: 8.4, width: 4.6),
+                "Transform": (translation: (18.7414, 21.8765, -133.5444), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79165703,0.7840909,0.79165703)),
+                "Plant": (kind: Fir, seed: 1, height: 6.9, width: 3.8),
+                "Transform": (translation: (45.6965, 27.086, -131.3209), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5918403,0.6067416,0.5918403)),
+                "Plant": (kind: Fir, seed: 2, height: 5.4, width: 2.9),
+                "Transform": (translation: (18.5012, 24.0016, -115.6814), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000002,1.0,1.0000002)),
+                "Plant": (kind: Fir, seed: 3, height: 7.8, width: 4.3),
+                "Transform": (translation: (29.6079, 21.7069, -143.7443), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.76086885,0.75000006,0.76086885)),
+                "Plant": (kind: Fir, seed: 4, height: 6.3, width: 3.5),
+                "Transform": (translation: (44.0161, 21.062, -117.435), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000098,1.0,1.0000098)),
+                "Plant": (kind: Fir, seed: 1, height: 8.8, width: 4.8),
+                "Transform": (translation: (8.4596, 20.7718, -126.6018), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.81632406,0.80898875,0.81632406)),
+                "Plant": (kind: Fir, seed: 2, height: 7.2, width: 4.0),
+                "Transform": (translation: (47.8098, 21.3515, -142.0526), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.72094274,0.7307692,0.72094274)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.1),
+                "Transform": (translation: (26.3154, 18.6177, -107.7757), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.978261,0.9761905,0.978261)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+                "Transform": (translation: (16.107, 13.6263, -143.7534), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.77083313,0.7613636,0.77083313)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+                "Transform": (translation: (55.3705, 22.3284, -125.837), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.57142836,0.57303375,0.57142836)),
+                "Plant": (kind: Fir, seed: 2, height: 5.1, width: 2.8),
+                "Transform": (translation: (6.1718, 16.029, -114.2565), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9767433,0.9743589,0.9767433)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+                "Transform": (translation: (39.0994, 19.8044, -151.3283), rotation: (0.00000, 0.65699, 0.00000, 0.75390)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.71738714,0.7261905,0.71738714)),
+                "Plant": (kind: Fir, seed: 4, height: 6.1, width: 3.3),
+                "Transform": (translation: (41.649, 11.7963, -107.1576), rotation: (0.00000, 0.93800, 0.00000, 0.34664)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.97916013,0.97727275,0.97916013)),
+                "Plant": (kind: Fir, seed: 1, height: 8.6, width: 4.7),
+                "Transform": (translation: (2.576, 13.7075, -134.8321), rotation: (0.00000, 0.98936, 0.00000, -0.14550)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79591596,0.7865169,0.79591596)),
+                "Plant": (kind: Fir, seed: 2, height: 7.0, width: 3.9),
+                "Transform": (translation: (59.2703, 20.3434, -139.7636), rotation: (0.00000, 0.79849, 0.00000, -0.60201)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.6976742,0.7051282,0.6976742)),
+                "Plant": (kind: Fir, seed: 3, height: 5.5, width: 3.0),
+                "Transform": (translation: (14.6537, 14.6692, -102.9338), rotation: (0.00000, 0.41212, 0.00000, -0.91113)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9565219,0.952381,0.9565219)),
+                "Plant": (kind: Fir, seed: 4, height: 8.0, width: 4.4),
+                "Transform": (translation: (22.3436, 9.9977, -153.5328), rotation: (0.00000, -0.07515, 0.00000, -0.99717)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.7291683,0.72727275,0.7291683)),
+                "Plant": (kind: Fir, seed: 1, height: 6.4, width: 3.5),
+                "Transform": (translation: (57.726, 14.1815, -115.7767), rotation: (0.00000, -0.54402, 0.00000, -0.83907)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.999984,1.0,0.999984)),
+                "Plant": (kind: Fir, seed: 2, height: 8.9, width: 4.9),
+                "Transform": (translation: (-3.8316, 14.6949, -119.6546), rotation: (0.00000, -0.87970, 0.00000, -0.47554)),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+                "Transform": (translation: (136, -4.5, -50), rotation: (0.00000, 0.70711, 0.00000, 0.70711), scale: (91.8, 8.16, 74.8)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+                "Transform": (translation: (136, -5.18, -50), rotation: (0.00000, 0.70711, 0.00000, 0.70711), scale: (34, 42.5, 34)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5833333,0.5681818,0.5833333)),
+                "Plant": (kind: Fir, seed: 1, height: 5.0, width: 2.8),
+                "Transform": (translation: (136, 22.94, -55.0752)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.8367348,0.84269667,0.8367348)),
+                "Plant": (kind: Fir, seed: 2, height: 7.5, width: 4.1),
+                "Transform": (translation: (140.4787, 20.3599, -43.8888), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000191,1.0,1.0000191)),
+                "Plant": (kind: Fir, seed: 4, height: 8.4, width: 4.6),
+                "Transform": (translation: (143.8927, 16.5725, -57.564), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79165703,0.7840909,0.79165703)),
+                "Plant": (kind: Fir, seed: 1, height: 6.9, width: 3.8),
+                "Transform": (translation: (134.0418, 21.3825, -36.1621), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5918403,0.6067416,0.5918403)),
+                "Plant": (kind: Fir, seed: 2, height: 5.4, width: 2.9),
+                "Transform": (translation: (129.3424, 18.9419, -63.0825), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000002,1.0,1.0000002)),
+                "Plant": (kind: Fir, seed: 3, height: 7.8, width: 4.3),
+                "Transform": (translation: (149.0045, 16.8098, -45.6302), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.76086885,0.75000006,0.76086885)),
+                "Plant": (kind: Fir, seed: 4, height: 6.3, width: 3.5),
+                "Transform": (translation: (123.1761, 16.5206, -41.6746), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000098,1.0,1.0000098)),
+                "Plant": (kind: Fir, seed: 1, height: 8.8, width: 4.8),
+                "Transform": (translation: (141.273, 16.0967, -68.0487), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.81632406,0.80898875,0.81632406)),
+                "Plant": (kind: Fir, seed: 2, height: 7.2, width: 4.0),
+                "Transform": (translation: (142.1968, 16.8304, -31.2349), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.72094274,0.7307692,0.72094274)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.1),
+                "Transform": (translation: (120.543, 13.3625, -59.0415), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.978261,0.9761905,0.978261)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+                "Transform": (translation: (153.0342, 8.262, -56.6788), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.77083313,0.7613636,0.77083313)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+                "Transform": (translation: (126.6708, 15.9181, -29.8771), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.57142836,0.57303375,0.57142836)),
+                "Plant": (kind: Fir, seed: 2, height: 5.1, width: 2.8),
+                "Transform": (translation: (131.8493, 12.0406, -73.5994), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9767433,0.9743589,0.9767433)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+                "Transform": (translation: (152.3846, 12.1211, -35.6014), rotation: (0.00000, 0.65699, 0.00000, 0.75390)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.71738714,0.7261905,0.71738714)),
+                "Plant": (kind: Fir, seed: 4, height: 6.1, width: 3.3),
+                "Transform": (translation: (115.4687, 7.3688, -46.6742), rotation: (0.00000, 0.93800, 0.00000, 0.34664)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.97916013,0.97727275,0.97916013)),
+                "Plant": (kind: Fir, seed: 1, height: 8.6, width: 4.7),
+                "Transform": (translation: (149.7629, 9.8912, -70.4127), rotation: (0.00000, 0.98936, 0.00000, -0.14550)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79591596,0.7865169,0.79591596)),
+                "Plant": (kind: Fir, seed: 2, height: 7.0, width: 3.9),
+                "Transform": (translation: (136.9087, 11.7597, -22.5358), rotation: (0.00000, 0.79849, 0.00000, -0.60201)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.6976742,0.7051282,0.6976742)),
+                "Plant": (kind: Fir, seed: 3, height: 5.5, width: 3.0),
+                "Transform": (translation: (120.054, 11.2058, -70.0298), rotation: (0.00000, 0.41212, 0.00000, -0.91113)),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+                "Transform": (translation: (130, -4.1, 70), rotation: (0.00000, 0.08716, 0.00000, 0.99619), scale: (81, 7.2, 66)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+                "Transform": (translation: (130, -4.7, 70), rotation: (0.00000, 0.08716, 0.00000, 0.99619), scale: (30, 37.5, 30)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5833333,0.5681818,0.5833333)),
+                "Plant": (kind: Fir, seed: 1, height: 5.0, width: 2.8),
+                "Transform": (translation: (134.6623, 20.0066, 69.1779)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.8367348,0.84269667,0.8367348)),
+                "Plant": (kind: Fir, seed: 2, height: 7.5, width: 4.1),
+                "Transform": (translation: (125.1115, 17.6148, 75.1042), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.7674463,0.75641024,0.7674463)),
+                "Plant": (kind: Fir, seed: 3, height: 5.9, width: 3.3),
+                "Transform": (translation: (129.4847, 15.8526, 62.1158), rotation: (0.00000, 0.84147, 0.00000, 0.54030)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000191,1.0,1.0000191)),
+                "Plant": (kind: Fir, seed: 4, height: 8.4, width: 4.6),
+                "Transform": (translation: (138.2271, 13.9235, 76.0253), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79165703,0.7840909,0.79165703)),
+                "Plant": (kind: Fir, seed: 1, height: 6.9, width: 3.8),
+                "Transform": (translation: (116.9707, 18.1401, 70.4426), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5918403,0.6067416,0.5918403)),
+                "Plant": (kind: Fir, seed: 2, height: 5.4, width: 2.9),
+                "Transform": (translation: (140.9397, 14.5675, 61.7649), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000002,1.0,1.0000002)),
+                "Plant": (kind: Fir, seed: 3, height: 7.8, width: 4.3),
+                "Transform": (translation: (128.0922, 14.0462, 82.6543), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.76086885,0.75000006,0.76086885)),
+                "Plant": (kind: Fir, seed: 4, height: 6.3, width: 3.5),
+                "Transform": (translation: (120.2747, 13.6816, 59.568), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000098,1.0,1.0000098)),
+                "Plant": (kind: Fir, seed: 1, height: 8.8, width: 4.8),
+                "Transform": (translation: (147.4344, 13.7967, 71.9205), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.81632406,0.80898875,0.81632406)),
+                "Plant": (kind: Fir, seed: 2, height: 7.2, width: 4.0),
+                "Transform": (translation: (113.7654, 14.3275, 78.7322), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.72094274,0.7307692,0.72094274)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.1),
+                "Transform": (translation: (135.8022, 10.9735, 54.336), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.978261,0.9761905,0.978261)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+                "Transform": (translation: (138.8947, 6.6836, 84.5665), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.77083313,0.7613636,0.77083313)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+                "Transform": (translation: (110.0031, 10.5104, 64.6893), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.57142836,0.57303375,0.57142836)),
+                "Plant": (kind: Fir, seed: 2, height: 5.1, width: 2.8),
+                "Transform": (translation: (151.0071, 10.1111, 62.3644), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9767433,0.9743589,0.9767433)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+                "Transform": (translation: (119.4269, 9.9436, 87.3839), rotation: (0.00000, 0.65699, 0.00000, 0.75390)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.71738714,0.7261905,0.71738714)),
+                "Plant": (kind: Fir, seed: 4, height: 6.1, width: 3.3),
+                "Transform": (translation: (123.6191, 5.9071, 51.6778), rotation: (0.00000, 0.93800, 0.00000, 0.34664)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.97916013,0.97727275,0.97916013)),
+                "Plant": (kind: Fir, seed: 1, height: 8.6, width: 4.7),
+                "Transform": (translation: (150.9813, 4.8154, 79.3367), rotation: (0.00000, 0.98936, 0.00000, -0.14550)),
+            },
+        ),
+        (
+            name: Some("Beach"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "sphere", material: "materials/sand.material.ron"),
+                "Transform": (translation: (-128, -4.3, 40), rotation: (0.00000, 0.50000, 0.00000, -0.86603), scale: (86.4, 7.68, 70.4)),
+            },
+        ),
+        (
+            name: Some("Island"),
+            parent: Some(16),
+            components: {
+                "MeshRenderer": (mesh: "flat rock", material: "materials/hill.material.ron"),
+                "Transform": (translation: (-128, -4.94, 40), rotation: (0.00000, 0.50000, 0.00000, -0.86603), scale: (32, 40, 32)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5833333,0.5681818,0.5833333)),
+                "Plant": (kind: Fir, seed: 1, height: 5.0, width: 2.8),
+                "Transform": (translation: (-125.5462, 21.4725, 44.2501)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.8367348,0.84269667,0.8367348)),
+                "Plant": (kind: Fir, seed: 2, height: 7.5, width: 4.1),
+                "Transform": (translation: (-134.7052, 18.966, 37.0478), rotation: (0.00000, 0.47943, 0.00000, 0.87758)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000191,1.0,1.0000191)),
+                "Plant": (kind: Fir, seed: 4, height: 8.4, width: 4.6),
+                "Transform": (translation: (-130.9524, 15.207, 50.1502), rotation: (0.00000, 0.99749, 0.00000, 0.07074)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79165703,0.7840909,0.79165703)),
+                "Plant": (kind: Fir, seed: 1, height: 6.9, width: 3.8),
+                "Transform": (translation: (-133.0506, 19.7551, 27.4652), rotation: (0.00000, 0.90930, 0.00000, -0.41615)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.5918403,0.6067416,0.5918403)),
+                "Plant": (kind: Fir, seed: 2, height: 5.4, width: 2.9),
+                "Transform": (translation: (-116.0996, 15.9435, 47.7367), rotation: (0.00000, 0.59847, 0.00000, -0.80114)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000002,1.0,1.0000002)),
+                "Plant": (kind: Fir, seed: 3, height: 7.8, width: 4.3),
+                "Transform": (translation: (-141.0029, 15.4337, 42.6281), rotation: (0.00000, 0.14112, 0.00000, -0.98999)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.76086885,0.75000006,0.76086885)),
+                "Plant": (kind: Fir, seed: 4, height: 6.3, width: 3.5),
+                "Transform": (translation: (-121.2862, 15.1733, 26.828), rotation: (0.00000, -0.35078, 0.00000, -0.93646)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0000098,1.0,1.0000098)),
+                "Plant": (kind: Fir, seed: 1, height: 8.8, width: 4.8),
+                "Transform": (translation: (-123.6895, 14.9328, 57.6637), rotation: (0.00000, -0.75680, 0.00000, -0.65364)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.81632406,0.80898875,0.81632406)),
+                "Plant": (kind: Fir, seed: 2, height: 7.2, width: 4.0),
+                "Transform": (translation: (-142.2619, 15.6498, 27.2818), rotation: (0.00000, -0.97753, 0.00000, -0.21080)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.72094274,0.7307692,0.72094274)),
+                "Plant": (kind: Fir, seed: 3, height: 5.7, width: 3.1),
+                "Transform": (translation: (-110.6846, 12.0672, 40.0983), rotation: (0.00000, -0.95892, 0.00000, 0.28366)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.978261,0.9761905,0.978261)),
+                "Plant": (kind: Fir, seed: 4, height: 8.2, width: 4.5),
+                "Transform": (translation: (-139.0357, 7.4627, 53.8287), rotation: (0.00000, -0.70554, 0.00000, 0.70867)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.77083313,0.7613636,0.77083313)),
+                "Plant": (kind: Fir, seed: 1, height: 6.7, width: 3.7),
+                "Transform": (translation: (-129.9166, 14.2017, 18.6382), rotation: (0.00000, -0.27942, 0.00000, 0.96017)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.57142836,0.57303375,0.57142836)),
+                "Plant": (kind: Fir, seed: 2, height: 5.1, width: 2.8),
+                "Transform": (translation: (-113.1142, 11.0799, 57.7558), rotation: (0.00000, 0.21512, 0.00000, 0.97659)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 4.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.9767433,0.9743589,0.9767433)),
+                "Plant": (kind: Fir, seed: 3, height: 7.6, width: 4.2),
+                "Transform": (translation: (-148.6823, 11.0056, 35.864), rotation: (0.00000, 0.65699, 0.00000, 0.75390)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 3.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.71738714,0.7261905,0.71738714)),
+                "Plant": (kind: Fir, seed: 4, height: 6.1, width: 3.3),
+                "Transform": (translation: (-112.4147, 6.6096, 27.2883), rotation: (0.00000, 0.93800, 0.00000, 0.34664)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.97916013,0.97727275,0.97916013)),
+                "Plant": (kind: Fir, seed: 1, height: 8.6, width: 4.7),
+                "Transform": (translation: (-129.6561, 5.7569, 63.7481), rotation: (0.00000, 0.98936, 0.00000, -0.14550)),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            parent: Some(16),
+            components: {
+                "Fake3d": (sprite:"sprites/Fir 2.prefab.ron",with_inside:false,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(0.79591596,0.7865169,0.79591596)),
+                "Plant": (kind: Fir, seed: 2, height: 7.0, width: 3.9),
+                "Transform": (translation: (-142.0394, 10.7027, 17.4403), rotation: (0.00000, 0.79849, 0.00000, -0.60201)),
+            },
+        ),
+        (
+            name: Some("Pollen"),
+            parent: Some(16),
+            components: {
+                "ParticleEmitter": (settings: (rate: 14, prewarm: 8, max_particles: 130, shape: Box(size: (70, 3, 44)), lifetime: (min: 6, max: 9), speed: (min: 0, max: 0.1), wind: (0.25, 0.05, 0.1), turbulence: 0.5, turbulence_size: 2, size: (min: 0.03, max: 0.07), color: [(0, (1, 0.93, 0.7, 0)), (0.2, (1, 0.93, 0.7, 0.8)), (0.8, (1, 0.93, 0.7, 0.8)), (1, (1, 0.93, 0.7, 0))], soft: 0.1)),
+                "Transform": (translation: (0, 1.8, 0)),
+            },
+        ),
+        (
+            name: Some("Rival"),
+            components: {
+                "CarPhysics": (top_speed:22.0,reverse_speed:7.0,acceleration:11.0,braking:16.0,driven:Back,steering:0.6,grip:1.9,slide:0.75,drift:0.4,help:0.6,downforce:4.0,travel:0.12,stiffness:2.0,damping:0.6,lean:0.25,wheel_base:2.2,wheel_gap:1.4,wheel_radius:0.3,ride_height:0.5),
+                "Collider": (shape:Box(size:(1.65,0.7,3.4)),offset:(0.0,0.0,0.0),friction:0.2,restitution:0.0,density:1.0,sensor:false,one_way:false,layers:(memberships:1,mask:4294967295)),
+                "Fake3d": (sprite:"sprites/Rival.prefab.ron",with_inside:true,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Presence": (radius:1.6),
+                "RigidBody": (kind:Dynamic,gravity_scale:1.0,linear_damping:0.0,angular_damping:0.0,additional_mass:0.0,ccd:false,lock_rotation:(false,false,false),lock_translation:(false,false,false),can_sleep:true,interpolate:true),
+                "Scripts": [(file:"scripts/rival.lua",enabled:true,values:{"driver":Text("Mika"),"side":Number(-1.4),"speed":Number(0.92)})],
+                "TireMarks": (marks:true,dust:1.0,width:0.2,lasts:20.0),
+                "Transform": (translation:(-23.8,0.5,2.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Mika"),
+            parent: Some(237),
+            components: {
+                "Car": (kind:Small,seed:1,length:3.4,width:1.65,height:1.48,wheels:1.0,color:(0.01,0.35,0.37),accent:(0.87,0.83,0.75),stripes:One,spoiler:false,rack:true,solid:false),
+                "Transform": (translation:(0.0,-0.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Rival"),
+            components: {
+                "CarPhysics": (top_speed:22.0,reverse_speed:7.0,acceleration:11.0,braking:16.0,driven:Back,steering:0.6,grip:1.9,slide:0.75,drift:0.4,help:0.6,downforce:4.0,travel:0.12,stiffness:2.0,damping:0.6,lean:0.25,wheel_base:2.2,wheel_gap:1.4,wheel_radius:0.3,ride_height:0.5),
+                "Collider": (shape:Box(size:(1.85,0.7,3.9)),offset:(0.0,0.0,0.0),friction:0.2,restitution:0.0,density:1.0,sensor:false,one_way:false,layers:(memberships:1,mask:4294967295)),
+                "Fake3d": (sprite:"sprites/Rival 2.prefab.ron",with_inside:true,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Presence": (radius:1.6),
+                "RigidBody": (kind:Dynamic,gravity_scale:1.0,linear_damping:0.0,angular_damping:0.0,additional_mass:0.0,ccd:false,lock_rotation:(false,false,false),lock_translation:(false,false,false),can_sleep:true,interpolate:true),
+                "Scripts": [(file:"scripts/rival.lua",enabled:true,values:{"driver":Text("Jo"),"side":Number(1.4),"speed":Number(0.9)})],
+                "TireMarks": (marks:true,dust:1.0,width:0.2,lasts:20.0),
+                "Transform": (translation:(-20.2,0.5,2.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Jo"),
+            parent: Some(239),
+            components: {
+                "Car": (kind:OffRoad,seed:1,length:3.9,width:1.85,height:1.9,wheels:1.0,color:(0.07,0.3,0.05),accent:(0.87,0.83,0.75),stripes:r#None,spoiler:false,rack:true,solid:false),
+                "Transform": (translation:(0.0,-0.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Rival"),
+            components: {
+                "CarPhysics": (top_speed:22.0,reverse_speed:7.0,acceleration:11.0,braking:16.0,driven:Back,steering:0.6,grip:1.9,slide:0.75,drift:0.4,help:0.6,downforce:4.0,travel:0.12,stiffness:2.0,damping:0.6,lean:0.25,wheel_base:2.2,wheel_gap:1.4,wheel_radius:0.3,ride_height:0.5),
+                "Collider": (shape:Box(size:(1.95,0.7,5.0)),offset:(0.0,0.0,0.0),friction:0.2,restitution:0.0,density:1.0,sensor:false,one_way:false,layers:(memberships:1,mask:4294967295)),
+                "Fake3d": (sprite:"sprites/Rival 3.prefab.ron",with_inside:true,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Presence": (radius:1.6),
+                "RigidBody": (kind:Dynamic,gravity_scale:1.0,linear_damping:0.0,angular_damping:0.0,additional_mass:0.0,ccd:false,lock_rotation:(false,false,false),lock_translation:(false,false,false),can_sleep:true,interpolate:true),
+                "Scripts": [(file:"scripts/rival.lua",enabled:true,values:{"driver":Text("Sam"),"side":Number(-0.6),"speed":Number(0.88)})],
+                "TireMarks": (marks:true,dust:1.0,width:0.2,lasts:20.0),
+                "Transform": (translation:(-23.8,0.5,8.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Sam"),
+            parent: Some(241),
+            components: {
+                "Car": (kind:Pickup,seed:1,length:5.0,width:1.95,height:1.8,wheels:1.0,color:(0.02,0.09,0.46),accent:(0.87,0.83,0.75),stripes:r#None,spoiler:false,rack:false,solid:false),
+                "Transform": (translation:(0.0,-0.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Rival"),
+            components: {
+                "CarPhysics": (top_speed:22.0,reverse_speed:7.0,acceleration:11.0,braking:16.0,driven:Back,steering:0.6,grip:1.9,slide:0.75,drift:0.4,help:0.6,downforce:4.0,travel:0.12,stiffness:2.0,damping:0.6,lean:0.25,wheel_base:2.2,wheel_gap:1.4,wheel_radius:0.3,ride_height:0.5),
+                "Collider": (shape:Box(size:(1.9,0.7,4.6)),offset:(0.0,0.0,0.0),friction:0.2,restitution:0.0,density:1.0,sensor:false,one_way:false,layers:(memberships:1,mask:4294967295)),
+                "Fake3d": (sprite:"sprites/Rival 4.prefab.ron",with_inside:true,hard_turns:false,size_steps:0,offset:(0.0,0.0,0.0),turned:(-0.0,0.0,0.0),scale:(1.0,1.0,1.0)),
+                "Presence": (radius:1.6),
+                "RigidBody": (kind:Dynamic,gravity_scale:1.0,linear_damping:0.0,angular_damping:0.0,additional_mass:0.0,ccd:false,lock_rotation:(false,false,false),lock_translation:(false,false,false),can_sleep:true,interpolate:true),
+                "Scripts": [(file:"scripts/rival.lua",enabled:true,values:{"driver":Text("Robin"),"side":Number(0.7),"speed":Number(0.86)})],
+                "TireMarks": (marks:true,dust:1.0,width:0.2,lasts:20.0),
+                "Transform": (translation:(-20.2,0.5,8.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Robin"),
+            parent: Some(243),
+            components: {
+                "Car": (kind:Van,seed:1,length:4.6,width:1.9,height:2.15,wheels:1.0,color:(0.9,0.54,0.01),accent:(0.02,0.02,0.03),stripes:r#None,spoiler:false,rack:false,solid:false),
+                "Transform": (translation:(0.0,-0.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Race"),
+            components: {
+                "Scripts": [(file:"scripts/race.lua",enabled:true),(file:"scripts/pause.lua",enabled:true)],
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Standing"),
+            parent: Some(8),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:TopLeft,position:(24.0,20.0),size:(190.0,0.0),fill:(0.0,0.0),padding:(20.0,14.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiList": (direction:Down,gap:2.0,align:Stretch,wrap:false),
+                "UiPanel": (color:(0.012,0.018,0.032,0.9),image:None,slice:0.0,corner:20.0,border:2.0,border_color:(1.0,1.0,1.0,0.08)),
+            },
+        ),
+        (
+            name: Some("Place"),
+            parent: Some(246),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"5th",size:48.0,color:(1.0,0.72,0.15,1.0),colors:"",palette:[],align:Left,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Lap"),
+            parent: Some(246),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"Lap 1 of 3",size:22.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Left,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Time"),
+            parent: Some(246),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"0:00.0",size:22.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Left,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Speed"),
+            parent: Some(246),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"0 km/h",size:22.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Left,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Count"),
+            parent: Some(8),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,-120.0),size:(400.0,170.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"3",size:150.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Looks"),
+            parent: Some(8),
+            components: {
+                "Scripts": [(file:"scripts/looks.lua",enabled:true)],
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Top,position:(0.0,20.0),size:(0.0,52.0),fill:(0.0,0.0),padding:(6.0,6.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiList": (direction:Right,gap:6.0,align:Center,wrap:false),
+                "UiPanel": (color:(0.012,0.018,0.032,0.9),image:None,slice:0.0,corner:20.0,border:2.0,border_color:(1.0,1.0,1.0,0.08)),
+            },
+        ),
+        (
+            name: Some("3D"),
+            parent: Some(252),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:false,hover_color:(1.0,1.0,1.0,0.12),pressed_color:(0.0,0.0,0.0,0.3),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(132.0,40.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"cube",filled:true,size:20.0,color:(1.0,1.0,1.0,1.0),gap:8.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(1.0,1.0,1.0,0.08),image:None,slice:0.0,corner:14.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+                "UiText": (text:"3D",size:18.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiToggle": (on:false,one_of_many:true,shows:""),
+            },
+        ),
+        (
+            name: Some("Smooth"),
+            parent: Some(252),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:false,hover_color:(1.0,1.0,1.0,0.12),pressed_color:(0.0,0.0,0.0,0.3),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(132.0,40.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"image",filled:true,size:20.0,color:(1.0,1.0,1.0,1.0),gap:8.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(1.0,1.0,1.0,0.08),image:None,slice:0.0,corner:14.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+                "UiText": (text:"Smooth",size:18.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiToggle": (on:true,one_of_many:true,shows:""),
+            },
+        ),
+        (
+            name: Some("Old games"),
+            parent: Some(252),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:false,hover_color:(1.0,1.0,1.0,0.12),pressed_color:(0.0,0.0,0.0,0.3),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(132.0,40.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"game-controller",filled:true,size:20.0,color:(1.0,1.0,1.0,1.0),gap:8.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(1.0,1.0,1.0,0.08),image:None,slice:0.0,corner:14.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+                "UiText": (text:"Old games",size:18.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiToggle": (on:false,one_of_many:true,shows:""),
+            },
+        ),
+        (
+            name: Some("Result"),
+            parent: Some(8),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(340.0,0.0),fill:(0.0,0.0),padding:(28.0,24.0),visible:false,opacity:1.0,order:0,follow:false),
+                "UiList": (direction:Down,gap:12.0,align:Stretch,wrap:false),
+                "UiPanel": (color:(0.012,0.018,0.032,0.9),image:None,slice:0.0,corner:20.0,border:2.0,border_color:(1.0,1.0,1.0,0.08)),
+            },
+        ),
+        (
+            name: Some("Result title"),
+            parent: Some(256),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"You won!",size:40.0,color:(1.0,0.72,0.15,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Result text"),
+            parent: Some(256),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"Your time",size:24.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Race again"),
+            parent: Some(256),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:true,hover_color:(1.0,1.0,1.0,0.2),pressed_color:(0.0,0.0,0.0,0.2),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,60.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"arrow-counter-clockwise",filled:true,size:24.0,color:(0.05,0.02,0.0,1.0),gap:12.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(1.0,0.62,0.12,1.0),image:None,slice:0.0,corner:16.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+                "UiText": (text:"Race again",size:24.0,color:(0.05,0.02,0.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Pause"),
+            parent: Some(8),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:false,hover_color:(1.0,1.0,1.0,0.12),pressed_color:(0.0,0.0,0.0,0.3),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:TopRight,position:(-24.0,20.0),size:(56.0,56.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"pause",filled:true,size:26.0,color:(1.0,1.0,1.0,1.0),gap:8.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(0.02,0.03,0.05,0.6),image:None,slice:0.0,corner:28.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Pause menu"),
+            parent: Some(8),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(1.0,1.0),padding:(0.0,0.0),visible:false,opacity:1.0,order:0,follow:false),
+                "UiPanel": (color:(0.0,0.005,0.02,0.6),image:None,slice:0.0,corner:8.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Pause card"),
+            parent: Some(261),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,30.0),size:(340.0,0.0),fill:(0.0,0.0),padding:(28.0,26.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiList": (direction:Down,gap:12.0,align:Stretch,wrap:false),
+                "UiPanel": (color:(0.012,0.018,0.032,0.9),image:None,slice:0.0,corner:20.0,border:2.0,border_color:(1.0,1.0,1.0,0.08)),
+            },
+        ),
+        (
+            name: Some("Paused"),
+            parent: Some(262),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,0.0),fill:(0.0,0.0),padding:(0.0,6.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiText": (text:"Paused",size:40.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Continue"),
+            parent: Some(262),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:true,hover_color:(1.0,1.0,1.0,0.2),pressed_color:(0.0,0.0,0.0,0.2),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,60.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"play",filled:true,size:24.0,color:(0.05,0.02,0.0,1.0),gap:12.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(1.0,0.62,0.12,1.0),image:None,slice:0.0,corner:16.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+                "UiText": (text:"Continue",size:24.0,color:(0.05,0.02,0.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Start again"),
+            parent: Some(262),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:true,hover_color:(1.0,1.0,1.0,0.2),pressed_color:(0.0,0.0,0.0,0.2),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,60.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"arrow-counter-clockwise",filled:true,size:24.0,color:(1.0,1.0,1.0,1.0),gap:12.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(0.06,0.075,0.11,1.0),image:None,slice:0.0,corner:16.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+                "UiText": (text:"Start again",size:24.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+        (
+            name: Some("Quit"),
+            parent: Some(262),
+            components: {
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiButton": (enabled:true,keyboard:true,hover_color:(1.0,1.0,1.0,0.2),pressed_color:(0.0,0.0,0.0,0.2),focus_color:(1.0,1.0,1.0,1.0)),
+                "UiElement": (anchor:Center,position:(0.0,0.0),size:(0.0,60.0),fill:(0.0,0.0),padding:(0.0,0.0),visible:true,opacity:1.0,order:0,follow:false),
+                "UiIcon": (name:"sign-out",filled:true,size:24.0,color:(1.0,1.0,1.0,1.0),gap:12.0,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+                "UiPanel": (color:(0.06,0.075,0.11,1.0),image:None,slice:0.0,corner:16.0,border:0.0,border_color:(1.0,1.0,1.0,1.0)),
+                "UiText": (text:"Quit",size:24.0,color:(1.0,1.0,1.0,1.0),colors:"",palette:[],align:Center,font:None,outline:0.0,outline_color:(0.0,0.0,0.0,1.0)),
+            },
+        ),
+    ],
+)

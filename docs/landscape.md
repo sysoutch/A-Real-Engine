@@ -54,7 +54,7 @@ Select a path to change it in the scene view:
 | Setting | What it does |
 | --- | --- |
 | **Surface** | Earth, concrete, asphalt, cobblestones, gravel, sand, snow or ice |
-| **Sides** | Nothing, stones, cobblestones, grass, dirt, snow or ice along both sides |
+| **Sides** | Nothing, stones, cobblestones, grass, dirt, snow or ice along both sides, or red and white curbs in the bends, as beside a race track |
 | **Lines** | White dashes in the middle of a road, or also a line along each side |
 | **Smooth** | Round bends. Without it the path goes straight from point to point |
 | **Closed** | Leads back to its first point, for a race track or around a pond |

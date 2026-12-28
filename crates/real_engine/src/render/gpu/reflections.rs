@@ -363,7 +363,7 @@ impl Renderer {
         let mut views = self.collect(
             world,
             size,
-            Some(&aside.eye),
+            (Some(&aside.eye), None),
             true,
             &mut instances,
             &mut bones,

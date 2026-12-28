@@ -238,6 +238,11 @@ pub const TEMPLATES: &[Template] = &[
         "Road",
         &[("Pathway", "(surface: Asphalt, width: 6.0, lines: MiddleAndSides)")],
     ),
+    template(
+        PATHS,
+        "Race track",
+        &[("Pathway", "(surface: Asphalt, width: 8.0, sides: Curbs, lines: MiddleAndSides)")],
+    ),
     template(PATHS, "Pavement", &[("Pathway", "(surface: Concrete, width: 3.0)")]),
     template(
         PATH_TILES,

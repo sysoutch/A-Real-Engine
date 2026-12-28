@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Tree 2"),
+            components: {
+                "Sprite": (image:Some("images/Tree 2.png"),size:(8.0,8.666667),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
+                "SpriteViews": (columns:46,rows:2,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,size_steps:0,pose:0,origin:(-0.0,-2.647762),reach:(3.4568722,3.1965294),below:0.3060156,depth:13.353118,smooth:true),
+            },
+        ),
+    ],
+)

@@ -13,7 +13,8 @@ start it with:
 cargo run -p real_demos --example custom_shaders
 ```
 
-Click the wall to shoot at it, or a glass to drink from it.
+Click the shield, the statue or the wall. The button **Bar** leads to the second place: click the
+wall there to shoot at it, or a glass to drink from it.
 
 ## The first one
 
@@ -152,7 +153,62 @@ A shader file cannot have bindings (`@group`) or entry points (`@fragment`).
 
 All of these are in `games/custom_shaders/shaders`.
 
-![A striped banner on a wall with bullet holes, three glasses with colored liquids and a pane of green glass in front of a figure](https://arealengine.com/img/docs/own-shaders.webp "All of the examples in one scene.")
+![A ball with comic dots, a portal, a hologram of a horse, a planet, a box with crossed lines, a burning statue, a shimmering ball and a chest inside of a shield](https://arealengine.com/img/docs/own-shaders.webp "Every one of these surfaces is a short file.")
+
+| File | What it shows |
+|---|---|
+| `comic.wgsl` | Shade made of dots, lines or crossed lines, as in a printed comic |
+| `planet.wgsl` | Land, sea, clouds and air from noise, with cities on the dark side |
+| `portal.wgsl` | A swirl with layers behind each other, cut out as a circle |
+| `hologram.wgsl` | Moving lines, a bright rim, and parts that jump aside |
+| `dissolve.wgsl` | Something that burns away with a glowing edge |
+| `foil.wgsl` | Colors that depend on where one looks from, as on oil or foil |
+| `force_field.wgsl` | A shield of six-sided cells, with a ring where it is hit |
+| `liquid.wgsl` | A liquid that shows a number |
+| `glass.wgsl` | Glass that bends what is behind it |
+| `bullet_hole.wgsl` | Holes where a ray hits |
+| `banner.wgsl` | Cloth in the wind |
+
+### Shade like in a comic
+
+`comic.wgsl` finds the light itself, so that it can turn shade into dots. The usual light is switched
+off with a black `color`, and the result goes into `glow`:
+
+```wgsl
+let light = dot(at.normal, normalize(sun)) * 0.5 + 0.5;
+let dark = clamp((0.72 - light) / 0.5, 0.0, 1.0);
+out.color = vec3(0.0);
+out.glow = mix(paper.rgb, ink.rgb, inked);   // `inked` is 1 inside of a dot
+```
+
+The dots get larger where `dark` is larger. `fwidth` tells how much a number changes from one pixel to
+the next, which gives them smooth edges at every distance. The surface **Toon** adds the outline. If steps of
+shade or a ready-made pattern are enough, that surface can do it without a shader file.
+
+### Burning away
+
+`dissolve.wgsl` compares noise with the value `gone`, and cuts away what is below it. What is just above
+it glows. **Transparency** is **Cutout** with **Alpha cutoff** at 0.5, and **Double-sided** is on, so that one sees the
+inside through the holes.
+
+```wgsl
+let left = pattern - gone;
+out.alpha = 0.5 + left * 12.0;
+out.glow = ember.rgb * (1.0 - smoothstep(0.0, edge, left));
+```
+
+A script plays it: `self.entity:set_shader("gone", since / seconds)`.
+
+### A shield that is hit
+
+A script tells `force_field.wgsl` where something hit the ball and how long ago, and the shader draws a
+ring that runs away from there:
+
+```lua
+local off = hit.point - self.entity.position
+self.entity:set_shader("hit", { off.x, off.y, off.z })
+self.entity:set_shader("age", 0)   -- and more in every `update`
+```
 
 ### A liquid that shows a number
 
@@ -182,6 +238,8 @@ out.behind = vec4(seen.rgb * tint.rgb, seen.a);
 The last number is 0 where that picture is not made, as with low quality. The glass is
 then blended over what is behind it with `color` and `alpha`, so set those too. Other
 see-through things are not seen through glass.
+
+![Three glasses with colored liquids, bullet holes and a striped banner on the wall, and a pane of green glass that bends the balls behind it](https://arealengine.com/img/docs/shaders-bar.webp "The bar: liquids that show a number, and glass that bends what is behind it.")
 
 ### Bullet holes
 

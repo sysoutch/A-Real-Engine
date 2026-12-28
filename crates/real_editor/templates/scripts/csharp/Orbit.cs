@@ -8,9 +8,11 @@ public class Orbit : View
     public float turn = 0; // degrees around the player at the start
     public float tilt = 20; // degrees above the player at the start
     public float lookSpeed = 1; // 2 turns twice as fast
+    public float softness = 0.25f; // seconds to go back after a wall was in the way
 
     const float Radians = MathF.PI / 180; // in one degree
     bool free;
+    float near = -1; // how far away it is, once it is known
 
     public override bool Looks => true;
 
@@ -36,7 +38,11 @@ public class Orbit : View
         var middle = player.Position + Vector.Up * height;
         // Never behind a wall: comes closer if something is in the way.
         var hit = Physics.Raycast(middle, away, distance, player);
-        Entity.Position = middle + away * (hit != null ? MathF.Max(hit.Distance - 0.3f, 0.5f) : distance);
+        var room = hit != null ? MathF.Max(hit.Distance - 0.3f, 0.5f) : distance;
+        // At once, so that the wall is never seen from inside, and back softly.
+        var from = near < 0 ? room : near;
+        near = MathF.Min(room, from + (room - from) * (1 - MathF.Exp(-dt / softness)));
+        Entity.Position = middle + away * near;
         Entity.LookAt(middle);
     }
 }

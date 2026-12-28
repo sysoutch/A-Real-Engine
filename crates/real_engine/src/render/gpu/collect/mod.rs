@@ -115,13 +115,13 @@ impl Renderer {
         &mut self,
         world: &mut World,
         size: (u32, u32),
-        eye: Option<&Eye>,
+        (eye, grid): (Option<&Eye>, Option<PixelGrid>),
         // Draws the surroundings of the camera for reflections, small and plain.
         around: bool,
         instances: &mut Vec<Instance>,
         bones: &mut Vec<Vec4>,
     ) -> Vec<View> {
-        let mut scene = Scene::read(world, eye);
+        let mut scene = Scene::read(world, eye, grid);
         if !around {
             let kept = self.kept_rays.get_mut();
             kept.expect("no one stopped halfway").next_picture();

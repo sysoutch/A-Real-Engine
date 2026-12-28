@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::prelude::*;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
-use glam::{Mat2, Mat4, Vec2, Vec3, Vec4};
+use glam::{IVec2, Mat2, Mat4, Vec2, Vec3, Vec4};
 
 use serde::{Deserialize, Serialize};
 
@@ -119,6 +119,52 @@ pub struct Camera {
     /// scene are left out then. For the numbers see [`Material::cuts`].
     #[serde(skip)]
     pub near_plane: Option<Vec4>,
+    /// For pixel art, how many of its pixels are a meter. An orthographic camera then draws
+    /// one pixel for each of them and enlarges the picture by a whole number, so that all
+    /// pixels are equally large in any window. `height` is met as closely as that allows.
+    /// 0 draws as usual.
+    pub pixels_per_meter: f32,
+}
+
+/// How a picture in pixel art comes to the window, see [`Camera::pixels_per_meter`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct PixelGrid {
+    /// How many pixels of the window are one of the picture, across and down.
+    pub times: u32,
+    /// How large the picture is drawn. A little more than the window shows.
+    pub size: (u32, u32),
+    /// Where its upper left corner is in the window. This is how the world moves on evenly,
+    /// although the picture itself only moves by whole pixels of its own.
+    pub corner: IVec2,
+}
+
+impl PixelGrid {
+    /// `place` is where the camera is, and `on` as in [`shows_pixels`].
+    pub fn new(camera: &Camera, place: Vec2, window: (u32, u32), on: bool) -> Option<Self> {
+        let times = camera.enlarged(window.1, on)?;
+        // One more on each side, and an even number, so that its middle is between two.
+        let more = |pixels: u32| (pixels.div_ceil(times) + 2).next_multiple_of(2);
+        let size = (more(window.0), more(window.1));
+        let apart = (place * camera.pixels_per_meter - camera.on_pixel(place)) * times as f32;
+        let apart = apart.round().as_ivec2();
+        let left = |window: u32, size: u32| (window as i32 - (size * times) as i32).div_euclid(2);
+        Some(Self {
+            times,
+            size,
+            corner: IVec2::new(
+                left(window.0, size.0) - apart.x,
+                left(window.1, size.1) + apart.y,
+            ),
+        })
+    }
+}
+
+/// Whether pictures in pixel art are shown now: always, or in a game with two looks while
+/// that one is chosen.
+pub(crate) fn shows_pixels(world: &World) -> bool {
+    let both = world.get_resource::<PixelImages>();
+    both.is_none_or(|both| both.0.is_empty())
+        || world.get_resource::<ArtStyle>() == Some(&ArtStyle::PixelArt)
 }
 
 impl Default for Camera {
@@ -139,6 +185,7 @@ impl Camera {
             clear: Some(Vec4::new(0.0, 0.0, 0.0, 1.0)),
             sky: true,
             near_plane: None,
+            pixels_per_meter: 0.0,
         }
     }
 
@@ -153,7 +200,49 @@ impl Camera {
             clear: Some(srgb(0.1, 0.11, 0.14)),
             sky: false,
             near_plane: None,
+            pixels_per_meter: 0.0,
         }
+    }
+
+    /// How many pixels of a window of this height show one of pixel art.
+    fn enlarged(&self, window: u32, on: bool) -> Option<u32> {
+        let Projection::Orthographic { height, .. } = self.projection else {
+            return None;
+        };
+        let pixels = height * self.pixels_per_meter;
+        (on && pixels > 0.0 && pixels.is_finite() && window > 0)
+            .then(|| (window as f32 / pixels).round().max(1.0) as u32)
+    }
+
+    /// The closest place between pixels of the art, counted in them.
+    fn on_pixel(&self, place: Vec2) -> Vec2 {
+        (place * self.pixels_per_meter).round()
+    }
+
+    /// What it really shows in a window of this size. With [`Self::pixels_per_meter`] that is
+    /// a little more or less than it was told, so whoever wants to know what lies under the
+    /// mouse has to ask this one.
+    pub fn in_window(self, world: &World, window: (u32, u32)) -> Self {
+        match self.enlarged(window.1, shows_pixels(world)) {
+            Some(times) => self.with_height(window.1 as f32 / times as f32 / self.pixels_per_meter),
+            None => self,
+        }
+    }
+
+    /// The same camera for the picture of a [`PixelGrid`], and where it is.
+    pub(crate) fn on_grid(self, grid: &PixelGrid, mut place: Mat4) -> (Self, Mat4) {
+        let middle = place.w_axis;
+        let at = self.on_pixel(middle.truncate().truncate()) / self.pixels_per_meter;
+        place.w_axis = at.extend(middle.z).extend(1.0);
+        let height = grid.size.1 as f32 / self.pixels_per_meter;
+        (self.with_height(height), place)
+    }
+
+    fn with_height(mut self, new: f32) -> Self {
+        if let Projection::Orthographic { height, .. } = &mut self.projection {
+            *height = new;
+        }
+        self
     }
 
     /// From the world to the picture, for a camera at `place`. With a
@@ -1979,6 +2068,41 @@ pub fn all_triangles(world: &mut World) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pixel_art_is_enlarged_by_whole_numbers_and_moves_evenly() {
+        let camera = Camera {
+            pixels_per_meter: 16.0,
+            ..Camera::orthographic(14.0)
+        };
+        // 14 meters are 224 pixels, so 3 times fits a window of 720 best, and 5 one of 1080.
+        for (window, times) in [((1280, 720), 3), ((1920, 1080), 5), ((300, 100), 1)] {
+            let grid = PixelGrid::new(&camera, Vec2::ZERO, window, true).unwrap();
+            assert_eq!(grid.times, times);
+            for step in 0..200 {
+                let place = Vec2::splat(step as f32 * 0.0037);
+                let grid = PixelGrid::new(&camera, place, window, true).unwrap();
+                let low = grid.corner;
+                let far = low + IVec2::new(grid.size.0 as i32, grid.size.1 as i32) * times as i32;
+                assert!(
+                    low.max_element() <= 0,
+                    "nothing is missing at the left or above"
+                );
+                assert!(far.x >= window.0 as i32 && far.y >= window.1 as i32);
+                // Where a fixed place of the world is in the window.
+                let (_, at) = camera.on_grid(&grid, Mat4::from_translation(place.extend(0.0)));
+                let middle = low.x as f32 + grid.size.0 as f32 * 0.5 * times as f32;
+                let seen = middle - at.w_axis.x * 16.0 * times as f32;
+                let wanted = window.0 as f32 * 0.5 - place.x * 16.0 * times as f32;
+                assert!((seen - wanted).abs() <= 1.01, "{seen} instead of {wanted}");
+            }
+        }
+        assert!(PixelGrid::new(&camera, Vec2::ZERO, (1280, 720), false).is_none());
+        assert!(PixelGrid::new(&Camera::orthographic(9.0), Vec2::ZERO, (9, 9), true).is_none());
+        let world = World::new();
+        let shown = camera.in_window(&world, (1280, 720)).projection;
+        assert!(matches!(shown, Projection::Orthographic { height, .. } if height == 15.0));
+    }
 
     #[test]
     fn quality_only_takes_away() {

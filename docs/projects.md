@@ -113,9 +113,10 @@ something is done, and everything in it can be changed or used in your own game.
 | Coin rush | Levels, a menu with settings, enemies, music |
 | Glyph Mine | A 2D game made of ASCII letters, with light and traps |
 | Crate crash | [Input actions](input.md), two players at one computer, keys that players can change |
+| Race | A race with opponents and laps, in which cars and trees are [sprites with pictures from all around](2d.md#fake-3d), or models |
 | Coin party | [Playing together](multiplayer.md) over the network |
 | Sky garden | A game written with [three.js](threejs.md) |
-| Custom shaders | Materials with [shader files](shaders.md) of their own: glass, liquid, bullet holes, a banner in the wind |
+| Custom shaders | Materials with [shader files](shaders.md) of their own: comic dots, a planet, a portal, a hologram, a statue that burns away, a shield, glass, liquid and more |
 | Interface parts | Every ready-made button, setting and menu, in all themes |
 
 They bring their own cameras and script language, so there is nothing else to choose but
@@ -129,7 +130,9 @@ and the fans loud, often for a difference that nobody sees. New projects therefo
 with sensible limits. They are in the settings of the project:
 
 - **Frame limit**: at most 60 pictures a second. Choose more for a fast game, or 30 for
-  a quiet one that should spare the battery of a phone.
+  a quiet one that should spare the battery of a phone. The game takes the nearest rate at
+  which every picture stays on the screen equally long (*frame pacing*), so that movement
+  looks even: 72 on a screen with 144 Hz, 60 on one with 60 or 120 Hz.
 - **In the background**: at most 15 while another window is in front. The game goes on.
 - **Automatic quality**: where a computer or phone cannot keep up, the exported game draws
   a smaller picture, and then a simpler one.

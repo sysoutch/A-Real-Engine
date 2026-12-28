@@ -78,6 +78,11 @@ fn fs_finish(in: SkyVaryings) -> @location(0) vec4<f32> {
     let letters = globals.light_below.w > 0.5;
     var uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
     var ndc = in.ndc;
+    if globals.pixels.x > 0.5 {
+        // Always the middle of one pixel, so nothing is mixed.
+        let pixel = floor((in.clip.xy - globals.pixels.yz) / globals.pixels.x);
+        uv = (pixel + 0.5) / vec2<f32>(textureDimensions(color_texture));
+    }
     // Images can be clear where nothing is.
     let here = textureSampleLevel(color_texture, color_sampler, uv, 0.0);
     var color = here.rgb;
@@ -87,7 +92,7 @@ fn fs_finish(in: SkyVaryings) -> @location(0) vec4<f32> {
         color = part.color;
         uv = part.middle;
         ndc = (uv - 0.5) * vec2<f32>(2.0, -2.0);
-    } else if globals.look_grain.w > 0.5 {
+    } else if globals.look_grain.w > 0.5 && globals.pixels.x < 0.5 {
         color = smooth_edges(uv, color);
     }
     if !letters {

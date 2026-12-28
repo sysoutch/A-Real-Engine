@@ -1195,6 +1195,7 @@ fn camera_of(fields: &Fields) -> Camera {
         clear: Some(fields.vector("background").extend(alpha)),
         sky: fields.flag("sky"),
         near_plane: planes(&fields.numbers("near_plane")).first().copied(),
+        pixels_per_meter: 0.0,
     }
 }
 

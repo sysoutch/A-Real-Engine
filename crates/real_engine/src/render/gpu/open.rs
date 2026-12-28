@@ -436,6 +436,7 @@ impl Renderer {
             unseen: HashSet::new(),
             unseen_to_warm: Vec::new(),
             since_unseen: UNSEEN_EVERY,
+            since_grid: u32::MAX,
             waiting: false,
             overlay,
             shadow_maps,

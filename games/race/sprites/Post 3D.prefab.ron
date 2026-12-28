@@ -1,0 +1,11 @@
+(
+    version: 1,
+    entities: [
+        (
+            components: {
+                "Prop": (kind: Block, size: (1, 0.8, 1), body: Bricks, color: (0.3424, 0.3547, 0.4064), moss: 0.1, top: Slabs, thick: 0.18, hang: 0.35),
+                "Transform": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

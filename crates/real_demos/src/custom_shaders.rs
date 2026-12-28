@@ -18,20 +18,43 @@ const FILES: &[(&str, &[u8])] = project![
     "materials/blue.material.ron",
     "materials/brass.material.ron",
     "materials/bullet_hole.material.ron",
+    "materials/comic_dots.material.ron",
+    "materials/comic_lines.material.ron",
     "materials/floor.material.ron",
+    "materials/foil.material.ron",
     "materials/glass.material.ron",
+    "materials/hologram.material.ron",
     "materials/liquid.material.ron",
     "materials/orange.material.ron",
+    "materials/planet.material.ron",
+    "materials/portal.material.ron",
     "materials/rippled_glass.material.ron",
+    "materials/shield.material.ron",
+    "materials/stage.material.ron",
+    "materials/statue.material.ron",
     "materials/wall.material.ron",
     "materials/wood.material.ron",
     "materials/yellow.material.ron",
+    "models/chest_low.glb",
+    "models/horse.glb",
+    "models/person.glb",
     "shaders/banner.wgsl",
     "shaders/bullet_hole.wgsl",
+    "shaders/comic.wgsl",
+    "shaders/dissolve.wgsl",
+    "shaders/foil.wgsl",
+    "shaders/force_field.wgsl",
     "shaders/glass.wgsl",
+    "shaders/hologram.wgsl",
     "shaders/liquid.wgsl",
+    "shaders/planet.wgsl",
+    "shaders/portal.wgsl",
+    "scripts/buttons.lua",
     "scripts/drink.lua",
     "scripts/game.lua",
+    "scripts/shield.lua",
+    "scripts/statue.lua",
+    "scripts/turn.lua",
 ];
 
 pub fn game(app: &mut App) {
@@ -41,17 +64,21 @@ pub fn game(app: &mut App) {
     real_runtime::add_files(app, files.collect()).expect("the project is complete");
 }
 
-/// Where it clicks, as parts of the window, and when. First a few shots at the
-/// wall, then a drink from two glasses.
-const CLICKS: [(f32, Vec2); 8] = [
-    (0.4, Vec2::new(0.42, 0.22)),
-    (0.6, Vec2::new(0.50, 0.17)),
-    (0.8, Vec2::new(0.58, 0.25)),
-    (1.0, Vec2::new(0.66, 0.16)),
-    (1.2, Vec2::new(0.49, 0.29)),
-    (3.0, Vec2::new(0.28, 0.52)),
-    (3.4, Vec2::new(0.28, 0.52)),
-    (3.6, Vec2::new(0.55, 0.52)),
+/// Where it clicks, as parts of the window, and when. First the shield and the wall, then
+/// it goes to the bar for a few shots at the wall there and a drink from two glasses.
+const CLICKS: [(f32, Vec2); 12] = [
+    (0.6, Vec2::new(0.79, 0.62)),
+    (1.0, Vec2::new(0.50, 0.12)),
+    (1.4, Vec2::new(0.38, 0.62)),
+    (6.0, Vec2::new(0.56, 0.94)),
+    (8.4, Vec2::new(0.42, 0.22)),
+    (8.6, Vec2::new(0.50, 0.17)),
+    (8.8, Vec2::new(0.58, 0.25)),
+    (9.0, Vec2::new(0.66, 0.16)),
+    (9.2, Vec2::new(0.49, 0.29)),
+    (11.0, Vec2::new(0.28, 0.52)),
+    (11.4, Vec2::new(0.28, 0.52)),
+    (11.6, Vec2::new(0.55, 0.52)),
 ];
 
 pub fn bot(world: &mut World, time: f32) {
@@ -81,9 +108,9 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(real_audio::Audio::silent());
         game(&mut app);
-        for shader in ["banner", "bullet_hole", "glass", "liquid"] {
+        for (shader, _) in FILES.iter().filter(|(name, _)| name.ends_with(".wgsl")) {
             let shaders = app.world.resource::<Assets<Shader>>();
-            let shader = shaders.find(&format!("shaders/{shader}.wgsl")).unwrap();
+            let shader = shaders.find(shader).unwrap();
             assert_eq!(shaders.get(shader).unwrap().problem, None);
         }
         let fill = |app: &mut App| {
@@ -92,7 +119,7 @@ mod tests {
             let fills = all.filter_map(|values| Some(values.0.get("fill")?.numbers()[0]));
             fills.collect::<Vec<f32>>()
         };
-        for frame in 0..(5.0 / STEP) as u32 {
+        for frame in 0..(13.0 / STEP) as u32 {
             bot(&mut app.world, frame as f32 * STEP);
             app.tick(STEP);
             if frame == 30 {
@@ -102,7 +129,7 @@ mod tests {
         let mut names = app.world.query::<&Name>();
         let names = names.iter(&app.world);
         let holes = names.filter(|name| name.as_str() == "Bullet hole").count();
-        assert_eq!(holes, 5);
+        assert_eq!(holes, 6);
         // Two sips of the first, and one of the third.
         let mut fills = fill(&mut app);
         fills.sort_by(f32::total_cmp);

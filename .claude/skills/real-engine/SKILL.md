@@ -29,8 +29,9 @@ Every tool call that changes the scene shows at once and is one step of undo.
    are good examples to read: Landscape (water, grass, snow with trails, a road,
    reflections), Gem digger (digging into ground), Meltdown (melting rock with a gun),
    Coin rush (levels, menu, enemies, music), Glyph Mine (2D, ASCII letters), Crate crash (two
-   players at one computer, keys that can be changed), Coin party (over the network), Sky garden
-   (three.js; its script makes the world, so the scene is almost empty), Custom shaders, and
+   players at one computer, keys that can be changed), Race (opponents, laps, cars as sprites from all around), Coin party (over the network), Sky garden
+   (three.js; its script makes the world, so the scene is almost empty), Custom shaders (comic dots, hologram,
+   portal, planet, shield, burning away, glass, liquid: read its `.wgsl` files before writing one), and
    Interface parts. Take one if the user wants to begin with a whole game or something
    close to it. It has no `game`, `camera`, `angle` or `scripts` to choose.
 3. `scene_objects` shows the scene as a tree. Objects have a number and a
@@ -483,6 +484,9 @@ not in the world. They have no `position` of the world.
   letters in view are drawn. The game `games/glyph_mine` is made this way.
 - The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
   and `x_pixel.png` is shown after `style.set("pixel art")`.
+- Pixel art in 2D: set `pixels_per_meter` of the Camera to the pixels per meter of the art (16 in the presets).
+  The scene is then drawn one to one and enlarged by a whole number, so all pixels are equally large and nothing
+  flickers while the camera moves. The orthographic `height` is met as closely as that allows. 0 is off.
   `style.set_ascii(true)` shows any game, 2D or 3D, as colored letters, in whatever style it has.
   Letters keep their size: a larger window shows more of them.
 
@@ -603,11 +607,11 @@ fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, c
   its `Collider` or with `below`. The color and kind come from the ground by themselves,
   so never play "dust" in a script for steps and landings.
 - A path or road over any ground is one object with `Pathway`. Kinds: "Footpath",
-  "Cobbled path", "Gravel path", "Sandy path", "Snowy path", "Road", "Pavement".
+  "Cobbled path", "Gravel path", "Sandy path", "Snowy path", "Road", "Race track", "Pavement".
   Give it `points` as seen from the object (their height does not matter, it lies
   on the ground), `width`, `surface` (Earth, Concrete, Asphalt, Cobblestones,
   Gravel, Sand, Snow, Ice), `sides` (None, Stones, Cobblestones, Grass, Dirt,
-  Snow, Ice), `lines` (None, Middle, MiddleAndSides) and `closed: true` for a
+  Snow, Ice, or Curbs: red and white stones in the bends of a race track), `lines` (None, Middle, MiddleAndSides) and `closed: true` for a
   loop. It looks right in both styles. Use this first. It has no collider: the
   ground below it is what players stand on.
 - Square pieces for games on a grid: "Straight path", "Path bend", "Path crossing", "Railway
@@ -812,7 +816,7 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   after the game, its files in a pack, and the licenses. It runs without the
   engine. With `target` `web` it writes a page for browsers instead, to upload to a
   website. All script languages run there. Only when the user asks for it.
-- New projects draw at most 60 pictures a second, 15 while another window is in front, and
+- New projects draw at most about 60 pictures a second (72 on a 144 Hz screen, so that each stays equally long), 15 while another window is in front, and
   get a cheaper picture by themselves on slow computers: `most_frames`,
   `most_frames_in_background` (0 is no limit) and `auto_quality` in `project_settings`.
   Projects from before have no limit until they are set. For a menu, scripts have

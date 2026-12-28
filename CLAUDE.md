@@ -43,22 +43,22 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
   Pictures of the guides are there too: `docs/` and the README link to them on arealengine.com, so they show up on GitHub after a deploy.
 - `real_props` makes things (crates, doors, rocks) and figures from numbers. No generated models
   come into this repository: their licenses do not allow it everywhere. The `.glb` files of the games that show things
-  are written by `cargo run -p real_props --example game_models`, never by hand, then rebuild the games.
-  `cargo run -p real_props --example write -- <folder>` writes one of each kind to look at. Platforms of every body and topping in both looks, with their triangles:
-  `cargo run -p real_runtime --example platforms -- --shot <folder>`. A new kind also needs its picture for the
-  menu: `cargo run -p real_editor -- --shot crates/real_editor/kinds kinds`.
+  are written by `cargo run --example game_models`, never by hand, then rebuild the games.
+  `cargo run --example write -- <folder>` writes one of each kind to look at. Platforms of every body and topping in both looks, with their triangles:
+  `cargo run --example platforms -- --shot <folder>`. A new kind also needs its picture for the
+  menu: `cargo run --bin real_editor -- --shot crates/real_editor/kinds kinds`.
 - `real_sprites` makes pictures from 3D models for the editor and the demos
   (desktop only). Games never contain it.
 - New script functions work in all languages: add them to
   `crates/real_script/csharp/Api.cs`, and their types for TypeScript to
   `crates/real_script/src/js/types.rs` (tests check both). Then run
-  `cargo run -p real_runtime --example script_api` to renew `docs/script-api.md`.
+  `cargo run --example script_api` to renew `docs/script-api.md`.
 - New editor icons go through `crates/real_editor/src/icons.rs`.
 - The engine is made to be used with an assistant. Its tools are listed in
   `crates/real_editor/src/assistant/tools/list.rs` (larger groups have a file of
   their own next to it): when the editor learns something
   new, add or extend a tool for it, then run
-  `cargo run -p real_editor -- --tools docs/assistant-tools.md` (a test checks
+  `cargo run --bin real_editor -- --tools docs/assistant-tools.md` (a test checks
   this). What an assistant has to know goes into
   `.claude/skills/real-engine/SKILL.md`, which new projects get a copy of.
 - `.mcp.json` connects this repository's own editor. An open editor locks
@@ -67,14 +67,14 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
   scripts in `crates/real_editor/templates/scripts`, in Lua, TypeScript and C#. Change all three:
   tests compare how they play. Those in `javascript` are made from TypeScript, never by hand:
   `node crates/real_editor/templates/scripts/tools/javascript.mjs`. Pictures of a project made and played in each
-  language: `cargo run -p real_editor -- --shot <folder> languages`. A test makes and plays
+  language: `cargo run --bin real_editor -- --shot <folder> languages`. A test makes and plays
   every combination, so add new choices to `options.rs` first. The hub
   shows a picture of each preset (`"previews 2d-kart"` makes some of them). The pictures of 2D presets are taken from 3D models
-  (`templates/art.rs`): `cargo run -p real_editor -- --shot crates/real_editor/templates/pictures art [start of a name]`, then build
+  (`templates/art.rs`): `cargo run --bin real_editor -- --shot crates/real_editor/templates/pictures art [start of a name]`, then build
   again. `phones [start of a name]` shows presets on a phone. The preset Realistic room takes its files from `games/quiet_room` while building. Finished games in the hub are the folders of `games` that `build.rs` of
   the editor lists, copied as they are: a new one also needs a line in `templates/finished.rs`, `icons.rs`, the tool `project_create`, `docs/projects.md` and the skill,
   and a picture (`"previews finished"`). `"presets finished"` makes and plays them all. After changing what a preset makes, run
-  `cargo run -p real_editor -- --shot crates/real_editor/previews previews`.
+  `cargo run --bin real_editor -- --shot crates/real_editor/previews previews`.
 - After changing `docs/`, run `node ../a-real-engine-website/tools/update.mjs`.
 - The website's styles are SCSS in `../a-real-engine-website/tools/scss`, one file per part of the
   page. The same command builds them into `../a-real-engine-website/site/css/site.css` (needs
@@ -83,72 +83,80 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 
 ## Checks before a commit
 
+After a small change, only the crates it touches: `cargo quick -p real_paths` (`quick` is in `.cargo/config.toml`: tests without building
+the examples, which have none).
+
+Build and run programs without `-p`: `cargo build --bin real_editor`, `cargo run --example look_around -- ...`. With `-p`, Cargo chooses other features of
+the libraries for each crate, and then builds them and the whole engine once more for it. That is where most of the waiting came from.
+
+Everything once, before a push or at the end of a larger piece of work, not after every step:
+
 ```
-cargo test --workspace
+cargo quick --workspace
 cargo clippy --workspace --all-targets
 cargo fmt --check
 ```
 
-- Pictures of the editor: `cargo run -p real_editor -- --shot <folder>`
-- Pictures of a demo: `cargo run -p real_demos --example coin_rush -- --shot <folder>`
+- Pictures of the editor: `cargo run --bin real_editor -- --shot <folder>`
+- Pictures of a demo: `cargo run --example coin_rush -- --shot <folder>`
 - Pictures of every menu and level of Coin rush, at any size and in both styles:
-  `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
+  `cargo run --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
   `--cards <folder>` makes the pictures of its choice of levels, which go smaller
   into `games/coin_rush/images/level_N.jpg`.
 - The tiles of 2D levels: `python games/tools/tiles/build.py` draws the meadow and
   the island (seen from above) into `crates/real_editor/templates/tiles`. Every tool and state of painting:
-  `cargo run -p real_editor -- --shot <folder> tiles`, and `"tiles narrow"`, `"tiles small"`,
+  `cargo run --bin real_editor -- --shot <folder> tiles`, and `"tiles narrow"`, `"tiles small"`,
   `"tiles large"` for other windows. `"tiles preset"` plays the 2D jump and run in both styles.
-  Speed of a map of 1000 by 1000: `cargo run -p real_tiles --example level -- --time`.
-- The texture generator: `cargo run -p real_editor -- --shot <folder> textures` for the window in all states and sizes. All kinds in all looks on balls:
-  `cargo run --release -p real_textures --example balls -- <folder> [kind]`. Pictures of its guide: `docs_pictures.py textures`.
-- Objects that become sprites: `cargo run -p real_editor -- --shot <folder> flat` (menus, window, sides, palettes, put in
+  Speed of a map of 1000 by 1000: `cargo run --example level -- --time`.
+- The texture generator: `cargo run --bin real_editor -- --shot <folder> textures` for the window in all states and sizes. All kinds in all looks on balls:
+  `cargo run --release --example balls -- <folder> [kind]`. Pictures of its guide: `docs_pictures.py textures`.
+- Objects that become sprites: `cargo run --bin real_editor -- --shot <folder> flat` (menus, window, sides, palettes, put in
   their place, and all of them under a moving lamp), and `sprites` for the states of the window.
   `"fake 3d"` shows a van and a figure as sprites from all around beside the real ones, `"fake 3d web"` exports them for browsers
   (then `node web/fields.mjs <folder>/web <pictures>`), and `docs_pictures.py fake-3d` makes the clip of the guide.
   Whole scenes: `"fake 3d scene"` shows the window and a village in all looks, `"fake 3d games [name]"` turns starter games into it and plays them. Their pictures: `docs_pictures.py fake-3d-scene`.
 - The asset library lies in the repository A-Real-Engine-Assets next to this one. `python games/tools/library/build.py <its folder>` writes our entries,
-  `cargo run -p real_editor -- --library <its folder> [ids]` checks them, takes their pictures and writes the list; then `update.mjs`. Its commits need the noreply
-  address of GitHub. Pictures of the tab: `cargo run -p real_editor -- --shot <folder> "library <its folder>"`, and `"library-camp <its folder>"` for the pictures of the website. `"library-link <its folder>"` shows what links of the website lead to. `"library-systems <its folder>"` plays the systems in new projects.
+  `cargo run --bin real_editor -- --library <its folder> [ids]` checks them, takes their pictures and writes the list; then `update.mjs`. Its commits need the noreply
+  address of GitHub. Pictures of the tab: `cargo run --bin real_editor -- --shot <folder> "library <its folder>"`, and `"library-camp <its folder>"` for the pictures of the website. `"library-link <its folder>"` shows what links of the website lead to. `"library-systems <its folder>"` plays the systems in new projects.
   The server gets it from GitHub every hour (`../a-real-engine-website/tools/fetch_library.sh`, installed by `assets_setup.ps1`).
 - Every ready-made interface part in every state and theme:
-  `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
+  `cargo run --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.
-  The editor's Interface tab: `cargo run -p real_editor -- --shot <folder> parts`.
-- The start screen of exported games ("Made with"): `cargo run -p real_runtime --example made_with -- <folder> [project]`, and its settings: `cargo run -p real_editor -- --shot <folder> start`.
-- The card while the editor starts and the loading screen of projects: `cargo run -p real_editor -- --shot <folder> opening`.
+  The editor's Interface tab: `cargo run --bin real_editor -- --shot <folder> parts`.
+- The start screen of exported games ("Made with"): `cargo run --example made_with -- <folder> [project]`, and its settings: `cargo run --bin real_editor -- --shot <folder> start`.
+- The card while the editor starts and the loading screen of projects: `cargo run --bin real_editor -- --shot <folder> opening`.
 - The sprites of the Platformer: `python crates/real_demos/tools/platformer_pictures.py`.
-  The letters of Glyph Mine: `cargo run -p real_demos --example letter_pictures -- <photos>`, `python
+  The letters of Glyph Mine: `cargo run --example letter_pictures -- <photos>`, `python
   games/tools/glyph_mine/sheet.py <photos>`, then `build.py`. The things of the Platformer are also on the front page, smooth, as pixel art and as ASCII, in a slider:
   `python ../a-real-engine-website/tools/made.py`, then `small.py` and `update.mjs`.
-- Fields of scripts, for objects and events, set with the mouse and played: `cargo run -p real_editor -- --shot <folder> fields`.
+- Fields of scripts, for objects and events, set with the mouse and played: `cargo run --bin real_editor -- --shot <folder> fields`.
   `"fields web"` exports a small game with a script in every language for browsers, and `node web/fields.mjs <folder>/web <pictures>` plays it in Chrome.
   An editor takes the player `web_player` that lies next to it, else the first `dist/web_player` in the folders above it. With a shared `target` folder that can be an older one of another checkout.
-- Input actions: `cargo run -p real_editor -- --shot <folder> input` uses the tab Input with mouse and keys in all states and sizes. The actions of the presets are in
+- Input actions: `cargo run --bin real_editor -- --shot <folder> input` uses the tab Input with mouse and keys in all states and sizes. The actions of the presets are in
   `crates/real_editor/templates/game.input.ron`: a new project gets those whose names its scripts have in quotes. `games/crate_crash` shows two players and keys changed while playing:
-  `cargo run -p real_demos --example crate_crash -- --shot <folder>`, `--tour <folder> 390x844 fingers` for its menus. `python games/tools/crate_crash/build.py` writes its scene.
-  Pictures of the guide: `docs_pictures.py input`. How fast it is: `cargo run --release -p real_input --example speed`.
-- Scripts made of nodes: `cargo run -p real_editor -- --shot <folder> nodes` shows the Nodes tab in all
+  `cargo run --example crate_crash -- --shot <folder>`, `--tour <folder> 390x844 fingers` for its menus. `python games/tools/crate_crash/build.py` writes its scene.
+  Pictures of the guide: `docs_pictures.py input`. How fast it is: `cargo run --release --example speed`.
+- Scripts made of nodes: `cargo run --bin real_editor -- --shot <folder> nodes` shows the Nodes tab in all
   states and sizes, `nodes game` makes a small game with the mouse only and plays it, and `nodes export`
   exports it and two presets for Windows and browsers (needs `web\build.ps1 -Player`). How an AI
   writes them as Markdown is in `crates/real_script/src/nodes/markdown`; tests read the examples in the guide and the skill.
-- The same for Glyph Mine: `cargo run -p real_demos --example glyph_mine -- --tour
+- The same for Glyph Mine: `cargo run --example glyph_mine -- --tour
   <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
   `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`
   and the maps in `levels`: change those and the builder, never the files it writes.
-- Gem digger shows ground made of volume: `cargo run -p real_demos --example gem_digger
+- Gem digger shows ground made of volume: `cargo run --example gem_digger
   -- --shot <folder>`. `python games/tools/gem_digger/build.py` writes its scene,
   prefabs and small models. Its ground is `terrain/cliffs.terrain`, shaped in the editor.
-- Landscape shows water, grass, snow, a road and reflections: `cargo run -p real_demos --example landscape -- --shot <folder>`, and `--tour <folder> 390x844 fingers`
+- Landscape shows water, grass, snow, a road and reflections: `cargo run --example landscape -- --shot <folder>`, and `--tour <folder> 390x844 fingers`
   for its menu. Its ground, snow and scene are written by the example `landscape_files`, never by hand.
-- Quiet room shows realistic light: `cargo run --release -p real_demos --example quiet_room -- --shot <folder>`.
+- Quiet room shows realistic light: `cargo run --release --example quiet_room -- --shot <folder>`.
   `python games/tools/quiet_room/build.py [images]` writes its models, materials and scene, and with `images` also its
-  textures. After that, or after changing `render/bounce`, find out its light anew: `cargo run --release -p real_editor --
-  --light games/quiet_room scenes/main.scene.ron`. The button for it in the editor: `cargo run --release -p real_editor -- --shot <folder> light`.
-- The Melt Gun of the library is in `games/tools/library/melt_gun` and `melt_gun.py`, its models and sounds come from `cargo run -p real_props --example melt_gun`. Meltdown gets the same files from its builder.
-- Meltdown shows rock that melts: `cargo run -p real_demos --example meltdown -- --shot
+  textures. After that, or after changing `render/bounce`, find out its light anew: `cargo run --release --bin real_editor --
+  --light games/quiet_room scenes/main.scene.ron`. The button for it in the editor: `cargo run --release --bin real_editor -- --shot <folder> light`.
+- The Melt Gun of the library is in `games/tools/library/melt_gun` and `melt_gun.py`, its models and sounds come from `cargo run --example melt_gun`. Meltdown gets the same files from its builder.
+- Meltdown shows rock that melts: `cargo run --example meltdown -- --shot
   <folder>`. `python games/tools/meltdown/build.py` writes its scene. All states of melting:
-  `cargo run -p real_melt --example states -- <folder> high`.
+  `cargo run --example states -- <folder> high`.
 - The music of the games comes from the Beat Maker of URage. `node games/tools/music.mjs
   [--new] [names]` renders the songs in `games/tools/music` (the Beat Maker opens them)
   for the games and the website, and `--new` composes others. Rebuild the games after it.
@@ -172,26 +180,30 @@ cargo fmt --check
   `REAL_GRAPHICS_LOSE=400` takes it away from debug builds every 400 pictures, and the third time within a minute they give up.
 - Never start several games, demos, editors or browsers with games at once, also not for
   checks and pictures: one after the other.
-- The game type Hybrid in every look with every camera: `cargo run -p real_editor -- --shot <folder> hybrid`, and `"hybrid wide"` and `"hybrid high"` for phones. The demo
+- The game type Hybrid in every look with every camera: `cargo run --bin real_editor -- --shot <folder> hybrid`, and `"hybrid wide"` and `"hybrid high"` for phones. The demo
   `games/hybrid` is made of it: `--shot <folder> "hybrid project"`, then `python games/tools/hybrid/build.py <folder>`, never by hand. Its pictures: the example `hybrid`, and
   `python ../a-real-engine-website/tools/pictures.py hybrid`.
-- Swimming, climbing, riding and all gaits of the horse: `cargo run -p real_runtime --example moves -- --shot <folder>`, and
+- The race of `games/race`, in fake 3D, is made by the editor: `cargo run --bin real_editor -- --shot <folder> race` builds and plays it (`"race project"` only builds), then
+  `python games/tools/race/build.py <folder>`, never by hand. `cargo run --example race -- --shot <folder>` drives it.
+- Pictures of any project without an editor or a window, from given places or with its own camera in a window of any size, also in pixel art:
+  `cargo run --example look_around -- <project> <pictures> "<name>=x,y,z>x,y,z <name>=own@1366x768/pixels"`.
+- Swimming, climbing, riding and all gaits of the horse: `cargo run --example moves -- --shot <folder>`, and
   hands and feet that reach: the example `limbs`.
-- A hundred figures that find their way: `cargo run -p real_demos --example walkers -- --shot
+- A hundred figures that find their way: `cargo run --example walkers -- --shot
   <folder>`, and `-- --measure` for how long a step takes.
-- Playing together over the network: `cargo run -p real_demos --example coin_party -- --tour <folder>` lets two players meet in one program, and
-  `cargo run -p real_editor -- --shot <folder> company` (needs `real_player`, so build `real_runtime` first) plays from the editor with a second window. `python games/tools/coin_party/build.py` writes the
+- Playing together over the network: `cargo run --example coin_party -- --tour <folder>` lets two players meet in one program, and
+  `cargo run --bin real_editor -- --shot <folder> company` (needs `real_player`, so build `real_runtime` first) plays from the editor with a second window. `python games/tools/coin_party/build.py` writes the
   scene. Pictures of the guide: `docs_pictures.py multiplayer`. `real_lobby` is the server where players find each other.
   `three_play` takes a second project with its plays at the end, for two players of a page.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
 - Scripts for three.js run in `crates/real_script/src/js/three` (JavaScript) and `three.rs`. Sky garden
-  shows it: `cargo run -p real_demos --example sky_garden -- --shot <folder>`. After changes, compare with
-  the real three.js: `cargo run -p real_demos --example three_page -- <page.js> games/coin_rush <pictures>`
+  shows it: `cargo run --example sky_garden -- --shot <folder>`. After changes, compare with
+  the real three.js: `cargo run --example three_page -- <page.js> games/coin_rush <pictures>`
   for the pages in `games/tools/three_pages/pages`, and `node games/tools/three_pages/chrome.mjs
   <node_modules/three> games/coin_rush <pictures>` for the same ones in Chrome. To play a game that is a page without a window, with keys and
-  mouse at given seconds: `cargo run --release -p real_demos --example three_play -- <project> <pictures> "5:+KeyW 6:shot=a 7:end"`.
-- Car maker and Ship maker show vehicles made from code: `cargo run -p real_demos --example
+  mouse at given seconds: `cargo run --release --example three_play -- <project> <pictures> "5:+KeyW 6:shot=a 7:end"`.
+- Car maker and Ship maker show vehicles made from code: `cargo run --example
   car_maker -- --shot <folder>`, and the same with `ship_maker`. Both are in `src/makers`.
 - The logo is a gem whose shape and colors are in `../a-real-engine-website/tools/gem.mjs`. After changing it, run `update.mjs`,
   `share.py`, `edges.py` and `update.mjs` again: they write it for the website, the editor (`gem.rs`, never by hand), the
@@ -233,7 +245,7 @@ cargo fmt --check
 - Updates from within the editor: after changes to `crates/real_editor/src/updates` or `[Code]` in
   `installer/real-engine.iss`, run `installer\test-update.ps1 <folder>` and `python installer/test_update.py <folder>
   [good|forged|breaks|slow|missing|full]`. They update a pretended old version beside the installed one. Pictures of
-  all states: `cargo run -p real_editor -- --shot <folder> updates`.
+  all states: `cargo run --bin real_editor -- --shot <folder> updates`.
 - A release on GitHub: raise the version in `Cargo.toml`, say what is new in
   `.github/release-notes.md`, commit and push,
   then push a tag that names it (`git tag v0.4.0`, `git push origin v0.4.0`).

@@ -1,0 +1,452 @@
+// Actions of this game and the controls that belong to them. Change them in the editor
+// under Input, or here. Scripts only know the names: actions.pressed("Jump").
+(
+    version: 1,
+    update: Frame,
+    share_devices: false,
+    maps: [
+        (
+            id: "vehicle",
+            name: "Vehicle",
+            context: Game,
+            priority: 0,
+            takes: false,
+            enabled: true,
+            actions: [
+                (
+                    id: "vehicle-throttle",
+                    name: "Throttle",
+                    description: "1 is forward, -1 is back",
+                    kind: Value,
+                    value: Number,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "vehicle-throttle-axis",
+                            composite: "axis",
+                            parts: {
+                                "negative": "keyboard/s",
+                                "positive": "keyboard/w",
+                            },
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-throttle-axis-2",
+                            composite: "axis",
+                            parts: {
+                                "negative": "keyboard/down",
+                                "positive": "keyboard/up",
+                            },
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-throttle-axis-3",
+                            composite: "axis",
+                            parts: {
+                                "negative": "gamepad/left trigger",
+                                "positive": "gamepad/right trigger",
+                            },
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-throttle-gamepad-left-stick-y",
+                            control: "gamepad/left stick/y",
+                            groups: [
+                                "Gamepad",
+                            ],
+                            processors: [
+                                "dead zone",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-throttle-axis-4",
+                            composite: "axis",
+                            parts: {
+                                "negative": "touch/down",
+                                "positive": "touch/up",
+                            },
+                            groups: [
+                                "Touch",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "vehicle-steer",
+                    name: "Steer",
+                    description: "1 is right, -1 is left",
+                    kind: Value,
+                    value: Number,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "vehicle-steer-axis",
+                            composite: "axis",
+                            parts: {
+                                "negative": "keyboard/a",
+                                "positive": "keyboard/d",
+                            },
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-steer-axis-2",
+                            composite: "axis",
+                            parts: {
+                                "negative": "keyboard/left",
+                                "positive": "keyboard/right",
+                            },
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-steer-gamepad-left-stick-x",
+                            control: "gamepad/left stick/x",
+                            groups: [
+                                "Gamepad",
+                            ],
+                            processors: [
+                                "dead zone",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-steer-axis-3",
+                            composite: "axis",
+                            parts: {
+                                "negative": "touch/left",
+                                "positive": "touch/right",
+                            },
+                            groups: [
+                                "Touch",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "vehicle-handbrake",
+                    name: "Handbrake",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "vehicle-handbrake-keyboard-space",
+                            control: "keyboard/space",
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-handbrake-gamepad-a",
+                            control: "gamepad/a",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                        (
+                            id: "vehicle-handbrake-touch-handbrake",
+                            control: "touch/handbrake",
+                            groups: [
+                                "Touch",
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "game",
+            name: "Game",
+            context: Always,
+            priority: 0,
+            takes: false,
+            enabled: true,
+            actions: [
+                (
+                    id: "game-restart",
+                    name: "Restart",
+                    description: "Begin again",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "game-restart-keyboard-r",
+                            control: "keyboard/r",
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "game-restart-gamepad-select",
+                            control: "gamepad/select",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "game-change-view",
+                    name: "Change view",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "game-change-view-keyboard-v",
+                            control: "keyboard/v",
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "game-change-view-gamepad-y",
+                            control: "gamepad/y",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                        (
+                            id: "game-change-view-touch-view",
+                            control: "touch/view",
+                            groups: [
+                                "Touch",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "game-change-look",
+                    name: "Change look",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "game-change-look-keyboard-l",
+                            control: "keyboard/l",
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "game-change-look-gamepad-x",
+                            control: "gamepad/x",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "game-change-car",
+                    name: "Change car",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "game-change-car-keyboard-c",
+                            control: "keyboard/c",
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "game-change-car-gamepad-x",
+                            control: "gamepad/x",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "interface",
+            name: "Interface",
+            context: Interface,
+            priority: 0,
+            takes: false,
+            enabled: true,
+            actions: [
+                (
+                    id: "navigate",
+                    name: "Navigate",
+                    description: "Go to the next button in this direction",
+                    kind: Value,
+                    value: Vec2,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "navigate-keys",
+                            composite: "directions",
+                            parts: {
+                                "down": "keyboard/down",
+                                "left": "keyboard/left",
+                                "right": "keyboard/right",
+                                "up": "keyboard/up",
+                            },
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "navigate-stick",
+                            control: "gamepad/left stick",
+                            groups: [
+                                "Gamepad",
+                            ],
+                            processors: [
+                                "dead zone(min=0.4)",
+                            ],
+                        ),
+                        (
+                            id: "navigate-pad",
+                            control: "gamepad/d-pad",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "submit",
+                    name: "Submit",
+                    description: "Use the chosen button",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "submit-enter",
+                            control: "keyboard/enter",
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "submit-pad",
+                            control: "gamepad/a",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "cancel",
+                    name: "Cancel",
+                    description: "Go back",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "cancel-key",
+                            control: "keyboard/escape",
+                            groups: [
+                                "Keyboard and mouse",
+                            ],
+                        ),
+                        (
+                            id: "cancel-pad",
+                            control: "gamepad/b",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "scroll",
+                    name: "Scroll",
+                    description: "Move through long texts and lists",
+                    kind: Value,
+                    value: Vec2,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "scroll-stick",
+                            control: "gamepad/right stick",
+                            groups: [
+                                "Gamepad",
+                            ],
+                            processors: [
+                                "dead zone",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "next-tab",
+                    name: "Next tab",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "next-tab-pad",
+                            control: "gamepad/right bumper",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+                (
+                    id: "previous-tab",
+                    name: "Previous tab",
+                    kind: Button,
+                    value: Bool,
+                    enabled: true,
+                    bindings: [
+                        (
+                            id: "previous-tab-pad",
+                            control: "gamepad/left bumper",
+                            groups: [
+                                "Gamepad",
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        ),
+    ],
+    schemes: [
+        (
+            id: "keyboard-and-mouse",
+            name: "Keyboard and mouse",
+            needs: [
+                "keyboard",
+            ],
+            may: [
+                "mouse",
+            ],
+        ),
+        (
+            id: "gamepad",
+            name: "Gamepad",
+            needs: [
+                "gamepad",
+            ],
+        ),
+        (
+            id: "touch",
+            name: "Touch",
+            needs: [
+                "touch",
+            ],
+        ),
+    ],
+)

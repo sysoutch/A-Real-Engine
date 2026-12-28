@@ -3,6 +3,42 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-28: Much less waiting for builds
+
+- Taskitty 343. After a small change the editor is ready in about 20 seconds instead of over 6 minutes. What it was:
+  - Every `-p` builds the libraries and the whole engine again with other features. So programs are built without `-p` (`cargo build --bin real_editor`).
+  - Incremental builds had been switched off by the assistant, and its builds had the priority "Idle" (`nice -n 15` in Git Bash), which Windows holds back.
+  - `cargo test --workspace` also builds all examples, which have no tests. `cargo quick` (in `.cargo/config.toml`) leaves them out.
+  - The linker that comes with Rust joins programs faster (`rust-lld.exe`, same file).
+- Checked: builds on Windows. Not checked: the installer and GitHub with the new linker.
+
+## 2026-12-28: The race, a showcase of shaders, textures to compare
+
+- Taskitty 328: `games/race`, three laps against others in which every car, tree and rock is a sprite with pictures from all around. L or the buttons at the top change
+  between smooth, the looks of old games, and the models. The editor makes it from the starter Kart (`--shot <folder> "race project"`), then
+  `python games/tools/race/build.py <folder>` copies it and writes the list of files in `real_demos/src/race.rs`. It is a finished game in the hub.
+  Fans and rocks are flat pictures: from all around they took most of the memory.
+- Taskitty 341: `games/custom_shaders` has two places now. The new one shows comic dots, crossed lines, a planet, a portal, a hologram, a statue that burns away, foil
+  and a shield with rings where it is hit. The bar stayed. New scripts `shield.lua`, `statue.lua`, `buttons.lua`. The guide explains three of them.
+- Taskitty 342: the front page compares the textures as pixel art, stylized and realistic, with two lines to drag. The example `balls` draws pixel art from
+  images of 32 pixels, or one did not see the pixels.
+- Checked: the race from start to end by a bot, all three looks, pause and result. The shaders in a wide and in a phone's window, with clicks. The page in the
+  widths of a computer and a phone, and dragging. Not checked: a browser with the new games, a real phone, the smooth cameras in a window by hand.
+
+## 2026-12-28: Smooth cameras, pixel-perfect 2D, curbs, chipped paint, roofs of sprites
+
+- Taskitty 339, choppy cameras. 60 pictures on a display with 143 Hz stayed on it for two or three of its turns, never equally long. The frame limit is now the
+  nearest even fraction of the display's rate (`pace.rs`, `even_rate`), games step in even times (`Steady`), and on Windows a picture waits for the display.
+  The editor drew only 30 and then 5 pictures a second while a key was held, stopped at the edge of the screen, and started and stopped at once. Now the mouse is
+  caught while the view turns, its raw movement counts, and flying speeds up and slows down softly (`camera.rs`). The orbit camera of the presets glides too (`softness`).
+- Taskitty 340, pixel-perfect 2D: `Camera.pixels_per_meter`. The scene is drawn one to one and enlarged by a whole number (`PixelGrid` in `render/scene.rs`,
+  `fs_finish`). The camera stands on whole pixels of the art, and the enlarged picture moves by pixels of the window. `Camera::in_window` tells scripts and texts what
+  is really shown. The 2D presets have 16. In ASCII and in the scene view of the editor it does not count.
+- Taskitty 337: the red and white stones beside the kart track were boxes that overlapped. Roads have the sides `Curbs` now, one strip that follows the bends.
+- Taskitty 338: chipped paint of drums was raised instead of deeper, so the light fell on its wrong side (`Shape::bare_spot`).
+- Taskitty 336: roofs of fake 3D sprites had holes in front of water. A picture taken from another angle said "nothing here" along its outline with full trust (`views.wgsl`).
+- At a sharp bend the inside of the road is one corner now (`Row::inside`). Its rows were cut off one by one, which left a slit with grass in it.
+- Checked: tests for the frame rate, the pixel grid and the curbs, and pictures of each. Not checked: the cameras in a window by hand, a browser, a phone.
 
 ## 2026-12-28: Sprites turn to the camera in 3D projects
 
