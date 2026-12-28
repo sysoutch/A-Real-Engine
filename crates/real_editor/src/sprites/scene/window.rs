@@ -329,17 +329,17 @@ fn options(ui: &mut Ui, workspace: &mut Workspace) {
             for look in FakeLook::ALL {
                 let text = look.label();
                 let button = Tool::new("", "").text(text).wide(third);
-                let button = button.enabled(!working).on(whole.look == look).show(ui);
+                let button = button.enabled(!working).on(whole.look() == look).show(ui);
                 spots.push((text.to_lowercase(), button.rect));
                 if button.clicked() {
-                    whole.look = look;
+                    whole.set_look(look);
                 }
             }
         });
         ui.add_space(3.0);
         quiet(
             ui,
-            match whole.look {
+            match whole.look() {
                 FakeLook::Smooth => {
                     "Goes softly from side to side. Games that change to pixel art while they \
                      run have pictures for it too."

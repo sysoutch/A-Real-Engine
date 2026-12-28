@@ -19,8 +19,6 @@ struct CutoutVaryings {
     @location(1) alpha: f32,
     @location(2) @interpolate(flat) object: vec3<f32>,
     @location(3) world: vec3<f32>,
-    // See `picked_view` in views.wgsl.
-    @location(4) @interpolate(flat) view: vec4<f32>,
 };
 
 // How much of a pixel the planes of the material leave of it.
@@ -49,9 +47,6 @@ fn is_cut(world: vec3<f32>) -> bool {
 }
 
 fn cutout_left_out(in: CutoutVaryings) -> bool {
-    if is_view() {
-        return view_alpha(in.uv, in.view, in.object) * in.alpha < material.options.x;
-    }
     let alpha = textureSample(color_texture, color_sampler, in.uv).a * in.alpha;
     return (material.options.x > 0.0 && alpha < material.options.x) || is_cut(in.world);
 }
@@ -122,12 +117,6 @@ fn cutout_depth(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
     out.alpha = v.color.a * i.color.a * material.color.a;
     out.object = i.region.yzw;
     out.world = world;
-    if is_view() {
-        // Their flat shape says nothing about where they touch others, so in place of
-        // the number of the thing goes what `view_alpha` needs.
-        out.view = picked_view(i.region.x);
-        out.uv = grown_uv(v.uv, i.region.w);
-    }
     return out;
 }
 
@@ -174,7 +163,7 @@ fn fs_object_cutout(in: CutoutVaryings) -> @location(0) vec4<f32> {
     if cutout_left_out(in) {
         discard;
     }
-    return vec4<f32>(select(in.object, vec3<f32>(0.0), is_view()), 1.0);
+    return vec4<f32>(in.object, 1.0);
 }
 
 // Blades have no edge to blend.

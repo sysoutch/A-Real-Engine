@@ -59,7 +59,7 @@ pub(super) fn run(context: &mut Context, arguments: &Value) -> Answer {
     let look = one_of(arguments, "look", &FakeLook::ALL, FakeLook::label)?;
     let sharpness = one_of(arguments, "size", &Sharpness::ALL, Sharpness::label)?;
     let whole = workspace.fake_scene_mut().ok_or("There is no scene.")?;
-    whole.look = look.unwrap_or(whole.look);
+    whole.set_look(look.unwrap_or(whole.look()));
     whole.sharpness = sharpness.unwrap_or(whole.sharpness);
     let choices = arguments.get("choices").and_then(Value::as_object);
     for (name, wanted) in choices.into_iter().flatten() {

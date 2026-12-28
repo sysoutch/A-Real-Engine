@@ -214,6 +214,7 @@ impl Look {
             return Some(Pipeline::Shadow {
                 cutout: false,
                 skinned: self.skinned,
+                views: false,
             });
         }
         Some(parts)
@@ -250,6 +251,7 @@ impl Look {
             _ => Pipeline::Shadow {
                 cutout,
                 skinned: self.skinned,
+                views: self.views,
             },
         })
     }
@@ -261,14 +263,20 @@ impl Look {
             return Some(Pipeline::Depth {
                 cutout: false,
                 skinned: false,
+                views: false,
                 grass: true,
                 objects,
             });
         }
         self.solid_parts().map(|shadow| match shadow {
-            Pipeline::Shadow { cutout, skinned } => Pipeline::Depth {
+            Pipeline::Shadow {
                 cutout,
                 skinned,
+                views,
+            } => Pipeline::Depth {
+                cutout,
+                skinned,
+                views,
                 grass: false,
                 objects,
             },
@@ -315,11 +323,14 @@ pub(super) enum Pipeline {
     Shadow {
         cutout: bool,
         skinned: bool,
+        /// A sprite from all around, whose pixels have a depth of their own.
+        views: bool,
     },
     /// Solid things as the camera sees them, without color.
     Depth {
         cutout: bool,
         skinned: bool,
+        views: bool,
         /// Blades that the wind moves.
         grass: bool,
         /// Also writes down which thing every pixel belongs to.
@@ -867,6 +878,7 @@ impl Pipelines {
             Pipeline::Shadow {
                 cutout: false,
                 skinned: false,
+                views: false,
             },
             Pipeline::Sprite,
             // Particles, which often first show in the middle of a game.
@@ -1213,7 +1225,18 @@ impl Pipelines {
                 "vs_depth_grass",
                 objects.then_some("fs_no_object"),
             ),
-            Pipeline::Shadow { cutout, skinned }
+            Pipeline::Shadow { views: true, .. } | Pipeline::Depth { views: true, .. } => (
+                &self.shadow_cutout,
+                Buffers::Mesh,
+                "vs_views",
+                Some(match objects {
+                    true => "fs_views_object",
+                    false => "fs_views_depth",
+                }),
+            ),
+            Pipeline::Shadow {
+                cutout, skinned, ..
+            }
             | Pipeline::Depth {
                 cutout, skinned, ..
             } => {

@@ -4,6 +4,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
 
+## 2026-12-28: Fake 3D sprites have true depth
+
+- Taskitty 333: every pixel of a sprite from all around gets the depth of the place it shows (`frag_depth` in `surfaces/views.wgsl`), in the
+  picture, the scene depth and the shadow map. So things stand on sprites, stick into them, and throw shadows on the right place of them.
+  The sprite no longer moves toward the camera. `before_ground` keeps its lower edge out of the ground it stands on.
+- Pixel art keeps depth in the alpha of its normal map now too. Its pictures are shown as they are, so what one stands on stays 3D in
+  Pixel art and Old games, and platforms over 5 m in every look (`Group::suit`, `STANDABLE_LARGE`).
+- Sprites seen from close by are no longer cut off so early (`MOST_GROWN`).
+- Checked: a figure, a barrel and a coin on a platform from four heights, smooth and as pixel art, beside the models. A render test. Chrome with
+  WebGPU and WebGL (`"fake 3d web"`). 60 sprites over each other took as long as without depth on this computer.
+  Not checked: a phone. The games of the website were not built again with this shader, which has to happen before the next upload.
+
 ## 2026-12-28: A whole scene as fake 3D
 
 - Taskitty 325: **File**, **Scene to fake 3D…** (tool `scene_fake_3d`) lists what is in the scene, those that look alike in one line, suggests
@@ -14,7 +26,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - Plants that differ only in size share pictures. Small things get fewer pixels. The memory is estimated before, and large scenes begin with
   Small. The starters adventure, platformer and kart needed 156, 193 and 348 MB as Small, against about 10 as 3D, and had a quarter to a half of
   the triangles. That was measured before platforms and other things one stands on stayed 3D, which takes less memory and leaves more triangles.
-- Limits: things one can stand on stay 3D, because a sprite has one depth for the thing as a whole and hides what is on top of it (333).
+- Things one can stand on stayed 3D at first. See the entry above.
 - Checked: a village and three starters before and after, also played. The window from 430 to 2560 wide. Undo, going back, switching, all looks.
   Not checked: a browser or a phone, and whether it is really faster there (329).
 - Not in it: a background taken with its depth for a fixed camera (332).

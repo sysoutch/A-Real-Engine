@@ -44,12 +44,13 @@ pub struct SpriteViews {
     /// Where the object itself is from the middle of a picture, in meters.
     pub origin: Vec2,
     /// How far the object reaches to the sides and to the front, from its own place, in
-    /// meters. It keeps the ground from covering it.
+    /// meters.
     pub reach: Vec2,
     /// How far it reaches below its own place, in meters.
     pub below: f32,
     /// How many meters there are between the nearest and the furthest that the alpha of
-    /// its normal map can say. 0 if there is no depth in it.
+    /// its normal map can say. With it things can stand on the object and stick into it.
+    /// 0 if there is no depth in it.
     pub depth: f32,
     /// Moves everything in the pictures to where it belongs from the camera, so the
     /// object turns without jumps. That needs their depth. Without it the pictures are
@@ -103,7 +104,7 @@ const ABOVE: f32 = 1e-3;
 const MOST_FORWARD: f32 = 0.5;
 /// What is close to the camera looks larger than in the pictures, but never by more
 /// than this.
-const MOST_GROWN: f32 = 2.0;
+const MOST_GROWN: f32 = 4.0;
 
 /// From where something is looked at.
 #[derive(Debug, Clone, Copy)]
@@ -159,7 +160,10 @@ impl SpriteViews {
             Vec4::new(
                 size.x,
                 size.y,
-                if softly { self.moves() } else { 0.0 },
+                match softly && self.smooth {
+                    true => self.depth.max(0.0),
+                    false => -self.depth.max(0.0),
+                },
                 self.below.abs(),
             ),
         ]
@@ -215,12 +219,15 @@ impl SpriteViews {
         let wide = Vec2::new(scale.x * cos, scale.z * sin).length();
         let mut size = Vec3::new(wide, scale.y, wide);
 
-        // Its lower edge would sink into the ground, so it moves toward the eye until all
-        // of it is in front. What is closer is made smaller, so it looks the same.
+        // Without depth its lower edge would sink into the ground, so it moves toward the eye
+        // until all of it is in front. What is closer is made smaller, so it looks the same.
         let reach = self.reach * Vec2::new(scale.x, scale.z);
         let rim = ((reach.x * sin).abs() + (reach.y * cos).abs()) * above.cos();
         let deep = -self.below * scale.y * above.sin();
-        let mut forward = (rim + deep).max(0.0) + 0.01 * reach.length();
+        let mut forward = match self.depth > 0.0 {
+            true => 0.0,
+            false => (rim + deep).max(0.0) + 0.01 * reach.length(),
+        };
         if away.is_finite() {
             if self.size_steps > 0 && away > 0.0 {
                 let steps = self.size_steps as f32;

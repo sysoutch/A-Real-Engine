@@ -92,7 +92,8 @@ end
 return Turns
 ";
 
-/// The same as a game for browsers, where both vans turn. Play it with
+/// The same as a game for browsers, where both vans turn. On the roof of each lies a crate,
+/// which sticks into the sprite as it does into the model. Play it with
 /// `node web/fields.mjs <folder>/web <pictures>`.
 pub fn web(robot: &mut Robot, folder: &Path) -> Done {
     scene(robot, folder)?;
@@ -104,7 +105,11 @@ pub fn web(robot: &mut Robot, folder: &Path) -> Done {
     tool(
         robot,
         "objects_create",
-        json!({ "objects": [{ "name": "Camera", "position": [0, 4, 9], "rotation": [-22, 0, 0], "components": { "Camera": "()" } }] }),
+        json!({ "objects": [
+            { "name": "Camera", "position": [0, 4, 9], "rotation": [-22, 0, 0], "components": { "Camera": "()" } },
+            { "kind": "Crate", "name": "Crate", "position": [-2, 1.6, 0] },
+            { "kind": "Crate", "name": "Crate on the sprite", "position": [2, 1.6, 0] },
+        ]}),
     )?;
     for name in ["Van", "Sprite van", "Runner"] {
         tool(

@@ -1270,6 +1270,68 @@ fn sprites_can_stand_in_a_3d_world() {
 }
 
 #[test]
+fn pictures_from_all_around_are_as_deep_as_what_they_show() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let [colors, bumps] = [
+        // Both halves are red. The left one is near, and the right one far.
+        [255, 0, 0, 255, 255, 0, 0, 255],
+        [128, 128, 255, 255, 128, 128, 255, 5],
+    ]
+    .map(|rgba| Image {
+        width: 2,
+        height: 1,
+        rgba: rgba.to_vec(),
+        nearest: true,
+    });
+    let mut images = app.world.resource_mut::<Assets<Image>>();
+    let (colors, bumps) = (images.add(colors), images.add(bumps));
+    app.world
+        .get_resource_or_insert_with(NormalImages::default)
+        .insert(colors, bumps);
+    let sprite = Sprite {
+        image: Some(colors),
+        size: Vec2::splat(4.0),
+        unlit: true,
+        ..Default::default()
+    };
+    let views = SpriteViews {
+        columns: 1,
+        sides: 1,
+        reach: Vec2::splat(2.0),
+        below: 2.0,
+        depth: 4.0,
+        ..Default::default()
+    };
+    let shown = app.world.spawn((sprite, views, Transform::default())).id();
+    let green = app
+        .world
+        .resource_mut::<Assets<Material>>()
+        .add(plain(Vec3::Y));
+    let wall = Mesh::cuboid(Vec3::new(4.0, 4.0, 0.1));
+    let wall = app.world.resource_mut::<Assets<Mesh>>().add(wall);
+    let wall = MeshRenderer {
+        mesh: wall,
+        material: green,
+    };
+    // Through the middle of the object, so it hides what is far of it.
+    app.world.spawn((wall, Transform::default()));
+    let mut cameras = app.world.query::<(&Camera, &mut Transform)>();
+    let (_, mut camera) = cameras.iter_mut(&mut app.world).next().unwrap();
+    *camera = Transform::from_xyz(0.0, 0.0, 10.0);
+    for smooth in [true, false] {
+        app.world.get_mut::<SpriteViews>(shown).unwrap().smooth = smooth;
+        let shown = picture(&mut renderer, &mut app);
+        let [r, g, _] = pixel(&shown, SIZE / 2 - SIZE / 16, SIZE / 2);
+        assert!(r > 150 && g < 50, "{smooth}, near: {r} {g}");
+        let [r, g, _] = pixel(&shown, SIZE / 2 + SIZE / 16, SIZE / 2);
+        assert!(g > 150 && r < 50, "{smooth}, far: {r} {g}");
+    }
+}
+
+#[test]
 fn images_can_be_turned() {
     let mut material = Material::lit(Vec4::ONE);
     material.uv = Vec4::new(2.0, 1.0, 0.0, 0.0);

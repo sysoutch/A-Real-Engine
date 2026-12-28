@@ -133,7 +133,7 @@ pub struct Whole {
     /// The scene that this is about.
     scene: String,
     pub groups: Vec<Group>,
-    pub look: FakeLook,
+    look: FakeLook,
     pub sharpness: Sharpness,
     work: Option<Work>,
     pub problems: Vec<String>,
@@ -147,6 +147,16 @@ pub struct Whole {
 }
 
 impl Whole {
+    pub fn look(&self) -> FakeLook {
+        self.look
+    }
+
+    /// Also suggests what fits to that look.
+    pub fn set_look(&mut self, look: FakeLook) {
+        self.look = look;
+        self.groups.iter_mut().for_each(|group| group.suit(look));
+    }
+
     pub fn is_working(&self) -> bool {
         self.work.is_some()
     }
@@ -359,6 +369,7 @@ impl Workspace {
             counted: None,
             search: String::new(),
         };
+        whole.set_look(look);
         if is_first && whole.expected() > HEAVY {
             whole.sharpness = Sharpness::Small;
         }

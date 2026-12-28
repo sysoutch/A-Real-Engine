@@ -3,8 +3,12 @@
 //   cuts[0]  columns, rows, sides, heights
 //   cuts[1]  sides that are in the image, lowest and highest angle, how softly they blend
 //   cuts[2]  where the object is in a picture, how far it reaches to the side and ahead
-//   cuts[3]  width and height of a picture in meters, meters of depth or 0, how far it
-//            reaches below its place
+//   cuts[3]  width and height of a picture in meters, meters of depth, how far it reaches
+//            below its place
+// The depth is 0 if the pictures have none, and below 0 if they are shown as they are.
+//
+// A sprite is flat, but every pixel gets the depth of the place that it shows. So things
+// can stand on it, stick into it, and go behind a part of it.
 
 struct ViewVaryings {
     @builtin(position) clip: vec4<f32>,
@@ -19,6 +23,8 @@ struct ViewVaryings {
     @location(6) @interpolate(flat) origin: vec4<f32>,
     // From how far above it is seen, and from how far away, 0 for endlessly.
     @location(7) @interpolate(flat) eye: vec2<f32>,
+    // How large a meter of its own is in the world: to the right, up and toward the eye.
+    @location(8) @interpolate(flat) meter: vec3<f32>,
 };
 
 fn is_view() -> bool {
@@ -54,9 +60,19 @@ fn vs_views(v: VertexIn, i: InstanceIn) -> ViewVaryings {
     out.view = picked_view(i.region.x);
     out.right = normalize(m[0].xyz);
     out.up = normalize(m[1].xyz);
-    let reach = length(material.cuts[2].zw) + material.cuts[3].w;
-    out.origin = vec4<f32>(m[3].xyz, reach * max(length(m[0].xyz), length(m[1].xyz)) / i.region.w);
+    out.meter = vec3<f32>(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)) / i.region.w;
+    out.origin = vec4<f32>(m[3].xyz, picture_reach() * max(out.meter.x, out.meter.y));
     return out;
+}
+
+// How far the object reaches from its place, in meters of its own.
+fn picture_reach() -> f32 {
+    return length(material.cuts[2].zw) + material.cuts[3].w;
+}
+
+// The line of sight through a place of the sprite, which is flat at z = 0.
+fn view_way(place: vec2<f32>, eye: vec2<f32>) -> vec3<f32> {
+    return normalize(select(vec3<f32>(0.0, 0.0, -1.0), vec3<f32>(place, -eye.y), eye.y > 0.0));
 }
 
 // How much of the second of two pictures shows.
@@ -77,6 +93,8 @@ struct ViewPlace {
     side: f32,
     // How sure it is that this picture shows it.
     trust: f32,
+    // How far behind the sprite it is on the line of sight. Below 0 it is in front of it.
+    along: f32,
 };
 
 fn turned_x(angle: f32) -> mat3x3<f32> {
@@ -118,6 +136,12 @@ const UNKNOWN: f32 = 0.01;
 // How far behind what is in the picture that begins, as a part of all its depth.
 const HIDDEN_FROM: f32 = 0.0125;
 const HIDDEN_TO: f32 = 0.05;
+// How far in front of the ground it is at least, as a part of how far it reaches.
+const GROUND_ROOM: f32 = 0.01;
+// How far toward the sun shadows are looked for, as a part of that too. Pictures that are
+// shown as they are fit less to what the sun sees.
+const SHADOW_ROOM: f32 = 0.06;
+const SHADOW_ROOM_AS_IS: f32 = 0.2;
 // The box around the object is a little larger than it.
 const BOX_ROOM: f32 = 1.02;
 
@@ -125,6 +149,7 @@ struct ViewHit {
     place: vec3<f32>,
     solid: f32,
     trust: f32,
+    along: f32,
 };
 
 // Between which distances a line goes through the box around the object, seen from this
@@ -171,6 +196,7 @@ fn view_hit(
         if inside {
             out.solid = 1.0;
             out.place = place;
+            out.along = along;
             apart = below;
         }
         if out.solid > 0.5 {
@@ -215,15 +241,15 @@ fn view_place(
     var place = vec3<f32>((uv.x - foot.x) * material.cuts[3].x, (foot.y - uv.y) * material.cuts[3].y, 0.0);
     out.inside = 1.0;
     out.trust = 1.0;
+    let way = view_way(place.xy, eye);
     if material.cuts[3].z > 0.0 {
         out.turn = turned_x(above) * turned_y(-angle) * turned_x(-eye.x);
-        let ray = select(vec3<f32>(0.0, 0.0, -1.0), vec3<f32>(place.xy, -eye.y), eye.y > 0.0);
-        let way = normalize(ray);
         let reach = in_view_box(place, way, around, eye.x);
         let hit = view_hit(out.turn * place, out.turn * way, reach, cell, out.side, pixel_x, pixel_y);
         place = hit.place;
         out.inside = hit.solid;
         out.trust = hit.trust;
+        out.along = hit.along;
     } else {
         // From above, the picture turns with the object. From the side it does not.
         let lift = sin(above);
@@ -234,6 +260,12 @@ fn view_place(
     out.inside *= select(0.0, 1.0, all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0)));
     let half_pixel = 0.5 * sheet.xy / vec2<f32>(textureDimensions(color_texture));
     out.uv = (cell + clamp(at, half_pixel, 1.0 - half_pixel)) / sheet.xy;
+    if material.cuts[3].z < 0.0 {
+        let stored = textureSampleGrad(normal_texture, color_sampler, out.uv, pixel_x, pixel_y).a;
+        if stored > 0.004 {
+            out.along = (stored - 0.5) * -material.cuts[3].z / way.z;
+        }
+    }
     return out;
 }
 
@@ -281,31 +313,71 @@ fn view_place_of(
         -(view.x + view.z) * parts.step, pixel_x, pixel_y);
 }
 
-// How solid it is, for shadows and the depth of the scene.
-// `eye` is what `Seen::picked` has after the number of the picture.
-fn view_alpha(uv: vec2<f32>, view: vec4<f32>, eye: vec3<f32>) -> f32 {
+// Pictures from another height, and the few steps of their depth, would let the lower edge
+// sink into the ground. So nothing is further away than the ground that the object stands on.
+// `along` is that of `ViewPlace`.
+fn before_ground(uv: vec2<f32>, eye: vec2<f32>, along: f32) -> f32 {
+    let foot = material.cuts[2].xy;
+    let place = (uv - foot) * vec2<f32>(material.cuts[3].x, -material.cuts[3].y);
+    let way = view_way(place, eye);
+    let falls = -(way.y * cos(eye.x) + way.z * sin(eye.x));
+    if falls < 0.01 {
+        return along;
+    }
+    let reach = picture_reach();
+    let ground = (place.y * cos(eye.x) + material.cuts[3].w) / falls - GROUND_ROOM * reach;
+    return min(along, max(ground, -reach));
+}
+
+// Where the place is that a pixel shows.
+fn view_world(in: ViewVaryings, along: f32) -> vec3<f32> {
+    if material.cuts[3].z == 0.0 {
+        return in.world;
+    }
+    let foot = material.cuts[2].xy;
+    let place = (in.uv - foot) * vec2<f32>(material.cuts[3].x, -material.cuts[3].y);
+    let way = view_way(place, in.eye) * before_ground(in.uv, in.eye, along) * in.meter;
+    return in.world + in.right * way.x + in.up * way.y + cross(in.right, in.up) * way.z;
+}
+
+fn view_pixel_depth(world: vec3<f32>) -> f32 {
+    let clip = globals.view_proj * vec4<f32>(world, 1.0);
+    return clamp(clip.z / clip.w, 0.0, 1.0);
+}
+
+struct ViewShape {
+    alpha: f32,
+    along: f32,
+};
+
+// How solid it is and where, for shadows and the depth of the scene.
+fn view_shape(uv: vec2<f32>, view: vec4<f32>, eye: vec2<f32>) -> ViewShape {
     let pixel_x = dpdx(uv) / material.cuts[0].xy;
     let pixel_y = dpdy(uv) / material.cuts[0].xy;
     let parts = view_mix(view);
     var alpha = 0.0;
+    var along = 0.0;
     var all_shares = 0.0;
     for (var turn = 0; turn < 8; turn++) {
         let k = turn & 3;
         let share = asked_share(parts.shares[k], turn, all_shares);
         if share > 0.0 {
-            let place = view_place_of(uv, view, eye.xy, parts, k, pixel_x, pixel_y);
+            let place = view_place_of(uv, view, eye, parts, k, pixel_x, pixel_y);
             let seen = textureSampleGrad(color_texture, color_sampler, place.uv, pixel_x, pixel_y).a;
-            alpha += seen * place.inside * share * place.trust;
+            let solid = seen * place.inside * share * place.trust;
+            alpha += solid;
+            along += place.along * solid;
             all_shares += share * place.trust;
         }
     }
-    return alpha / max(all_shares, 0.0001);
+    return ViewShape(alpha / max(all_shares, 0.0001), along / max(alpha, 0.0001));
 }
 
 struct ViewSurface {
     color: vec4<f32>,
     // In the plane of the sprite: right, up and out of it.
     n: vec3<f32>,
+    along: f32,
 };
 
 fn view_surface(uv: vec2<f32>, view: vec4<f32>, eye: vec2<f32>) -> ViewSurface {
@@ -314,6 +386,7 @@ fn view_surface(uv: vec2<f32>, view: vec4<f32>, eye: vec2<f32>) -> ViewSurface {
     let parts = view_mix(view);
     var color = vec4<f32>(0.0);
     var n = vec3<f32>(0.0);
+    var along = 0.0;
     var all_shares = 0.0;
     for (var turn = 0; turn < 8; turn++) {
         let k = turn & 3;
@@ -329,18 +402,19 @@ fn view_surface(uv: vec2<f32>, view: vec4<f32>, eye: vec2<f32>) -> ViewSurface {
             all_shares += share * place.trust;
             color += vec4<f32>(seen.rgb * solid, solid);
             n += turned * solid;
+            along += place.along * solid;
         }
     }
     var out: ViewSurface;
     out.color = vec4<f32>(color.rgb / max(color.a, 0.0001), color.a / max(all_shares, 0.0001));
     out.n = normalize(vec3<f32>(n.xy, max(n.z, 0.0001)));
+    out.along = along / max(color.a, 0.0001);
     return out;
 }
 
-// What the light needs to know. The sprite is flat, and would lie in its own shadow.
-// So it looks for that of others from as far toward the sun as its object reaches.
-fn view_lit(in: ViewVaryings) -> LitSurface {
-    let seen = view_surface(in.uv, in.view, in.eye);
+// What the light needs to know. What the sun sees is another picture, which never fits
+// quite, so shadows are looked for a little toward the sun.
+fn view_lit(in: ViewVaryings, seen: ViewSurface, world: vec3<f32>) -> LitSurface {
     let ahead = cross(in.right, in.up);
     var out: LitSurface;
     out.base = seen.color * material.color * in.color;
@@ -352,14 +426,19 @@ fn view_lit(in: ViewVaryings) -> LitSurface {
     out.glow = vec3<f32>(0.0);
     out.thin = 0.0;
     let sun = globals.sun_direction.xyz;
-    shadow_shift = sun * max(in.origin.w * 2.0 - dot(in.world - in.origin.xyz, sun), 0.0);
+    var room = in.origin.w * select(SHADOW_ROOM, SHADOW_ROOM_AS_IS, material.cuts[3].z < 0.0);
+    if material.cuts[3].z == 0.0 {
+        // It is flat, and would lie in its own shadow.
+        room = max(in.origin.w * 2.0 - dot(world - in.origin.xyz, sun), 0.0);
+    }
+    shadow_shift = sun * room;
     return out;
 }
 
-fn view_varyings(in: ViewVaryings, n: vec3<f32>) -> Varyings {
+fn view_varyings(in: ViewVaryings, world: vec3<f32>, n: vec3<f32>) -> Varyings {
     var out: Varyings;
     out.clip = in.clip;
-    out.world = in.world;
+    out.world = world;
     out.normal = n;
     out.uv = in.uv;
     out.color = in.color;
@@ -368,22 +447,54 @@ fn view_varyings(in: ViewVaryings, n: vec3<f32>) -> Varyings {
     return out;
 }
 
+struct ViewPixel {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
 @fragment
-fn fs_views(in: ViewVaryings) -> @location(0) vec4<f32> {
-    let s = view_lit(in);
-    return lit_picture(view_varyings(in, s.n), s);
+fn fs_views(in: ViewVaryings) -> ViewPixel {
+    let seen = view_surface(in.uv, in.view, in.eye);
+    let world = view_world(in, seen.along);
+    let s = view_lit(in, seen, world);
+    return ViewPixel(lit_picture(view_varyings(in, world, s.n), s), view_pixel_depth(world));
+}
+
+fn solid_view_depth(in: ViewVaryings) -> f32 {
+    let shape = view_shape(in.uv, in.view, in.eye);
+    if shape.alpha * in.color.a * material.color.a < material.options.x {
+        discard;
+    }
+    return view_pixel_depth(view_world(in, shape.along));
+}
+
+// Only the depth, for shadows and the depth of the scene.
+@fragment
+fn fs_views_depth(in: ViewVaryings) -> @builtin(frag_depth) f32 {
+    return solid_view_depth(in);
+}
+
+// Its depth is too rough to blend it softly with what it touches, so it is no thing.
+@fragment
+fn fs_views_object(in: ViewVaryings) -> ViewPixel {
+    let depth = solid_view_depth(in);
+    return ViewPixel(vec4<f32>(0.0, 0.0, 0.0, 1.0), depth);
 }
 
 @fragment
-fn fs_views_simple(in: ViewVaryings) -> @location(0) vec4<f32> {
-    let s = view_lit(in);
+fn fs_views_simple(in: ViewVaryings) -> ViewPixel {
+    let seen = view_surface(in.uv, in.view, in.eye);
+    let world = view_world(in, seen.along);
+    let depth = view_pixel_depth(world);
+    let s = view_lit(in, seen, world);
     if s.base.a < material.options.x {
         discard;
     }
     if material.options.y > 0.5 {
-        return vec4<f32>(encode_target(clamp(s.base.rgb, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);
+        let plain = encode_target(clamp(s.base.rgb, vec3<f32>(0.0), vec3<f32>(1.0)));
+        return ViewPixel(vec4<f32>(plain, 1.0), depth);
     }
-    let lit = max(dot(s.n, globals.sun_direction.xyz), 0.0) * shadow_on(in.world, s.n);
-    let light = simple_light(s.base.rgb, in.world, s.n, lit) + simple_lamps(s.base.rgb, s.n, in.world);
-    return vec4<f32>(simple_fog(light, in.world), 1.0);
+    let lit = max(dot(s.n, globals.sun_direction.xyz), 0.0) * shadow_on(world, s.n);
+    let light = simple_light(s.base.rgb, world, s.n, lit) + simple_lamps(s.base.rgb, s.n, world);
+    return ViewPixel(vec4<f32>(simple_fog(light, world), 1.0), depth);
 }

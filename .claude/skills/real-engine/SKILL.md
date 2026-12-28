@@ -442,7 +442,7 @@ not in the world. They have no `position` of the world.
   call it with `look` and `choices`. It takes the pictures once per kind. The objects stay with scripts, physics and animations and get the
   component `Fake3d`, which hides the model and shows the sprite. `show: false` compares with the models, `back: true` or
   edit_undo takes it back. In a game `style.set_fake_3d(on)` switches. Call it again after adding objects: only new pictures are taken.
-  The answer says how much memory the pictures take: use `size: "Small"` for browsers and phones. What figures stand on stays 3D, or it hides them.
+  The answer says how much memory the pictures take: use `size: "Small"` for browsers and phones. Large platforms stay 3D, and in pixel art everything that figures stand on.
 - `Light2d` has the kinds Lamp, Sun and Surroundings, made with the kinds
   "Lamp (2D)", "Sun (2D)" and "Surroundings (2D)". With the first of them,
   sprites are dark where no light is, so add Surroundings too. `unlit: true` in

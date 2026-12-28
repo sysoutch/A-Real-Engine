@@ -15,6 +15,7 @@ use real_sprites::is_left_out;
 use real_terrain::Terrain;
 
 use super::super::prefab_of;
+use super::FakeLook;
 use crate::document::Id;
 use crate::live::Shows;
 use crate::workspace::{file_label, Workspace};
@@ -71,6 +72,8 @@ pub struct Group {
     /// What the engine suggests, and why if it is not fake 3D.
     pub usual: Choice,
     pub why: Option<&'static str>,
+    /// Figures can stand on it, see [`Group::suit`].
+    pub standable: bool,
     /// The model or prefab that looks just like this, if there is one.
     pub same: Option<String>,
     /// What is photographed.
@@ -84,6 +87,41 @@ pub struct Group {
     pub seen_from: f32,
 }
 
+impl Group {
+    /// Pictures that are shown as they are do not lie quite where the thing is. That is
+    /// seen where figures stand on it, so such things stay 3D in these looks.
+    pub(super) fn suit(&mut self, look: FakeLook) {
+        if !self.standable {
+            return;
+        }
+        let was_usual = self.choice == self.usual;
+        (self.usual, self.why) = match look {
+            FakeLook::Smooth => (Choice::Around, None),
+            FakeLook::PixelArt | FakeLook::OldGames => (
+                Choice::Stay,
+                Some("Pixel art is not exact enough for what stands on it"),
+            ),
+        };
+        if was_usual {
+            self.choice = self.usual;
+        }
+    }
+}
+
+/// Figures can stand on what is this wide on both sides. The camera comes close to that,
+/// so it stays 3D if it is larger than the second.
+const STANDABLE: f32 = 1.5;
+const STANDABLE_LARGE: f32 = 5.0;
+/// These are as wide, but nobody stands on them.
+const NOT_STANDABLE: [&str; 7] = [
+    "AnimationPlayer",
+    "Car",
+    "CarPhysics",
+    "Figure",
+    "PlanePhysics",
+    "Plant",
+    "Ship",
+];
 /// Whoever plays can walk around in larger things, or stands so close that one sees that
 /// they are pictures.
 const LARGE: f32 = 12.0;
@@ -101,19 +139,6 @@ const FLOOR_HEIGHT: f32 = 0.5;
 /// Walls are longer than this and thinner than that.
 const WALL: f32 = 4.0;
 const WALL_THICKNESS: f32 = 0.6;
-/// Figures can stand on what is this wide on both sides. A sprite hides what is on top of
-/// it when it is seen from above, because it has no depth of its own yet.
-const STANDABLE: f32 = 1.5;
-/// These are as wide, but nobody stands on them.
-const NOT_STANDABLE: [&str; 7] = [
-    "AnimationPlayer",
-    "Car",
-    "CarPhysics",
-    "Figure",
-    "PlanePhysics",
-    "Plant",
-    "Ship",
-];
 /// Parts that are at most so far apart are one thing.
 const TOUCHING: f32 = 0.05;
 /// Degrees between two views of something far away that need pictures of their own.
@@ -494,14 +519,15 @@ impl Search<'_> {
             None => by_shape(size * large, distance),
         };
         let triangles = ids.iter().map(|id| self.triangles(*id)).sum();
+        let standable = self.is_standable(&ids, size * large);
         let (usual, why) = match usual {
             Choice::Around if triangles < SIMPLE => (
                 Choice::Stay,
                 Some("It is so simple that pictures would cost more"),
             ),
-            Choice::Around if self.is_standable(&ids, size * large) => (
+            Choice::Around if standable && (size * large).max_element() > STANDABLE_LARGE => (
                 Choice::Stay,
-                Some("One can stand on it, and a sprite would hide that"),
+                Some("It is so large that one comes too close"),
             ),
             _ => (usual, why),
         };
@@ -583,6 +609,7 @@ impl Search<'_> {
             meters: size.max_element() * large,
             triangles,
             choice: self.chosen(id).unwrap_or(usual),
+            standable: standable && usual == Choice::Around,
             usual,
             why,
             same,
@@ -663,6 +690,7 @@ impl Group {
             choice: Choice::Around,
             usual: Choice::Around,
             why: None,
+            standable: false,
             same: None,
             scene: Scene {
                 version: real_scene::VERSION,
@@ -678,6 +706,23 @@ impl Group {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn what_one_stands_on_is_no_pixel_art_unless_it_was_chosen() {
+        let mut group = Group {
+            standable: true,
+            ..Group::test(Vec3::splat(2.0))
+        };
+        group.suit(FakeLook::PixelArt);
+        assert_eq!(group.choice, Choice::Stay);
+        assert!(group.why.is_some());
+        group.suit(FakeLook::Smooth);
+        assert_eq!(group.choice, Choice::Around);
+        group.suit(FakeLook::PixelArt);
+        group.choice = Choice::Around;
+        group.suit(FakeLook::OldGames);
+        assert_eq!(group.choice, Choice::Around);
+    }
+
     use super::*;
 
     #[test]

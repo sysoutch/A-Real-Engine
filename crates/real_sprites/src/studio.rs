@@ -899,9 +899,13 @@ fn develop(
         // What is cut off goes on below, so there is no line.
         let lines = [true, true, true, recipe.cut <= 0.0];
         let colors = pixels::draw(&colors, &recipe.pixel_art, palette, lines);
-        let bumps = shrunk
-            .iter()
-            .map(|(_, bumps)| directions(&small(bumps), false));
+        let bumps = shrunk.iter().zip(&deep).map(|((_, bumps), deep)| {
+            let mut cell = directions(&small(bumps), false);
+            if let Some(deep) = deep {
+                with_depth(&mut cell, &small(deep));
+            }
+            cell
+        });
         Look {
             colors: put_together(colors),
             normals: put_together(bumps.collect()),
