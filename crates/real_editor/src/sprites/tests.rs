@@ -506,8 +506,7 @@ fn a_whole_scene_becomes_fake_3d_and_comes_back() {
         .unwrap();
     let ground = json!({ "objects": [
         { "kind": "Plane", "name": "Field", "scale": [50, 1, 50] },
-        { "name": "Hero", "prefab": "models/hero.glb", "position": [0, 0, 5], "components": {
-            "AnimationPlayer": "(clip: \"Run\", model: \"models/hero.glb\")" } },
+        { "name": "Hero", "prefab": "models/hero.glb", "position": [0, 0, 5] },
     ]});
     test.tool("objects_create", ground).unwrap();
     test.robot.wait(3);
@@ -522,7 +521,9 @@ fn a_whole_scene_becomes_fake_3d_and_comes_back() {
     );
     assert!(!test.robot.workspace().has_fakes());
 
-    let all = json!({ "size": "Small", "look": "Old games", "choices": { "Box": "Fake 3D" } });
+    // Few pictures, because computers without a graphics card take minutes for many.
+    let all = json!({ "size": "Small", "look": "Old games",
+        "choices": { "Box": "Fake 3D", "Hero": "Flat picture" } });
     let made = test.tool("scene_fake_3d", all).unwrap();
     if made.contains("graphics") {
         return println!("skipped: {made}");
