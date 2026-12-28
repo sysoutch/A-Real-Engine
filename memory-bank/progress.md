@@ -4,6 +4,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
 
+## 2026-12-28: Sprites turn to the camera in 3D projects
+
+- Taskitty 334: sprites made with 1, 4 or 8 sides were for 2D games only. In a 3D scene they stood still, and nothing chose their side.
+  Now **4 sides** and **8 sides** in a 3D project are `views` from one height, and a new sprite from 1 side gets the component `Standing`.
+  Sprites made before that keep what they are: choose the sides again and make the images.
+- Up to 8 sides change at once (`FEW_SIDES`), because blending bent them. They have no shadow of their own on themselves, which was a hard patch.
+- Checked: a van with 1, 4 and 8 sides, chosen with the mouse and put in its place, seen from four sides
+  (`cargo run -p real_editor -- --shot <folder> "fake 3d few"`). Not checked: a browser, a phone.
+
 ## 2026-12-28: The pictures of fake 3D are compressed
 
 - Taskitty 331: smooth sheets of sprites from all around were compressed on the graphics card only if their size happened to divide by 4. Now each
@@ -13,7 +22,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - The window and the tool `scene_fake_3d` estimate the memory for that. Sprites made before have to be made again to get smaller.
 - Checked: a real sheet, original and compressed on top of each other. Render tests for the memory, and that a sprite shows the right picture and
   faces the camera from all sides and from above (Taskitty 334).
-  Not checked: the memory of a whole starter game, a browser, a phone.
+  The jump and run starter as Small takes 104 MB of images while it plays. Its sheets alone would be 234 MB without compression, and are 93.
+  Not checked: a browser, a phone.
 
 ## 2026-12-28: Fake 3D sprites have true depth
 

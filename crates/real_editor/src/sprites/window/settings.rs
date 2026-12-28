@@ -383,11 +383,24 @@ enum Around {
     All,
 }
 
+/// In a 3D world, a few sides are fake 3D too, from a single height: the camera chooses
+/// the side, and no script has to.
+fn few_views(directions: Directions) -> Views {
+    Views {
+        sides: directions.count(),
+        heights: 1,
+        ..Default::default()
+    }
+}
+
 /// From how many sides it is shown.
 pub(super) fn sides(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)>) {
     let recipe = &mut open.recipe;
+    let in_3d = open.in_3d;
+    let few = [Directions::Four, Directions::Eight].into_iter();
+    let mut few = few.filter(|few| in_3d && recipe.views == Some(few_views(*few)));
     let before = match recipe.views {
-        Some(_) => Around::All,
+        Some(_) => few.next().map_or(Around::All, Around::Some),
         None => Around::Some(recipe.directions),
     };
     let mut chosen = before;
@@ -406,7 +419,12 @@ pub(super) fn sides(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)
                 Around::Some(Directions::Four),
                 "",
                 "4 sides",
-                "Down, right, up and left, for games that are seen from above",
+                match in_3d {
+                    true => {
+                        "Front, back, left and right. The game shows the one that its camera sees"
+                    }
+                    false => "Down, right, up and left, for games that are seen from above",
+                },
             ),
             (
                 Around::Some(Directions::Eight),
@@ -425,6 +443,9 @@ pub(super) fn sides(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)
     if changed {
         match chosen {
             Around::All => recipe.set_views(Some(Views::default())),
+            Around::Some(directions) if in_3d && directions != Directions::One => {
+                recipe.set_views(Some(few_views(directions)));
+            }
             Around::Some(directions) => {
                 recipe.set_views(None);
                 recipe.directions = directions;
@@ -437,6 +458,9 @@ pub(super) fn sides(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)
     }
     let hint = match chosen {
         Around::Some(Directions::One) => "",
+        Around::Some(_) if in_3d && recipe.views.is_some() => {
+            "It turns to the camera and shows the side that is seen from there."
+        }
         Around::Some(_) => {
             "Down is how it stands now, so it should look at you. Scripts choose one with \
              play_toward."

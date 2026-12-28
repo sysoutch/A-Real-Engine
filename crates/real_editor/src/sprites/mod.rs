@@ -287,7 +287,7 @@ impl Workspace {
             match self.sprites.known.get(file).map(|known| &known.recipe) {
                 Some(Ok(recipe)) => {
                     let recipe = recipe.clone();
-                    self.sprites.open = Some(Open::new(file, recipe));
+                    self.sprites.open = Some(Open::new(file, recipe, !self.project.settings.two_d));
                 }
                 Some(Err(problem)) => {
                     log::error!("{file}: {problem}");

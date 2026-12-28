@@ -141,6 +141,7 @@ const GROUND_ROOM: f32 = 0.01;
 // How far toward the sun shadows are looked for, as a part of that too. Pictures that are
 // shown as they are fit less to what the sun sees.
 const SHADOW_ROOM: f32 = 0.06;
+const FEW_SIDES: f32 = 8.0;
 const SHADOW_ROOM_AS_IS: f32 = 0.2;
 // The box around the object is a little larger than it.
 const BOX_ROOM: f32 = 1.02;
@@ -427,8 +428,9 @@ fn view_lit(in: ViewVaryings, seen: ViewSurface, world: vec3<f32>) -> LitSurface
     out.thin = 0.0;
     let sun = globals.sun_direction.xyz;
     var room = in.origin.w * select(SHADOW_ROOM, SHADOW_ROOM_AS_IS, material.cuts[3].z < 0.0);
-    if material.cuts[3].z == 0.0 {
-        // It is flat, and would lie in its own shadow.
+    if material.cuts[3].z == 0.0 || (material.cuts[3].z < 0.0 && material.cuts[0].z <= FEW_SIDES) {
+        // It is flat, and would lie in its own shadow. With few sides, the picture that the
+        // sun sees is turned so much further that its shadow would be a patch on it.
         room = max(in.origin.w * 2.0 - dot(world - in.origin.xyz, sun), 0.0);
     }
     shadow_shift = sun * room;

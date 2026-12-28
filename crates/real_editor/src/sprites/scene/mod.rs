@@ -42,9 +42,9 @@ const LEAST_SHARE: f32 = 0.4;
 /// What a pixel of the box around the object takes on the graphics card, in bytes, with
 /// the room between the pictures. Smooth pictures are kept in blocks there: a byte for
 /// the color, as much for the surface that light falls on, and a third for smaller copies.
-const SMOOTH_BYTES: f32 = 2.8;
-/// Pixel art is kept exactly.
-const EXACT_BYTES: f32 = 7.0;
+const SMOOTH_BYTES: f32 = 4.0;
+/// Pixel art is kept exactly, without smaller copies.
+const EXACT_BYTES: f32 = 12.0;
 /// In how many steps things get twice as large in old games.
 const OLD_SIZE_STEPS: u32 = 6;
 /// An animation needs this many pictures to look like one.

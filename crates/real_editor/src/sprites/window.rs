@@ -69,6 +69,8 @@ pub(super) struct Open {
     pub recipe: SpriteRecipe,
     /// The object of the scene that the window was opened for, with its name.
     pub object: Option<(Id, String)>,
+    /// The project is a 3D world, where the camera chooses the side that is shown.
+    in_3d: bool,
     /// What is in the file.
     kept: SpriteRecipe,
     undo: Vec<SpriteRecipe>,
@@ -105,10 +107,11 @@ pub(super) struct Open {
 }
 
 impl Open {
-    pub fn new(file: &str, recipe: SpriteRecipe) -> Self {
+    pub fn new(file: &str, recipe: SpriteRecipe, in_3d: bool) -> Self {
         Self {
             file: file.into(),
             object: None,
+            in_3d,
             kept: recipe.clone(),
             recipe,
             undo: Vec::new(),
@@ -328,7 +331,8 @@ impl Workspace {
                 Ok(file) => {
                     let known = self.sprites.known.get(&file);
                     if let Some(Ok(recipe)) = known.map(|known| known.recipe.clone()) {
-                        self.sprites.open = Some(Open::new(&file, recipe));
+                        self.sprites.open =
+                            Some(Open::new(&file, recipe, !self.project.settings.two_d));
                     }
                 }
                 Err(problem) => self.say(problem),
@@ -670,6 +674,7 @@ fn bottom(
         if let Some((_, name)) = &open.object {
             let faces = match open.recipe.views {
                 Some(_) => "looks the same from all around",
+                None if open.in_3d => "turns to the camera",
                 None => "faces the camera of a 2D game",
             };
             let hint = format!(

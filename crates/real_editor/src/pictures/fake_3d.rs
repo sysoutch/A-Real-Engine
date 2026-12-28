@@ -126,6 +126,37 @@ pub fn web(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+/// With 1, 4 and 8 sides, chosen with the mouse. Each takes the place of the van, which is
+/// then seen from several sides.
+pub fn few_sides(robot: &mut Robot, folder: &Path) -> Done {
+    scene(robot, folder)?;
+    robot.workspace().grid = false;
+    for sides in ["8 sides", "4 sides", "1 side"] {
+        let van = find_by_name(&robot.workspace().document, "Van").ok_or("no van")?;
+        robot.workspace().open_sprite_of(van);
+        robot.finish_sprite()?;
+        let choice = robot.spot(&format!("choice {sides}"))?;
+        robot.click(choice);
+        robot.finish_sprite()?;
+        robot.wait(3);
+        robot.save_picture(&folder.join(format!("{sides}-window.png")))?;
+        let place = robot.spot("put in its place")?;
+        robot.click(place);
+        robot.finish_sprite()?;
+        robot.wait(10);
+        robot.workspace().close_sprite();
+        robot.workspace().dialog = None;
+        robot.workspace().selection.clear();
+        for around in [0.0, 60.0, 115.0, 205.0] {
+            look(robot, around, 15.0, Vec3::new(-3.0, 0.9, 0.5), 3.6);
+            robot.save_picture(&folder.join(format!("{sides}-{around}.png")))?;
+        }
+        robot.workspace().undo();
+        robot.wait(3);
+    }
+    Ok(())
+}
+
 pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     let mut number = 0;
     let mut save = |robot: &mut Robot, name: &str| {

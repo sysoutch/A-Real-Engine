@@ -354,7 +354,7 @@ fn fake_3d_stays_turned_as_its_object_was() {
     // What was chosen in the prefab stays, and without views it is a usual sprite again.
     let prefab = test.folder.join("sprites/Truck.prefab.ron");
     let text = std::fs::read_to_string(&prefab).unwrap();
-    let hard = text.replace("blend:0.6", "blend:0.25");
+    let hard = text.replace("blend:0.0", "blend:0.25");
     assert_ne!(hard, text);
     std::fs::write(&prefab, hard).unwrap();
     let wider = json!({ "sprite": "Truck", "change": "(pixels_per_meter: 40)" });
@@ -366,6 +366,39 @@ fn fake_3d_stays_turned_as_its_object_was() {
     test.tool("sprite_set", flat).unwrap();
     let text = std::fs::read_to_string(&prefab).unwrap();
     assert!(!text.contains("SpriteViews"), "{text}");
+}
+
+#[test]
+fn in_3d_every_sprite_turns_to_the_camera() {
+    let mut test = Test::new("standing");
+    test.robot.workspace().project.settings.two_d = false;
+    with_objects(&mut test);
+    let small = "pixels_per_meter: 16, looks: Smooth";
+    let mut made = |name: &str, change: &str| {
+        let sprite = json!({ "sprite": name, "object": "Truck", "change": change });
+        let said = test.tool("sprite_set", sprite);
+        let file = test.folder.join(format!("sprites/{name}.prefab.ron"));
+        said.map(|_| std::fs::read_to_string(file).unwrap())
+    };
+    match made("One", &format!("({small})")) {
+        Ok(text) => assert!(text.contains("\"Standing\""), "{text}"),
+        Err(problem) if problem.contains("graphics") => return println!("skipped: {problem}"),
+        Err(problem) => panic!("{problem}"),
+    }
+    // Going softly between so few sides would bend it.
+    let views = |sides: u32| format!("({small}, views: Some((sides: {sides}, heights: 1)))");
+    let few = made("Around", &views(8)).unwrap();
+    assert!(
+        few.contains("blend:0.0") && few.contains("smooth:false"),
+        "{few}"
+    );
+    let many = made("Around", &views(16)).unwrap();
+    assert!(
+        many.contains("blend:0.6") && many.contains("smooth:true"),
+        "{many}"
+    );
+    let one = made("Around", "(views: None)").unwrap();
+    assert!(one.contains("\"Standing\""), "{one}");
 }
 
 #[test]

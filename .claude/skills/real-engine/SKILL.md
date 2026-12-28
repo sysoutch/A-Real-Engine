@@ -452,10 +452,9 @@ not in the world. They have no `position` of the world.
   a prefab with animations, and shows them to you. The recipe stays, so change it, or
   call `sprite_make` after the object changed, instead of editing the images.
   `in_its_place` swaps the object for its sprite, only if the user wants that. For
-  games from above use `directions: Eight` and `tilt: 40.0`, and
-  `self.entity:play_toward("run", x, y)` in the script. Or add the component `SpriteMoves`:
-  it plays `idle`, `run` and `jump` to the right side by how the object moves, without a
-  script. In worlds from above, give figures, trees and things the same Z and `SpriteFoot`
+  2D games from above use `directions: Eight` and `tilt: 40.0`, and `self.entity:play_toward("run", x, y)` in the script.
+  In a 3D project use `views: Some((sides: 8, heights: 1))`: it turns to the camera and shows the side seen from there. In 2D, the component `SpriteMoves` does without a script:
+  it plays `idle`, `run` and `jump` to the right side by how the object moves. In worlds from above, give figures, trees and things the same Z and `SpriteFoot`
   (`below`: meters from the middle to the foot), so that who stands lower is in front. Give all sprites of a pixel art
   game the same `palette` and pixels per meter.
 - If there is no model and nothing built in fits, build one with `model_build`, see "Models

@@ -501,6 +501,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
             let only = part.trim_start_matches("fake 3d games").trim();
             fake_scene::games(&mut robot, folder, only)
         }
+        "fake 3d few" => fake_3d::few_sides(&mut robot, folder),
         "fake 3d web" => fake_3d::web(&mut robot, folder),
         "textures" => textures::tour(&mut robot, folder),
         "urage" => new_model::urage(&mut robot, folder),

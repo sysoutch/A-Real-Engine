@@ -1,6 +1,7 @@
 //! Writes the pictures of a sprite into the project, and never over something
 //! that somebody else made.
 
+use real_engine::prelude::SpriteViews;
 use real_runtime::Project;
 use real_scene::{RawValue, Registry, Scene, SceneEntity, VERSION};
 use real_sprites::{fingerprint, Made, SpriteRecipe};
@@ -92,8 +93,15 @@ impl Workspace {
         }
         let prefab = prefab_of(file);
         let old = std::fs::read_to_string(project.path(&prefab)).ok();
-        let text = prefab_text(&self.registry(), old.as_deref(), file, &recipe, finished)
-            .map_err(|error| format!("{prefab} cannot be changed: {error}"))?;
+        let text = prefab_text(
+            &self.registry(),
+            old.as_deref(),
+            file,
+            &recipe,
+            finished,
+            !self.project.settings.two_d,
+        )
+        .map_err(|error| format!("{prefab} cannot be changed: {error}"))?;
         if old.as_ref() != Some(&text) {
             project.write(&prefab, &text)?;
         }
@@ -116,13 +124,22 @@ impl Workspace {
     }
 }
 
-/// A prefab that shows the pictures. What somebody added to it stays.
+/// With so few pictures all around, going softly from one to the next bends what they show.
+const FEW_SIDES: u32 = 8;
+
+fn changes_at_once(views: &SpriteViews) -> bool {
+    views.sides <= FEW_SIDES
+}
+
+/// A prefab that shows the pictures. What somebody added to it stays. `in_3d` lets a new
+/// one stand in the world and turn to the camera.
 fn prefab_text(
     registry: &Registry,
     old: Option<&str>,
     file: &str,
     recipe: &SpriteRecipe,
     finished: &Finished,
+    in_3d: bool,
 ) -> Result<String, String> {
     let mut scene = match old {
         Some(text) => Scene::from_ron(text).map_err(|error| error.to_string())?,
@@ -132,7 +149,8 @@ fn prefab_text(
             entities: Vec::new(),
         },
     };
-    if scene.entities.is_empty() {
+    let is_new = scene.entities.is_empty();
+    if is_new {
         scene.entities.push(SceneEntity {
             name: Some(file_label(file)),
             ..Default::default()
@@ -140,6 +158,8 @@ fn prefab_text(
     }
     let root = &mut scene.entities[0].components;
     let made = &finished.pictures;
+    let before = root.get("SpriteViews");
+    let before = before.and_then(|views| ron::from_str::<SpriteViews>(views.get_ron()).ok());
     if made.views.is_none() {
         root.remove("SpriteViews");
     }
@@ -166,8 +186,24 @@ fn prefab_text(
             size.x, size.y
         ),
     )?;
+    if in_3d && made.views.is_none() && (is_new || before.is_some()) {
+        change("Standing", "()")?;
+    }
     if let Some(views) = &made.views {
-        // How it goes from one picture to the next is chosen in the game.
+        // How it goes from one picture to the next is chosen in the game. Only the start is
+        // from here.
+        let at_once = changes_at_once(views);
+        if before.as_ref().map(changes_at_once).unwrap_or(false) != at_once {
+            let usual = SpriteViews::default();
+            let (blend, smooth) = match at_once {
+                true => (0.0, false),
+                false => (usual.blend, true),
+            };
+            change(
+                "SpriteViews",
+                &format!("(blend: {blend:?}, smooth: {smooth})"),
+            )?;
+        }
         change(
             "SpriteViews",
             &format!(
