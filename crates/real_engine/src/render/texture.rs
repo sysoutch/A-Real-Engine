@@ -20,6 +20,10 @@ pub(super) enum Purpose {
     /// The directions in a normal map. Only red and green count, because blue
     /// follows from them.
     Normals,
+    /// Directions with a depth in alpha, of pictures from all around. Blocks would
+    /// blur the depth where one thing ends in front of another, and what sticks into
+    /// it would show jagged edges.
+    Depth,
 }
 
 /// Images are not made smaller than this to save memory.
@@ -280,7 +284,9 @@ impl Sending {
             dimension: wgpu::TextureDimension::D2,
             format: match (&levels.blocks, levels.purpose) {
                 (Some(blocks), purpose) => blocks.kind.format(purpose == Purpose::Color),
-                (None, Purpose::Data | Purpose::Normals) => wgpu::TextureFormat::Rgba8Unorm,
+                (None, Purpose::Data | Purpose::Normals | Purpose::Depth) => {
+                    wgpu::TextureFormat::Rgba8Unorm
+                }
                 (None, _) => wgpu::TextureFormat::Rgba8UnormSrgb,
             },
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
@@ -359,7 +365,7 @@ struct Halver {
 
 impl Halver {
     fn new(purpose: Purpose) -> Self {
-        if matches!(purpose, Purpose::Data | Purpose::Normals) {
+        if matches!(purpose, Purpose::Data | Purpose::Normals | Purpose::Depth) {
             return Self {
                 read: std::array::from_fn(|c| c as f32),
                 back: Vec::new(),

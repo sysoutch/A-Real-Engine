@@ -39,9 +39,12 @@ const OLD_SIDES: u32 = 8;
 /// From this many meters on, things get all the pixels of the chosen size.
 const FULL_SIZE: f32 = 3.0;
 const LEAST_SHARE: f32 = 0.4;
-/// What the pictures take on the graphics card, compared to the box around the object
-/// in each of them: the room between them, and the surface that light falls on.
-const ROOM: f32 = 1.75;
+/// What a pixel of the box around the object takes on the graphics card, in bytes, with
+/// the room between the pictures. Smooth pictures are kept in blocks there: a byte for
+/// the color, as much for the surface that light falls on, and a third for smaller copies.
+const SMOOTH_BYTES: f32 = 2.8;
+/// Pixel art is kept exactly.
+const EXACT_BYTES: f32 = 7.0;
 /// In how many steps things get twice as large in old games.
 const OLD_SIZE_STEPS: u32 = 6;
 /// An animation needs this many pictures to look like one.
@@ -179,13 +182,13 @@ impl Whole {
             let takes = group.used.iter().take(super::FIRST_TAKES);
             let takes = takes.map(|name| first_take(name, 1.0)).collect();
             let recipe = recipe_for(group, "", takes, self.look, self.sharpness);
-            let per_meter = match self.look {
-                FakeLook::Smooth => recipe.pixels_per_meter,
-                _ => recipe.pixel_art.pixels_per_meter,
+            let (per_meter, bytes) = match self.look {
+                FakeLook::Smooth => (recipe.pixels_per_meter, SMOOTH_BYTES),
+                _ => (recipe.pixel_art.pixels_per_meter, EXACT_BYTES),
             };
             let wide = group.size.x.hypot(group.size.z);
             let area = wide * wide.hypot(group.size.y) * (per_meter as f32).powi(2);
-            (recipe.count() as f32 * area * 4.0 * ROOM) as u64
+            (recipe.count() as f32 * area * bytes) as u64
         });
         bytes.sum()
     }

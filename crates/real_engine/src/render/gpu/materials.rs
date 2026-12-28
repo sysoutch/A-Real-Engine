@@ -177,7 +177,8 @@ pub(super) fn images_of(
     // Ground and rock keep more in this image than directions.
     // So do pictures from all around, where alpha is the depth.
     let normals = match material.surface {
-        Surface::Lit | Surface::Toon if material.views.is_none() => Purpose::Normals,
+        _ if material.views.is_some() => Purpose::Depth,
+        Surface::Lit | Surface::Toon => Purpose::Normals,
         _ => Purpose::Data,
     };
     [

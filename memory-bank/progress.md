@@ -4,6 +4,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
 
+## 2026-12-28: The pictures of fake 3D are compressed
+
+- Taskitty 331: smooth sheets of sprites from all around were compressed on the graphics card only if their size happened to divide by 4. Now each
+  picture is as wide and high as a multiple of 4 (`BLOCK` in `real_sprites/src/studio.rs`), so all of them are, and no block mixes two pictures.
+- Their normal map, with the depth in alpha, is never compressed (`Purpose::Depth`): blocks were off by up to an eighth of the depth at edges.
+  It has a quarter of the pixels, so a sprite takes two fifths of the memory. Pixel art stays exact.
+- The window and the tool `scene_fake_3d` estimate the memory for that. Sprites made before have to be made again to get smaller.
+- Checked: a real sheet, original and compressed on top of each other. Render tests for the memory, and that a sprite shows the right picture and
+  faces the camera from all sides and from above (Taskitty 334).
+  Not checked: the memory of a whole starter game, a browser, a phone.
+
 ## 2026-12-28: Fake 3D sprites have true depth
 
 - Taskitty 333: every pixel of a sprite from all around gets the depth of the place it shows (`frag_depth` in `surfaces/views.wgsl`), in the

@@ -60,7 +60,7 @@ const MOST_LOSS_OF_NUMBERS: f64 = 6.0;
 /// Whether an image can be kept in blocks, once it was halved `steps` times.
 pub(super) fn suits(image: &Image, purpose: Purpose, steps: u32, limit: u32) -> bool {
     let ((width, height), _) = first_size(image, purpose, steps, limit);
-    purpose != Purpose::Picture
+    !matches!(purpose, Purpose::Picture | Purpose::Depth)
         && !image.nearest
         && width.is_multiple_of(blocks::SIDE)
         && height.is_multiple_of(blocks::SIDE)
@@ -70,7 +70,7 @@ pub(super) fn suits(image: &Image, purpose: Purpose, steps: u32, limit: u32) -> 
 pub(super) fn loses_too_much(loss: blocks::Loss, purpose: Purpose) -> bool {
     let most = match purpose {
         Purpose::Color | Purpose::Picture => MOST_LOSS,
-        Purpose::Data | Purpose::Normals => MOST_LOSS_OF_NUMBERS,
+        Purpose::Data | Purpose::Normals | Purpose::Depth => MOST_LOSS_OF_NUMBERS,
     };
     loss.mean() > most
 }

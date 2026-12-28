@@ -36,6 +36,10 @@ const AWAY: f32 = 8.0;
 const SPEED: f32 = 4.2;
 /// Nothing is quite at the end of what depth can say.
 const ROOM_IN_DEPTH: f32 = 1.06;
+/// Pictures from all around are as wide and as high as a multiple of this, because
+/// graphics cards keep images in blocks of so many pixels, in a quarter of the memory.
+/// So no block has parts of two pictures.
+const BLOCK: u32 = 4;
 /// Seconds of one step of the game while something moves by itself.
 const STEP: f32 = 1.0 / 60.0;
 
@@ -797,7 +801,18 @@ fn develop(
         let side = |meters: f32| ((meters * pixels as f32).round() as u32).max(1);
         (side(size.x), side(size.y))
     };
+    let fits = |(width, height): (u32, u32)| {
+        width <= LARGEST && count.div_ceil((LARGEST / width).clamp(1, count)) * height <= LARGEST
+    };
     let fine = sharp(recipe.pixels_per_meter);
+    let in_blocks = (
+        fine.0.next_multiple_of(BLOCK),
+        fine.1.next_multiple_of(BLOCK),
+    );
+    let fine = match recipe.views.is_some() && fits(in_blocks) {
+        true => in_blocks,
+        false => fine,
+    };
     let coarse = match recipe.looks {
         Looks::Smooth => fine,
         _ => (columns, rows),
@@ -808,7 +823,7 @@ fn develop(
     };
     let across = (LARGEST / widest.0).clamp(1, count);
     let down = count.div_ceil(across);
-    if widest.0 > LARGEST || down * widest.1 > LARGEST {
+    if !fits(widest) {
         return Err(format!(
             "The pictures do not fit into an image of {LARGEST} pixels. Choose fewer pictures, \
              fewer pixels per meter, or a smaller height."

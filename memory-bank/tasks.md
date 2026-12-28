@@ -296,7 +296,8 @@ tool.
 - [x] GAME-31 Fake 3D: objects shown by pictures from many sides and heights, moved by their depth (Taskitty 323)
 - [x] GAME-32 A whole scene into fake 3D with one button (Taskitty 325)
 - [x] GAME-34 True depth for every pixel of fake 3D sprites (Taskitty 333)
-- [ ] GAME-33 Fake 3D: compressed pictures (331), a race with sprite cars (328), a background taken with its
+- [x] GAME-35 Fake 3D: smooth pictures are compressed on the graphics card (Taskitty 331)
+- [ ] GAME-33 Fake 3D: a race with sprite cars (328), a background taken with its
   depth for a fixed camera (332), and how fast many of them are (329)
 - [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
 - [x] GAME-27 ASCII for any game, in every style (`style.set_ascii(true)`)

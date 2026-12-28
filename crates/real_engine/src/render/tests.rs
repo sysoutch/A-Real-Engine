@@ -1332,6 +1332,114 @@ fn pictures_from_all_around_are_as_deep_as_what_they_show() {
 }
 
 #[test]
+fn pictures_from_all_around_turn_to_the_camera() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    // The front is red, and then it turns against the clock.
+    const SIDES: [[u8; 4]; 4] = [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 0, 255],
+    ];
+    let mut app = world(Look::default());
+    let mut images = app.world.resource_mut::<Assets<Image>>();
+    let mut sheet = |pixels: [[u8; 4]; 4]| {
+        images.add(Image {
+            width: 4,
+            height: 1,
+            rgba: pixels.concat(),
+            nearest: true,
+        })
+    };
+    let (colors, bumps) = (sheet(SIDES), sheet([[128, 128, 255, 128]; 4]));
+    app.world
+        .get_resource_or_insert_with(NormalImages::default)
+        .insert(colors, bumps);
+    let sprite = Sprite {
+        image: Some(colors),
+        size: Vec2::splat(4.0),
+        unlit: true,
+        ..Default::default()
+    };
+    let views = SpriteViews {
+        columns: 4,
+        sides: 4,
+        blend: 0.0,
+        reach: Vec2::splat(2.0),
+        below: 2.0,
+        depth: 4.0,
+        ..Default::default()
+    };
+    app.world.spawn((sprite, views, Transform::default()));
+    for (eye, side) in [
+        (Vec3::new(0.0, 0.0, 10.0), 0),
+        (Vec3::new(-10.0, 0.0, 0.1), 1),
+        (Vec3::new(0.0, 0.0, -10.0), 2),
+        (Vec3::new(10.0, 0.0, -0.1), 3),
+        (Vec3::new(0.0, 7.0, 7.0), 0),
+    ] {
+        let mut cameras = app.world.query::<(&Camera, &mut Transform)>();
+        let (_, mut camera) = cameras.iter_mut(&mut app.world).next().unwrap();
+        *camera = Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y);
+        let shown = picture(&mut renderer, &mut app);
+        // It is as wide from everywhere, because it faces the camera.
+        for x in [SIZE / 2 - SIZE / 10, SIZE / 2, SIZE / 2 + SIZE / 10] {
+            let seen = pixel(&shown, x, SIZE / 2);
+            for (seen, wanted) in seen.into_iter().zip(SIDES[side]).take(3) {
+                assert_eq!(seen > 120, wanted > 0, "from {eye} at {x}: {seen}");
+            }
+        }
+    }
+}
+
+/// Their colors take a quarter of the memory. Their depth stays as it is.
+#[test]
+fn pictures_from_all_around_keep_their_depth_exact() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    if Family::of(renderer.device().features()).is_none() {
+        return;
+    }
+    const SIDE: u32 = 256;
+    let mut app = world(Look::default());
+    let mut images = app.world.resource_mut::<Assets<Image>>();
+    let [colors, bumps] = [[200, 90, 40, 255], [128, 128, 255, 90]].map(|pixel: [u8; 4]| {
+        images.add(Image {
+            width: SIDE,
+            height: SIDE,
+            rgba: pixel.repeat((SIDE * SIDE) as usize),
+            nearest: false,
+        })
+    });
+    app.world
+        .get_resource_or_insert_with(NormalImages::default)
+        .insert(colors, bumps);
+    let sprite = Sprite {
+        image: Some(colors),
+        ..Default::default()
+    };
+    let views = SpriteViews {
+        columns: 1,
+        sides: 1,
+        depth: 1.0,
+        smooth: true,
+        ..Default::default()
+    };
+    app.world.spawn((sprite, views, Transform::default()));
+    picture(&mut renderer, &mut app);
+    let exact: u64 = (0..9)
+        .map(|level| 4 * u64::from(SIDE >> level).pow(2))
+        .sum();
+    // The last levels take a whole block each.
+    let packed = exact / 4 + 2 * 16 - 5;
+    let stats = app.world.resource::<FrameStats>();
+    assert_eq!(stats.image_memory, packed + exact);
+}
+
+#[test]
 fn images_can_be_turned() {
     let mut material = Material::lit(Vec4::ONE);
     material.uv = Vec4::new(2.0, 1.0, 0.0, 0.0);
