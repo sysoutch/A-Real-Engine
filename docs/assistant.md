@@ -31,7 +31,7 @@ project from one of the editor's presets and opens it.
 ## A project you already have
 
 Open it in the editor and choose **Assistant → Set up for this project**. That
-writes a few small files into the project:
+writes a few small files into the project, or renews them:
 
 | File | What it is for |
 |---|---|
@@ -42,12 +42,37 @@ writes a few small files into the project:
 
 ![The Assistant menu of the editor is open and offers to set up the project](https://arealengine.com/img/docs/menu.webp "The Assistant menu.")
 
-Your own `AGENTS.md`, `CLAUDE.md` and other servers in `.mcp.json` are never
-changed. The skill is renewed when the engine brings a newer one, so choose
-the menu entry again after updating the engine.
+What you wrote yourself stays:
 
-`.mcp.json` names the server's program with its full path on your computer.
-Leave it out of a repository that others use, or let them set it up again.
+- `AGENTS.md` has a part that belongs to the engine, between two comments. Only
+  that part is renewed. If you had an `AGENTS.md` before, the part is added at
+  its end.
+- `CLAUDE.md` gets a line that points to `AGENTS.md`, if it does not name it yet.
+- Other servers in `.mcp.json` are not touched, and neither is an entry
+  `real-engine` that starts a program of your own.
+
+The skill belongs to the engine and is replaced as a whole. Choose the menu
+entry again after updating the engine, so that assistants know what is new.
+
+## On another computer
+
+`.mcp.json` names the server's program with its full path, which is another one
+on each computer. When you open a project whose path leads nowhere, the editor
+writes the one of this computer into it. Start the assistant again afterwards.
+
+An assistant can also do that by itself. Each time the editor starts, it writes
+where it is into `engine.txt` in your settings folder: `%APPDATA%\RealEngine` on
+Windows, and `~/.config/RealEngine` on Linux. `AGENTS.md` tells the assistant to
+look there and to run
+
+```
+real_editor --set-up <project folder>
+```
+
+which does the same as the menu entry, without opening a window.
+
+In a repository that several people use, leave `.mcp.json` out: it would change
+with each of them, and the path can contain your user name.
 
 ## What you see
 

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{vec2, Align2, Rect, Ui, UiBuilder};
 
+use crate::choosing::Chooser;
 use crate::icons;
 use crate::logo::Look;
 use crate::templates::{Game, Kind, Recipe};
@@ -53,6 +54,24 @@ pub enum Page {
     NewProject,
 }
 
+/// Writes down where this editor is, for assistants.
+pub fn leave_address() {
+    let settings = recent::settings_folder();
+    let left = settings.map_or(Ok(()), |folder| crate::assistant::leave_address(&folder));
+    if let Err(error) = left {
+        log::warn!("could not write down where the editor is: {error}");
+    }
+}
+
+/// What a folder is for that the user chooses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Chosen {
+    /// The project to open.
+    Project,
+    /// Where new projects go.
+    Place,
+}
+
 pub struct Hub {
     pub page: Page,
     pub recent: Recent,
@@ -60,6 +79,8 @@ pub struct Hub {
     pub recipe: Recipe,
     /// The folder that the new project's folder is made in.
     pub place: String,
+    /// A folder that the user chooses in a window of the system.
+    choosing: Chooser<Chosen>,
     /// Why a project could not be opened or made.
     pub problem: Option<String>,
     /// Something from the library that a link leads to. It is shown as soon as
@@ -99,6 +120,7 @@ impl Hub {
             place,
             recent,
             recipe: Recipe::new(&name, Kind::ThreeD, Game::Platformer),
+            choosing: Chooser::default(),
             problem: None,
             kept_entry: None,
             search: String::new(),
@@ -116,6 +138,7 @@ impl Hub {
     /// A project was opened or made.
     pub fn opened(&mut self, folder: &Path, made: bool) {
         self.recent.add(folder);
+        self.choosing = Chooser::default();
         self.problem = None;
         self.page = Page::Projects;
         if made {
@@ -195,7 +218,15 @@ impl Hub {
                 };
             });
         });
-        outcome
+        self.choosing.cover(ui.ctx());
+        match self.choosing.answer() {
+            Some((Chosen::Project, folders)) => folders.into_iter().next().map(Outcome::Open),
+            Some((Chosen::Place, folders)) => {
+                self.place = folders[0].display().to_string();
+                outcome
+            }
+            None => outcome,
+        }
     }
 
     /// Takes over how the user wants the logo, and remembers it once the mouse

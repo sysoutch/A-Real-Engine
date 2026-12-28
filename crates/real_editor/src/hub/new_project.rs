@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use egui::{vec2, ScrollArea, Ui, UiBuilder};
 
 use super::widgets::{self, Mark, Weight};
-use super::{previews, Hub, Outcome};
+use super::{previews, Chosen, Hub, Outcome};
+use crate::choosing::What;
 use crate::icons;
 use crate::scripts::ScriptLanguage;
 use crate::templates::{
@@ -686,12 +687,9 @@ fn summary(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
             let id = ui.scope_id().with("browse");
             let hint = "Choose a folder…";
             if widgets::icon_button(ui, rect, id, icons::FOLDER_OPEN, hint).clicked() {
-                let folder = rfd::FileDialog::new()
-                    .set_title("Where should the project's folder go?")
-                    .pick_folder();
-                if let Some(folder) = folder {
-                    hub.place = folder.display().to_string();
-                }
+                let window =
+                    rfd::AsyncFileDialog::new().set_title("Where should the project's folder go?");
+                hub.choosing.ask(Chosen::Place, What::Folder, window);
             }
         });
         ui.add_space(6.0);

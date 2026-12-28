@@ -135,7 +135,7 @@ impl Workspace {
     }
 
     pub fn shortcuts(&mut self, ui: &Ui) {
-        if self.dialog.is_some() {
+        if self.dialog.is_some() || self.choosing.is_open() || self.exporting.is_some() {
             return;
         }
         let context = ui.ctx();

@@ -11,17 +11,19 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::thread::JoinHandle;
 
 use egui::{RichText, Ui};
 use real_runtime::{Files, Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
 use real_script::dotnet;
 
+use crate::choosing::{cover, What};
 use crate::dress::dress;
 use crate::icons;
 use crate::library::{self, CREDITS_FILE};
 use crate::theme::*;
 use crate::widgets;
-use crate::workspace::{Dialog, Workspace};
+use crate::workspace::{Chosen, Dialog, Workspace};
 
 /// The license texts of the libraries in the programs. The installer puts it
 /// next to the editor.
@@ -731,17 +733,76 @@ impl Workspace {
         Ok(export)
     }
 
-    /// Asks for a folder, exports into it and shows what came of it.
+    /// Exports the project as it is saved, while the editor goes on.
+    pub fn export_aside(&self, target: Target, folder: &Path) -> Exporting {
+        let (project, folder) = (self.project.clone(), folder.to_path_buf());
+        let unsaved = self.is_any_changed();
+        Exporting::start(move || {
+            let mut export = export(&project, target, &folder)?;
+            if unsaved {
+                export.notes.insert(0, UNSAVED.into());
+            }
+            Ok(export)
+        })
+    }
+
+    /// Asks for a folder. Once it is chosen, the game is exported into it.
     pub fn export_asking(&mut self, target: Target) {
         let title = match target {
             Target::Windows => "Export for Windows: choose a folder for the game",
             Target::Linux => "Export for Linux: choose a folder for the game",
             Target::Web => "Export for browsers: choose an empty folder for the game",
         };
-        let folder = rfd::FileDialog::new().set_title(title).pick_folder();
-        if let Some(folder) = folder {
-            let result = self.export_to(target, &folder);
+        let window = rfd::AsyncFileDialog::new().set_title(title);
+        self.choosing
+            .ask(Chosen::Export(target), What::Folder, window);
+    }
+
+    /// Shows what an export wrote, once it is finished.
+    pub fn follow_export(&mut self) {
+        // Another question that is open is answered first.
+        if self.dialog.is_some() {
+            return;
+        }
+        let result = self.exporting.as_mut().and_then(Exporting::result);
+        if let Some(result) = result {
+            self.exporting = None;
             self.dialog = Some(Dialog::Exported(Box::new(result)));
+        }
+    }
+}
+
+/// A game that is being written, which takes a while with C# scripts. If the
+/// editor closes meanwhile, it waits until the game is complete.
+pub struct Exporting(Option<JoinHandle<Result<Export, String>>>);
+
+impl Exporting {
+    fn start(run: impl FnOnce() -> Result<Export, String> + Send + 'static) -> Self {
+        Self(Some(std::thread::spawn(run)))
+    }
+
+    /// What came of it, once.
+    pub fn result(&mut self) -> Option<Result<Export, String>> {
+        let work = self.0.take_if(|work| work.is_finished())?;
+        let failed = |_| Err("The export stopped, see the console.".into());
+        Some(work.join().unwrap_or_else(failed))
+    }
+
+    pub fn cover(&self, context: &egui::Context) {
+        cover(context, |ui| {
+            widgets::title(ui, icons::EXPORT, CYAN, "Exporting the game");
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("This takes a moment.");
+            });
+        });
+    }
+}
+
+impl Drop for Exporting {
+    fn drop(&mut self) {
+        if let Some(work) = self.0.take() {
+            work.join().ok();
         }
     }
 }

@@ -108,7 +108,7 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_setup_assistant",
-        about: "Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.",
+        about: "Writes the files an assistant needs into the open project, or renews them: .mcp.json gets the path of the engine on this computer, the real-engine skill and the engine's part of AGENTS.md get the newest text, and CLAUDE.md points to AGENTS.md. What the user wrote in them stays, and so do other servers.",
         input: r#""properties": {}"#,
         run: project_setup,
     },

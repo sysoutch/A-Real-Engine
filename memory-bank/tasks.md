@@ -260,6 +260,8 @@ tool.
 - [x] AI-11 `view_look` says when something stands between the camera and what it looks at, and from where the view is free
 - [x] AI-12 Change a prefab's own file, by hand and through tools (`prefab_open`, `prefab_close`); every copy follows
 - [x] AI-13 Stop an animation at a chosen moment for a picture (`at` of `animation_play`)
+- [x] AI-14 "Set up for this project" renews what is there and finds the engine on any computer (`--set-up`, `engine.txt`)
+- [ ] AI-15 Tools that wait for pictures of sprites do not hold up the editor (`sprite_make`, `sprite_set`, `scene_fake_3d`)
 
 ## 9. Gameplay
 

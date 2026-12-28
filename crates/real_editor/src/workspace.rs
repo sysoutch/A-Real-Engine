@@ -21,7 +21,9 @@ use real_scene::{Prefabs, RawValue, Registry, Scene};
 use serde::{Deserialize, Serialize};
 
 use crate::camera::EditorCamera;
+use crate::choosing::Chooser;
 use crate::document::{Document, Id};
+use crate::export::{Exporting, Target};
 use crate::gizmo::{Gizmo, Snap, Tool};
 use crate::ground::shape_of;
 use crate::inspector::{Angles, Names};
@@ -224,6 +226,10 @@ pub struct View {
 
 pub struct Workspace {
     pub project: Project,
+    /// A file or folder that the user chooses in a window of the system.
+    pub choosing: Chooser<Chosen>,
+    /// A game that is being written.
+    pub exporting: Option<Exporting>,
     pub worlds: crate::via::Worlds,
     pub sprites: crate::sprites::Sprites,
     pub textures: crate::textures::Textures,
@@ -322,8 +328,21 @@ pub struct Workspace {
     pub portrait_in: Option<u32>,
     /// There is a renderer that takes it.
     pub is_drawn: bool,
-    left_pictured: bool,
+    pub left_pictured: bool,
     autosaved: (Instant, Document),
+}
+
+/// What a file or folder is for that the user chooses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chosen {
+    /// Files to take into the project.
+    Import,
+    /// The folder a game is exported to.
+    Export(Target),
+    /// A palette for the sprite in the window.
+    Palette,
+    /// A picture to make a model from.
+    Picture,
 }
 
 impl Workspace {
@@ -361,6 +380,8 @@ impl Workspace {
         camera.two_d = project.settings.two_d;
         let mut workspace = Self {
             project,
+            choosing: Default::default(),
+            exporting: None,
             worlds: Default::default(),
             sprites: Default::default(),
             textures: Default::default(),

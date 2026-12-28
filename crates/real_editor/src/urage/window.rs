@@ -4,10 +4,11 @@ use egui::{pos2, vec2, Align2, Color32, DragValue, Rect, RichText, Sense, Stroke
 use real_runtime::{low_poly_name, AssetKind};
 
 use super::{Phase, Step, Urage, FACES};
+use crate::choosing::What;
 use crate::icons;
 use crate::theme::*;
 use crate::widgets::{self, Tool};
-use crate::workspace::{file_label, Dialog, Workspace};
+use crate::workspace::{file_label, Chosen, Dialog, Workspace};
 
 const STEP: f32 = 58.0;
 /// Faces of a model and its low-poly version, for things that are simple, usual
@@ -390,12 +391,9 @@ pub fn picture_field(
             ui.add(egui::Label::new(RichText::new(chosen).font(medium(BODY))).truncate());
             let open = widgets::secondary(ui, icons::FOLDER_OPEN, "From this computer…");
             if open.clicked() && !workspace.silent {
-                let picked = rfd::FileDialog::new()
-                    .add_filter("Pictures", &["png", "jpg", "jpeg"])
-                    .pick_file();
-                if let Some(file) = picked {
-                    workspace.choose_picture_file(&file);
-                }
+                let window =
+                    rfd::AsyncFileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg"]);
+                workspace.choosing.ask(Chosen::Picture, What::File, window);
             }
             if !images.is_empty() {
                 let mut picked = None;

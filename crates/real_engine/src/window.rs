@@ -12,17 +12,26 @@ use crate::pace::wait_for_display;
 #[cfg(target_arch = "wasm32")]
 use crate::pace::Beat;
 use crate::pace::{even_rate, FrameRate, Pacer, Steady};
+#[cfg(not(target_os = "linux"))]
 use winit::application::ApplicationHandler;
 use winit::error::EventLoopError;
-use winit::event::{DeviceEvent, DeviceId, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
+use winit::event::{DeviceEvent, WindowEvent};
+use winit::window::{CursorGrabMode, Fullscreen, Window, WindowAttributes};
+#[cfg(not(target_os = "linux"))]
+use winit::{
+    event::DeviceId,
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    window::WindowId,
+};
 
 use crate::app::App;
 use crate::comeback::{Comeback, Step};
 use crate::input::Input;
 use crate::render::{Renderer, WindowSurface};
 use crate::writing::{Clipboard, Helper};
+
+#[cfg(target_os = "linux")]
+pub mod front;
 
 /// Window settings, read once when the window opens.
 #[derive(Resource, Debug, Clone)]
@@ -145,6 +154,8 @@ type Graphics = (Renderer, WindowSurface);
 
 struct Runner {
     app: App,
+    /// The program ends.
+    done: bool,
     window: Option<Arc<Window>>,
     graphics: Option<Graphics>,
     /// Filled once graphics have started, which takes a few frames in a browser.
@@ -258,19 +269,10 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
     }));
     crate::show_log();
     app.world.resource_mut::<Clipboard>().shared = true;
-    let event_loop = EventLoop::new()?;
     app.world.init_resource::<crate::render::Uploads>();
-    // A program of its own asks again right away, and the display holds each
-    // frame until it is shown. In a browser that asking is a stream of small
-    // tasks, which leaves the browser too little room to draw: it showed
-    // every fifth frame of a fast screen. There the browser's own frame
-    // clock leads instead, and each frame asks for the next one.
-    #[cfg(not(target_arch = "wasm32"))]
-    event_loop.set_control_flow(ControlFlow::Poll);
-    #[cfg(target_arch = "wasm32")]
-    event_loop.set_control_flow(ControlFlow::Wait);
     let runner = Runner {
         app,
+        done: false,
         window: None,
         graphics: None,
         starting: Rc::default(),
@@ -311,6 +313,29 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
         #[cfg(target_arch = "wasm32")]
         mood: Default::default(),
     };
+    #[cfg(target_os = "linux")]
+    {
+        let mut runner = runner;
+        let attributes = attributes(runner.app.world.resource());
+        front::show(attributes, &mut runner)
+    }
+    #[cfg(not(target_os = "linux"))]
+    listen(runner)
+}
+
+/// Hears what the system says on the thread of the game.
+#[cfg(not(target_os = "linux"))]
+fn listen(runner: Runner) -> Result<(), EventLoopError> {
+    let event_loop = EventLoop::new()?;
+    // A program of its own asks again right away, and the display holds each
+    // frame until it is shown. In a browser that asking is a stream of small
+    // tasks, which leaves the browser too little room to draw: it showed
+    // every fifth frame of a fast screen. There the browser's own frame
+    // clock leads instead, and each frame asks for the next one.
+    #[cfg(not(target_arch = "wasm32"))]
+    event_loop.set_control_flow(ControlFlow::Poll);
+    #[cfg(target_arch = "wasm32")]
+    event_loop.set_control_flow(ControlFlow::Wait);
     #[cfg(target_arch = "wasm32")]
     {
         use winit::platform::web::EventLoopExtWebSys;
@@ -601,7 +626,7 @@ impl Runner {
 
     /// Whether there is nothing to draw with. If the graphics card was taken away,
     /// this asks for it again, and the game stands still until it is back.
-    fn is_without_graphics(&mut self, event_loop: &ActiveEventLoop) -> bool {
+    fn is_without_graphics(&mut self) -> bool {
         #[cfg(target_arch = "wasm32")]
         let (is_out, went) = match &self.webgl {
             Some(webgl) => (webgl.is_lost(), webgl.went()),
@@ -644,16 +669,14 @@ impl Runner {
                     crate::starting::failed(
                         "The graphics card stopped and did not come back. A newer driver may help.",
                     );
-                    event_loop.exit();
+                    self.done = true;
                 }
-                #[cfg(target_arch = "wasm32")]
-                let _ = event_loop;
             }
         }
         true
     }
 
-    fn frame(&mut self, event_loop: &ActiveEventLoop) {
+    fn frame(&mut self) {
         let answer = self.starting.take();
         self.asked &= answer.is_none();
         match answer {
@@ -683,11 +706,11 @@ impl Runner {
                 crate::starting::failed(&format!("could not start graphics: {error}"));
                 #[cfg(target_arch = "wasm32")]
                 tell_page("data-failed", &format!("no graphics: {error}"));
-                event_loop.exit();
+                self.done = true;
             }
             None => {}
         }
-        if self.is_without_graphics(event_loop) {
+        if self.is_without_graphics() {
             return;
         }
         #[cfg(target_arch = "wasm32")]
@@ -743,48 +766,29 @@ impl Runner {
         }
         self.draw();
         self.apply_window_state();
-        if self.app.should_exit() {
-            event_loop.exit();
-        }
+        self.done |= self.app.should_exit();
     }
-}
 
-impl ApplicationHandler for Runner {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_some() {
-            return;
+    /// How long there is until the next picture. `None` once it is time for it, which is
+    /// when the display begins a turn.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn wait_for_turn(&self) -> Option<std::time::Duration> {
+        let now = Instant::now();
+        let rate = self.rate();
+        let left = match self.refresh_rate {
+            Some(display) => self.pacer.wait_before_turn(now, rate, display),
+            None => self.pacer.wait(now, rate, None),
+        };
+        // Without a limit, drawing itself waits for the display.
+        let waits = |display: f32| rate > 0.0 && display > rate + 1.0;
+        if left.is_none() && self.refresh_rate.is_some_and(waits) {
+            wait_for_display();
         }
-        let config = self.app.world.resource::<WindowConfig>();
-        let attributes = Window::default_attributes().with_title(config.title.clone());
-        // In a browser, the page decides the size.
-        #[cfg(target_arch = "wasm32")]
-        let attributes = {
-            use winit::platform::web::WindowAttributesExtWebSys;
-            attributes.with_append(true)
-        };
-        #[cfg(not(target_arch = "wasm32"))]
-        let attributes =
-            attributes.with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height));
-        // The icon of the program's file, if it has one.
-        #[cfg(windows)]
-        let attributes = {
-            use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
-            let icon = |size: u32| {
-                let size = winit::dpi::PhysicalSize::new(size, size);
-                winit::window::Icon::from_resource(1, Some(size)).ok()
-            };
-            attributes
-                .with_window_icon(icon(32))
-                .with_taskbar_icon(icon(64))
-        };
-        let window = match event_loop.create_window(attributes) {
-            Ok(window) => Arc::new(window),
-            Err(error) => {
-                log::error!("could not open the window: {error}");
-                event_loop.exit();
-                return;
-            }
-        };
+        left
+    }
+
+    /// The window is there.
+    fn opened(&mut self, window: Arc<Window>) {
         let size = window.inner_size();
         let mut state = self.app.world.resource_mut::<WindowState>();
         state.width = size.width;
@@ -802,12 +806,12 @@ impl ApplicationHandler for Runner {
         self.last_frame = Instant::now();
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+    fn window_said(&mut self, event: WindowEvent) {
         let world = &mut self.app.world;
         world.resource_mut::<Input>().window_event(&event);
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::RedrawRequested => self.frame(event_loop),
+            WindowEvent::CloseRequested => self.done = true,
+            WindowEvent::RedrawRequested => self.frame(),
             WindowEvent::Resized(size) => {
                 let mut state = world.resource_mut::<WindowState>();
                 state.width = size.width;
@@ -827,7 +831,7 @@ impl ApplicationHandler for Runner {
         }
     }
 
-    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+    fn device_said(&mut self, event: DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta } = event {
             let moved = Vec2::new(delta.0 as f32, delta.1 as f32);
             if cfg!(target_arch = "wasm32") {
@@ -839,24 +843,107 @@ impl ApplicationHandler for Runner {
             }
         }
     }
+}
+
+/// The window as the game wants it.
+fn attributes(config: &WindowConfig) -> WindowAttributes {
+    let attributes = Window::default_attributes().with_title(config.title.clone());
+    // In a browser, the page decides the size.
+    #[cfg(target_arch = "wasm32")]
+    let attributes = {
+        use winit::platform::web::WindowAttributesExtWebSys;
+        attributes.with_append(true)
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let attributes =
+        attributes.with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height));
+    // The icon of the program's file, if it has one.
+    #[cfg(windows)]
+    let attributes = {
+        use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+        let icon = |size: u32| {
+            let size = winit::dpi::PhysicalSize::new(size, size);
+            winit::window::Icon::from_resource(1, Some(size)).ok()
+        };
+        attributes
+            .with_window_icon(icon(32))
+            .with_taskbar_icon(icon(64))
+    };
+    attributes
+}
+
+#[cfg(target_os = "linux")]
+impl front::Front for Runner {
+    fn opened(&mut self, window: Result<Arc<Window>, String>) {
+        match window {
+            Ok(window) => self.opened(window),
+            Err(error) => {
+                log::error!("could not open the window: {error}");
+                self.done = true;
+            }
+        }
+    }
+
+    fn window_said(&mut self, event: WindowEvent) {
+        // The game draws by its own clock.
+        if event != WindowEvent::RedrawRequested {
+            self.window_said(event);
+        }
+    }
+
+    fn device_said(&mut self, event: DeviceEvent) {
+        self.device_said(event);
+    }
+
+    fn step(&mut self) -> front::Next {
+        if self.done {
+            return front::Next::End;
+        }
+        if let Some(left) = self.wait_for_turn() {
+            return front::Next::After(left);
+        }
+        self.frame();
+        front::Next::AtOnce
+    }
+
+    fn close(&mut self) {
+        self.graphics = None;
+        self.window = None;
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+impl ApplicationHandler for Runner {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        match event_loop.create_window(attributes(self.app.world.resource())) {
+            Ok(window) => self.opened(Arc::new(window)),
+            Err(error) => {
+                log::error!("could not open the window: {error}");
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        self.window_said(event);
+        if self.done {
+            event_loop.exit();
+        }
+    }
+
+    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+        self.device_said(event);
+    }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let now = Instant::now();
-            let rate = self.rate();
-            let left = match self.refresh_rate {
-                Some(display) => self.pacer.wait_before_turn(now, rate, display),
-                None => self.pacer.wait(now, rate, None),
-            };
-            if let Some(left) = left {
-                _event_loop.set_control_flow(ControlFlow::WaitUntil(now + left));
+            if let Some(left) = self.wait_for_turn() {
+                _event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + left));
                 return;
-            }
-            // Without a limit, drawing itself waits for the display.
-            let waits = |display: f32| rate > 0.0 && display > rate + 1.0;
-            if self.refresh_rate.is_some_and(waits) {
-                wait_for_display();
             }
             _event_loop.set_control_flow(ControlFlow::Poll);
         }

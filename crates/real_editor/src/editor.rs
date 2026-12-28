@@ -163,6 +163,16 @@ impl Editor {
     fn opened(&mut self, folder: &Path, result: Result<Workspace, String>, made: bool) {
         match result {
             Ok(mut workspace) => {
+                if !self.quiet {
+                    // The project may come from another computer.
+                    match crate::assistant::mend(folder) {
+                        Ok(true) => {
+                            workspace.say("Assistants find the engine on this computer now")
+                        }
+                        Ok(false) => {}
+                        Err(problem) => log::warn!("{problem}"),
+                    }
+                }
                 workspace.updates = self.hub.updates.clone();
                 self.workspace = Some(workspace);
                 self.dock = layout();

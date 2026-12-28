@@ -15,7 +15,7 @@ use real_scene::Value as Tree;
 use serde_json::Value;
 use std::fmt::Write;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub(super) fn status(context: &mut Context, _: &Value) -> Answer {
     let version = env!("CARGO_PKG_VERSION");
@@ -303,8 +303,11 @@ pub(super) fn project_export(context: &mut Context, arguments: &Value) -> Answer
             .ok_or_else(|| format!("There is no target {name}. Use windows, linux or web."))?,
         None => Target::HERE,
     };
-    let export = context.workspace()?.export_to(target, folder)?;
-    done(export.summary())
+    let mut export = context.workspace()?.export_aside(target, folder);
+    Ok(Outcome::When(Box::new(move |_| {
+        let result = export.result()?;
+        Some(result.map(|export| export.summary()))
+    })))
 }
 
 /// How long the editor waits for a world before it answers anyway.
@@ -327,15 +330,19 @@ pub(super) fn world_build(context: &mut Context, arguments: &Value) -> Answer {
         }
         workspace.build_world(name)?;
     }
-    workspace.wait_for_worlds(WORLD_WAIT);
-    match workspace.worlds.news.clone() {
-        _ if workspace.worlds.work().is_some() => {
-            done("The world is still being built. Call world_build again in a while to see how it ended.")
+    let start = Instant::now();
+    Ok(Outcome::When(Box::new(move |editor| {
+        let Some(workspace) = &mut editor.workspace else {
+            return Some(Err("The project was closed.".into()));
+        };
+        workspace.follow_worlds();
+        if workspace.worlds.work().is_some() {
+            let text = "The world is still being built. Call world_build again in a while to see how it ended.";
+            return (start.elapsed() > WORLD_WAIT).then(|| Ok(text.into()));
         }
-        Some(Ok(text)) => done(text),
-        Some(Err(problem)) => Err(problem),
-        None => done("Nothing was built."),
-    }
+        let news = workspace.worlds.news.clone();
+        Some(news.unwrap_or_else(|| Ok("Nothing was built.".into())))
+    })))
 }
 
 pub(super) fn project_setup(context: &mut Context, _: &Value) -> Answer {

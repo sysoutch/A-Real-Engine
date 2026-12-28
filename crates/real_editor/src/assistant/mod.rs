@@ -49,7 +49,7 @@ use crate::links;
 use crate::opening::Opening;
 use crate::screen::{photo, Screen};
 
-pub use files::{is_set_up, set_up};
+pub use files::{is_set_up, leave_address, mend, set_up};
 pub use tools::{call, document, list};
 
 /// Pictures are made smaller than this, so that they stay quick to look at.

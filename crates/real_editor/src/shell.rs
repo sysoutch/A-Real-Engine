@@ -5,16 +5,23 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use real_engine::app::App;
+#[cfg(target_os = "linux")]
+use real_engine::front;
 use real_engine::input::Input;
 use real_engine::pace::{even_rate, wait_for_display, Pacer, Steady};
 use real_engine::prelude::{FrameRate, Vec2};
 use real_engine::render::{Renderer, WindowSurface};
 use real_engine::{refresh_rate, set_cursor_lock, Comeback, Gamepads, Step};
-use winit::application::ApplicationHandler;
-use winit::event::{DeviceEvent, DeviceId, ElementState, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event::{DeviceEvent, ElementState, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Window, WindowId};
+use winit::window::{Window, WindowAttributes};
+#[cfg(not(target_os = "linux"))]
+use winit::{
+    application::ApplicationHandler,
+    event::DeviceId,
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    window::WindowId,
+};
 
 use crate::assistant::{self, Assistant};
 use crate::editor::Editor;
@@ -93,6 +100,10 @@ struct Shell {
     /// Whether something in the scene moves.
     moves: bool,
     display: Option<f32>,
+    /// The window is gone, but threads are still at work for the graphics card.
+    closing: Option<Box<Drawing>>,
+    /// The program ends.
+    done: bool,
     /// Shows for so many more frames, until the window shows something.
     splash: Option<(Splash, u32)>,
 }
@@ -108,6 +119,7 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>, link: Option<&str>) -> R
     if let Some(link) = link {
         editor.follow(link);
     }
+    crate::hub::leave_address();
     let assistant = Assistant::open()
         .map_err(|problem| log::warn!("{problem}"))
         .ok();
@@ -132,13 +144,18 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>, link: Option<&str>) -> R
         wanted: None,
         moves: false,
         display: None,
+        closing: None,
+        done: false,
         splash: Some((splash, UNSEEN)),
     };
-    let event_loop = EventLoop::new().map_err(|error| error.to_string())?;
-    event_loop.set_control_flow(ControlFlow::Poll);
-    event_loop
-        .run_app(&mut shell)
-        .map_err(|error| error.to_string())?;
+    #[cfg(target_os = "linux")]
+    let ended = front::show(attributes(), &mut shell);
+    #[cfg(not(target_os = "linux"))]
+    let ended = EventLoop::new().and_then(|event_loop| {
+        event_loop.set_control_flow(ControlFlow::Poll);
+        event_loop.run_app(&mut shell)
+    });
+    ended.map_err(|error| error.to_string())?;
     shell.error.map_or(Ok(()), Err)
 }
 
@@ -148,25 +165,26 @@ fn icon(size: u32, hue: u16) -> Option<winit::window::Icon> {
     winit::window::Icon::from_rgba(picture.into_raw(), size, size).ok()
 }
 
+/// The window as it opens.
+fn attributes() -> WindowAttributes {
+    let attributes = Window::default_attributes()
+        .with_title("A Real Engine")
+        .with_inner_size(winit::dpi::LogicalSize::new(1440.0, 860.0))
+        .with_maximized(true)
+        // Until there is something to see in it.
+        .with_visible(false)
+        .with_window_icon(icon(32, crate::logo::GOLD));
+    // The bar of Windows shows a larger one.
+    #[cfg(windows)]
+    let attributes = {
+        use winit::platform::windows::WindowAttributesExtWindows;
+        attributes.with_taskbar_icon(icon(64, crate::logo::GOLD))
+    };
+    attributes
+}
+
 impl Shell {
-    fn open(&self, event_loop: &ActiveEventLoop) -> Result<Graphics, String> {
-        let attributes = Window::default_attributes()
-            .with_title("A Real Engine")
-            .with_inner_size(winit::dpi::LogicalSize::new(1440.0, 860.0))
-            .with_maximized(true)
-            // Until there is something to see in it.
-            .with_visible(false)
-            .with_window_icon(icon(32, crate::logo::GOLD));
-        // The bar of Windows shows a larger one.
-        #[cfg(windows)]
-        let attributes = {
-            use winit::platform::windows::WindowAttributesExtWindows;
-            attributes.with_taskbar_icon(icon(64, crate::logo::GOLD))
-        };
-        let window = event_loop
-            .create_window(attributes)
-            .map_err(|error| format!("could not open the window: {error}"))?;
-        let window = Arc::new(window);
+    fn open(&self, window: Arc<Window>) -> Result<Graphics, String> {
         // It has to be on the screen to be drawn into, but not to be seen.
         splash::cloak(&window, true);
         window.set_visible(true);
@@ -200,6 +218,10 @@ impl Shell {
         let Card::Here(drawing) = &mut graphics.card else {
             return;
         };
+        // It would take long now, and the picture from before is still there.
+        if drawing.screen.is_waiting {
+            return;
+        }
         if workspace.wants_last_portrait() {
             let Drawing {
                 renderer, screen, ..
@@ -208,9 +230,32 @@ impl Shell {
         }
     }
 
+    /// Ends the editor. The window goes first, because what threads make for the
+    /// graphics card has to be finished before.
+    fn leave(&mut self) {
+        if self.done || self.closing.is_some() {
+            return;
+        }
+        self.finish();
+        if let Some(Graphics {
+            card: Card::Here(drawing),
+            ..
+        }) = &mut self.graphics
+        {
+            if drawing.renderer.is_making() {
+                let graphics = self.graphics.take();
+                if let Some(Card::Here(drawing)) = graphics.map(|graphics| graphics.card) {
+                    self.closing = Some(drawing);
+                }
+                return;
+            }
+        }
+        self.done = true;
+    }
+
     /// Whether the graphics card is away. Asks for it again then, and nothing in the
     /// editor moves until it is back.
-    fn is_without_card(&mut self, event_loop: &ActiveEventLoop) -> bool {
+    fn is_without_card(&mut self) -> bool {
         let Some(graphics) = &mut self.graphics else {
             return true;
         };
@@ -253,7 +298,7 @@ impl Shell {
             Step::GiveUp => {
                 log::error!("the graphics card does not come back");
                 self.offer_restart();
-                event_loop.exit();
+                self.done = true;
             }
         }
         true
@@ -375,8 +420,8 @@ impl Shell {
         }
     }
 
-    fn frame(&mut self, event_loop: &ActiveEventLoop) {
-        if self.is_without_card(event_loop) {
+    fn frame(&mut self) {
+        if self.is_without_card() {
             return;
         }
         let rate = Some(self.rate())
@@ -446,6 +491,10 @@ impl Shell {
             }
         }
         self.moves = self.editor.workspace.as_mut().is_some_and(|w| w.moves());
+        self.moves |= screen.is_waiting;
+        if let Some(opening) = &mut self.editor.opening {
+            opening.waits = screen.is_waiting;
+        }
 
         let title = self.editor.title();
         if title != self.title {
@@ -475,18 +524,26 @@ impl Shell {
         }
         self.hold_cursor();
         if self.editor.quit {
-            self.finish();
-            event_loop.exit();
+            self.leave();
         }
     }
-}
 
-impl ApplicationHandler for Shell {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.graphics.is_some() {
-            return;
+    fn draw(&mut self) {
+        match self.waits_for_display() {
+            true => {
+                wait_for_display();
+                self.pacer.drawn_with_display(Instant::now());
+            }
+            false => self.pacer.drawn(Instant::now(), self.rate()),
         }
-        match self.open(event_loop) {
+        self.frame();
+    }
+
+    fn opened(&mut self, window: Result<Arc<Window>, String>) {
+        let graphics = window
+            .map_err(|error| format!("could not open the window: {error}"))
+            .and_then(|window| self.open(window));
+        match graphics {
             Ok(graphics) => {
                 // An editor that an assistant opened may start behind other
                 // windows, and then never hears that it lost the focus.
@@ -495,20 +552,16 @@ impl ApplicationHandler for Shell {
             }
             Err(error) => {
                 self.error = Some(error);
-                event_loop.exit();
+                self.done = true;
             }
         }
         self.look_at_display();
         self.last_frame = Instant::now();
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+    fn window_said(&mut self, event: WindowEvent) {
         if matches!(event, WindowEvent::RedrawRequested) {
-            match self.waits_for_display() {
-                true => self.pacer.drawn_with_display(Instant::now()),
-                false => self.pacer.drawn(Instant::now(), self.rate()),
-            }
-            self.frame(event_loop);
+            self.draw();
             return;
         }
         self.touched = Instant::now();
@@ -562,7 +615,7 @@ impl ApplicationHandler for Shell {
         }
     }
 
-    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+    fn device_said(&mut self, event: DeviceEvent) {
         let DeviceEvent::MouseMotion { delta } = event else {
             return;
         };
@@ -579,13 +632,12 @@ impl ApplicationHandler for Shell {
         }
     }
 
-    /// The clipboard uses the connection to Wayland, which closes with the
-    /// event loop. Left until after that, it would crash.
-    fn exiting(&mut self, _: &ActiveEventLoop) {
-        self.graphics = None;
-    }
-
-    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+    /// How long nothing has to be drawn. `None` is not at all.
+    fn pause(&mut self) -> Option<Duration> {
+        if let Some(drawing) = &mut self.closing {
+            self.done = !drawing.renderer.is_making();
+            return Some(Duration::from_millis(20));
+        }
         // Here and not in a frame, so that it also happens while the window
         // is minimized and nothing is drawn.
         if let Some(assistant) = &mut self.assistant {
@@ -600,11 +652,11 @@ impl ApplicationHandler for Shell {
         // An assistant can close a minimized editor, which draws no frame
         // that would notice.
         if self.editor.quit {
-            self.finish();
-            event_loop.exit();
+            self.leave();
+            return None;
         }
         let Some(graphics) = &self.graphics else {
-            return;
+            return Some(LISTEN);
         };
         let size = graphics.window.inner_size();
         let hidden = size.width == 0 || size.height == 0;
@@ -612,15 +664,80 @@ impl ApplicationHandler for Shell {
             true => Some(LISTEN),
             false => self.rest(),
         };
-        let now = Instant::now();
-        event_loop.set_control_flow(match rest {
-            Some(rest) => ControlFlow::WaitUntil(now + rest.min(LISTEN)),
+        rest.map(|rest| rest.min(LISTEN))
+    }
+
+    /// The clipboard uses the connection to Wayland, which closes with the
+    /// event loop. Left until after that, it would crash.
+    fn close(&mut self) {
+        self.closing = None;
+        self.graphics = None;
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl front::Front for Shell {
+    fn opened(&mut self, window: Result<Arc<Window>, String>) {
+        self.opened(window);
+    }
+
+    fn window_said(&mut self, event: WindowEvent) {
+        self.window_said(event);
+    }
+
+    fn device_said(&mut self, event: DeviceEvent) {
+        self.device_said(event);
+    }
+
+    fn step(&mut self) -> front::Next {
+        let pause = self.pause();
+        if self.done {
+            return front::Next::End;
+        }
+        if let Some(pause) = pause {
+            return front::Next::After(pause);
+        }
+        self.draw();
+        front::Next::AtOnce
+    }
+
+    fn close(&mut self) {
+        self.close();
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+impl ApplicationHandler for Shell {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.graphics.is_none() {
+            let window = event_loop.create_window(attributes());
+            self.opened(window.map(Arc::new).map_err(|error| error.to_string()));
+        }
+    }
+
+    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        self.window_said(event);
+    }
+
+    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+        self.device_said(event);
+    }
+
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.close();
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let pause = self.pause();
+        if self.done {
+            event_loop.exit();
+            return;
+        }
+        event_loop.set_control_flow(match pause {
+            Some(pause) => ControlFlow::WaitUntil(Instant::now() + pause),
             None => ControlFlow::Poll,
         });
-        if rest.is_none() {
-            if !hidden && self.waits_for_display() {
-                wait_for_display();
-            }
+        if let (None, Some(graphics)) = (pause, &self.graphics) {
             graphics.window.request_redraw();
         }
     }

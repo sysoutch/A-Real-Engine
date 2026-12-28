@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use egui::epaint::textures::{TextureOptions, TexturesDelta};
 use egui::epaint::ImageData;
@@ -11,6 +12,10 @@ use real_engine::render::Renderer;
 
 use crate::editor::Editor;
 use crate::hub::portraits;
+
+/// How long a frame waits for programs of the graphics card. Then the window goes on
+/// and answers the system, which else would say that it does not respond.
+const LONGEST: Duration = Duration::from_millis(60);
 
 struct Picture {
     id: egui::TextureId,
@@ -54,6 +59,9 @@ pub struct Screen {
     /// Small pictures of assets, and the project they belong to.
     thumbs: Vec<egui::TextureId>,
     thumbs_of: Option<std::path::PathBuf>,
+    /// A view still shows its last picture, because programs for the next one
+    /// are being made.
+    pub is_waiting: bool,
 }
 
 fn make_view(renderer: &Renderer, (width, height): (u32, u32)) -> wgpu::TextureView {
@@ -145,6 +153,7 @@ impl Screen {
             pictures,
             thumbs: Vec::new(),
             thumbs_of: None,
+            is_waiting: false,
         }
     }
 
@@ -179,6 +188,8 @@ impl Screen {
         target: &wgpu::TextureView,
         size: (u32, u32),
     ) {
+        renderer.hurry(Some(LONGEST));
+        self.is_waiting = false;
         if let Some(workspace) = &mut editor.workspace {
             for (index, picture) in self.pictures.iter_mut().enumerate() {
                 let wanted = workspace.views[index].size;
@@ -196,10 +207,14 @@ impl Screen {
                     );
                 }
                 workspace.render(index, renderer, &picture.view, wanted);
+                self.is_waiting |= renderer.is_waiting();
             }
         }
 
-        self.draw_thumb(renderer, editor);
+        if !self.is_waiting {
+            self.draw_thumb(renderer, editor);
+        }
+        renderer.hurry(None);
         if renderer.is_lost() {
             // The panels break off without a card, and nobody would see them.
             return;
@@ -246,11 +261,14 @@ impl Screen {
             // The picture is of the scene, which waits below.
             return;
         }
+        // The project closes after it, so it cannot be finished later.
+        let is_last = workspace.left_pictured;
         match &mut workspace.portrait_in {
             // A running game needs the time for itself.
             None => return,
             Some(_) if workspace.play.is_some() => return,
-            Some(0) => workspace.portrait_in = None,
+            Some(_) if self.is_waiting && !is_last => return,
+            Some(0) => {}
             Some(frames) => {
                 *frames -= 1;
                 return;
@@ -258,10 +276,17 @@ impl Screen {
         }
         let (width, height) = portraits::SIZE;
         let size = (width * 2, height * 2);
+        renderer.hurry((!is_last).then_some(LONGEST));
         let picture = photo(renderer, size, |renderer, target| {
             workspace.render_portrait(renderer, target, size);
-        })
-        .map(|large| {
+        });
+        renderer.hurry(None);
+        if renderer.is_waiting() {
+            // The next frame goes on with it.
+            return;
+        }
+        workspace.portrait_in = None;
+        let picture = picture.map(|large| {
             // Made smaller, its edges get smooth.
             image::imageops::resize(&large, width, height, image::imageops::FilterType::Triangle)
         });
@@ -288,6 +313,10 @@ impl Screen {
         let Some((job, view)) = workspace.draw_thumb(renderer, make_view) else {
             return;
         };
+        if renderer.is_waiting() {
+            // It is asked for again.
+            return;
+        }
         let device = renderer.device();
         let filter = wgpu::FilterMode::Linear;
         let id = match job.before {

@@ -31,6 +31,8 @@ pub use logging::show_own_log;
 #[cfg(not(target_arch = "wasm32"))]
 pub use starting::{ask, end_with, start_safely};
 
+#[cfg(target_os = "linux")]
+pub use window::front;
 pub use window::{refresh_rate, set_cursor_lock, Gamepads};
 
 pub mod prelude {

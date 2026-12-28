@@ -15,6 +15,7 @@ mod assistant;
 mod bars;
 mod built;
 mod camera;
+mod choosing;
 mod clean;
 mod company;
 mod console;
@@ -94,7 +95,9 @@ pub fn run_alone() {
 /// saves one part of them only: `--shot <folder> replacer`. `--tools <file>`
 /// writes the page about the assistant's tools. `--export <project folder>
 /// <folder>` writes the project as a game for this computer's system
-/// without opening a window, and with `web`, `windows` or `linux` as a last word as one for that. `--updated` is
+/// without opening a window, and with `web`, `windows` or `linux` as a last word as one for that.
+/// `--set-up <project folder>` writes what an assistant needs into a project,
+/// as the Assistant menu does. `--updated` is
 /// what the installer opens the editor with after an update: the project that
 /// was open before opens again. `--link <address>` shows what a link of the
 /// website leads to, in the editor that is open if there is one.
@@ -130,6 +133,10 @@ fn start(setup: fn(&mut App)) {
                 export::export(&project, target, Path::new(folder))
             })
             .map(|export| println!("{}", export.summary())),
+        // For an assistant whose project comes from another computer.
+        ["--set-up", project] => real_runtime::Project::load(Path::new(project))
+            .and_then(|project| assistant::set_up(&project.folder))
+            .map(|written| println!("{}", written.summary())),
         // Finds out the bounced light of a scene and writes it into the project.
         ["--light", project, scene] => real_runtime::Project::load(Path::new(project))
             .and_then(|project| {
@@ -148,7 +155,8 @@ fn start(setup: fn(&mut App)) {
         [project] => open(setup, Some(Path::new(project)), None),
         [] => open(setup, None, None),
         _ => Err(
-            "usage: real_editor [project folder], or real_editor --export <project folder> <folder> [windows|linux|web]"
+            "usage: real_editor [project folder], or real_editor --export <project folder> <folder> [windows|linux|web], \
+             or real_editor --set-up <project folder>"
                 .into(),
         ),
     };

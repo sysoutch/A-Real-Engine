@@ -90,10 +90,24 @@ impl Renderer {
         self.render_with(world, target, size, None);
     }
 
+    /// From now on, pictures wait only so long in all for programs of the graphics
+    /// card, which threads make. Those that need more are left out as in browsers,
+    /// and [`Self::is_waiting`] is true. Without a time, every picture gets all it
+    /// needs, which can take many seconds at a first start.
+    pub fn hurry(&mut self, longest: Option<std::time::Duration>) {
+        self.pipelines.hurry(longest);
+    }
+
     /// Whether the last picture was left out, because programs for it are not
-    /// ready. Only happens in browsers without WebGPU.
+    /// ready. Only happens in browsers without WebGPU, and after [`Self::hurry`].
     pub fn is_waiting(&self) -> bool {
         self.waiting
+    }
+
+    /// Whether threads still make programs. Dropping the renderer waits for them,
+    /// so a window had better be gone before that.
+    pub fn is_making(&mut self) -> bool {
+        self.pipelines.is_making()
     }
 
     /// Draws what `eye` sees into `target`, ignoring the world's cameras.
@@ -196,7 +210,7 @@ impl Renderer {
         };
         let finish = self.plan_finish(world_now, &mut views, finish);
         // Half of a picture would look broken.
-        self.waiting = self.pipelines.is_missing();
+        self.waiting = self.pipelines.is_missing(&self.device);
         let target = match self.waiting {
             true => None,
             false => target(&self.device),

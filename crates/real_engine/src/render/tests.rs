@@ -434,6 +434,40 @@ fn shows_simple_programs_first(exact: bool) {
     assert_eq!(different.last(), Some(&false), "the best one never came");
 }
 
+#[test]
+fn a_hurried_picture_waits_for_its_programs_and_is_the_same_then() {
+    let (Some(mut at_once), Some(mut hurried)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let material = own(&mut app, PAINT);
+    square(&mut app, 1.0, material);
+    square(&mut app, 3.0, Material::lit(Vec4::new(0.8, 0.5, 0.2, 1.0)));
+    let wanted = picture(&mut at_once, &mut app);
+
+    hurried.hurry(Some(std::time::Duration::ZERO));
+    picture(&mut hurried, &mut app);
+    assert!(hurried.is_waiting(), "nothing was left for later");
+    let begin = std::time::Instant::now();
+    while hurried.is_waiting() {
+        assert!(begin.elapsed().as_secs() < 60, "it never came");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        hurried.hurry(Some(std::time::Duration::ZERO));
+        picture(&mut hurried, &mut app);
+    }
+    assert!(picture(&mut hurried, &mut app).rgba == wanted.rgba);
+
+    // Without a hurry, also what threads are still at is waited for.
+    let Some(mut changed) = renderer(false) else {
+        return;
+    };
+    changed.hurry(Some(std::time::Duration::ZERO));
+    picture(&mut changed, &mut app);
+    changed.hurry(None);
+    let image = picture(&mut changed, &mut app);
+    assert!(!changed.is_waiting() && image.rgba == wanted.rgba);
+}
+
 /// How many pixels are as wanted.
 fn count(image: &Image, wanted: impl Fn([i32; 3]) -> bool) -> usize {
     let all = (0..SIZE * SIZE).map(|at| pixel(image, at % SIZE, at / SIZE));

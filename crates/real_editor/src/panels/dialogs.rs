@@ -4,7 +4,7 @@ use crate::icons;
 use crate::scripts::choose_language;
 use crate::theme::*;
 use crate::widgets;
-use crate::workspace::{file_label, Dialog, Next, Workspace};
+use crate::workspace::{file_label, Chosen, Dialog, Next, Workspace};
 use egui::{Color32, Key, Ui};
 use real_runtime::AssetKind;
 
@@ -14,6 +14,36 @@ impl Workspace {
         self.follow_sprites();
         self.follow_light();
         self.follow_urage(Some(context));
+        self.follow_chosen();
+        self.follow_export();
+        self.ask(context);
+        // In front of the questions.
+        self.choosing.cover(context);
+        if let Some(exporting) = &self.exporting {
+            exporting.cover(context);
+        }
+    }
+
+    /// Uses the files or the folder that the user chose.
+    fn follow_chosen(&mut self) {
+        let Some((wish, files)) = self.choosing.answer() else {
+            return;
+        };
+        match wish {
+            Chosen::Import => self.import(files),
+            Chosen::Export(target) => {
+                self.exporting = Some(self.export_aside(target, &files[0]));
+            }
+            Chosen::Palette => {
+                let made = self.import_palette(&files[0]);
+                self.use_palette(made);
+            }
+            Chosen::Picture => self.choose_picture_file(&files[0]),
+        }
+    }
+
+    /// The question that is open.
+    fn ask(&mut self, context: &egui::Context) {
         let Some(mut dialog) = self.dialog.take() else {
             return;
         };

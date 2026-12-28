@@ -71,6 +71,8 @@ pub struct Opening {
     file: String,
     picture: Option<RgbaImage>,
     textures: Option<[TextureHandle; 2]>,
+    /// The graphics card is not ready to draw the scene behind it.
+    pub waits: bool,
     /// Stays as it is, for pictures of it.
     pub held: bool,
 }
@@ -122,6 +124,7 @@ impl Opening {
             file: String::new(),
             picture,
             textures: None,
+            waits: false,
             held: false,
         }
     }
@@ -249,6 +252,7 @@ impl Opening {
     pub fn ui(&mut self, context: &egui::Context, hue: u16, delta: f32) {
         let clear = match &mut self.stage {
             _ if self.held => 1.0,
+            Stage::Behind(_) if self.waits => 1.0,
             Stage::Behind(0) => {
                 self.stage = Stage::Goes(GOES);
                 1.0

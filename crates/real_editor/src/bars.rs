@@ -189,8 +189,9 @@ impl Workspace {
         ui.weak("It needs four small files in the project. New projects have them.");
         ui.separator();
         let button = entry_with(ui, icons::ROBOT, BLUE, "Set up for this project", "", true);
-        let hint = "Writes .mcp.json, the real-engine skill and AGENTS.md, and renews the \
-                    skill. Your own notes are never changed.";
+        let hint = "Tells assistants where the engine is on this computer, and renews what \
+                    they read about it. Your own notes stay. Use it again after an update of the \
+                    engine, or on another computer.";
         if button.on_hover_text(hint).clicked() {
             self.set_up_assistant();
         }

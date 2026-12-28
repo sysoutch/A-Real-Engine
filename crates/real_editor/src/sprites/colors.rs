@@ -9,10 +9,11 @@ use real_sprites::{
     palette_text, read_palette, ready_made, Color, Palette, PixelArt, PALETTES, PALETTE_END, READY,
 };
 
+use crate::choosing::What;
 use crate::icons;
 use crate::theme::*;
 use crate::widgets;
-use crate::workspace::{file_label, safe_name, Workspace};
+use crate::workspace::{file_label, safe_name, Chosen, Workspace};
 
 /// So many colors are shown of a palette in a list.
 const IN_A_LIST: usize = 16;
@@ -78,14 +79,11 @@ impl Workspace {
         let made = match wish {
             Wish::Import => {
                 let ends = ["hex", "txt", "gpl", "pal", "png", "jpg", "jpeg"];
-                let picked = rfd::FileDialog::new()
+                let window = rfd::AsyncFileDialog::new()
                     .set_title("Colors from a palette or a picture")
-                    .add_filter("Palettes and pictures", &ends)
-                    .pick_file();
-                match picked {
-                    Some(path) => self.import_palette(&path),
-                    None => return,
-                }
+                    .add_filter("Palettes and pictures", &ends);
+                self.choosing.ask(Chosen::Palette, What::File, window);
+                return;
             }
             Wish::Keep => {
                 let name = file_label(&open.file);
@@ -107,6 +105,11 @@ impl Workspace {
                 }
             }
         };
+        self.use_palette(made);
+    }
+
+    /// Gives the recipe in the window a palette that was just made.
+    pub(crate) fn use_palette(&mut self, made: Result<String, String>) {
         if let Some(open) = &mut self.sprites.open {
             match made {
                 Ok(file) => open.recipe.pixel_art.palette = Palette::File(file),

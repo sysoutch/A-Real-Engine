@@ -1,14 +1,16 @@
 //! Runs the assistant's tools on an editor without a window.
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use real_engine::prelude::*;
 use serde_json::{json, Value};
 
 use super::{call, list, Outcome, State};
+use crate::export::Target;
 use crate::panels::find_by_name;
 use crate::pictures::Robot;
-use crate::workspace::{Action, Dialog};
+use crate::workspace::{Action, Chosen, Dialog};
 
 struct Folder(PathBuf);
 
@@ -44,7 +46,7 @@ impl Hands {
     fn run(&mut self, tool: &str, arguments: Value) -> Result<String, String> {
         let outcome = call(&mut self.robot.editor, &mut self.state, tool, &arguments);
         self.robot.wait(2);
-        outcome.map(|outcome| match outcome {
+        Ok(match outcome? {
             Outcome::Done(text) | Outcome::After(_, text) => text,
             Outcome::Shown(png, text) => {
                 assert!(image::load_from_memory(&png).is_ok());
@@ -53,7 +55,7 @@ impl Hands {
             Outcome::Picture(..) => "a picture".into(),
             Outcome::When(mut wait) => loop {
                 if let Some(result) = wait(&mut self.robot.editor) {
-                    break result.expect("it works");
+                    break result?;
                 }
                 self.robot.wait(1);
                 std::thread::sleep(std::time::Duration::from_millis(2));
@@ -400,17 +402,45 @@ fn the_files_for_an_assistant_keep_what_the_user_wrote() {
     let other = r#"{"mcpServers": {"other": {"command": "x"}}}"#;
     std::fs::write(folder.0.join(".mcp.json"), other).unwrap();
     let written = super::set_up(&folder.0).unwrap();
-    assert_eq!(written.kept, ["AGENTS.md"]);
-    assert_eq!(
-        std::fs::read_to_string(folder.0.join("AGENTS.md")).unwrap(),
-        "mine"
+    assert_eq!(written.renewed, [".mcp.json", "AGENTS.md"]);
+    let note = std::fs::read_to_string(folder.0.join("AGENTS.md")).unwrap();
+    assert!(
+        note.starts_with("mine\n\n<!-- A Real Engine: begin."),
+        "{note}"
     );
     let servers = std::fs::read_to_string(folder.0.join(".mcp.json")).unwrap();
     let servers: Value = serde_json::from_str(&servers).unwrap();
     assert_eq!(servers["mcpServers"]["other"]["command"], "x");
     assert!(servers["mcpServers"]["real-engine"]["command"].is_string());
     // A second time changes nothing.
-    assert!(super::set_up(&folder.0).unwrap().made.is_empty());
+    let again = super::set_up(&folder.0).unwrap();
+    assert!(
+        again.made.is_empty() && again.renewed.is_empty(),
+        "{again:?}"
+    );
+}
+
+#[test]
+fn a_chosen_folder_gets_the_game_while_the_editor_goes_on() {
+    let folder = Folder::new("chosen");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "kind": "3D", "game": "Empty" }),
+    );
+    let wish = Chosen::Export(Target::HERE);
+    let to = folder.0.join("exported");
+    hands.robot.workspace().choosing.choose(wish, vec![to]);
+    hands.robot.wait(1);
+    assert!(!hands.robot.workspace().choosing.is_open());
+    let begin = Instant::now();
+    while hands.robot.workspace().exporting.is_some() {
+        assert!(begin.elapsed().as_secs() < 60, "the export did not end");
+        hands.robot.wait(1);
+    }
+    // Whether there is a player to export with depends on what was built.
+    let dialog = &hands.robot.workspace().dialog;
+    assert!(matches!(dialog, Some(Dialog::Exported(_))));
 }
 
 #[test]

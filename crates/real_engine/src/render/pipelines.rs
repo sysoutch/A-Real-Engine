@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use super::aside::{Aside, Started};
 use super::gpu::{Instance, LineVertex, DEPTH};
@@ -549,6 +551,78 @@ struct Later {
     missing: bool,
 }
 
+/// A pipeline as its thread made it, and what the driver said against it. Without
+/// one, the thread broke off.
+type Outcome = (Key, u32, Option<(wgpu::RenderPipeline, Option<String>)>);
+
+/// Makes programs on threads of their own, while the window goes on answering the
+/// system. A single one can take many seconds when it is made for the first time.
+struct Beside {
+    /// How long a picture waits for its programs. `None` makes them at once.
+    until: Option<web_time::Instant>,
+    /// What this picture needs and does not have.
+    asked: Vec<Key>,
+    /// What threads work on, and for how many samples.
+    running: Vec<(Key, u32)>,
+    done: (Sender<Outcome>, Receiver<Outcome>),
+    /// The last picture had to wait. What no picture needs yet comes later.
+    behind: bool,
+}
+
+impl Default for Beside {
+    fn default() -> Self {
+        Self {
+            until: None,
+            asked: Vec::new(),
+            running: Vec::new(),
+            done: channel(),
+            behind: false,
+        }
+    }
+}
+
+impl Beside {
+    /// Half of the processor at most, because the rest of the program goes on.
+    fn is_full(&self) -> bool {
+        let cores = std::thread::available_parallelism().map_or(2, |cores| cores.get());
+        self.running.len() >= (cores / 2).clamp(1, MOST_THREADS)
+    }
+}
+
+/// Tells that a program is finished, also if its thread breaks off.
+#[cfg(not(target_arch = "wasm32"))]
+struct Tell {
+    result: Option<Outcome>,
+    to: Sender<Outcome>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for Tell {
+    fn drop(&mut self) {
+        // Nobody listens any more once the renderer is gone.
+        self.to.send(self.result.take().expect("told once")).ok();
+    }
+}
+
+const MOST_THREADS: usize = 4;
+
+/// What all programs are made with.
+#[derive(Clone)]
+struct Maker {
+    format: wgpu::TextureFormat,
+    main: wgpu::PipelineLayout,
+    plain: wgpu::PipelineLayout,
+    shadow: wgpu::PipelineLayout,
+    shadow_cutout: wgpu::PipelineLayout,
+    own: wgpu::PipelineLayout,
+    own_depth: wgpu::PipelineLayout,
+    still_shadows: wgpu::PipelineLayout,
+    occlusion: wgpu::PipelineLayout,
+    occlusion_blur: wgpu::PipelineLayout,
+    /// How many samples a pixel gets in the main picture.
+    samples: u32,
+}
+
 /// The programs of a shader file, before they are made for a material.
 struct OwnModules {
     /// Which asset it is a version of.
@@ -575,536 +649,7 @@ fn at_once<T>(future: impl std::future::Future<Output = T>) -> Option<T> {
     }
 }
 
-pub(super) struct Pipelines {
-    shader: wgpu::ShaderModule,
-    /// With WebGL, the driver may refuse a program that others accept.
-    may_be_refused: bool,
-    format: wgpu::TextureFormat,
-    main: wgpu::PipelineLayout,
-    plain: wgpu::PipelineLayout,
-    shadow: wgpu::PipelineLayout,
-    shadow_cutout: wgpu::PipelineLayout,
-    own: wgpu::PipelineLayout,
-    own_depth: wgpu::PipelineLayout,
-    still_shadows: wgpu::PipelineLayout,
-    occlusion: wgpu::PipelineLayout,
-    occlusion_blur: wgpu::PipelineLayout,
-    /// Those that draw into the scene exist once for each kind of picture: true
-    /// for one that keeps true light.
-    made: HashMap<(Pipeline, bool), wgpu::RenderPipeline>,
-    /// By the version of the asset, which only grows.
-    modules: HashMap<u64, OwnModules>,
-    /// Programs of shader files that may still turn out to be wrong.
-    unsure: HashMap<(Pipeline, bool), Checked>,
-    /// The kind of picture that is drawn now.
-    light: bool,
-    /// How many samples a pixel gets in the main picture.
-    samples: u32,
-    /// Only with WebGL, whose programs take long.
-    later: Option<Later>,
-}
-
-impl Pipelines {
-    pub fn new(
-        device: &wgpu::Device,
-        format: wgpu::TextureFormat,
-        globals: &wgpu::BindGroupLayout,
-        [shadow, still_shadows]: [&wgpu::BindGroupLayout; 2],
-        scene_depth: &wgpu::BindGroupLayout,
-        [material, own]: [&wgpu::BindGroupLayout; 2],
-        samples: u32,
-    ) -> Self {
-        let layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: None,
-                bind_group_layouts: groups,
-                immediate_size: 0,
-            })
-        };
-        let may_be_refused = device.adapter_info().backend == wgpu::Backend::Gl;
-        Self {
-            shader: device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("shaders"),
-                source: wgpu::ShaderSource::Wgsl(shaders::engine(may_be_refused)),
-            }),
-            may_be_refused,
-            format,
-            main: layout(&[Some(globals), Some(material)]),
-            plain: layout(&[Some(globals)]),
-            shadow: layout(&[Some(shadow)]),
-            shadow_cutout: layout(&[Some(shadow), Some(material)]),
-            own: layout(&[Some(globals), Some(own)]),
-            own_depth: layout(&[Some(shadow), Some(own)]),
-            still_shadows: layout(&[Some(still_shadows)]),
-            occlusion: layout(&[Some(scene_depth)]),
-            occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
-            made: HashMap::new(),
-            modules: HashMap::new(),
-            unsure: HashMap::new(),
-            light: false,
-            samples,
-            later: None,
-        }
-    }
-
-    /// From now on programs are made aside, and simpler ones stand in for large
-    /// ones until then.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    pub fn make_aside(&mut self, device: &wgpu::Device, aside: Aside) {
-        let shader = (!aside.is_exact()).then(|| {
-            device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("shaders"),
-                source: wgpu::ShaderSource::Wgsl(shaders::engine(self.may_be_refused)),
-            })
-        });
-        self.later = Some(Later {
-            aside,
-            shader,
-            programs: HashMap::new(),
-            open: Vec::new(),
-            wanted: Vec::new(),
-            missing: false,
-        });
-    }
-
-    /// Whether the picture has to wait for a program. Asks about everything
-    /// since the last time.
-    pub fn is_missing(&mut self) -> bool {
-        let later = self.later.as_mut();
-        later.is_some_and(|later| std::mem::take(&mut later.missing))
-    }
-
-    /// Looks what the browser has finished, and gives it more to do. Once per
-    /// picture.
-    pub fn go_on(&mut self, device: &wgpu::Device) {
-        let Some(mut later) = self.later.take() else {
-            return;
-        };
-        let mut news = false;
-        let open = std::mem::take(&mut later.open);
-        for (program, key, simpler, large) in open {
-            let done = match later.programs.get(&program) {
-                Some(Progress::Running(started)) => later.aside.is_done(started),
-                _ => false,
-            };
-            if !done {
-                later.open.push((program, key, simpler, large));
-                continue;
-            }
-            let Some(Progress::Running(started)) = later.programs.remove(&program) else {
-                continue;
-            };
-            news = true;
-            let guards = [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
-                .map(|filter| device.push_error_scope(filter));
-            let mut made = None;
-            later.aside.take(started, || {
-                made = Some(self.build_from(device, self.module(key.0), key, simpler));
-            });
-            let [outer, inner] = guards;
-            // The last one that was pushed has to go first.
-            let (inner, outer) = (at_once(inner.pop()), at_once(outer.pop()));
-            let progress = match (inner.flatten().or(outer.flatten()), made) {
-                (None, Some(made)) => Progress::Good(made),
-                (error, _) => {
-                    let error = error.map(|error| error.to_string()).unwrap_or_default();
-                    self.refused(key.0, &error);
-                    Progress::Refused
-                }
-            };
-            later.programs.insert(program, progress);
-        }
-        self.start_more(device, &mut later);
-        let wanted = match news {
-            true => std::mem::take(&mut later.wanted),
-            false => Vec::new(),
-        };
-        self.later = Some(later);
-        for key in wanted {
-            self.choose(device, key);
-        }
-    }
-
-    /// Tells about a program that the driver does not take.
-    fn refused(&self, pipeline: Pipeline, error: &str) {
-        if let Some(modules) = pipeline.own().and_then(|own| self.modules.get(&own)) {
-            *lock(&modules.checked) = Check::Bad(ShaderProblem {
-                line: None,
-                message: format!("the graphics card does not take it. {error}"),
-            });
-            return;
-        }
-        log::warn!("{pipeline:?} was refused, a simpler one takes its place: {error}");
-        #[cfg(target_arch = "wasm32")]
-        crate::window::tell_page("data-refused", &format!("{pipeline:?}: {error}"));
-    }
-
-    /// Starts all small programs, and large ones once no small one is open.
-    fn start_more(&self, device: &wgpu::Device, later: &mut Later) {
-        let mut running = 0;
-        let mut small = false;
-        for (program, _, _, large) in &later.open {
-            let runs = matches!(later.programs.get(program), Some(Progress::Running(_)));
-            running += (runs && *large) as usize;
-            small |= !large;
-        }
-        for (program, key, simpler, large) in &later.open {
-            if !matches!(later.programs.get(program), Some(Progress::Queued)) {
-                continue;
-            }
-            if *large && (small || running >= LARGE_AT_ONCE) {
-                continue;
-            }
-            let module = self
-                .module_again(key.0)
-                .or(later.shader.as_ref().filter(|_| key.0.own().is_none()))
-                .unwrap_or_else(|| self.module(key.0));
-            // It is meant to go wrong.
-            let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
-            let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let started = later.aside.start(|| {
-                self.build_from(device, module, *key, *simpler);
-            });
-            let _ = (at_once(wrong.pop()), at_once(internal.pop()));
-            running += *large as usize;
-            // Without a program there is nothing to wait for, and taking it
-            // tells why.
-            let progress = started.map_or(Progress::Refused, Progress::Running);
-            later.programs.insert(*program, progress);
-            if *large {
-                // The next one with the next picture.
-                break;
-            }
-        }
-        let programs = &later.programs;
-        later
-            .open
-            .retain(|(program, ..)| !matches!(programs.get(program), Some(Progress::Refused)));
-    }
-
-    fn module_again(&self, pipeline: Pipeline) -> Option<&wgpu::ShaderModule> {
-        let modules = self.modules.get(&pipeline.own()?)?;
-        let [picture, depth] = modules.again.as_ref()?;
-        Some(match pipeline {
-            Pipeline::OwnDepth { .. } => depth,
-            _ => picture,
-        })
-    }
-
-    /// Makes a pipeline from the best program that is ready, and orders better
-    /// ones.
-    fn choose(&mut self, device: &wgpu::Device, key: Key) {
-        let Some(mut later) = self.later.take() else {
-            return;
-        };
-        let (pipeline, _) = key;
-        let sketch = matches!(pipeline, Pipeline::Mesh(look) if look.sketch);
-        let simpler = pipeline.simpler();
-        let mut wants_more = false;
-        let mut found = None;
-        let mut finished = None;
-        for choice in std::iter::once(None).chain(simpler.iter().copied().map(Some)) {
-            let parts = self.parts(pipeline);
-            let program = Program {
-                own: pipeline.own(),
-                vertex: parts.vertex,
-                fragment: choice.or(parts.fragment),
-                relief: matches!(pipeline, Pipeline::Mesh(look) if look.relief),
-                exact: later.aside.is_exact().then_some((key, self.samples)),
-            };
-            let large = choice.is_none() && !simpler.is_empty() && !sketch;
-            match later.programs.get(&program) {
-                Some(Progress::Good(made)) => {
-                    found = Some(choice);
-                    finished = program.exact.map(|_| made.clone());
-                    break;
-                }
-                Some(Progress::Refused) => continue,
-                Some(_) => {}
-                None => {
-                    later.programs.insert(program, Progress::Queued);
-                    later.open.push((program, key, choice, large));
-                }
-            }
-            wants_more = true;
-            if !large {
-                break;
-            }
-        }
-        let nothing_works = found.is_none() && !wants_more && pipeline.own().is_none();
-        if nothing_works {
-            // Lets the page tell what the driver said.
-            found = Some(simpler.last().copied());
-        }
-        if let Some(choice) = found {
-            let made = finished
-                .unwrap_or_else(|| self.build_from(device, self.module(pipeline), key, choice));
-            self.made.insert(key, made);
-        }
-        if wants_more && !later.wanted.contains(&key) {
-            later.wanted.push(key);
-        }
-        self.later = Some(later);
-    }
-
-    /// Like [`Self::prepare`], for something that no picture needs yet.
-    pub fn warm(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
-        let missing = self.later.as_ref().is_some_and(|later| later.missing);
-        self.prepare(device, pipeline);
-        if let Some(later) = &mut self.later {
-            later.missing = missing;
-        }
-    }
-
-    /// Whether the last picture kept true light.
-    pub fn keeps_light(&self) -> bool {
-        self.light
-    }
-
-    /// The same for one kind of picture, whichever is drawn now.
-    pub fn warm_for(&mut self, device: &wgpu::Device, pipeline: Pipeline, light: bool) {
-        let now = std::mem::replace(&mut self.light, light);
-        self.warm(device, pipeline);
-        self.light = now;
-    }
-
-    /// Chooses the kind of picture that the following programs are for.
-    pub fn set_light(&mut self, device: &wgpu::Device, light: bool) {
-        self.light = light;
-        // Nearly every game needs these, so they are not left for later.
-        for pipeline in [
-            Pipeline::Sky,
-            Pipeline::Lines,
-            Pipeline::Shadow {
-                cutout: false,
-                skinned: false,
-                views: false,
-            },
-            Pipeline::Sprite,
-            // Particles, which often first show in the middle of a game.
-            Pipeline::Billboard { additive: false },
-            Pipeline::Billboard { additive: true },
-        ] {
-            self.prepare(device, pipeline);
-        }
-    }
-
-    fn key(&self, pipeline: Pipeline) -> (Pipeline, bool) {
-        (pipeline, self.light && pipeline.is_in_scene())
-    }
-
-    /// Whether anything of a scene can be drawn into this kind of picture yet.
-    pub fn knows(&self, light: bool) -> bool {
-        self.made
-            .keys()
-            .any(|(pipeline, kind)| *kind == light && matches!(pipeline, Pipeline::Mesh(_)))
-    }
-
-    /// Programs are made for one number of samples, so all of the main picture
-    /// have to be made anew.
-    pub fn set_samples(&mut self, samples: u32) {
-        self.samples = samples;
-        self.made.retain(|(pipeline, _), _| {
-            pipeline.is_screen_pass()
-                || matches!(
-                    pipeline,
-                    Pipeline::Shadow { .. }
-                        | Pipeline::Depth { .. }
-                        | Pipeline::OwnDepth { .. }
-                        | Pipeline::StillShadows
-                )
-        });
-        self.unsure.retain(|key, _| self.made.contains_key(key));
-        if let Some(later) = &mut self.later {
-            // Those that are still needed are asked for again.
-            later.wanted.clear();
-            let programs = &mut later.programs;
-            let is_queued = |state: Option<&Progress>| matches!(state, Some(Progress::Queued));
-            later.open.retain(|(program, ..)| {
-                let outdated = program.exact.is_some() && is_queued(programs.get(program));
-                if outdated {
-                    programs.remove(program);
-                }
-                !outdated
-            });
-        }
-    }
-
-    /// Only works after [`Self::prepare`].
-    pub fn get(&self, pipeline: Pipeline) -> &wgpu::RenderPipeline {
-        &self.made[&self.key(pipeline)]
-    }
-
-    /// Whether it can be drawn with. Never before [`Self::prepare`], and those
-    /// of shader files not before a browser has looked at them.
-    pub fn is_made(&self, pipeline: Pipeline) -> bool {
-        let key = self.key(pipeline);
-        let good = |checked: &Checked| matches!(*lock(checked), Check::Good);
-        self.made.contains_key(&key) && self.unsure.get(&key).is_none_or(good)
-    }
-
-    pub fn prepare(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
-        let key = self.key(pipeline);
-        if self.made.contains_key(&key) {
-            return;
-        }
-        if let Some(later) = &mut self.later {
-            let is_own = pipeline.own().is_some();
-            let before = later.missing;
-            later.missing |= !is_own;
-            let modules = pipeline.own().and_then(|own| self.modules.get(&own));
-            let good = modules.is_some_and(|own| matches!(*lock(&own.checked), Check::Good));
-            if (good || !is_own) && !later.wanted.contains(&key) {
-                self.choose(device, key);
-                // It may be there at once.
-                if let (true, Some(later)) = (self.made.contains_key(&key), &mut self.later) {
-                    later.missing = before;
-                }
-            }
-            return;
-        }
-        let Some(version) = pipeline.own() else {
-            let made = match self.may_be_refused {
-                true => self.build_or_simpler(device, pipeline),
-                false => self.build(device, pipeline, None),
-            };
-            self.made.insert(key, made);
-            return;
-        };
-        let Some(modules) = self.modules.get(&version) else {
-            return;
-        };
-        // An invalid program would make the whole picture black.
-        if !matches!(*lock(&modules.checked), Check::Good) {
-            return;
-        }
-        let all = modules.checked.clone();
-        let checked = Checked::default();
-        let guards = [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
-            .map(|filter| device.push_error_scope(filter));
-        let made = self.build(device, pipeline, None);
-        let [outer, inner] = guards;
-        // The last one that was pushed has to go first.
-        let (inner, outer) = (inner.pop(), outer.pop());
-        self.made.insert(key, made);
-        self.unsure.insert(key, checked.clone());
-        soon(async move {
-            let problem = match inner.await {
-                Some(error) => Some(error),
-                None => outer.await,
-            };
-            *lock(&checked) = Check::Good;
-            if let Some(error) = problem {
-                let bad = Check::Bad(ShaderProblem {
-                    line: None,
-                    message: format!("the graphics card does not take it. {error}"),
-                });
-                *lock(&checked) = bad.clone();
-                *lock(&all) = bad;
-            }
-        });
-    }
-
-    /// Whether a browser still looks at the shader file that this is made from,
-    /// so that it cannot be made yet.
-    pub fn has_to_wait(&self, pipeline: Pipeline) -> bool {
-        let modules = pipeline.own().and_then(|own| self.modules.get(&own));
-        modules.is_some_and(|modules| matches!(*lock(&modules.checked), Check::Waiting))
-    }
-
-    /// Gets the programs of a shader file ready, and tells what to draw with.
-    pub fn learn(
-        &mut self,
-        device: &wgpu::Device,
-        (index, version): (u32, u64),
-        shader: &Shader,
-    ) -> Own {
-        if shader.problem.is_some() {
-            return Own::Broken;
-        }
-        if !self.modules.contains_key(&version) {
-            let mut others: Vec<u64> = self
-                .modules
-                .iter()
-                .filter(|(_, modules)| modules.index == index)
-                .map(|(version, _)| *version)
-                .collect();
-            others.sort_unstable();
-            others.truncate((others.len() + 1).saturating_sub(KEPT_VERSIONS));
-            let is_old = |pipeline: &Pipeline| {
-                let own = pipeline.own();
-                own.is_some_and(|version| others.contains(&version))
-            };
-            self.made.retain(|(pipeline, _), _| !is_old(pipeline));
-            self.unsure.retain(|(pipeline, _), _| !is_old(pipeline));
-            self.modules.retain(|version, _| !others.contains(version));
-            let twice = (self.later.as_ref()).is_some_and(|later| !later.aside.is_exact());
-            if let Some(later) = &mut self.later {
-                let is_old = |own: Option<u64>| own.is_some_and(|own| others.contains(&own));
-                later.programs.retain(|program, _| !is_old(program.own));
-                later.open.retain(|(program, ..)| !is_old(program.own));
-                later.wanted.retain(|(pipeline, _)| !is_old(pipeline.own()));
-            }
-            self.modules
-                .insert(version, OwnModules::new(device, index, shader, twice));
-        }
-        match &*lock(&self.modules[&version].checked) {
-            Check::Bad(_) => Own::Broken,
-            _ => Own::Shader {
-                version,
-                bends: shader.has_vertex(),
-                cuts: shader.whole.as_ref().is_some_and(|whole| whole.cuts),
-                extras: shader.whole.as_ref().map_or(0, |whole| whole.extras as u8),
-                whole: shader.whole.is_some(),
-            },
-        }
-    }
-
-    /// What the graphics card or the browser said against a shader file. Only
-    /// the first time that one asks.
-    pub fn new_problem(&mut self, version: u64) -> Option<ShaderProblem> {
-        let modules = self.modules.get_mut(&version).filter(|own| !own.told)?;
-        let problem = match &*lock(&modules.checked) {
-            Check::Bad(problem) => problem.clone(),
-            _ => return None,
-        };
-        modules.told = true;
-        Some(problem)
-    }
-
-    /// The program that the parts of a pipeline are in.
-    fn module(&self, pipeline: Pipeline) -> &wgpu::ShaderModule {
-        let own = pipeline
-            .own()
-            .and_then(|version| self.modules.get(&version));
-        match (own, pipeline) {
-            (Some(own), Pipeline::OwnDepth { .. }) => &own.depth,
-            (Some(own), _) => &own.picture,
-            (None, _) => &self.shader,
-        }
-    }
-
-    /// Builds a program, or a smaller one that looks plainer if the driver
-    /// refuses it. Without that, one refused program would end the game.
-    fn build_or_simpler(&self, device: &wgpu::Device, pipeline: Pipeline) -> wgpu::RenderPipeline {
-        let mut fragment = None;
-        for simpler in pipeline.simpler() {
-            // What a driver refuses counts as internal.
-            let refused = device.push_error_scope(wgpu::ErrorFilter::Internal);
-            let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let made = self.build(device, pipeline, fragment);
-            let wrong = at_once(wrong.pop()).flatten();
-            let Some(error) = at_once(refused.pop()).flatten().or(wrong) else {
-                return made;
-            };
-            log::warn!("{pipeline:?} was refused, {simpler} takes its place: {error}");
-            #[cfg(target_arch = "wasm32")]
-            crate::window::tell_page("data-refused", &format!("{simpler}: {error}"));
-            fragment = Some(*simpler);
-        }
-        self.build(device, pipeline, fragment)
-    }
-
+impl Maker {
     /// The layout and the entry points of a pipeline.
     fn parts(&self, pipeline: Pipeline) -> Parts<'_> {
         let objects = matches!(
@@ -1275,17 +820,6 @@ impl Pipelines {
             vertex,
             fragment,
         }
-    }
-
-    /// `simpler` is the program for the pixels to use instead of the usual one.
-    fn build(
-        &self,
-        device: &wgpu::Device,
-        pipeline: Pipeline,
-        simpler: Option<&str>,
-    ) -> wgpu::RenderPipeline {
-        let module = self.module(pipeline);
-        self.build_from(device, module, (pipeline, self.light), simpler)
     }
 
     /// The same from another module, or for the other kind of picture.
@@ -1561,6 +1095,711 @@ impl Pipelines {
             multiview_mask: None,
             cache: None,
         })
+    }
+}
+
+pub(super) struct Pipelines {
+    shader: wgpu::ShaderModule,
+    /// With WebGL, the driver may refuse a program that others accept.
+    may_be_refused: bool,
+    maker: Maker,
+    /// Those that draw into the scene exist once for each kind of picture: true
+    /// for one that keeps true light.
+    made: HashMap<(Pipeline, bool), wgpu::RenderPipeline>,
+    /// By the version of the asset, which only grows.
+    modules: HashMap<u64, OwnModules>,
+    /// Programs of shader files that may still turn out to be wrong.
+    unsure: HashMap<(Pipeline, bool), Checked>,
+    /// The kind of picture that is drawn now.
+    light: bool,
+    /// Only with WebGL, whose programs take long.
+    later: Option<Later>,
+    beside: Beside,
+}
+
+impl Drop for Pipelines {
+    /// Drivers may crash if the program ends while they are at work.
+    fn drop(&mut self) {
+        while !self.beside.running.is_empty() {
+            match self.beside.done.1.recv() {
+                Ok((key, samples, _)) => {
+                    let running = &mut self.beside.running;
+                    running.retain(|job| *job != (key, samples));
+                }
+                Err(_) => break,
+            }
+        }
+    }
+}
+
+impl Pipelines {
+    pub fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        globals: &wgpu::BindGroupLayout,
+        [shadow, still_shadows]: [&wgpu::BindGroupLayout; 2],
+        scene_depth: &wgpu::BindGroupLayout,
+        [material, own]: [&wgpu::BindGroupLayout; 2],
+        samples: u32,
+    ) -> Self {
+        let layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: None,
+                bind_group_layouts: groups,
+                immediate_size: 0,
+            })
+        };
+        let may_be_refused = device.adapter_info().backend == wgpu::Backend::Gl;
+        Self {
+            shader: device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("shaders"),
+                source: wgpu::ShaderSource::Wgsl(shaders::engine(may_be_refused)),
+            }),
+            may_be_refused,
+            maker: Maker {
+                format,
+                main: layout(&[Some(globals), Some(material)]),
+                plain: layout(&[Some(globals)]),
+                shadow: layout(&[Some(shadow)]),
+                shadow_cutout: layout(&[Some(shadow), Some(material)]),
+                own: layout(&[Some(globals), Some(own)]),
+                own_depth: layout(&[Some(shadow), Some(own)]),
+                still_shadows: layout(&[Some(still_shadows)]),
+                occlusion: layout(&[Some(scene_depth)]),
+                occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
+                samples,
+            },
+            made: HashMap::new(),
+            modules: HashMap::new(),
+            unsure: HashMap::new(),
+            light: false,
+            later: None,
+            beside: Beside::default(),
+        }
+    }
+
+    /// From now on programs are made aside, and simpler ones stand in for large
+    /// ones until then.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub fn make_aside(&mut self, device: &wgpu::Device, aside: Aside) {
+        let shader = (!aside.is_exact()).then(|| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("shaders"),
+                source: wgpu::ShaderSource::Wgsl(shaders::engine(self.may_be_refused)),
+            })
+        });
+        self.later = Some(Later {
+            aside,
+            shader,
+            programs: HashMap::new(),
+            open: Vec::new(),
+            wanted: Vec::new(),
+            missing: false,
+        });
+    }
+
+    /// Whether the picture has to wait for a program. Asks about everything
+    /// since the last time.
+    pub fn is_missing(&mut self, device: &wgpu::Device) -> bool {
+        let late = self.wait_beside(device);
+        self.beside.behind = late;
+        let later = self.later.as_mut();
+        later.is_some_and(|later| std::mem::take(&mut later.missing)) || late
+    }
+
+    /// From now on, pictures wait only so long for programs, until it is called
+    /// again. Those that need more are left out, see [`Self::is_missing`].
+    pub fn hurry(&mut self, longest: Option<Duration>) {
+        // Browsers have ways of their own, and what a driver may refuse is
+        // tried one by one.
+        let threads = !cfg!(target_arch = "wasm32") && !self.may_be_refused;
+        let longest = longest.filter(|_| threads);
+        self.beside.until = longest.map(|longest| web_time::Instant::now() + longest);
+        if longest.is_none() {
+            self.beside.behind = false;
+        }
+    }
+
+    /// Whether threads are still at work. Until they are done, this cannot go away.
+    pub fn is_making(&mut self) -> bool {
+        self.take_finished();
+        !self.beside.running.is_empty()
+    }
+
+    /// Gives the picture what threads make for it. Returns whether something is
+    /// still missing when the time is up.
+    fn wait_beside(&mut self, device: &wgpu::Device) -> bool {
+        self.take_finished();
+        let Some(until) = self.beside.until else {
+            self.beside.asked.clear();
+            return false;
+        };
+        loop {
+            let asked = std::mem::take(&mut self.beside.asked);
+            let open = |key: &Key| !self.made.contains_key(key);
+            let asked: Vec<Key> = asked.into_iter().filter(open).collect();
+            if asked.is_empty() {
+                return false;
+            }
+            for key in &asked {
+                self.make_beside(device, *key);
+            }
+            self.beside.asked = asked;
+            let left = until.saturating_duration_since(web_time::Instant::now());
+            match self.beside.done.1.recv_timeout(left) {
+                Ok(result) => self.take_over(result),
+                Err(_) => {
+                    // The next picture asks for what it needs.
+                    self.beside.asked.clear();
+                    return true;
+                }
+            }
+        }
+    }
+
+    fn take_finished(&mut self) {
+        while let Ok(result) = self.beside.done.1.try_recv() {
+            self.take_over(result);
+        }
+    }
+
+    fn take_over(&mut self, (key, samples, made): Outcome) {
+        let running = &mut self.beside.running;
+        running.retain(|job| *job != (key, samples));
+        let is_known = |own| self.modules.contains_key(&own);
+        let outdated = samples != self.maker.samples || !key.0.own().is_none_or(is_known);
+        // One that broke off is asked for again.
+        let Some((made, problem)) = made.filter(|_| !outdated) else {
+            return;
+        };
+        if let Some(modules) = key.0.own().and_then(|own| self.modules.get(&own)) {
+            let check = match problem {
+                None => Check::Good,
+                Some(error) => Check::Bad(ShaderProblem {
+                    line: None,
+                    message: format!("the graphics card does not take it. {error}"),
+                }),
+            };
+            if matches!(check, Check::Bad(_)) {
+                *lock(&modules.checked) = check.clone();
+            }
+            self.unsure.insert(key, Arc::new(Mutex::new(check)));
+        }
+        self.made.insert(key, made);
+    }
+
+    /// Browsers have no such threads, and [`Self::hurry`] does nothing in them.
+    #[cfg(target_arch = "wasm32")]
+    fn make_beside(&mut self, _: &wgpu::Device, _: Key) {}
+
+    /// Lets a thread make a program, if one is free.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn make_beside(&mut self, device: &wgpu::Device, key: Key) {
+        let job = (key, self.maker.samples);
+        if self.beside.running.contains(&job) || self.beside.is_full() {
+            return;
+        }
+        let (device, maker) = (device.clone(), self.maker.clone());
+        let module = self.module(key.0).clone();
+        let to = self.beside.done.0.clone();
+        let started = std::thread::Builder::new().spawn(move || {
+            let mut tell = Tell {
+                result: Some((job.0, job.1, None)),
+                to,
+            };
+            let is_own = key.0.own().is_some();
+            // They only hear of this thread.
+            let guards = is_own.then(|| {
+                [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
+                    .map(|filter| device.push_error_scope(filter))
+            });
+            let made = maker.build_from(&device, &module, key, None);
+            let problem = guards.and_then(|[outer, inner]| {
+                // The last one that was pushed has to go first.
+                let (inner, outer) = (at_once(inner.pop()), at_once(outer.pop()));
+                inner.flatten().or(outer.flatten())
+            });
+            let problem = problem.map(|error| error.to_string());
+            tell.result = Some((job.0, job.1, Some((made, problem))));
+        });
+        if started.is_ok() {
+            self.beside.running.push(job);
+        }
+    }
+
+    /// Looks what the browser has finished, and gives it more to do. Once per
+    /// picture.
+    pub fn go_on(&mut self, device: &wgpu::Device) {
+        let Some(mut later) = self.later.take() else {
+            return;
+        };
+        let mut news = false;
+        let open = std::mem::take(&mut later.open);
+        for (program, key, simpler, large) in open {
+            let done = match later.programs.get(&program) {
+                Some(Progress::Running(started)) => later.aside.is_done(started),
+                _ => false,
+            };
+            if !done {
+                later.open.push((program, key, simpler, large));
+                continue;
+            }
+            let Some(Progress::Running(started)) = later.programs.remove(&program) else {
+                continue;
+            };
+            news = true;
+            let guards = [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
+                .map(|filter| device.push_error_scope(filter));
+            let mut made = None;
+            later.aside.take(started, || {
+                made = Some(
+                    self.maker
+                        .build_from(device, self.module(key.0), key, simpler),
+                );
+            });
+            let [outer, inner] = guards;
+            // The last one that was pushed has to go first.
+            let (inner, outer) = (at_once(inner.pop()), at_once(outer.pop()));
+            let progress = match (inner.flatten().or(outer.flatten()), made) {
+                (None, Some(made)) => Progress::Good(made),
+                (error, _) => {
+                    let error = error.map(|error| error.to_string()).unwrap_or_default();
+                    self.refused(key.0, &error);
+                    Progress::Refused
+                }
+            };
+            later.programs.insert(program, progress);
+        }
+        self.start_more(device, &mut later);
+        let wanted = match news {
+            true => std::mem::take(&mut later.wanted),
+            false => Vec::new(),
+        };
+        self.later = Some(later);
+        for key in wanted {
+            self.choose(device, key);
+        }
+    }
+
+    /// Tells about a program that the driver does not take.
+    fn refused(&self, pipeline: Pipeline, error: &str) {
+        if let Some(modules) = pipeline.own().and_then(|own| self.modules.get(&own)) {
+            *lock(&modules.checked) = Check::Bad(ShaderProblem {
+                line: None,
+                message: format!("the graphics card does not take it. {error}"),
+            });
+            return;
+        }
+        log::warn!("{pipeline:?} was refused, a simpler one takes its place: {error}");
+        #[cfg(target_arch = "wasm32")]
+        crate::window::tell_page("data-refused", &format!("{pipeline:?}: {error}"));
+    }
+
+    /// Starts all small programs, and large ones once no small one is open.
+    fn start_more(&self, device: &wgpu::Device, later: &mut Later) {
+        let mut running = 0;
+        let mut small = false;
+        for (program, _, _, large) in &later.open {
+            let runs = matches!(later.programs.get(program), Some(Progress::Running(_)));
+            running += (runs && *large) as usize;
+            small |= !large;
+        }
+        for (program, key, simpler, large) in &later.open {
+            if !matches!(later.programs.get(program), Some(Progress::Queued)) {
+                continue;
+            }
+            if *large && (small || running >= LARGE_AT_ONCE) {
+                continue;
+            }
+            let module = self
+                .module_again(key.0)
+                .or(later.shader.as_ref().filter(|_| key.0.own().is_none()))
+                .unwrap_or_else(|| self.module(key.0));
+            // It is meant to go wrong.
+            let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
+            let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let started = later.aside.start(|| {
+                self.maker.build_from(device, module, *key, *simpler);
+            });
+            let _ = (at_once(wrong.pop()), at_once(internal.pop()));
+            running += *large as usize;
+            // Without a program there is nothing to wait for, and taking it
+            // tells why.
+            let progress = started.map_or(Progress::Refused, Progress::Running);
+            later.programs.insert(*program, progress);
+            if *large {
+                // The next one with the next picture.
+                break;
+            }
+        }
+        let programs = &later.programs;
+        later
+            .open
+            .retain(|(program, ..)| !matches!(programs.get(program), Some(Progress::Refused)));
+    }
+
+    fn module_again(&self, pipeline: Pipeline) -> Option<&wgpu::ShaderModule> {
+        let modules = self.modules.get(&pipeline.own()?)?;
+        let [picture, depth] = modules.again.as_ref()?;
+        Some(match pipeline {
+            Pipeline::OwnDepth { .. } => depth,
+            _ => picture,
+        })
+    }
+
+    /// Makes a pipeline from the best program that is ready, and orders better
+    /// ones.
+    fn choose(&mut self, device: &wgpu::Device, key: Key) {
+        let Some(mut later) = self.later.take() else {
+            return;
+        };
+        let (pipeline, _) = key;
+        let sketch = matches!(pipeline, Pipeline::Mesh(look) if look.sketch);
+        let simpler = pipeline.simpler();
+        let mut wants_more = false;
+        let mut found = None;
+        let mut finished = None;
+        for choice in std::iter::once(None).chain(simpler.iter().copied().map(Some)) {
+            let parts = self.maker.parts(pipeline);
+            let program = Program {
+                own: pipeline.own(),
+                vertex: parts.vertex,
+                fragment: choice.or(parts.fragment),
+                relief: matches!(pipeline, Pipeline::Mesh(look) if look.relief),
+                exact: later.aside.is_exact().then_some((key, self.maker.samples)),
+            };
+            let large = choice.is_none() && !simpler.is_empty() && !sketch;
+            match later.programs.get(&program) {
+                Some(Progress::Good(made)) => {
+                    found = Some(choice);
+                    finished = program.exact.map(|_| made.clone());
+                    break;
+                }
+                Some(Progress::Refused) => continue,
+                Some(_) => {}
+                None => {
+                    later.programs.insert(program, Progress::Queued);
+                    later.open.push((program, key, choice, large));
+                }
+            }
+            wants_more = true;
+            if !large {
+                break;
+            }
+        }
+        let nothing_works = found.is_none() && !wants_more && pipeline.own().is_none();
+        if nothing_works {
+            // Lets the page tell what the driver said.
+            found = Some(simpler.last().copied());
+        }
+        if let Some(choice) = found {
+            let made = finished.unwrap_or_else(|| {
+                self.maker
+                    .build_from(device, self.module(pipeline), key, choice)
+            });
+            self.made.insert(key, made);
+        }
+        if wants_more && !later.wanted.contains(&key) {
+            later.wanted.push(key);
+        }
+        self.later = Some(later);
+    }
+
+    /// Like [`Self::prepare`], for something that no picture needs yet.
+    pub fn warm(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
+        let missing = self.later.as_ref().is_some_and(|later| later.missing);
+        let asked = self.beside.asked.len();
+        self.prepare(device, pipeline);
+        if self.beside.asked.len() > asked {
+            self.beside.asked.truncate(asked);
+            self.make_beside(device, self.key(pipeline));
+        }
+        if let Some(later) = &mut self.later {
+            later.missing = missing;
+        }
+    }
+
+    /// Whether the last picture kept true light.
+    pub fn keeps_light(&self) -> bool {
+        self.light
+    }
+
+    /// The same for one kind of picture, whichever is drawn now.
+    pub fn warm_for(&mut self, device: &wgpu::Device, pipeline: Pipeline, light: bool) {
+        let now = std::mem::replace(&mut self.light, light);
+        self.warm(device, pipeline);
+        self.light = now;
+    }
+
+    /// Chooses the kind of picture that the following programs are for.
+    pub fn set_light(&mut self, device: &wgpu::Device, light: bool) {
+        self.light = light;
+        // Nearly every game needs these, so they are not left for later.
+        for pipeline in [
+            Pipeline::Sky,
+            Pipeline::Lines,
+            Pipeline::Shadow {
+                cutout: false,
+                skinned: false,
+                views: false,
+            },
+            Pipeline::Sprite,
+            // Particles, which often first show in the middle of a game.
+            Pipeline::Billboard { additive: false },
+            Pipeline::Billboard { additive: true },
+        ] {
+            self.prepare(device, pipeline);
+        }
+    }
+
+    fn key(&self, pipeline: Pipeline) -> (Pipeline, bool) {
+        (pipeline, self.light && pipeline.is_in_scene())
+    }
+
+    /// Whether anything of a scene can be drawn into this kind of picture yet.
+    pub fn knows(&self, light: bool) -> bool {
+        self.made
+            .keys()
+            .any(|(pipeline, kind)| *kind == light && matches!(pipeline, Pipeline::Mesh(_)))
+    }
+
+    /// Programs are made for one number of samples, so all of the main picture
+    /// have to be made anew.
+    pub fn set_samples(&mut self, samples: u32) {
+        self.maker.samples = samples;
+        self.made.retain(|(pipeline, _), _| {
+            pipeline.is_screen_pass()
+                || matches!(
+                    pipeline,
+                    Pipeline::Shadow { .. }
+                        | Pipeline::Depth { .. }
+                        | Pipeline::OwnDepth { .. }
+                        | Pipeline::StillShadows
+                )
+        });
+        self.unsure.retain(|key, _| self.made.contains_key(key));
+        if let Some(later) = &mut self.later {
+            // Those that are still needed are asked for again.
+            later.wanted.clear();
+            let programs = &mut later.programs;
+            let is_queued = |state: Option<&Progress>| matches!(state, Some(Progress::Queued));
+            later.open.retain(|(program, ..)| {
+                let outdated = program.exact.is_some() && is_queued(programs.get(program));
+                if outdated {
+                    programs.remove(program);
+                }
+                !outdated
+            });
+        }
+    }
+
+    /// Only works after [`Self::prepare`], and if nothing [is missing](Self::is_missing).
+    pub fn get(&self, pipeline: Pipeline) -> &wgpu::RenderPipeline {
+        &self.made[&self.key(pipeline)]
+    }
+
+    /// Whether it can be drawn with. Never before [`Self::prepare`], and those
+    /// of shader files not before a browser has looked at them.
+    pub fn is_made(&self, pipeline: Pipeline) -> bool {
+        let key = self.key(pipeline);
+        let good = |checked: &Checked| matches!(*lock(checked), Check::Good);
+        self.made.contains_key(&key) && self.unsure.get(&key).is_none_or(good)
+    }
+
+    pub fn prepare(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
+        let key = self.key(pipeline);
+        if self.made.contains_key(&key) {
+            return;
+        }
+        if let Some(later) = &mut self.later {
+            let is_own = pipeline.own().is_some();
+            let before = later.missing;
+            later.missing |= !is_own;
+            let modules = pipeline.own().and_then(|own| self.modules.get(&own));
+            let good = modules.is_some_and(|own| matches!(*lock(&own.checked), Check::Good));
+            if (good || !is_own) && !later.wanted.contains(&key) {
+                self.choose(device, key);
+                // It may be there at once.
+                if let (true, Some(later)) = (self.made.contains_key(&key), &mut self.later) {
+                    later.missing = before;
+                }
+            }
+            return;
+        }
+        if let Some(own) = pipeline.own() {
+            // An invalid program would make the whole picture black.
+            let modules = self.modules.get(&own);
+            if !modules.is_some_and(|own| matches!(*lock(&own.checked), Check::Good)) {
+                return;
+            }
+        }
+        if self.beside.until.is_some() {
+            if !self.beside.asked.contains(&key) {
+                self.beside.asked.push(key);
+            }
+            return;
+        }
+        // Somebody else may be at it already.
+        while self.beside.running.contains(&(key, self.maker.samples)) {
+            match self.beside.done.1.recv() {
+                Ok(result) => self.take_over(result),
+                Err(_) => break,
+            }
+        }
+        if self.made.contains_key(&key) {
+            return;
+        }
+        let Some(version) = pipeline.own() else {
+            let made = match self.may_be_refused {
+                true => self.build_or_simpler(device, pipeline),
+                false => self.build(device, pipeline, None),
+            };
+            self.made.insert(key, made);
+            return;
+        };
+        let Some(modules) = self.modules.get(&version) else {
+            return;
+        };
+        let all = modules.checked.clone();
+        let checked = Checked::default();
+        let guards = [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
+            .map(|filter| device.push_error_scope(filter));
+        let made = self.build(device, pipeline, None);
+        let [outer, inner] = guards;
+        // The last one that was pushed has to go first.
+        let (inner, outer) = (inner.pop(), outer.pop());
+        self.made.insert(key, made);
+        self.unsure.insert(key, checked.clone());
+        soon(async move {
+            let problem = match inner.await {
+                Some(error) => Some(error),
+                None => outer.await,
+            };
+            *lock(&checked) = Check::Good;
+            if let Some(error) = problem {
+                let bad = Check::Bad(ShaderProblem {
+                    line: None,
+                    message: format!("the graphics card does not take it. {error}"),
+                });
+                *lock(&checked) = bad.clone();
+                *lock(&all) = bad;
+            }
+        });
+    }
+
+    /// Whether a browser still looks at the shader file that this is made from,
+    /// so that it cannot be made yet, or there is no time for it now.
+    pub fn has_to_wait(&self, pipeline: Pipeline) -> bool {
+        if self.beside.until.is_some() && (self.beside.behind || self.beside.is_full()) {
+            return true;
+        }
+        let modules = pipeline.own().and_then(|own| self.modules.get(&own));
+        modules.is_some_and(|modules| matches!(*lock(&modules.checked), Check::Waiting))
+    }
+
+    /// Gets the programs of a shader file ready, and tells what to draw with.
+    pub fn learn(
+        &mut self,
+        device: &wgpu::Device,
+        (index, version): (u32, u64),
+        shader: &Shader,
+    ) -> Own {
+        if shader.problem.is_some() {
+            return Own::Broken;
+        }
+        if !self.modules.contains_key(&version) {
+            let mut others: Vec<u64> = self
+                .modules
+                .iter()
+                .filter(|(_, modules)| modules.index == index)
+                .map(|(version, _)| *version)
+                .collect();
+            others.sort_unstable();
+            others.truncate((others.len() + 1).saturating_sub(KEPT_VERSIONS));
+            let is_old = |pipeline: &Pipeline| {
+                let own = pipeline.own();
+                own.is_some_and(|version| others.contains(&version))
+            };
+            self.made.retain(|(pipeline, _), _| !is_old(pipeline));
+            self.unsure.retain(|(pipeline, _), _| !is_old(pipeline));
+            self.modules.retain(|version, _| !others.contains(version));
+            let twice = (self.later.as_ref()).is_some_and(|later| !later.aside.is_exact());
+            if let Some(later) = &mut self.later {
+                let is_old = |own: Option<u64>| own.is_some_and(|own| others.contains(&own));
+                later.programs.retain(|program, _| !is_old(program.own));
+                later.open.retain(|(program, ..)| !is_old(program.own));
+                later.wanted.retain(|(pipeline, _)| !is_old(pipeline.own()));
+            }
+            self.modules
+                .insert(version, OwnModules::new(device, index, shader, twice));
+        }
+        match &*lock(&self.modules[&version].checked) {
+            Check::Bad(_) => Own::Broken,
+            _ => Own::Shader {
+                version,
+                bends: shader.has_vertex(),
+                cuts: shader.whole.as_ref().is_some_and(|whole| whole.cuts),
+                extras: shader.whole.as_ref().map_or(0, |whole| whole.extras as u8),
+                whole: shader.whole.is_some(),
+            },
+        }
+    }
+
+    /// What the graphics card or the browser said against a shader file. Only
+    /// the first time that one asks.
+    pub fn new_problem(&mut self, version: u64) -> Option<ShaderProblem> {
+        let modules = self.modules.get_mut(&version).filter(|own| !own.told)?;
+        let problem = match &*lock(&modules.checked) {
+            Check::Bad(problem) => problem.clone(),
+            _ => return None,
+        };
+        modules.told = true;
+        Some(problem)
+    }
+
+    /// The program that the parts of a pipeline are in.
+    fn module(&self, pipeline: Pipeline) -> &wgpu::ShaderModule {
+        let own = pipeline
+            .own()
+            .and_then(|version| self.modules.get(&version));
+        match (own, pipeline) {
+            (Some(own), Pipeline::OwnDepth { .. }) => &own.depth,
+            (Some(own), _) => &own.picture,
+            (None, _) => &self.shader,
+        }
+    }
+
+    /// Builds a program, or a smaller one that looks plainer if the driver
+    /// refuses it. Without that, one refused program would end the game.
+    fn build_or_simpler(&self, device: &wgpu::Device, pipeline: Pipeline) -> wgpu::RenderPipeline {
+        let mut fragment = None;
+        for simpler in pipeline.simpler() {
+            // What a driver refuses counts as internal.
+            let refused = device.push_error_scope(wgpu::ErrorFilter::Internal);
+            let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let made = self.build(device, pipeline, fragment);
+            let wrong = at_once(wrong.pop()).flatten();
+            let Some(error) = at_once(refused.pop()).flatten().or(wrong) else {
+                return made;
+            };
+            log::warn!("{pipeline:?} was refused, {simpler} takes its place: {error}");
+            #[cfg(target_arch = "wasm32")]
+            crate::window::tell_page("data-refused", &format!("{simpler}: {error}"));
+            fragment = Some(*simpler);
+        }
+        self.build(device, pipeline, fragment)
+    }
+
+    /// `simpler` is the program for the pixels to use instead of the usual one.
+    fn build(
+        &self,
+        device: &wgpu::Device,
+        pipeline: Pipeline,
+        simpler: Option<&str>,
+    ) -> wgpu::RenderPipeline {
+        let module = self.module(pipeline);
+        self.maker
+            .build_from(device, module, (pipeline, self.light), simpler)
     }
 }
 

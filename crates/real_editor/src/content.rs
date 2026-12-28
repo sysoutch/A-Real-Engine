@@ -5,12 +5,13 @@ use egui::{
 };
 use real_runtime::AssetKind;
 
+use crate::choosing::What;
 use crate::icons;
 use crate::panels::DraggedAsset;
 use crate::sprites::State;
 use crate::theme::*;
 use crate::widgets::{self, Tool};
-use crate::workspace::{file_label, Action, Dialog, Next, Workspace};
+use crate::workspace::{file_label, Action, Chosen, Dialog, Next, Workspace};
 
 const FOLDERS: [(AssetKind, &str); 16] = [
     (AssetKind::Scene, "Scenes"),
@@ -169,16 +170,14 @@ impl Workspace {
             false => "",
         });
         if import.raised().show(ui).clicked() {
-            let picked = rfd::FileDialog::new()
-                .add_filter(
-                    "Models, images, sounds, fonts, scripts and shaders",
-                    &[
-                        "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf",
-                        "otf", "lua", "js", "ts", "cs", "wgsl", "ron",
-                    ],
-                )
-                .pick_files();
-            self.import(picked.unwrap_or_default());
+            let window = rfd::AsyncFileDialog::new().add_filter(
+                "Models, images, sounds, fonts, scripts and shaders",
+                &[
+                    "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf", "otf",
+                    "lua", "js", "ts", "cs", "wgsl", "ron",
+                ],
+            );
+            self.choosing.ask(Chosen::Import, What::Files, window);
         }
         widgets::divider(ui, widgets::SMALLER);
 

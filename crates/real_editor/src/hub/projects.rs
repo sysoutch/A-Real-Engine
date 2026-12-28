@@ -4,7 +4,8 @@ use egui::{vec2, Align, Align2, Layout, Rect, ScrollArea, Sense, Ui};
 
 use super::recent::Entry;
 use super::widgets::{self, Weight};
-use super::{Hub, Outcome, Page};
+use super::{Chosen, Hub, Outcome, Page};
+use crate::choosing::What;
 use crate::icons;
 use crate::templates::{Kind, PLATFORMS};
 use crate::theme::*;
@@ -19,16 +20,13 @@ const ROOMY: f32 = 620.0;
 const SEARCH_FROM: usize = 6;
 const SCROLL_BAR: f32 = 14.0;
 
-fn open_folder() -> Option<Outcome> {
-    let folder = rfd::FileDialog::new()
-        .set_title("Open the folder of a project")
-        .pick_folder();
-    folder.map(Outcome::Open)
+fn open_folder(hub: &mut Hub) {
+    let window = rfd::AsyncFileDialog::new().set_title("Open the folder of a project");
+    hub.choosing.ask(Chosen::Project, What::Folder, window);
 }
 
-/// The two things this page can start. Returns what was decided.
-fn actions(hub: &mut Hub, ui: &mut Ui, new_first: bool) -> Option<Outcome> {
-    let mut outcome = None;
+/// The two things this page can start.
+fn actions(hub: &mut Hub, ui: &mut Ui, new_first: bool) {
     let new = |hub: &mut Hub, ui: &mut Ui| {
         let button = widgets::button(ui, icons::PLUS, "New project", Weight::Primary, true, None);
         hub.spots.push(("new project".into(), button.rect));
@@ -36,21 +34,20 @@ fn actions(hub: &mut Hub, ui: &mut Ui, new_first: bool) -> Option<Outcome> {
             hub.go(Page::NewProject);
         }
     };
-    let mut open = |ui: &mut Ui| {
+    let open = |hub: &mut Hub, ui: &mut Ui| {
         let (icon, label) = (icons::FOLDER_OPEN, "Open folder…");
         if widgets::button(ui, icon, label, Weight::Secondary, true, None).clicked() {
-            outcome = open_folder();
+            open_folder(hub);
         }
     };
     ui.spacing_mut().item_spacing.x = GAP;
     if new_first {
         new(hub, ui);
-        open(ui);
+        open(hub, ui);
     } else {
-        open(ui);
+        open(hub, ui);
         new(hub, ui);
     }
-    outcome
 }
 
 pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
@@ -61,7 +58,7 @@ pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
         // An empty page has the buttons in its middle instead.
         if !empty {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                outcome = actions(hub, ui, true);
+                actions(hub, ui, true);
             });
         }
     });
@@ -96,7 +93,7 @@ pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
         ui.horizontal(|ui| {
             ui.add_space(indent.max(0.0));
             ui.spacing_mut().item_spacing.x = 0.0;
-            outcome = actions(hub, ui, true);
+            actions(hub, ui, true);
         });
         return outcome;
     }
