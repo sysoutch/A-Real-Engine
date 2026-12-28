@@ -1,7 +1,7 @@
 // A Chrome of its own for the checks in this folder: without a window, as sharp
 // as a phone, and gone afterwards.
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -87,8 +87,11 @@ export async function inChrome({ port, name, size: [width, height], phone = fals
     console.log(`BAD  ${name}`);
   } finally {
     chrome.kill();
-    await wait(500);
-    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Chrome may still hold it */ }
+    // Its helpers end a little later and hold files until then.
+    for (let tries = 0; tries < 20 && existsSync(profile); tries++) {
+      await wait(500);
+      try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome still holds it */ }
+    }
     rmSync(turn, { force: true });
   }
   for (const problem of [...problems].slice(0, 3)) console.log(`     ${problem.slice(0, 500)}`);

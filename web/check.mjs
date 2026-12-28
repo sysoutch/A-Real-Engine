@@ -27,6 +27,8 @@ const own = {
   hybrid: { play: [482, 50], stick: [90, 300], button: [765, 335] },
   // Takes the plasma cannon, then walks and fires.
   meltdown: { play: [426, 345], stick: [66, 309], button: [765, 328] },
+  // Waits for the lights, then goes ahead with one finger and steers to the right with the other.
+  race: { play: [406, 24], stick: [96, 280], button: [151, 335], holds: 4000 },
   // Only to watch.
   quiet_room: { play: [400, 200], stick: [200, 200], button: [600, 200] },
   walkers: { play: [400, 200], stick: [200, 200], button: [600, 200] },

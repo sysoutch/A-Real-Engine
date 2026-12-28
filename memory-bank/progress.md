@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: The website games with the new shaders
+
+- Taskitty 347: all games of the website are built again and lie in its folder. Not uploaded.
+- `web/check.mjs` can drive the race too. `web/chrome.mjs` waits until Chrome let go of its folder: 360 of them had stayed in the temporary folder.
+- Checked: each game, the race and the showcase of shaders in Chrome at the size of a phone, with WebGPU and WebGL. Not checked: a real phone, other browsers.
+- Found: a car that drives into the water stays there (Taskitty 348).
+
 ## 2026-12-29: A guide for contributors
 
 - Taskitty 346: `CONTRIBUTING.md`, linked in the README. Contributors test only the crates they changed, GitHub tests on Linux, we test on Windows.
