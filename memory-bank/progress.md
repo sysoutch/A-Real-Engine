@@ -3,6 +3,12 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: One side of a 2D sprite can be the other one mirrored
+
+- 352: **Mirrored** also for 4 and 8 sides in 2D projects: only the right sides are photographed, and the clips of the left ones show them
+  mirrored (`mirrored` of a clip). Sprites from before stay up to date. Fake 3D had it already.
+- Checked: tests, both sides in the window, smooth, normal map and pixel art. Not checked: in a played game.
+
 ## 2026-12-29: Sprites with few sides look right from above
 
 - 351: in 3D projects, 4 and 8 sides also take pictures from three heights above, up to straight above. Before, a car that was seen from above

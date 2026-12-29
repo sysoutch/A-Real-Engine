@@ -170,12 +170,13 @@ pub(super) fn get(context: &mut Context, arguments: &Value) -> Answer {
         for clip in &sprite.clips {
             let _ = writeln!(
                 text,
-                "  {}  pictures {} to {}, {} a second, {}",
+                "  {}  pictures {} to {}, {} a second, {}{}",
                 clip.name,
                 clip.first,
                 clip.first + clip.count.saturating_sub(1),
                 short(clip.pictures_per_second),
-                if clip.looping { "repeating" } else { "once" }
+                if clip.looping { "repeating" } else { "once" },
+                if clip.mirrored { ", mirrored" } else { "" }
             );
         }
         let _ = writeln!(

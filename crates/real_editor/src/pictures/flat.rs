@@ -123,6 +123,8 @@ pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().open_sprite(None);
     robot.wait(20);
     save(robot, "choose")?;
+    // In a 2D project, where scripts choose the side. In 3D, the camera does.
+    robot.workspace().project.settings.two_d = true;
     robot.workspace().open_sprite_of(figure);
     robot.finish_sprite()?;
     let eight = robot.spot("choice 8 sides")?;
@@ -133,6 +135,16 @@ pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     robot.click(way);
     robot.wait(3);
     save(robot, "eight-sides")?;
+    // The left sides are the right ones, mirrored.
+    let mirrored = robot.spot("mirrored views")?;
+    robot.click(mirrored);
+    robot.finish_sprite()?;
+    for way in ["up left", "up right"] {
+        let button = robot.spot(&format!("way {way}"))?;
+        robot.click(button);
+        robot.wait(3);
+        save(robot, &format!("mirrored-{}", way.replace(' ', "-")))?;
+    }
     for size in [(1600, 900), (900, 600), (430, 800), (2560, 1300)] {
         robot.size = size;
         robot.wait(4);

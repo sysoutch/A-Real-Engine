@@ -586,3 +586,34 @@ fn a_whole_scene_becomes_fake_3d_and_comes_back() {
     test.robot.wait(2);
     assert_eq!(shown(&mut test), (0, false));
 }
+
+#[test]
+fn the_left_side_can_be_the_right_one_mirrored() {
+    let mut test = Test::new("mirrored");
+    with_objects(&mut test);
+    let set = |mirrored: bool| {
+        json!({ "sprite": "Truck", "object": "Truck", "change":
+            format!("(pixels_per_meter: 32, looks: Smooth, directions: Four, mirrored: {mirrored})") })
+    };
+    let wide = |test: &Test| {
+        let image = image::open(test.folder.join("images/Truck.png")).unwrap();
+        image.width() * image.height()
+    };
+    match test.tool("sprite_set", set(false)) {
+        Ok(_) => {}
+        Err(problem) if problem.contains("graphics") => return println!("skipped: {problem}"),
+        Err(problem) => panic!("{problem}"),
+    }
+    let whole = wide(&test);
+    let prefab = |test: &Test| {
+        std::fs::read_to_string(test.folder.join("sprites/Truck.prefab.ron")).unwrap()
+    };
+    assert!(!prefab(&test).contains("mirrored:true"));
+    let said = test.tool("sprite_set", set(true)).unwrap();
+    assert!(
+        said.contains("left (1)") && said.contains("3 pictures"),
+        "{said}"
+    );
+    assert!(wide(&test) <= whole, "{} of {whole}", wide(&test));
+    assert_eq!(prefab(&test).matches("mirrored:true").count(), 1);
+}

@@ -44,6 +44,8 @@ pub struct SpriteClip {
     pub count: u32,
     pub pictures_per_second: f32,
     pub looping: bool,
+    /// Shows the pictures mirrored, such as those to the right for the left.
+    pub mirrored: bool,
 }
 
 impl Default for SpriteClip {
@@ -54,6 +56,7 @@ impl Default for SpriteClip {
             count: 4,
             pictures_per_second: 10.0,
             looping: true,
+            mirrored: false,
         }
     }
 }
@@ -257,7 +260,11 @@ pub(crate) fn advance(
             }
             continue;
         }
-        let region = animation.region(clip.first + picture);
+        let mut region = animation.region(clip.first + picture);
+        if clip.mirrored {
+            // Not with `flip_x`, which belongs to scripts.
+            (region.x, region.z) = (region.z, region.x);
+        }
         if sprite.region != region {
             sprite.region = region;
         }
@@ -325,5 +332,9 @@ mod tests {
         app.tick(0.11);
         assert_eq!(app.world.resource::<FinishedAnimations>().0.len(), 1);
         assert_eq!(region(&app), Vec4::new(0.0, 0.5, 0.5, 1.0));
+        let mut animation = app.world.get_mut::<SpriteAnimation>(entity).unwrap();
+        animation.clips[0].mirrored = true;
+        app.tick(0.01);
+        assert_eq!(region(&app), Vec4::new(0.5, 0.5, 0.0, 1.0));
     }
 }

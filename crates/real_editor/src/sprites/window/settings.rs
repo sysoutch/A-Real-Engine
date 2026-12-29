@@ -491,6 +491,11 @@ pub(super) fn sides(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)
     if let Some(views) = &mut recipe.views {
         all_around(ui, views, lowest, spots);
         ui.add_space(6.0);
+    } else if recipe.sides() != Directions::One {
+        grid(ui, "sprite sides", |ui| {
+            mirrored_box(ui, &mut recipe.mirrored, spots)
+        });
+        ui.add_space(6.0);
     }
 }
 
@@ -528,14 +533,19 @@ fn all_around(ui: &mut Ui, views: &mut Views, lowest: f32, spots: &mut Vec<(Stri
             ui.add(slider.suffix("°").max_decimals(0));
             ui.end_row();
         }
-        name(ui, "Mirrored").on_hover_text(
-            "Takes only half of the pictures and mirrors them for the other half. For things \
-             whose left and right are the same.",
-        );
-        let button = ui.checkbox(&mut views.mirrored, "");
-        spots.push(("mirrored views".into(), button.rect));
-        ui.end_row();
+        mirrored_box(ui, &mut views.mirrored, spots);
     });
+}
+
+fn mirrored_box(ui: &mut Ui, on: &mut bool, spots: &mut Vec<(String, Rect)>) {
+    name(ui, "Mirrored").on_hover_text(
+        "Takes pictures of one side only and mirrors them for the other one, which needs about \
+         half of the memory. For things whose left and right are the same: writing, a sword in \
+         one hand and painted light change sides too.",
+    );
+    let button = ui.checkbox(on, "");
+    spots.push(("mirrored views".into(), button.rect));
+    ui.end_row();
 }
 
 /// One animation: what it is, how many pictures it has, and whether it repeats.

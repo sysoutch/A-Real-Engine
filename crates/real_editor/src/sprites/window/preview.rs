@@ -83,7 +83,8 @@ fn seen(pictures: &Pictures, pose: u32, from: egui::Vec2) -> (u32, bool) {
 }
 
 /// Where a picture is in its sheet.
-fn part_of(pictures: &Pictures, pose: u32, from: egui::Vec2) -> Rect {
+/// `flipped` is whether its clip is shown mirrored.
+fn part_of(pictures: &Pictures, pose: u32, flipped: bool, from: egui::Vec2) -> Rect {
     let (index, mirrored) = seen(pictures, pose, from);
     let (columns, rows) = (pictures.columns as f32, pictures.rows as f32);
     let at = vec2(
@@ -91,7 +92,7 @@ fn part_of(pictures: &Pictures, pose: u32, from: egui::Vec2) -> Rect {
         (index / pictures.columns) as f32 / rows,
     );
     let part = Rect::from_min_size(at.to_pos2(), vec2(1.0 / columns, 1.0 / rows));
-    match mirrored {
+    match mirrored != flipped {
         true => Rect::from_min_max(part.right_top(), part.left_bottom()),
         false => part,
     }
@@ -229,7 +230,8 @@ pub(super) fn preview(
         ((gone * speed) as u32).min(clip.count - 1)
     });
     let index = clip.map_or(0, |clip| clip.first) + step;
-    let part = part_of(made, index, open.from);
+    let flipped = clip.is_some_and(|clip| clip.mirrored);
+    let part = part_of(made, index, flipped, open.from);
     let textures = open.textures.as_ref().expect("they were just loaded");
     let of = |view| match view {
         View::Smooth => (textures.colors.as_ref(), "Smooth"),
@@ -500,7 +502,7 @@ fn strip_of(
                         };
                         ui.painter().rect_filled(rect, 4.0, fill);
                         if let Some(texture) = texture {
-                            let part = part_of(made, clip.first + step, from);
+                            let part = part_of(made, clip.first + step, clip.mirrored, from);
                             let shape = vec2(made.size.x, made.size.y);
                             let room = rect.shrink(3.0).size();
                             let size = shape * (room.x / shape.x).min(room.y / shape.y);

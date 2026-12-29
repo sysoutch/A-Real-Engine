@@ -40,6 +40,9 @@ pub struct SpriteRecipe {
     pub show: Show,
     /// From how many sides everything is shown. A full turn has them already.
     pub directions: Directions,
+    /// The sides to the left show those to the right mirrored, and are not made. For things
+    /// that are the same on their left and right.
+    pub mirrored: bool,
     /// Pictures from all around for fake 3D, which a `SpriteViews` chooses from. Then
     /// `directions` says nothing, and `tilt` is the lowest height.
     pub views: Option<Views>,
@@ -65,6 +68,7 @@ impl Default for SpriteRecipe {
             shade: 1.0,
             show: Show::Still,
             directions: Directions::One,
+            mirrored: false,
             views: None,
             looks: Looks::Both,
             pixels_per_meter: 96,
@@ -225,6 +229,23 @@ impl Directions {
         let all = WAYS.iter().enumerate().step_by(step);
         all.map(|(index, name)| (*name, index as f32 * 45.0))
     }
+
+    /// Of how many of them there are pictures if the left ones are mirrored: from down over
+    /// right to up.
+    fn stored(self, mirrored: bool) -> u32 {
+        match mirrored {
+            true => self.count() / 2 + 1,
+            false => self.count(),
+        }
+    }
+
+    /// The place of the pictures of a direction, and whether they are mirrored.
+    fn picture(self, index: u32, mirrored: bool) -> (u32, bool) {
+        match index < self.stored(mirrored) {
+            true => (index, false),
+            false => (self.count() - index, true),
+        }
+    }
 }
 
 /// Which versions are made.
@@ -334,7 +355,11 @@ impl SpriteRecipe {
             by_itself: false,
             ..self.clone()
         };
-        let text = ron::to_string(&plain).unwrap_or_default();
+        let mut text = ron::to_string(&plain).unwrap_or_default();
+        if !self.mirrored {
+            // Sprites from before there was such a value are still up to date.
+            text = text.replacen("mirrored:false,", "", 1);
+        }
         fingerprint(&[
             &VERSION.to_le_bytes(),
             &model.to_le_bytes(),
@@ -469,9 +494,7 @@ impl SpriteRecipe {
                 .iter()
                 .fold(0u32, |sum, take| sum.saturating_add(take.pictures)),
         };
-        let sides = self
-            .views
-            .map_or(self.sides().count(), |views| views.count());
+        let sides = self.views.map_or(self.stored(), |views| views.count());
         each.saturating_mul(sides)
     }
 
@@ -481,6 +504,14 @@ impl SpriteRecipe {
             _ if self.views.is_some() => Directions::One,
             Show::Turn { .. } => Directions::One,
             _ => self.directions,
+        }
+    }
+
+    /// How many of them there are pictures of.
+    fn stored(&self) -> u32 {
+        match self.sides() {
+            Directions::One => 1,
+            sides => sides.stored(self.mirrored),
         }
     }
 
@@ -526,7 +557,8 @@ impl SpriteRecipe {
             };
             return poses.iter().flat_map(around).collect();
         }
-        let ways: Vec<f32> = self.sides().ways().map(|(_, turn)| turn).collect();
+        let ways = self.sides().ways().take(self.stored() as usize);
+        let ways: Vec<f32> = ways.map(|(_, turn)| turn).collect();
         match &self.show {
             Show::Still => ways.iter().map(|&turn| Shot { turn, ..still }).collect(),
             Show::Turn { pictures, .. } => (0..*pictures)
@@ -562,12 +594,16 @@ impl SpriteRecipe {
             Show::Turn { .. } if self.views.is_some() => Vec::new(),
             Show::Still => (0..)
                 .zip(sides.ways())
-                .map(|(first, (name, _))| SpriteClip {
-                    name: name.into(),
-                    first,
-                    count: 1,
-                    pictures_per_second: 1.0,
-                    looping: true,
+                .map(|(index, (name, _))| {
+                    let (first, mirrored) = sides.picture(index, self.mirrored);
+                    SpriteClip {
+                        name: name.into(),
+                        first,
+                        count: 1,
+                        pictures_per_second: 1.0,
+                        looping: true,
+                        mirrored,
+                    }
                 })
                 .collect(),
             Show::Turn {
@@ -579,6 +615,7 @@ impl SpriteRecipe {
                 count: *pictures,
                 pictures_per_second: *pictures_per_second,
                 looping: true,
+                mirrored: false,
             }],
             Show::Animations(takes) => {
                 let mut first = 0;
@@ -586,22 +623,27 @@ impl SpriteRecipe {
                 for take in takes {
                     let seconds = length(&take.animation) * (take.to - take.from) / take.speed;
                     let exact = take.pictures as f32 / seconds.max(0.001);
-                    for (way, _) in sides.ways() {
+                    for (index, (way, _)) in (0..).zip(sides.ways()) {
+                        let (place, mirrored) = match sides {
+                            Directions::One => (0, false),
+                            _ => sides.picture(index, self.mirrored),
+                        };
                         clips.push(SpriteClip {
                             name: match sides {
                                 Directions::One => take.label().into(),
                                 _ => format!("{} {way}", take.label()),
                             },
-                            first,
+                            first: first + place * take.pictures,
                             count: take.pictures,
                             pictures_per_second: match take.pictures {
                                 1 => 1.0,
                                 _ => ((exact * 10.0).round() / 10.0).clamp(0.1, 120.0),
                             },
                             looping: take.looping,
+                            mirrored,
                         });
-                        first += take.pictures;
                     }
+                    first += take.pictures * self.stored();
                 }
                 clips
             }
@@ -710,10 +752,28 @@ mod tests {
         assert_eq!((clip.first, clip.count), (4 * 8 + 3 * 8, 8));
         assert_eq!(shots[clip.first as usize].turn, 135.0);
 
+        // The left ones are the right ones, mirrored.
+        recipe.mirrored = true;
+        assert_eq!(recipe.count(), 16 * 5);
+        let shots = recipe.shots();
+        let clips = recipe.clips(|_| 0.8);
+        assert_eq!((shots.len(), clips.len()), (80, 32));
+        let named = |name: &str| clips.iter().find(|clip| clip.name == name).unwrap();
+        for (left, right) in [("Run left", "Run right"), ("Run up left", "Run up right")] {
+            let (left, right) = (named(left), named(right));
+            assert_eq!((left.first, left.count), (right.first, right.count));
+            assert!(left.mirrored && !right.mirrored);
+        }
+        assert_eq!(shots[named("Run up").first as usize].turn, 180.0);
+        assert!(!named("Run up").mirrored);
+
         recipe.show = Show::Still;
         recipe.directions = Directions::Four;
-        let names: Vec<String> = recipe.clips(|_| 0.0).into_iter().map(|c| c.name).collect();
+        let clips = recipe.clips(|_| 0.0);
+        let names: Vec<&str> = clips.iter().map(|clip| clip.name.as_str()).collect();
         assert_eq!(names, ["down", "right", "up", "left"]);
+        assert_eq!((clips[3].first, clips[3].mirrored), (1, true));
+        assert_eq!(recipe.count(), 3);
         recipe.show = Show::Turn {
             pictures: 6,
             pictures_per_second: 8.0,
