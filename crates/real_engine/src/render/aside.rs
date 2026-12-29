@@ -19,17 +19,25 @@ pub(super) use stand_in::{Aside, Started};
 
 #[cfg(target_arch = "wasm32")]
 mod browser {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::rc::Rc;
+    use std::time::Duration;
 
     use js_sys::{Function, Reflect};
     use wasm_bindgen::prelude::*;
+    use web_time::Instant;
 
     const LINK_DONE: u32 = 0x91B1;
+    /// Chrome sometimes never tells that a program is done, and a game that waits
+    /// for it would never begin. Even slow ones take about half of this.
+    const LONGEST_WAIT: Duration = Duration::from_secs(10);
+    /// Asking for a result makes the game stand still until it is there, so there
+    /// are pictures between two of them.
+    const BETWEEN_LATE: Duration = Duration::from_millis(250);
 
     /// What the browser works on.
     pub(in super::super) enum Started {
-        Program(JsValue),
+        Program(JsValue, Instant),
         /// Empty until it is there, and undefined if it does not work.
         Pipeline(Rc<RefCell<Option<JsValue>>>),
     }
@@ -64,7 +72,10 @@ mod browser {
         /// itself.
         pub fn start(&self, make: impl FnOnce()) -> Option<Started> {
             let (device, order) = match self {
-                Self::WebGl(webgl) => return webgl.start(make).map(Started::Program),
+                Self::WebGl(webgl) => {
+                    let program = webgl.start(make)?;
+                    return Some(Started::Program(program, Instant::now()));
+                }
                 Self::WebGpu { device, order } => (device, order),
             };
             let place = Rc::new(RefCell::new(None));
@@ -92,7 +103,9 @@ mod browser {
 
         pub fn is_done(&self, started: &Started) -> bool {
             match (self, started) {
-                (Self::WebGl(webgl), Started::Program(program)) => webgl.is_done(program),
+                (Self::WebGl(webgl), Started::Program(program, since)) => {
+                    webgl.is_done(program) || webgl.is_late(*since)
+                }
                 (_, Started::Pipeline(place)) => place.borrow().is_some(),
                 _ => true,
             }
@@ -102,7 +115,13 @@ mod browser {
         /// does not work.
         pub fn take(&self, started: Started, make: impl FnOnce()) {
             match (self, started) {
-                (Self::WebGl(webgl), Started::Program(program)) => webgl.take(program, make),
+                (Self::WebGl(webgl), Started::Program(program, since)) => {
+                    webgl.take(program, make);
+                    if since.elapsed() > LONGEST_WAIT {
+                        // Only now, as this may have taken seconds.
+                        webgl.last_late.set(Some(Instant::now()));
+                    }
+                }
                 (Self::WebGpu { device, .. }, Started::Pipeline(place)) => {
                     let Some(made) = place.take().filter(|made| made.is_object()) else {
                         return;
@@ -150,6 +169,8 @@ mod browser {
         /// a finished one is taken.
         start: Vec<(&'static str, Function)>,
         take: Vec<(&'static str, Function)>,
+        /// When the last one was taken that the browser did not call done.
+        last_late: Cell<Option<Instant>>,
     }
 
     fn answer(make: impl Fn() -> JsValue + 'static) -> Function {
@@ -211,6 +232,7 @@ mod browser {
                     ("getShaderParameter", yes),
                     ("getShaderInfoLog", silence),
                 ],
+                last_late: Cell::new(None),
             })
         }
 
@@ -235,6 +257,12 @@ mod browser {
             let done = self.ask.call2(&self.context, program, &LINK_DONE.into());
             // Anything strange ends the waiting.
             done.map_or(true, |done| done != JsValue::FALSE)
+        }
+
+        /// Whether to take a program without the browser's word for it.
+        fn is_late(&self, since: Instant) -> bool {
+            let last = self.last_late.get();
+            since.elapsed() > LONGEST_WAIT && last.is_none_or(|last| last.elapsed() > BETWEEN_LATE)
         }
 
         fn take(&self, program: JsValue, make: impl FnOnce()) {

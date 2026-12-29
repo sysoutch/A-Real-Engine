@@ -3,6 +3,19 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Shorter pauses with WebGL, and matches that never began
+
+Bottlefield's Bottling Plant in Chrome with WebGL stood still for up to 3.2 seconds when new things came into view. Causes, all in the engine:
+
+- The memory of a browser game grew 64 KB at a time, and each step costs Chrome milliseconds in a large game. `memory.rs` lets it grow in large steps.
+- With WebGL, each shader file was read five times, now twice. Of those that nothing shows yet, one per picture (`own_shader.rs`, `pipelines.rs`, `gpu/programs.rs`).
+- The light of the sky was calculated anew whenever something without a sky was drawn in between, such as the portrait. It is remembered now (`gpu/surroundings.rs`).
+- Found on the way: a match sometimes stayed at "Getting the match ready" forever. Chrome kept answering that a program is not finished, and `aside.rs` waited without a limit. After 10 seconds it takes the program anyway, one at a time.
+
+Checked in Chrome: in two runs of the Plant the longest pause was 0.7 and 0.9 seconds, and the slowest two seconds had 24 and 9 pictures a second (before: 3.2 seconds, 5 a second). With a Chrome that always answers "not finished", the old player hangs and the new one starts. The Yard runs with WebGL, the Plant with WebGPU too. `real_engine` 147 tests, Clippy and format are fine.
+
+Not checked: phones, the games on the website with the new player, all tests of the workspace (before the next push). Why Chrome answers that way is not known: it was only seen in runs with more than 100 pictures a second. About six seconds with short pauses are left in the Plant, while new shaders arrive.
+
 ## 2026-12-29: Several maps for Bottlefield, and copies of scenes
 
 - Scripts: `scene.names` lists the scenes of a game, `scene.add` puts the objects of another scene into the one that runs, in all languages and nodes.
