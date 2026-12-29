@@ -10,7 +10,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - 350: `squeeze` of `SpriteViews` fits the width of the picture (and its height with several heights) to where it is seen from. New sprites with
   4 or 8 sides start with it. Not with `smooth`, which moves everything already.
 - The selection frame of such sprites is as large as the object.
-- Checked: tests, pictures from eight angles. Not checked: the frame and the slider in the open editor, browsers (a shader changed: rebuild the games).
+- Checked: tests, pictures from eight angles, frame, switch and slider in the open editor. Not checked: browsers (a shader changed: rebuild the games).
 
 ## 2026-12-29: Cars come back from the water
 

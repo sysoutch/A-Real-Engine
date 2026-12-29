@@ -173,15 +173,16 @@ impl Picker {
         let size = world.get::<Sprite>(entity)?.size;
         let half = size.extend(0.0) * 0.5;
         // Pictures from all around know where the object is from their middle, and how
-        // large it is. They turn to the camera, so the frame is that of the object.
+        // large it is. If they turn to the camera, the frame is that of the object.
         let views = world.get::<SpriteViews>(entity);
         let turns = world.get::<Standing>(entity).is_none_or(|one| one.turns);
-        if let Some(views) = views.filter(|views| turns && views.reach.min_element() > 0.0) {
+        if let Some(views) = views.filter(|views| views.reach.min_element() > 0.0) {
             let lowest = views.lowest.to_radians().cos().max(0.1);
+            let deep = if turns { views.reach.y } else { 0.0 };
             let top = (size.y * 0.5 - views.origin.y) / lowest;
             return Some(Bounds {
-                min: Vec3::new(-views.reach.x, -views.below.abs(), -views.reach.y),
-                max: Vec3::new(views.reach.x, top, views.reach.y),
+                min: Vec3::new(-views.reach.x, -views.below.abs(), -deep),
+                max: Vec3::new(views.reach.x, top, deep),
             });
         }
         let middle = views.map_or(Vec3::ZERO, |views| -views.origin.extend(0.0));
