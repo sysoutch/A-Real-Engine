@@ -435,6 +435,56 @@ fn shows_simple_programs_first(exact: bool) {
 }
 
 #[test]
+fn a_browser_never_shows_a_shader_file_without_its_colors() {
+    // All the color comes from the file, as for holograms.
+    let source = "\
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;
+    out.glow = vec3(1.0, 0.0, 0.0);
+    return out;
+}
+";
+    for (exact, surface) in [
+        (false, Surface::Lit),
+        (true, Surface::Lit),
+        (false, Surface::Toon),
+        (true, Surface::Toon),
+    ] {
+        let (Some(mut at_once), Some(mut aside)) = (renderer(false), renderer(false)) else {
+            return;
+        };
+        aside.act_like_browser(exact);
+        let mut app = world(Look::default());
+        let empty = picture(&mut at_once, &mut app);
+        let material = Material {
+            color: Vec4::W,
+            surface,
+            ..own(&mut app, source)
+        };
+        square(&mut app, 3.0, material);
+        let wanted = picture(&mut at_once, &mut app);
+        let middle = |image: &Image| pixel(image, SIZE / 2, SIZE / 2);
+        assert!(middle(&wanted)[0] > 150, "{:?}", middle(&wanted));
+
+        let mut last = None;
+        let mut shown = 0;
+        for _ in 0..20 {
+            let image = picture(&mut aside, &mut app);
+            let color = middle(&image);
+            // It may be left out for a moment, but never looks like another thing.
+            let is_there = color != middle(&empty) && !aside.is_waiting();
+            if is_there {
+                assert!(color[0] > 150 && color[1] < 90, "{surface:?} {color:?}");
+                shown += 1;
+            }
+            last = Some(image);
+        }
+        assert!(shown > 0);
+        assert!(last.is_some_and(|image| image.rgba == wanted.rgba));
+    }
+}
+
+#[test]
 fn a_hurried_picture_waits_for_its_programs_and_is_the_same_then() {
     let (Some(mut at_once), Some(mut hurried)) = (renderer(false), renderer(false)) else {
         return;

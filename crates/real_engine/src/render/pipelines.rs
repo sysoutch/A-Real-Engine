@@ -433,6 +433,12 @@ impl Pipeline {
                 own: Own::Shader { whole: true, .. },
                 ..
             }) => &[],
+            // Without the shader file, a surface that gets all its color from it
+            // would be black or white until then.
+            Self::Mesh(look) if self.own().is_some() => match look.surface {
+                Surface::Lit | Surface::Toon => &["fs_own_simple"],
+                _ => &[],
+            },
             Self::Mesh(look) if look.is_views() => &["fs_views_simple"],
             Self::Mesh(look) if look.view == ViewMode::Material => match look.surface {
                 Surface::Lit | Surface::Toon => &["fs_lit_simple"],
