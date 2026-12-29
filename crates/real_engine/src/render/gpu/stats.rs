@@ -2,7 +2,22 @@
 
 use super::*;
 
+/// What the shadow of something is drawn with. Its own look may never be shown and
+/// never be made: glass has the shadow of a solid thing, and others are behind the
+/// camera.
+fn cast_with(draw: &Draw) -> Pipeline {
+    match draw.pipeline {
+        Pipeline::Mesh(look) => look.shadow().unwrap_or(draw.pipeline),
+        other => other,
+    }
+}
+
 impl Renderer {
+    /// Whether the picture has it, or it is left out because something is not ready.
+    fn is_there(&self, draw: &Draw, pipeline: Pipeline) -> bool {
+        self.is_ready(pipeline) && self.group(draw, pipeline).is_some()
+    }
+
     pub(super) fn count(&mut self, views: &[View]) -> FrameStats {
         let extra = std::mem::take(&mut self.around_stats);
         let mut stats = FrameStats {
@@ -21,20 +36,20 @@ impl Renderer {
             // list of their own.
             let times = 1 + view.depth as u32;
             let twice = view.shiny_twice;
-            for (draw, times) in view
+            for (draw, times, shown_with) in view
                 .opaque
                 .iter()
-                .map(|draw| (draw, times + (twice && draw.late) as u32))
-                .chain(view.blended.iter().map(|draw| (draw, 1)))
+                .map(|draw| (draw, times + (twice && draw.late) as u32, draw.pipeline))
+                .chain(view.blended.iter().map(|draw| (draw, 1, draw.pipeline)))
                 .chain(
                     view.shadow_passes
                         .iter()
                         .flat_map(|pass| &pass.casters)
-                        .map(|draw| (draw, 1)),
+                        .map(|draw| (draw, 1, cast_with(draw))),
                 )
             {
                 let count = draw.instances.len() as u32;
-                if !self.is_ready(draw.pipeline) || self.group(draw, draw.pipeline).is_none() {
+                if !self.is_there(draw, shown_with) {
                     stats.missing += count;
                 }
                 let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));

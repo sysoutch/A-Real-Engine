@@ -484,6 +484,41 @@ fn surface(at: Place, look: Look) -> Look {
     }
 }
 
+/// Games wait until nothing is missing. One never began, because a bottle of glass
+/// has a shadow like a solid one, which itself is never shown.
+#[test]
+fn what_only_a_shadow_uses_is_not_missing_for_long() {
+    let Some(mut aside) = renderer(false) else {
+        return;
+    };
+    aside.act_like_browser(false);
+    let mut app = world(Look::default());
+    let glass = Material {
+        transparency: Transparency::Blend,
+        ..own(&mut app, PAINT)
+    };
+    let mesh = Mesh::cuboid(Vec3::ONE);
+    let mesh = app.world.resource_mut::<Assets<Mesh>>().add(mesh);
+    let material = app.world.resource_mut::<Assets<Material>>().add(glass);
+    let shown = MeshRenderer { mesh, material };
+    let bottle = (shown, FullShadow, Transform::default());
+    let bottle = app.world.spawn(bottle).id();
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::from_xyz(3.0, 5.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    let missing = (0..20).map(|step| {
+        // The shadow of what stands still is kept.
+        let mut place = app.world.get_mut::<Transform>(bottle).expect("it is there");
+        place.translation.x = step as f32 * 0.01;
+        picture(&mut aside, &mut app);
+        app.world.resource::<FrameStats>().missing
+    });
+    let missing: Vec<u32> = missing.collect();
+    assert!(missing[0] > 0, "{missing:?}");
+    assert_eq!(missing.last(), Some(&0), "{missing:?}");
+}
+
 #[test]
 fn a_hurried_picture_waits_for_its_programs_and_is_the_same_then() {
     let (Some(mut at_once), Some(mut hurried)) = (renderer(false), renderer(false)) else {
