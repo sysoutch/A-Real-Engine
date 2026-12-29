@@ -202,6 +202,47 @@ Browsers stay silent until the player clicks or presses a key. The engine wakes 
 missing on computers and phones: `AudioWorklet`, microphones, and the sound of an `<audio>` element in an
 `AudioContext`. `PannerNode` always uses `equalpower`, so there is no `HRTF`.
 
+## Work beside the game
+
+A **web worker** is a script that runs at the same time as the page, on another core of the processor. What takes
+long, such as painting a texture or finding a way through a maze, then does not stop the picture. Put the worker
+into a file of the project, such as `scripts/clouds.js`:
+
+```js
+// It has no window and no scene. It gets a message and answers with one.
+onmessage = ({ data: { size, seed } }) => {
+	const pixels = new Uint8Array(size * size * 4);
+	for (let i = 0; i < pixels.length; i += 4) {
+		const light = 160 + 60 * Math.sin(seed + i * 0.001);
+		pixels.set([light, light, 255, 255], i);
+	}
+	// The list at the end is handed over without a copy, and is empty here afterwards.
+	postMessage(pixels, [pixels.buffer]);
+};
+```
+
+And in the page:
+
+```js
+const size = 256, worker = new Worker("clouds.js");
+worker.onmessage = ({ data }) => {
+	const texture = new THREE.DataTexture(data, size, size);
+	texture.needsUpdate = true;
+	sky.material.map = texture;
+	sky.material.needsUpdate = true;
+};
+worker.onerror = ({ filename, lineno, message }) => console.error(`${filename}:${lineno} ${message}`);
+worker.postMessage({ size, seed: 7 });
+```
+
+The page hears of answers in its next frame. In a browser this is the browser's own worker. On computers the engine
+gives each one its own thread, with timers, `OffscreenCanvas` for flat pictures, `fetch` and `WebSocket`. Good to know:
+
+- A worker is not a module, so it cannot use `import`. `importScripts("noise.js")` takes other files along, with their names as text.
+- It cannot use the functions of the engine. Send what it finds out to the page.
+- Messages can hold numbers, text, lists, objects, maps, dates and typed lists, but no functions and no canvases.
+- `terminate()` ends a worker, and so does the end of the page.
+
 ## What is different
 
 The editor's console says so when a page uses something that has no effect here.
@@ -217,7 +258,7 @@ The editor's console says so when a page uses something that has no effect here.
 - **Effects** besides bloom are missing. So are `CubeCamera`, `clipIntersection` and stencils.
 - **Loops over every pixel** or millions of numbers take much longer on computers
   and phones than in a browser, because scripts are not compiled there. Paint
-  such images once and load them. A page may take up to a minute to begin.
+  such images once and load them, or let a [worker](#work-beside-the-game) do it. A page may take up to a minute to begin.
 - **Things from npm** do not work, except single files that need only `three`.
 - **The internet**: `fetch`, `WebSocket` and `RTCPeerConnection` with its data channels work, so games in
   which players meet online do too. `fetch` only takes addresses with `http://` and `https://`, all data channels have to be made before

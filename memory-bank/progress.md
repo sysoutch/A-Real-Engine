@@ -3,6 +3,19 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Web workers for pages
+
+- 365: `new Worker("file.js")` works in pages. In browsers it is the browser's own worker, started with the script from the project (`three/workers.js`). On computers it
+  is a thread with a QuickJS of its own (`worker.rs`, `three/worker.js`), with timers, `importScripts`, `OffscreenCanvas` for flat pictures, `fetch` and `WebSocket`.
+- Messages are copied as in browsers (`three/packets.js`): lists, objects, maps, dates, bytes, also what leads to itself. The page hears of them in its next frame.
+  Mistakes reach `onerror` with file and line. `terminate` and the end of the page also stop a worker that never ends by itself.
+- `Blob` and `URL.createObjectURL` exist on computers now, as far as workers need them. Events are in `three/events.js` and canvases in `canvasOf` of `three/canvas.js`,
+  because pages and workers both have them.
+- Bottlefield brings `skin-paint.js` along and paints its ready-made skins in the menu again. In Chrome, one run with WebGL and one with WebGPU, 20 seconds of match each: the worker painted
+  all skins without a mistake, and after the first 1.5 seconds of the match only one picture took longer than 90 ms (96 and 99 ms, about when the measuring ended).
+- On the desktop a skin takes 1.7 to 4 seconds, because JavaScript is not compiled there. This happens beside the game now.
+- Checked: all tests of `real_script`, Clippy, pictures of the match in Chrome and on the desktop. Not checked: phones, Firefox and Safari, Linux, `web/check.mjs`, all other tests.
+
 ## 2026-12-29: New shaders of pages take turns
 
 - 362: the pauses during a match in the Plant were new effects (splashes, crushed cans). The shader of each was read, checked, read again for shadows

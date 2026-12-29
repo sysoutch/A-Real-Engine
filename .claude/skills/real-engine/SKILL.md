@@ -647,7 +647,8 @@ Scripts written for three.js run too: a `.js` file that imports `three` and has 
 scene. Use this when the user has such a game or asks for three.js, not for a
 new game otherwise, because what a page makes is not in the scene and cannot be
 edited. Its GLSL shaders run (`ShaderMaterial`, `onBeforeCompile`), with the limits in
-that guide. Such a page can also calculate its own sound with `AudioContext`, as in a browser. HTML text, more than one sun and effects besides bloom do not work, and functions of the engine not after an `await` (put them into
+that guide. Such a page can also calculate its own sound with `AudioContext`, as in a browser. Work that takes
+long belongs into `new Worker("file.js")`, a script of the project without `import`, scene and engine functions. HTML text, more than one sun and effects besides bloom do not work, and functions of the engine not after an `await` (put them into
 `setTimeout`). The console says what has no effect. `docs/threejs.md` has the rest.
 
 Fields of a script appear in the inspector. Write what each is for behind it or right above
