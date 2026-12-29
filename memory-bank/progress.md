@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Bottlefield's menu chooses the mode
+
+- In Bottlefield's repository (its task 3791): the menu of the Yard has the mode (free-for-all or teams) and how many drinks play, by mouse and
+  keyboard, and keeps the choice. Teams are two mixed sides. The game's other modes need their markers in `hud.js` first (3792).
+- Checked without a window: host and guest in one team match up to the win and its end card, alone against bots, the menu at five sizes.
+  Not checked: this menu in browsers, on phones, and a win of one's own side.
+
 ## 2026-12-29: 0.7.0 is prepared, not released
 
 - Taskitty 354: the version number, `.github/release-notes.md`, a card about fake 3D on the front page, and all website games built with 0.7.0.
