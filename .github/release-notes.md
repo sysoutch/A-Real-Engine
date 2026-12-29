@@ -1,33 +1,34 @@
-## What is new in 0.6.0
+## What is new in 0.7.0
 
-**Play together**
-- Games over the network: one player is the host, and friends join from Windows, Linux or a browser
-- In the same house they join with the address of the host. For the internet and for browsers, you run a small lobby program on a server
-- Try it alone: the editor opens more windows for more players, with a network as slow as you like
+**Fake 3D**
+- Turn an object into a sprite with pictures from all around. It looks like 3D, takes light and shadows, and things can stand on it
+- Turn a whole scene into fake 3D: smooth, as pixel art or like old games. The objects stay, and you can switch back at any time
+- Sprites with 1, 4 or 8 sides turn to the camera in 3D projects, and look right from above
+- One side of a 2D sprite can be the other one mirrored, which saves pictures
+
+**New projects**
+- Start from a finished game: a race, a landscape, digging, melting rock, an ASCII game and more, with all scenes and scripts to change
+- The realistic room is a starter project for games in first person
+- Cars of the kart starter come back on land after they drove into water
 
 **The editor**
-- Input actions: games ask for "Jump" instead of a key. Players can change keys, and gamepads and touch work by themselves
-- A texture generator for ground, walls and floors, realistic, stylized, low poly or as pixel art
-- A library of free models, effects, sounds and working systems, one double-click away
-- New projects are places to walk around in. The game type Hybrid switches between 2D and 3D while you play
-- Fields of scripts can hold objects and events, set in the Inspector, with tooltips from your comments
-- The hub and the editor rest when nothing moves, and show a loading screen while a project opens
+- Flying through the scene is smooth, and the camera speeds up and slows down softly
+- The editor goes on answering while a file window is open, while it exports, and at the first start after an update
+- "Set up for this project" also repairs the setup for an assistant when a project comes from another computer
 
 **For games**
-- Realistic light: light that bounces off walls, beams in the air, and a camera with depth of field
-- Hands and feet that reach their goal, swimming, climbing and horse riding
-- C# scripts run in browsers, and on phones there
-- Cameras that draw into images, for minimaps, mirrors and screens
-- Fewer draw calls: things that stand still are joined while the game runs
-- A start screen "Made with A Real Engine", which you can change or turn off
-- Games go on after the graphics card was lost, such as after a driver update
+- Even movement on fast displays: the frame rate fits the display
+- Pixel-perfect 2D: pixel art is enlarged by whole numbers and moves without flicker
+- Roads can have red and white curbs that follow the bends
+- Pages for three.js make their own sound, and can wait until everything shows before a match begins
 
-**Linux**
-- The editor runs on Linux, and exports games for Linux, Windows and browsers
+**Fixed**
+- Bounced light also shows while a game plays in the editor
+- Chipped paint on drums looks deeper instead of raised
+- On Linux, the system no longer says that a busy game or editor does not respond
 
 **Changed**
-- C# scripts use the names of A Real Engine only
-- The Melt Gun is no longer built in. Add it from the library
+- Sprites with 4 or 8 sides from earlier versions stay as they were. Choose the sides again and make the images to get the new ones
 
 ## Installing
 

@@ -2407,7 +2407,7 @@ dependencies = [
 
 [[package]]
 name = "lighthouse"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "js-sys",
@@ -3843,7 +3843,7 @@ dependencies = [
 
 [[package]]
 name = "real_animation"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -3853,7 +3853,7 @@ dependencies = [
 
 [[package]]
 name = "real_audio"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "js-sys",
@@ -3866,7 +3866,7 @@ dependencies = [
 
 [[package]]
 name = "real_clean"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bytemuck",
  "glam 0.33.12",
@@ -3876,7 +3876,7 @@ dependencies = [
 
 [[package]]
 name = "real_demos"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -3906,7 +3906,7 @@ dependencies = [
 
 [[package]]
 name = "real_editor"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64",
  "bevy_ecs",
@@ -3951,7 +3951,7 @@ dependencies = [
 
 [[package]]
 name = "real_engine"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "arboard",
  "base64",
@@ -3986,7 +3986,7 @@ dependencies = [
 
 [[package]]
 name = "real_input"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -3997,14 +3997,14 @@ dependencies = [
 
 [[package]]
 name = "real_lobby"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "real_net",
 ]
 
 [[package]]
 name = "real_mcp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4012,7 +4012,7 @@ dependencies = [
 
 [[package]]
 name = "real_melt"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -4025,7 +4025,7 @@ dependencies = [
 
 [[package]]
 name = "real_nav"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -4036,7 +4036,7 @@ dependencies = [
 
 [[package]]
 name = "real_net"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "js-sys",
  "log",
@@ -4054,7 +4054,7 @@ dependencies = [
 
 [[package]]
 name = "real_particles"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -4066,7 +4066,7 @@ dependencies = [
 
 [[package]]
 name = "real_paths"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -4077,7 +4077,7 @@ dependencies = [
 
 [[package]]
 name = "real_physics"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -4090,7 +4090,7 @@ dependencies = [
 
 [[package]]
 name = "real_plants"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "real_engine",
@@ -4099,7 +4099,7 @@ dependencies = [
 
 [[package]]
 name = "real_props"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "real_clean",
@@ -4111,7 +4111,7 @@ dependencies = [
 
 [[package]]
 name = "real_runtime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "flate2",
@@ -4147,7 +4147,7 @@ dependencies = [
 
 [[package]]
 name = "real_scene"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -4159,7 +4159,7 @@ dependencies = [
 
 [[package]]
 name = "real_script"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "cosmic-text",
@@ -4184,7 +4184,7 @@ dependencies = [
 
 [[package]]
 name = "real_sprites"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -4204,7 +4204,7 @@ dependencies = [
 
 [[package]]
 name = "real_terrain"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64",
  "bevy_ecs",
@@ -4219,7 +4219,7 @@ dependencies = [
 
 [[package]]
 name = "real_textures"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "image",
  "real_engine",
@@ -4229,7 +4229,7 @@ dependencies = [
 
 [[package]]
 name = "real_tiles"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -4242,7 +4242,7 @@ dependencies = [
 
 [[package]]
 name = "real_ui"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "cosmic-text",
@@ -4254,7 +4254,7 @@ dependencies = [
 
 [[package]]
 name = "real_vehicles"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bevy_ecs",
  "image",
