@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Pages work on whole shapes outside JavaScript on computers
+
+- 366: a match of Bottlefield began with a standstill, behind its loading picture. All of it is the game's own JavaScript building the map, spread over many functions. QuickJS does not
+  compile it. `shapes.rs` now does the loops over all points of a shape in Rust: moving, normals, bounds, `toNonIndexed`, `mergeVertices`, and what is handed to the engine.
+  `$engine.shapes` returns `false` for what JavaScript has to do itself, as always in browsers. A test compares both ways.
+- `prelude.js` looks for imports without a pattern over all of the code.
+- Bottlefield's `slice.js` joins corners with `mergeVertices` (only where nothing compiles scripts) and tests boxes with its sums done once.
+- Measured in the Yard, release build, two undisturbed runs each: the long step 7.9 and 8.7 s before, 6.5 and 6.6 s after, the picture after it 0.9 s or more before, 0.6 s after.
+- What would help next: QuickJS built with clang and its `DIRECT_DISPATCH`, which the C compiler of Microsoft cannot do. In a test of its own that was 20 to 28 percent
+  faster in all JavaScript. It needs a changed copy of `rquickjs-sys` in the repository, and the Microsoft compiler as a fallback.
+- When measuring, give the program several cores: a worker that shares the only one makes the page look slower.
+- Checked: all tests of `real_script`, Clippy, format, a picture of the match on the desktop, 20 seconds of match in Chrome with WebGL without a mistake.
+  Not checked: WebGPU, phones, Linux, the games of the website, `web/check.mjs`, all other tests.
+
 ## 2026-12-29: Web workers for pages
 
 - 365: `new Worker("file.js")` works in pages. In browsers it is the browser's own worker, started with the script from the project (`three/workers.js`). On computers it
