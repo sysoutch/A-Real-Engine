@@ -2,10 +2,12 @@
 // canvas, events, timers and pictures in memory. The engine only listens while
 // it runs a script, so whatever needs it waits for the next `frame`.
 
-import { colors, Context2D, FontFace, fonts, ImageData, Path2D, sheet } from "./canvas.js";
+import { canvasOf, colors, FontFace, fonts, ImageData, Path2D, sheet } from "./canvas.js";
 import { connections } from "./wires.js";
 import { sounds } from "./sounds.js";
-export { colors, ImageData };
+import { around, PageEvent, Query, Target } from "./events.js";
+import { memoryAddresses, workers } from "./workers.js";
+export { colors, ImageData, PageEvent };
 
 const now = { time: 0, began: Date.now(), cores: 8, width: 1280, height: 720, scale: 1, touch: false, locked: false };
 const run = (owner, self, listener, ...values) => $engine.run(owner, self, listener, ...values);
@@ -20,24 +22,6 @@ export function hint(text) {
 
 // -------------------------------------------------------------------- events
 
-export class PageEvent {
-  constructor(type, values = {}) {
-    this.type = type;
-    this.bubbles = true;
-    this.cancelable = true;
-    this.defaultPrevented = false;
-    this.target = this.currentTarget = null;
-    this.timeStamp = now.time;
-    Object.assign(this, values);
-    // Whether the player did it, or the browser. Some pages do not listen to the rest.
-    this.isTrusted = true;
-  }
-  preventDefault() { this.defaultPrevented = true; }
-  stopPropagation() { this._stopped = true; }
-  stopImmediatePropagation() { this._stopped = this._ended = true; }
-  composedPath() { return pathOf(this.target); }
-  getModifierState(name) { return this[`${name.toLowerCase()}Key`] === true; }
-}
 /** Events that a page makes itself only reach further when it says so. */
 class OwnEvent extends PageEvent {
   constructor(type, values) {
@@ -71,44 +55,6 @@ class WheelEvent extends MouseEvent {
   constructor(type, values) { super(type, { deltaX: 0, deltaY: 0, deltaZ: 0, deltaMode: 0, ...values }); }
 }
 
-class Target {
-  _all() {
-    // Not a field, so it does not show up when objects are listed.
-    if (!Object.hasOwn(this, "_listeners")) Object.defineProperty(this, "_listeners", { value: [], writable: true });
-    return this._listeners;
-  }
-  addEventListener(type, listener, options) {
-    if (!listener) return;
-    const all = this._all();
-    if (all.some((one) => one.type === type && one.listener === listener)) return;
-    all.push({ type, listener, once: options?.once === true, owner: $engine.owner() });
-    options?.signal?.addEventListener("abort", () => this.removeEventListener(type, listener));
-  }
-  removeEventListener(type, listener) {
-    this._listeners = this._all().filter((one) => one.type !== type || one.listener !== listener);
-  }
-  dispatchEvent(event) {
-    event.target = this;
-    for (const target of event.bubbles ? pathOf(this) : [this]) {
-      event.currentTarget = target;
-      target._hear(event);
-      if (event._stopped) break;
-    }
-    return !event.defaultPrevented;
-  }
-  _hear(event) {
-    for (const one of [...this._all()]) {
-      if (one.type !== event.type || !this._listeners.includes(one)) continue;
-      if (one.once) this.removeEventListener(one.type, one.listener);
-      if (typeof one.listener === "function") run(one.owner, this, one.listener, event);
-      else run(one.owner, one.listener, one.listener.handleEvent, event);
-      if (event._ended) return;
-    }
-    const own = this[`on${event.type}`];
-    if (typeof own === "function") run($engine.owner(), this, own, event);
-  }
-}
-
 function pathOf(target) {
   const path = [];
   for (let one = target; one; one = one.parentNode) path.push(one);
@@ -116,6 +62,9 @@ function pathOf(target) {
   if (target !== window) path.push(window);
   return path;
 }
+
+around.time = () => now.time;
+around.path = pathOf;
 
 // ------------------------------------------------------------------ elements
 
@@ -335,43 +284,8 @@ function search(root, wanted) {
 
 // ------------------------------------------------------------------ pictures
 
-export class Canvas extends Element {
-  constructor(width = 300, height = 150) {
-    super("canvas");
-    this._size = [width, height];
-  }
-  get width() { return this._size[0]; }
-  set width(value) { this._resize(value, this.height); }
-  get height() { return this._size[1]; }
-  set height(value) { this._resize(this.width, value); }
-  _resize(width, height) {
-    this._size = [Math.max(0, Math.floor(width) || 0), Math.max(0, Math.floor(height) || 0)];
-    if (this._number) $engine.canvas("size", this._number, ...this._size);
-    this._context?.reset(false);
-  }
-  /** Only made when somebody draws: the canvas of the page never needs it. */
-  _sheet() { return (this._number ??= sheet($engine.canvas("make", ...this._size), this)); }
-  getContext(kind) {
-    if (kind !== "2d") return null;
-    return (this._context ??= new Context2D(this));
-  }
-  /** Only for pictures of the same page: there is no file behind it. */
-  toDataURL() { return `${COPY}${$engine.canvas("copy", this._sheet())}`; }
-  toBlob(done) { later(() => done(null)); }
-  transferToImageBitmap() { return bitmap(this); }
-  convertToBlob() { return Promise.reject(new Error("a canvas cannot become a file here")); }
-}
-const COPY = "data:image/png;canvas,";
-
-/** A picture that stays as it is now, of a canvas, an image or pixels. */
-function bitmap(from, x = 0, y = 0, width = from.width, height = from.height) {
-  const canvas = new Canvas(width, height);
-  const context = canvas.getContext("2d");
-  if (from instanceof ImageData) context.putImageData(from, -x, -y);
-  else context.drawImage(from, x, y, width, height, 0, 0, width, height);
-  canvas.close = () => {};
-  return canvas;
-}
+const { Canvas, bitmap, COPY } = canvasOf(Element, (run) => later(run));
+export { Canvas };
 
 /** Pictures from files of the project that are on their way. */
 const loads = [];
@@ -586,39 +500,12 @@ const timer = (repeats) => (listener, wait = 0, ...values) => {
   return numbers;
 };
 
-// What follows the ? of an address. There is none here, but pages ask for it.
-class Query {
-  constructor(from = "") {
-    const pairs = typeof from === "string"
-      ? from.replace(/^\?/, "").split("&").filter(Boolean).map((pair) => {
-        const [name, ...value] = pair.split("=");
-        return [name, value.join("=")].map((text) => decodeURIComponent(text.replaceAll("+", " ")));
-      })
-      : [...(from[Symbol.iterator] ? from : Object.entries(from))];
-    this.pairs = pairs.map(([name, value]) => [String(name), String(value)]);
-  }
-  get size() { return this.pairs.length; }
-  get(name) { return this.pairs.find((pair) => pair[0] === name)?.[1] ?? null; }
-  getAll(name) { return this.pairs.filter((pair) => pair[0] === name).map((pair) => pair[1]); }
-  has(name) { return this.pairs.some((pair) => pair[0] === name); }
-  append(name, value) { this.pairs.push([String(name), String(value)]); }
-  delete(name) { this.pairs = this.pairs.filter((pair) => pair[0] !== name); }
-  set(name, value) {
-    const old = this.pairs.find((pair) => pair[0] === name);
-    this.pairs = this.pairs.filter((pair) => pair === old || pair[0] !== name);
-    if (old) old[1] = String(value);
-    else this.append(name, value);
-  }
-  forEach(visit) { this.pairs.forEach(([name, value]) => visit(value, name, this)); }
-  keys() { return this.pairs.map((pair) => pair[0]).values(); }
-  values() { return this.pairs.map((pair) => pair[1]).values(); }
-  entries() { return this.pairs.map((pair) => [...pair]).values(); }
-  [Symbol.iterator]() { return this.entries(); }
-  toString() { return this.pairs.map((pair) => pair.map(encodeURIComponent).join("=")).join("&"); }
-}
-
 const wires = connections({ Target, PageEvent, Query });
 const sound = sounds({ Target, PageEvent });
+const helpers = workers({ later, cores: () => now.cores });
+
+// Browsers have their own.
+if (wires.names.URL) Object.assign(wires.names.URL, memoryAddresses);
 
 const names = {
   window,
@@ -695,6 +582,7 @@ const names = {
   alert: (text) => console.log(text),
   ...wires.names,
   ...sound.names,
+  ...helpers,
   addEventListener: (...values) => window.addEventListener(...values),
   removeEventListener: (...values) => window.removeEventListener(...values),
 };

@@ -41,6 +41,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
     ("engine:three/canvas.js", include_str!("three/canvas.js")),
     ("engine:three/wires.js", include_str!("three/wires.js")),
     ("engine:three/sounds.js", include_str!("three/sounds.js")),
+    ("engine:three/events.js", include_str!("three/events.js")),
+    ("engine:three/workers.js", include_str!("three/workers.js")),
+    ("engine:three/packets.js", include_str!("three/packets.js")),
+    ("engine:three/worker.js", include_str!("three/worker.js")),
 ];
 
 pub(super) fn is_built_in(file: &str) -> bool {
@@ -722,6 +726,13 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
     match name.as_str() {
         "window" => return Ok(window(world)),
         "input" => return Ok(input(world)),
+        "script" => {
+            let text = |index: usize| match values.get(index) {
+                Some(Data::Text(text)) => text.as_str(),
+                _ => "",
+            };
+            return super::worker_script(world, text(0), text(1));
+        }
         "lock" => {
             let on = matches!(values.first(), Some(Data::Bool(true)));
             world.resource_mut::<WindowState>().cursor_locked = on;

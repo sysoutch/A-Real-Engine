@@ -16,6 +16,8 @@ mod three;
 mod three_tests;
 mod types;
 mod wires;
+#[cfg(not(target_arch = "wasm32"))]
+mod worker;
 
 #[cfg(target_arch = "wasm32")]
 #[path = "browser.rs"]
@@ -171,6 +173,17 @@ fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
             }
             return Ok(Data::Nil);
         }
+        // The files that a worker is made of.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let ([Data::Text(file), more @ ..], true) = (data, wires::is_worker()) {
+            match (op, more) {
+                (FIND, [Data::Text(user)]) => {
+                    return Ok(three::find(file, user).map(str::to_string).into());
+                }
+                (CODE, _) => return code_of(file, three::text(file), false),
+                _ => {}
+            }
+        }
         return Err(
             "the engine does not listen after an `await` or in a promise. Use this.after or \
              this.task instead. A script for three.js does it in its next frame: setTimeout(…) \
@@ -259,15 +272,9 @@ impl Lent<'_> {
             (CODE, _) => {
                 let file = text(0);
                 let files = &self.world.resource::<ScriptFiles>().files;
-                let source = match files.get(file) {
-                    Some(source) => &*source.text,
-                    None => three::text(file).ok_or("there is no such file")?,
-                };
-                let typescript = file.to_ascii_lowercase().ends_with(".ts");
+                let source = files.get(file).map(|source| &*source.text);
                 let waits = matches!(data.get(1), Some(Data::Bool(true)));
-                return parse::prepare(source, typescript, waits)
-                    .map(Data::Text)
-                    .map_err(|(line, problem)| format!("{file}:{line}: {problem}"));
+                return code_of(file, source.or_else(|| three::text(file)), waits);
             }
             (SCRIPTS, [Data::Entity(entity), ..]) => {
                 if self.world.get::<Scripts>(*entity).is_some() {
@@ -306,6 +313,32 @@ impl Lent<'_> {
         }
         Ok(Data::Nil)
     }
+}
+
+/// What is run for a file with this text.
+fn code_of(file: &str, source: Option<&str>, waits: bool) -> Result<Data, String> {
+    let source = source.ok_or("there is no such file")?;
+    parse::prepare(source, is_typescript(file), waits)
+        .map(Data::Text)
+        .map_err(|(line, problem)| format!("{file}:{line}: {problem}"))
+}
+
+fn is_typescript(file: &str) -> bool {
+    file.to_ascii_lowercase().ends_with(".ts")
+}
+
+/// The script of a worker, as it is. It is not a module, so only types go.
+fn worker_script(world: &World, wanted: &str, user: &str) -> Result<Data, String> {
+    let files = world.resource::<ScriptFiles>();
+    let Some(name) = find_file(files, wanted, user) else {
+        return Ok(Data::Nil);
+    };
+    let text = &*files.files[&name].text;
+    let text = match is_typescript(&name) {
+        true => code_of(&name, Some(text), false)?,
+        false => text.into(),
+    };
+    Ok(map([("name", name.into()), ("text", text)]))
 }
 
 /// Finds what a script imports: "./util.js" next to itself, "../util", or from

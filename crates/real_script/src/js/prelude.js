@@ -573,7 +573,7 @@ function importFrom(user, wanted, list) {
 
 const PAGE = "engine:three/page.js";
 /** What the page itself is made of, and has to be there before it. */
-const BEFORE = [PAGE, "engine:three/canvas.js", "engine:three/wires.js", "engine:three/sounds.js"];
+const BEFORE = [PAGE, ...["canvas", "wires", "sounds", "events", "workers", "packets"].map((name) => `engine:three/${name}.js`)];
 const threes = new Map(); // which files use three.js, directly or not
 /** What stands in for a browser's page. Made when a file needs it. */
 let page = null;
@@ -627,8 +627,20 @@ const engine = {
     current = before;
     return result;
   },
+  /** Runs the text of a worker, whose names are those of everything in it. */
+  evaluate(file, text) {
+    const name = encodeURI(file);
+    traced.set(name, file);
+    try {
+      compile(name, text, true);
+    } catch (problem) {
+      if (problem.line) throw placed(`${file}:${problem.line}: ${problem.message}`);
+      throw problem;
+    }
+  },
   report(state, problem) {
     const text = describe(problem);
+    if (state?.isWorker) return void engine.wires("fail", text);
     if (told.has(text)) return;
     told.add(text);
     call(ops.report, [state?.file ?? "", text]);
@@ -1138,6 +1150,13 @@ return {
   /** What a browser does between two pictures. Tells whether files load. */
   page() {
     return page ? page.frame() : false;
+  },
+
+  /** One step of a worker, which has no page and no objects. See `worker.rs`. */
+  worker(step, ...values) {
+    host ??= { file: "", isWorker: true };
+    page ??= { names: {} };
+    return load("engine:three/worker.js").values[step](...values.map(received));
   },
 
   /** A promise ended with a mistake that nobody caught. */

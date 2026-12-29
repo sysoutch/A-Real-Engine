@@ -12,6 +12,8 @@ use real_net::fetch::{Fetch, Request};
 use real_net::{ChannelKind, Link, LinkEvent, Socket, SocketEvent};
 
 use super::three::Numbers;
+#[cfg(not(target_arch = "wasm32"))]
+use super::worker::{News, Outbox, Worker};
 use crate::data::Data;
 
 /// The number for bytes that a command uses next. Data has none itself.
@@ -26,6 +28,8 @@ enum Wire {
     Socket(Socket),
     #[cfg(not(target_arch = "wasm32"))]
     Fetch(Fetch),
+    #[cfg(not(target_arch = "wasm32"))]
+    Worker(Worker),
 }
 
 #[derive(Default)]
@@ -36,11 +40,27 @@ pub(super) struct Wires {
     parcel: Vec<u8>,
     /// Bytes that came with the latest news.
     parcels: Vec<Vec<u8>>,
+    /// Only a worker has one, for its page.
+    #[cfg(not(target_arch = "wasm32"))]
+    outbox: Option<Outbox>,
+    /// A worker that ended itself.
+    #[cfg(not(target_arch = "wasm32"))]
+    is_closed: bool,
 }
 
 /// Those of one world. All end when the scripts do.
 #[derive(Default)]
 pub(super) struct Own(Rc<RefCell<Wires>>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Own {
+    pub fn of_worker(outbox: Outbox) -> Self {
+        Self(Rc::new(RefCell::new(Wires {
+            outbox: Some(outbox),
+            ..Wires::default()
+        })))
+    }
+}
 
 impl Drop for Own {
     fn drop(&mut self) {
@@ -65,6 +85,33 @@ fn with<T>(run: impl FnOnce(&mut Wires) -> T) -> T {
     let wires = WIRES.with_borrow(Rc::clone);
     let mut wires = wires.borrow_mut();
     run(&mut wires)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// Whether this is the thread of a worker, where no world is.
+pub(super) fn is_worker() -> bool {
+    with(|wires| wires.outbox.is_some())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn is_closed() -> bool {
+    with(|wires| wires.is_closed)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// Tells the page of a worker about a mistake.
+pub(super) fn fail(why: &str) {
+    with(|wires| {
+        if let Some(outbox) = &wires.outbox {
+            outbox.fail(why);
+        }
+    });
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// The bytes of a message for a worker.
+pub(super) fn arrived(bytes: Vec<u8>) {
+    with(|wires| wires.parcels = vec![bytes]);
 }
 
 pub(super) fn pour(lists: &[Numbers]) -> Result<Data, String> {
@@ -122,6 +169,25 @@ pub(super) fn command(data: &[Data]) -> Result<Data, String> {
             };
             wires.add(|| Wire::Fetch(Fetch::new(request)))
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        "worker" => {
+            let worker = Worker::new(data[1..].to_vec())?;
+            wires.add(|| Wire::Worker(worker))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        "post" | "fail" | "leave" => {
+            let bytes = std::mem::take(&mut wires.parcel);
+            let outbox = wires.outbox.as_ref().ok_or("this is not a worker")?;
+            match text(0) {
+                "post" => outbox.post((text(1).into(), bytes)),
+                "fail" => outbox.fail(text(1)),
+                _ => {
+                    outbox.close();
+                    wires.is_closed = true;
+                }
+            }
+            Ok(Data::Nil)
+        }
         "news" => Ok(wires.news()),
         "drop" => {
             wires.all.remove(&id);
@@ -132,6 +198,11 @@ pub(super) fn command(data: &[Data]) -> Result<Data, String> {
             match wires.all.get(&id) {
                 Some(Wire::Link(link)) => on_link(link, name, data, &parcel),
                 Some(Wire::Socket(socket)) => on_socket(socket, name, data, &parcel),
+                #[cfg(not(target_arch = "wasm32"))]
+                Some(Wire::Worker(worker)) => {
+                    worker.send((text(2).into(), parcel));
+                    Ok(Data::Nil)
+                }
                 // It ended meanwhile.
                 _ => Ok(Data::Nil),
             }
@@ -289,6 +360,22 @@ impl Wires {
                             tell("answer", more);
                         }
                         Err(why) => tell("closed", vec![("why", why.into())]),
+                    }
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                Wire::Worker(worker) => {
+                    while let Some(event) = worker.poll() {
+                        match event {
+                            News::Message((text, bytes)) => {
+                                let more = vec![("text", text.into()), ("bytes", pack(bytes))];
+                                tell("message", more);
+                            }
+                            News::Failed(why) => tell("error", vec![("why", why.into())]),
+                            News::Closed => {
+                                ended.push(id);
+                                tell("closed", Vec::new());
+                            }
+                        }
                     }
                 }
             }

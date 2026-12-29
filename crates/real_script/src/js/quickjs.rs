@@ -4,10 +4,12 @@ use std::cell::{Cell, RefCell};
 use std::ffi::CString;
 use std::ptr::null_mut;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use real_engine::prelude::Vec3;
-use rquickjs::function::Args;
+use rquickjs::function::{Args, Opt};
 use rquickjs::{
     qjs, Array, Context, Ctx, Error, Function, Object, Persistent, Runtime, TypedArray, Value,
 };
@@ -35,6 +37,8 @@ struct Watch {
     questions: Cell<u32>,
     stopped: Cell<bool>,
     most: Cell<Duration>,
+    /// Set from another thread when nobody needs this any more.
+    end: RefCell<Option<Arc<AtomicBool>>>,
 }
 
 impl Watch {
@@ -44,6 +48,7 @@ impl Watch {
             questions: Cell::new(0),
             stopped: Cell::new(false),
             most: Cell::new(super::MAX_TIME),
+            end: RefCell::default(),
         }
     }
 
@@ -54,10 +59,12 @@ impl Watch {
     }
 
     fn stops(&self) -> bool {
-        self.questions.set(self.questions.get() + 1);
+        self.questions.set(self.questions.get().saturating_add(1));
         let enough = self.questions.get() >= MIN_QUESTIONS;
+        let end = self.end.borrow();
+        let ends = end.as_ref().is_some_and(|end| end.load(Ordering::Relaxed));
         self.stopped
-            .set(enough && self.start.get().elapsed() > self.most.get());
+            .set(ends || (enough && self.start.get().elapsed() > self.most.get()));
         self.stopped.get()
     }
 }
@@ -244,13 +251,13 @@ fn pull<'js>(ctx: Ctx<'js>, kind: String, name: String, part: u32) -> Answer<Val
 
 /// The value of an expression. `rquickjs` can only name the file of code with
 /// one more library, so this asks QuickJS itself.
-fn evaluate<'js>(ctx: &Ctx<'js>, file: &str, code: &str) -> Answer<Value<'js>> {
+fn evaluate<'js>(ctx: &Ctx<'js>, file: &str, code: &str, how: u32) -> Answer<Value<'js>> {
     let (file, text) = (CString::new(file)?, CString::new(code)?);
     let length = text.as_bytes().len();
     // Safety: both texts end with a zero and live until the call returns. The
     // new value belongs to this context, and `from_raw` takes it over.
     unsafe {
-        let flags = (qjs::JS_EVAL_TYPE_GLOBAL | qjs::JS_EVAL_FLAG_STRICT) as i32;
+        let flags = (qjs::JS_EVAL_TYPE_GLOBAL | how) as i32;
         let raw = ctx.as_raw().as_ptr();
         let value = qjs::JS_Eval(raw, text.as_ptr(), length as _, file.as_ptr(), flags);
         match qjs::JS_IsException(value) {
@@ -260,9 +267,19 @@ fn evaluate<'js>(ctx: &Ctx<'js>, file: &str, code: &str) -> Answer<Value<'js>> {
     }
 }
 
-/// Turns text into a value. A mistake in it gets its line as `line`.
-fn compile<'js>(ctx: Ctx<'js>, file: String, code: String) -> Answer<Value<'js>> {
-    let result = evaluate(&ctx, &file, &code);
+/// Turns text into a value. A mistake in it gets its line as `line`. `is_loose`
+/// is for scripts of workers, which are not modules.
+fn compile<'js>(
+    ctx: Ctx<'js>,
+    file: String,
+    code: String,
+    is_loose: Opt<bool>,
+) -> Answer<Value<'js>> {
+    let how = match is_loose.0 {
+        Some(true) => 0,
+        _ => qjs::JS_EVAL_FLAG_STRICT,
+    };
+    let result = evaluate(&ctx, &file, &code, how);
     let Err(Error::Exception) = result else {
         return result;
     };
@@ -353,7 +370,7 @@ impl Host {
         let context = Context::full(&runtime).map_err(text)?;
         let engine = context.with(|ctx| {
             let start = || {
-                let start = evaluate(&ctx, "prelude", prelude)?;
+                let start = evaluate(&ctx, "prelude", prelude, qjs::JS_EVAL_FLAG_STRICT)?;
                 let start = Function::from_value(start)?;
                 let [items, ops] = introduction;
                 let numbers = Array::new(ctx.clone())?;
@@ -396,6 +413,11 @@ impl Host {
     /// How long the next calls may take.
     pub fn wait_for(&mut self, most: Duration) {
         self.watch.most.set(most);
+    }
+
+    /// Stops whatever runs once this is set.
+    pub fn ends_with(&mut self, end: Arc<AtomicBool>) {
+        self.watch.end.replace(Some(end));
     }
 
     /// Calls a function of `prelude.js`.

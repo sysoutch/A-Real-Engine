@@ -4,9 +4,9 @@
 
 const PARCEL = 19;
 
-const tell = (name, ...values) => $engine.wires(name, ...values);
+export const tell = (name, ...values) => $engine.wires(name, ...values);
 /** Those that something can still happen to, by their numbers. */
-const wires = new Map();
+export const wires = new Map();
 
 const bytesOf = (data) => {
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
@@ -71,6 +71,9 @@ class Decoder {
     return parts.join("") + String.fromCodePoint(...text);
   }
 }
+
+/** For what else hands text and bytes over. */
+export const hand = { pack, encode: (text) => new Encoder().encode(text), decode: (bytes) => new Decoder().decode(bytes) };
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 function toBase64(text) {
@@ -514,7 +517,8 @@ export function connections({ Target, PageEvent, Query }) {
       for (const [id, wire] of wires) {
         if (wire.owner !== owner) continue;
         wires.delete(id);
-        tell("drop", id);
+        if (wire.end) wire.end();
+        else tell("drop", id);
       }
     },
   };

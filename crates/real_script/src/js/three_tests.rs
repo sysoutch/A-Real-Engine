@@ -1497,3 +1497,111 @@ fn pages_calculate_their_own_sound() {
         "{all:#?}"
     );
 }
+
+/// Runs a page together with other scripts of its project, until it said so many things.
+fn with_files(page: &str, files: &[(&str, &str)], wanted: usize) -> Vec<String> {
+    let page = format!(r#"import * as THREE from "three"; {page}"#);
+    let mut all = vec![("scripts/page.js", page.as_str())];
+    all.extend(files);
+    let mut app = app(&all);
+    app.world.insert_resource(Assets::<Image>::default());
+    add(&mut app, "Page", "scripts/page.js");
+    let mut said = Vec::new();
+    let began = std::time::Instant::now();
+    while said.len() < wanted && began.elapsed().as_secs() < 20 {
+        app.tick(0.005);
+        said.extend(notes(&mut app));
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    said
+}
+
+#[test]
+fn workers_answer_with_all_kinds_of_values() {
+    let worker = r#"
+        importScripts("twice.js");
+        loose = "loose";
+        addEventListener("message", ({ data }) => {
+          const { bytes, many, self: own } = data;
+          const list = Float32Array.from(many, twice);
+          postMessage({
+            kinds: [own === data, data.when instanceof Date, data.map.get("a")[0], data.set.has(3), data.big + 1n, data.none === undefined, Object.is(data.zero, -0), data.endless],
+            sum: bytes.reduce((a, b) => a + b), list, name, loose, page: typeof document,
+          }, [list.buffer]);
+        });
+        const canvas = new OffscreenCanvas(4, 4), c = canvas.getContext("2d");
+        c.fillStyle = "red";
+        c.fillRect(0, 0, 4, 4);
+        setTimeout(() => Promise.resolve().then(() => postMessage(c.getImageData(1, 1, 1, 1).data)), 5);
+    "#;
+    let page = r#"
+        const worker = new Worker("helper.js", { name: "Ada" });
+        const bytes = new Uint8Array([9, 1, 2, 3]).subarray(1), many = new Float32Array([1, 2.5]);
+        const data = { bytes, many, when: new Date(5), map: new Map([["a", [7]]]), set: new Set([3]), big: 2n ** 70n, none: undefined, zero: -0, endless: Infinity };
+        data.self = data;
+        let count = 0;
+        worker.onmessage = ({ data }) => {
+          if (data instanceof Uint8ClampedArray) note("red " + data.join());
+          else note([...data.kinds, data.sum, data.list.constructor.name, data.list.join(), data.name, data.loose, data.page].join(" "));
+          if (++count === 2) { worker.terminate(); note("given " + many.length); }
+        };
+        worker.postMessage(data, [many.buffer]);
+    "#;
+    let files = [
+        ("scripts/helper.js", worker),
+        ("scripts/twice.js", "function twice(x) { return x * 2; }"),
+    ];
+    let mut said = with_files(page, &files, 3);
+    said.sort();
+    let kinds =
+        "true true 7 true 1180591620717411303425 true true Infinity 6 Float32Array 2,5 Ada loose undefined";
+    assert_eq!(said, ["given 0", "red 255,0,0,255", kinds]);
+}
+
+#[test]
+fn mistakes_of_workers_reach_the_page() {
+    let page = r#"
+        const all = { broken: "broken.js", missing: "nowhere.js", late: "late.js", module: "module.js" };
+        for (const [name, file] of Object.entries(all)) {
+          const worker = new Worker(file);
+          worker.onerror = (e) => note(`${name} ${e.filename}:${e.lineno} ${e.message}`);
+          worker.postMessage(1);
+        }
+        try { new Worker("late.js").postMessage(() => 1); } catch (e) { note(e.name); }
+    "#;
+    let files = [
+        ("scripts/broken.js", "\nlet = = 3;"),
+        ("scripts/late.js", "onmessage = () => {\n  gone();\n};"),
+        ("scripts/module.js", "import { a } from \"./late.js\";"),
+    ];
+    let said = with_files(page, &files, 5);
+    for wanted in [
+        "DataCloneError",
+        "broken scripts/broken.js:2 ",
+        "late scripts/late.js:2 ",
+        "missing :0 there is no script named `nowhere.js`",
+        "module ",
+    ] {
+        assert!(
+            said.iter().any(|one| one.starts_with(wanted)),
+            "{wanted}: {said:?}"
+        );
+    }
+}
+
+/// The game goes on beside one that never ends, and gets rid of it.
+#[test]
+fn a_worker_without_an_end_can_be_ended() {
+    let page = r#"
+        const code = "postMessage('begun'); for (;;) {}";
+        const address = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+        const worker = new Worker(address);
+        URL.revokeObjectURL(address);
+        worker.onmessage = ({ data }) => { note(data); worker.terminate(); setTimeout(() => note("goes on"), 50); };
+        const ticks = new Worker(URL.createObjectURL(new Blob(["let n = 0; setInterval(() => { postMessage(++n); if (n === 3) close(); }, 1)"])));
+        ticks.onmessage = ({ data }) => { if (data === 3) note("three"); if (data > 3) note("too many"); };
+    "#;
+    let mut said = with_files(page, &[], 3);
+    said.sort();
+    assert_eq!(said, ["begun", "goes on", "three"]);
+}

@@ -654,3 +654,48 @@ export class Context2D extends Pen {
   fillText(text, x, y, most) { this._write(FILL, text, x, y, most, this.fillStyle); }
   strokeText(text, x, y, most) { this._write(STROKE, text, x, y, most, this.strokeStyle); }
 }
+
+// ------------------------------------------------------------------ canvases
+
+/** How the address of a picture begins that a canvas made. */
+const COPY = "data:image/png;canvas,";
+
+/** Canvases, as elements of a page or on their own in a worker. `later` runs something soon. */
+export function canvasOf(Base, later) {
+  class Canvas extends Base {
+    constructor(width = 300, height = 150) {
+      super("canvas");
+      this._size = [width, height];
+    }
+    get width() { return this._size[0]; }
+    set width(value) { this._resize(value, this.height); }
+    get height() { return this._size[1]; }
+    set height(value) { this._resize(this.width, value); }
+    _resize(width, height) {
+      this._size = [Math.max(0, Math.floor(width) || 0), Math.max(0, Math.floor(height) || 0)];
+      if (this._number) $engine.canvas("size", this._number, ...this._size);
+      this._context?.reset(false);
+    }
+    /** Only made when somebody draws: the canvas of the page never needs it. */
+    _sheet() { return (this._number ??= sheet($engine.canvas("make", ...this._size), this)); }
+    getContext(kind) {
+      if (kind !== "2d") return null;
+      return (this._context ??= new Context2D(this));
+    }
+    /** Only for pictures of the same page: there is no file behind it. */
+    toDataURL() { return `${COPY}${$engine.canvas("copy", this._sheet())}`; }
+    toBlob(done) { later(() => done(null)); }
+    transferToImageBitmap() { return bitmap(this); }
+    convertToBlob() { return Promise.reject(new Error("a canvas cannot become a file here")); }
+  }
+  /** A picture that stays as it is now, of a canvas, an image or pixels. */
+  function bitmap(from, x = 0, y = 0, width = from.width, height = from.height) {
+    const canvas = new Canvas(width, height);
+    const context = canvas.getContext("2d");
+    if (from instanceof ImageData) context.putImageData(from, -x, -y);
+    else context.drawImage(from, x, y, width, height, 0, 0, width, height);
+    canvas.close = () => {};
+    return canvas;
+  }
+  return { Canvas, bitmap, COPY };
+}
