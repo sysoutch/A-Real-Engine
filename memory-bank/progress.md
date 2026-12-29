@@ -3,6 +3,18 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: New shaders of pages take turns
+
+- 362: the pauses during a match in the Plant were new effects (splashes, crushed cans). The shader of each was read, checked, read again for shadows
+  and handed over up to four times, for all that were new in one picture.
+- In browsers a picture now has time for one new shader (`three/programs.js`). What waits comes with one of the next pictures, also if the page draws only once.
+  `compileAsync` waits for it, and pictures that are taken once, such as icons, never leave anything out.
+- `OwnModules` in `pipelines.rs` makes a program only when something asks for it, so what casts no shadow is not read a second time.
+- Measured in Chrome with WebGL, one run each: after choosing the map 0.25 s instead of 1.4 s of standstill, right after Play at most 165 ms instead of 292 ms, and
+  later 4 pauses over 90 ms instead of about 13. With WebGPU 4 of them after the start.
+- What is left: the game paints the skins of weapons in a web worker, which pages here do not have, so it paints them in between (up to 0.3 s).
+- Checked: tests of `real_engine` and `real_script`, Clippy, pictures of the menu and the match. Not checked: phones, the games of the website, `web/check.mjs`, all other tests.
+
 ## 2026-12-29: Starter games are downloaded
 
 - 267: the finished games and the files of the preset Realistic room are not in the editor any more (`templates/starters.rs`). `build.rs` writes down their names, sizes
