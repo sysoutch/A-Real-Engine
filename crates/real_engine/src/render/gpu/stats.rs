@@ -7,6 +7,7 @@ impl Renderer {
         let extra = std::mem::take(&mut self.around_stats);
         let mut stats = FrameStats {
             hidden: self.hidden.found,
+            missing: self.arriving.as_ref().map_or(0, Arriving::count) as u32,
             ..extra
         };
         for view in views {

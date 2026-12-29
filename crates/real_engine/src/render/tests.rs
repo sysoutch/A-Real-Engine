@@ -745,8 +745,10 @@ fn large_things_come_little_by_little_and_then_look_the_same() {
         square(&mut app, 5.0, material);
         let mut now = picture(renderer, &mut app);
         assert_eq!(now.rgba == empty.rgba, is_slow, "it waits only if it may");
+        let missing = |app: &App| app.world.resource::<FrameStats>().missing;
+        assert_eq!(missing(&app) > 0, is_slow, "the game is told");
         for _ in 0..500 {
-            if now.rgba != empty.rgba {
+            if missing(&app) == 0 {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));

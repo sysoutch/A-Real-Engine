@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Games can wait until everything shows
+
+- Bottlefield began in Chrome while its ground and houses were still missing. `FrameStats.missing` counts what the picture leaves out for now:
+  things whose shaders are made ready, and large meshes and images on their way to the graphics card.
+- `renderer.compileAsync()` of three.js pages waits until it is 0. The assistant's report about speed says it too.
+- Checked: a test for both halves.
+
 ## 2026-12-29: Tone mapping also for things without light, in three.js pages
 
 - Bottlefield's bullet holes, signs and sparks were too bright: `MeshBasicMaterial` ignored the tone mapping of the page. Now `toneMapped` counts

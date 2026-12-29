@@ -76,7 +76,7 @@ fn drawn(stats: &FrameStats) -> String {
     ) + &match stats.missing {
         0 => String::new(),
         count => format!(
-            "{count} things are not in it yet, because their shaders are still made ready.\n"
+            "{count} things are not in it yet, because their shaders, meshes or images are still made ready.\n"
         ),
     }
 }

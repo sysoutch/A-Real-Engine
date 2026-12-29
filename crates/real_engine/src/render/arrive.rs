@@ -272,6 +272,11 @@ impl Arriving {
         self.broken.contains(&key)
     }
 
+    /// How many things are not shown yet because they are still on their way.
+    pub fn count(&self) -> usize {
+        self.coming.difference(&self.broken).count()
+    }
+
     /// Goes on with everything. Call it once before each picture.
     pub fn go_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<Arrived> {
         self.small = 0;
