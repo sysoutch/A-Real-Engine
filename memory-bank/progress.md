@@ -9,7 +9,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   things whose shaders are made ready, and large meshes and images on their way to the graphics card.
 - `renderer.compileAsync()` of three.js pages waits until it is 0. The assistant's report about speed says it too.
 - Scripts can run several times between two pictures, for example after a long load. So it counts pictures of the screen (`FrameStats.pictures`), not frames of the page and not pictures that cameras draw onto images.
-- Checked: tests for all of it.
+- Checked: tests for all of it, and Bottlefield in Chrome with WebGPU and WebGL: a loading picture until the whole map is there, then the countdown.
+  Not checked: phones, other browsers, and players who join over the network (the game does not wait there).
 
 ## 2026-12-29: Tone mapping also for things without light, in three.js pages
 
