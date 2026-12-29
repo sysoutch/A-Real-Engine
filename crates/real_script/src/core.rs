@@ -179,6 +179,14 @@ fn spawn(world: &mut World, args: Args) -> Result<Entity, String> {
     Ok(entity)
 }
 
+/// The whole name of a scene, from the part that people see.
+fn scene_named(world: &World, wanted: &str) -> Result<String, String> {
+    let known = world.resource::<Scenes>().all.keys();
+    real_scene::match_name(known.map(String::as_str), wanted)
+        .map(String::from)
+        .ok_or_else(|| format!("there is no scene named `{wanted}`"))
+}
+
 fn named(world: &mut World, name: &str) -> Vec<Entity> {
     world
         .query::<(Entity, &Name)>()
@@ -350,11 +358,7 @@ fn game(api: &mut ScriptApi) {
         Ok(())
     })
     .function("scene.load", "name", "Leaves this scene and shows another one. If that is not loaded yet, this scene goes on until it is", |world, args| {
-        let name = args.text(0)?;
-        let known = world.resource::<Scenes>().all.keys();
-        let name = real_scene::match_name(known.map(String::as_str), name)
-            .ok_or_else(|| format!("there is no scene named `{name}`"))?
-            .to_string();
+        let name = scene_named(world, args.text(0)?)?;
         world.resource_mut::<Later>().scene = Some(name);
         Ok(())
     })
@@ -368,6 +372,22 @@ fn game(api: &mut ScriptApi) {
     })
     .function("scene.name", "", "The name of the scene that is shown", |world, _| {
         Ok(world.resource::<Scenes>().current.clone())
+    })
+    .function("scene.names", "", "The names of all scenes of the game, for example for a choice of levels", |world, _| {
+        let mut names: Vec<String> = world.resource::<Scenes>().all.keys().cloned().collect();
+        names.sort();
+        Ok(names)
+    })
+    .function("scene.add", "name, [position]", "Adds everything in another scene to this one, which goes on, and gives a list of its objects that are in no other. The sky stays that of this scene. Their scripts start with the next picture", |world, args| {
+        let name = scene_named(world, args.text(0)?)?;
+        let position = args.maybe_vector(1)?;
+        let added = real_scene::add(world, &name).map_err(|error| error.to_string())?;
+        if let Some(position) = position {
+            for &entity in &added {
+                transform(world, entity)?.translation += position;
+            }
+        }
+        Ok(added)
     })
     .function("loading.is_ready", "name", "Whether a scene, a prefab, a model or an image is loaded with everything in it. Until then it can be used already, but it is not shown, or only parts of it", |world, args| {
         let name = file(world, args.text(0)?)?;

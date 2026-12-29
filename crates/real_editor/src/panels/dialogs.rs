@@ -5,6 +5,8 @@ use crate::scripts::choose_language;
 use crate::theme::*;
 use crate::widgets;
 use crate::workspace::{file_label, Chosen, Dialog, Next, Workspace};
+use egui::text::{CCursor, CCursorRange};
+use egui::text_edit::TextEditState;
 use egui::{Color32, Key, Ui};
 use real_runtime::AssetKind;
 
@@ -81,12 +83,16 @@ impl Workspace {
                     })
                     .inner
                 }
-                Dialog::NewScene(name) => {
-                    match ask_name(ui, (icons::FILM_SLATE, APRICOT, "New scene"), name, |_| {}) {
+                Dialog::NewScene(name, from) => {
+                    let title = match from {
+                        Some(from) => format!("Copy of {}", file_label(from)),
+                        None => "New scene".into(),
+                    };
+                    match ask_name(ui, (icons::FILM_SLATE, APRICOT, &title), name, |_| {}) {
                         Answer::Waiting => true,
                         Answer::Cancelled => false,
                         Answer::Name(name) => {
-                            self.go(Next::NewScene(name));
+                            self.go(Next::NewScene(name, from.clone()));
                             false
                         }
                     }
@@ -188,6 +194,14 @@ fn ask_name(
         .desired_width(f32::INFINITY);
     let field = ui.add(field);
     let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    // The name can be typed at once, over the one that is there.
+    if ui.memory(|memory| memory.focused().is_none()) {
+        field.request_focus();
+        let mut state = TextEditState::load(ui.ctx(), field.id).unwrap_or_default();
+        let all = CCursorRange::two(CCursor::new(0), CCursor::new(name.chars().count()));
+        state.cursor.set_char_range(Some(all));
+        state.store(ui.ctx(), field.id);
+    }
     ui.add_space(4.0);
     more(ui);
     ui.add_space(12.0);

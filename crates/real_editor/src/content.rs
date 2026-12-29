@@ -159,7 +159,7 @@ impl Workspace {
                 self.dialog = Some(Dialog::NewShader("new shader".into(), None));
             }
             if widgets::entry(ui, icons::FILM_SLATE, APRICOT, "New scene…") {
-                self.dialog = Some(Dialog::NewScene("scene".into()));
+                self.dialog = Some(Dialog::NewScene("scene".into(), None));
             }
         });
         let hint =
@@ -419,6 +419,14 @@ impl Workspace {
         }
         let sprite = icons::of_asset(AssetKind::Sprite);
         match kind {
+            AssetKind::Scene => {
+                let entry = widgets::entry_with(ui, icons::COPY, GRAY, "Make a copy…", "", true);
+                self.spots.push(("copy entry".into(), entry.rect));
+                if entry.clicked() {
+                    let copy = format!("{} copy", file_label(name));
+                    self.dialog = Some(Dialog::NewScene(copy, Some(name.into())));
+                }
+            }
             AssetKind::Model if widgets::entry(ui, sprite, LIME, "Turn into 2D…") => {
                 self.sprite_from(name);
             }

@@ -438,6 +438,8 @@ const TITLES: &[(&str, &str)] = &[
     ("save.write", "Save a value"),
     ("scene.load", "Go to a scene"),
     ("scene.name", "Name of the scene"),
+    ("scene.names", "Names of all scenes"),
+    ("scene.add", "Add another scene"),
     ("scene.restart", "Start the scene again"),
     ("sky.set", "Set the sky"),
     ("spawn", "Add a prefab"),

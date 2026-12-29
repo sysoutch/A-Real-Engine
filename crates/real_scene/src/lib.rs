@@ -17,9 +17,9 @@ pub use off::{is_active, is_resting, set_active, show_active, Off, OFF};
 pub use registry::{Hint, LoadError, Registry};
 pub use save::{SaveError, SaveStore};
 pub use scene::{
-    capture, change, copy, match_name, place_in_file, spawn, spawn_one, unload, FromPrefab, Keep,
-    OfEditor, Prefab, Prefabs, Scene, SceneEntity, SceneError, SceneId, Scenes, UnknownComponents,
-    VERSION,
+    add, capture, change, copy, match_name, place_in_file, spawn, spawn_one, unload, FromPrefab,
+    Keep, OfEditor, Prefab, Prefabs, Scene, SceneEntity, SceneError, SceneId, Scenes,
+    UnknownComponents, VERSION,
 };
 pub use value::{Choices, Problem, Value};
 

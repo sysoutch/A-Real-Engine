@@ -187,7 +187,7 @@ pub(super) fn panels_tour(
                 "script-csharp" => {
                     Dialog::NewScript("new script".into(), None, ScriptLanguage::CSharp)
                 }
-                _ => Dialog::NewScene("scene".into()),
+                _ => Dialog::NewScene("scene".into(), None),
             });
             robot.wait(SETTLE);
             robot.save_picture(&name(&format!("8-dialog-{dialog}")))?;

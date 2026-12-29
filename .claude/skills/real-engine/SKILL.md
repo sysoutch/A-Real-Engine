@@ -673,7 +673,9 @@ the next, `water.height` tells where the water's surface is, for boats, and
 `loading.start("level_2")` loads a scene, prefab, model or image early. Only what
 the first scene shows is loaded before the game starts. `scene.load` goes on with
 the old scene until the new one is loaded, so nothing after it may expect the new
-scene at once.
+scene at once. `scene.add("room", vec(0, 0, 20))` keeps this scene and puts the objects of
+another one into it at once, and `scene.names()` lists all scenes, for a choice of levels.
+`scene_new` with `copy_of` begins a new level as a copy of another one.
 
 What is there, so that you do not build it anew: `audio.play` and `audio.music` for sounds,
 `audio.set_volume` for a settings menu, `physics.raycast`, `physics.near` and `physics.sweep` to

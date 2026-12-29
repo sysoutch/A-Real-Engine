@@ -277,6 +277,27 @@ pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
     Ok(id)
 }
 
+/// Adds the objects of one of the [`Scenes`] to those that are there, and gives back the
+/// ones that are in no other. The sky and the light around everything stay as they are.
+pub fn add(world: &mut World, name: &str) -> Result<Vec<Entity>, SceneError> {
+    let Some(scene) = world.resource::<Scenes>().all.get(name) else {
+        return Err(SceneError::MissingScene(name.into()));
+    };
+    let scene = Scene {
+        environment: None,
+        ..scene.clone()
+    };
+    let id = spawn(world, &scene)?;
+    let mut tops: Vec<(usize, Entity)> = world
+        .query_filtered::<(Entity, &SceneId, &FileOrder), (Without<ChildOf>, Allow<Disabled>)>()
+        .iter(world)
+        .filter(|(_, member, _)| **member == id)
+        .map(|(entity, _, order)| (order.0, entity))
+        .collect();
+    tops.sort();
+    Ok(tops.into_iter().map(|(_, entity)| entity).collect())
+}
+
 fn is_kept(world: &World, entity: Entity) -> bool {
     let above = |entity: &Entity| world.get::<ChildOf>(*entity).map(ChildOf::parent);
     std::iter::successors(Some(entity), above).any(|entity| world.get::<Keep>(entity).is_some())

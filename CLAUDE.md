@@ -125,6 +125,7 @@ cargo fmt --check
   The editor's Interface tab: `cargo run --bin real_editor -- --shot <folder> parts`.
 - The start screen of exported games ("Made with"): `cargo run --example made_with -- <folder> [project]`, and its settings: `cargo run --bin real_editor -- --shot <folder> start`.
 - The card while the editor starts and the loading screen of projects: `cargo run --bin real_editor -- --shot <folder> opening`.
+- A copy of a scene, made with the mouse: `cargo run --bin real_editor -- --shot <folder> copy`.
 - The sprites of the Platformer: `python crates/real_demos/tools/platformer_pictures.py`.
   The letters of Glyph Mine: `cargo run --example letter_pictures -- <photos>`, `python
   games/tools/glyph_mine/sheet.py <photos>`, then `build.py`. The things of the Platformer are also on the front page, smooth, as pixel art and as ASCII, in a slider:

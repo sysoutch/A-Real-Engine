@@ -131,6 +131,8 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("save.write", "(name: string, value: unknown): void"),
     ("scene.load", "(name: string): void"),
     ("scene.name", "(): string"),
+    ("scene.names", "(): string[]"),
+    ("scene.add", "(name: string, position?: Vector | null): Entity[]"),
     ("scene.restart", "(): void"),
     ("sky.set", "(name: string): void"),
     ("spawn", "(what: string | ({ name?: string } & Record<string, unknown>), position?: Vector | null, rotation?: Vector | null): Entity"),

@@ -227,6 +227,49 @@ fn spawned_objects_can_be_used_at_once_and_scenes_can_change() {
 }
 
 #[test]
+fn a_scene_adds_another_one() {
+    let mut app = app(&[
+        (
+            "adds.lua",
+            r#"
+            local A = {}
+            function A:start()
+                note(table.concat(scene.names(), " "))
+                local kept = scene.add("room", vec(5, 0, 0))
+                note(#kept .. " " .. kept[1].name .. " " .. kept[1].children[1].world_position.x)
+                -- One that is only looked at never plays.
+                for _, object in ipairs(scene.add("room")) do object:destroy() end
+                note(tostring(pcall(scene.add, "attic")))
+            end
+            return A
+            "#,
+        ),
+        (
+            "lamp.lua",
+            "local L = {} function L:start() note('lamp') end return L",
+        ),
+    ]);
+    let room = r#"(version: 1, entities: [
+        (name: Some("room"), components: {"Transform": (translation: (1, 0, 0))}),
+        (name: Some("lamp"), parent: Some(0), components: {
+            "Transform": (translation: (2, 0, 0)), "Scripts": [(file: "lamp.lua")],
+        }),
+        (name: Some("rug")),
+    ])"#;
+    let room = real_scene::Scene::from_ron(room).unwrap();
+    let mut scenes = app.world.resource_mut::<real_scene::Scenes>();
+    scenes.all.insert("scenes/room.scene.ron".into(), room);
+    add(&mut app, "adds", "adds.lua");
+    for _ in 0..3 {
+        app.tick(0.01);
+    }
+    assert_eq!(
+        notes(&mut app),
+        ["scenes/room.scene.ron", "2 room 8.0", "false", "lamp"]
+    );
+}
+
+#[test]
 fn scripts_read_and_change_the_quality() {
     let mut app = app(&[(
         "q.lua",

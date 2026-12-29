@@ -122,3 +122,31 @@ pub(super) fn start_screen(robot: &mut Robot, folder: &Path) -> Result<(), Strin
     }
     Ok(())
 }
+
+/// A scene of a project gets a copy, from the menu that a right-click on it opens.
+pub(super) fn copy_scene(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    for (width, height) in SIZES {
+        robot.size = (width, height);
+        let project = folder.join(format!("copy-{}-{width}", std::process::id()));
+        copy_folder(Path::new("games/coin_rush"), &project).map_err(|error| error.to_string())?;
+        robot.editor.open(&project);
+        robot.wait(20);
+        let scene = robot.workspace().scene_name.clone();
+        robot.show_folder(AssetKind::Scene, folder)?;
+        let tile = robot.spot(&format!("asset {scene}"))?;
+        robot.right_click(tile);
+        robot.wait(20);
+        robot.save_picture(&folder.join(format!("{width}-copy-menu.png")))?;
+        let entry = robot.spot("copy entry")?;
+        robot.click(entry);
+        robot.wait(20);
+        robot.save_picture(&folder.join(format!("{width}-copy-dialog.png")))?;
+        robot.press(egui::Key::Enter, egui::Modifiers::NONE);
+        robot.wait(20);
+        robot.save_picture(&folder.join(format!("{width}-copy-open.png")))?;
+        if robot.workspace().scene_name == scene {
+            return Err(format!("no copy of {scene} is open"));
+        }
+    }
+    Ok(())
+}

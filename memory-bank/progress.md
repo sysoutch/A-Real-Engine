@@ -3,6 +3,17 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Several maps for Bottlefield, and copies of scenes
+
+- Scripts: `scene.names` lists the scenes of a game, `scene.add` puts the objects of another scene into the one that runs, in all languages and nodes.
+- Editor: a right-click on a scene under Assets offers "Make a copy…", and the tool `scene_new` has `copy_of`. Names in dialogs can be typed at once,
+  without a click into the field first. Pictures: `--shot <folder> copy`.
+- Bottlefield (its task 3796): every map is a scene of its own, chosen in the game's menu. A copy of one that is changed in the editor is a map too, also over
+  the network: a guest gets the map of the host. In are the Recycling Yard, the Bottling Plant, the Back Bar, the Fridge and the Cellar.
+- Checked without a window: each of these maps has the same walls, pickups and hiding places from its scene as from the game. A match in the Plant, the Bar and an arena
+  made in the editor, two players on that arena, the menu on low and on narrow screens, and that changed scenes stay when the project is built again.
+  Not checked: browsers (their player has to be built again), phones.
+
 ## 2026-12-29: A whole new map for Bottlefield, and HTML of pages
 
 - Bottlefield (its task 3794): the scene also has the floor (size and material), the fence, start places of teams, and the crane's hook. A script on

@@ -124,8 +124,10 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil
 - `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
+- `scene.add(name, [position])`: Adds everything in another scene to this one, which goes on, and gives a list of its objects that are in no other. The sky stays that of this scene. Their scripts start with the next picture
 - `scene.load(name)`: Leaves this scene and shows another one. If that is not loaded yet, this scene goes on until it is
 - `scene.name()`: The name of the scene that is shown
+- `scene.names()`: The names of all scenes of the game, for example for a choice of levels
 - `scene.restart()`: Starts this scene again
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
 - `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
@@ -384,8 +386,10 @@ quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
 quality.textures(size: "auto" | "full" | "half" | "quarter"): void
 save.read(name: string): any
 save.write(name: string, value: unknown): void
+scene.add(name: string, position?: Vector | null): Entity[]
 scene.load(name: string): void
 scene.name(): string
+scene.names(): string[]
 scene.restart(): void
 sky.set(name: string): void
 style.get(): "stylized" | "low poly" | "pixel art"

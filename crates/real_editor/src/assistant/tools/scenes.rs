@@ -51,8 +51,16 @@ pub(super) fn scene_new(context: &mut Context, arguments: &Value) -> Answer {
     if name.is_empty() || !name.chars().all(simple) {
         return Err("A scene's name can have letters, digits, spaces, - and _.".into());
     }
+    let from = match arguments.get("copy_of").and_then(Value::as_str) {
+        Some(from) => Some(scene_file(workspace, from)?),
+        None => None,
+    };
+    let before = workspace.scene_name.clone();
     leave(workspace, arguments)?;
-    workspace.go_now(Next::NewScene(name.into()));
+    workspace.go_now(Next::NewScene(name.into(), from));
+    if workspace.scene_name == before {
+        return Err("The scene could not be made, see console_read.".into());
+    }
     done(format!("Made and opened {}.", workspace.scene_name))
 }
 

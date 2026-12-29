@@ -389,6 +389,12 @@ fn a_project_is_made_built_and_played() {
     assert!(files.contains("scenes/second.scene.ron"), "{files}");
     let opened = hands.ok("scene_open", json!({ "scene": "main" }));
     assert!(opened.contains("scenes/main.scene.ron"), "{opened}");
+    let copy = json!({ "name": "third", "copy_of": "main" });
+    assert!(hands
+        .ok("scene_new", copy)
+        .contains("scenes/third.scene.ron"));
+    let copied = std::fs::read_to_string(folder.0.join("scenes/third.scene.ron")).unwrap();
+    assert!(copied.contains("Big pearl"));
     assert!(hands
         .ok("console_read", json!({ "level": "errors" }))
         .contains("no such messages"));
@@ -1802,7 +1808,7 @@ fn tool_of_action(action: &Action) -> &'static str {
 fn tool_of_dialog(dialog: &Dialog) -> Option<&'static str> {
     match dialog {
         Dialog::Unsaved(_) | Dialog::Recover(_) => None,
-        Dialog::NewScene(_) => Some("scene_new"),
+        Dialog::NewScene(..) => Some("scene_new"),
         // An assistant writes the file itself.
         Dialog::NewScript(..) | Dialog::NewShader(..) => Some("project_files"),
         Dialog::Export | Dialog::Exported(_) => Some("project_export"),
@@ -1836,7 +1842,7 @@ fn assistants_reach_what_the_menus_reach() {
         Action::SelectAll,
     ];
     let dialogs = [
-        Dialog::NewScene(String::new()),
+        Dialog::NewScene(String::new(), None),
         Dialog::NewShader(String::new(), None),
         Dialog::Export,
         Dialog::Worlds,

@@ -132,8 +132,12 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "scene_new",
-        about: "Makes a new scene with a camera and a light, saves it and opens it.",
-        input: r#""properties": {"name": {"type": "string"}, UNSAVED}, "required": ["name"]"#,
+        about: "Makes a new scene with a camera and a light, or a copy of another one, saves it and opens it.",
+        input: r#""properties": {
+            "name": {"type": "string"},
+            "copy_of": {"type": "string", "description": "A scene that the new one begins as, such as `level 1`."},
+            UNSAVED
+        }, "required": ["name"]"#,
         run: scene_new,
     },
     Tool {

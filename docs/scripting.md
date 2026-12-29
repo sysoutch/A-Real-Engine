@@ -201,7 +201,21 @@ function Door:on_touch(other)
 end
 ```
 
-The same works for a prefab, a model or an image, such as a large enemy that
+`scene.add` keeps this scene and puts everything of another one into it, such as the next
+room of a house or an island far away. It gives a list of the objects, so a script can move
+them or destroy them again:
+
+```lua
+function Door:on_touch(other)
+	self.room = scene.add("cellar", vec(0, -4, 0))
+end
+```
+
+The sky stays that of the first scene. `scene.names` lists all scenes of the game, for
+example for a menu with levels. In the editor, a new level often begins as another one:
+right-click a scene under **Assets** and choose **Make a copy**.
+
+`loading.start` also works for a prefab, a model or an image, such as a large enemy that
 comes later: `loading.is_ready` says whether it would show right away. The engine finds out what a scene needs from the names in its file
 and in its prefabs, materials and scripts. A name that a script puts together
 from parts is not found: call `loading.start` for it.

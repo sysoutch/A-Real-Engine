@@ -93,8 +93,9 @@ Opens another scene of the project.
 
 ## scene_new
 
-Makes a new scene with a camera and a light, saves it and opens it.
+Makes a new scene with a camera and a light, or a copy of another one, saves it and opens it.
 
+- `copy_of`: A scene that the new one begins as, such as `level 1`.
 - `name`, needed
 - `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 

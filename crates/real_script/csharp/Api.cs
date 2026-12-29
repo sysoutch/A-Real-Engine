@@ -335,6 +335,10 @@ public static class Scene
     public static string Name() => Host.Function("scene.name").Text;
     /// <summary>Leaves this scene and shows another one. If that is not loaded yet, this scene goes on until it is.</summary>
     public static void Load(string name) => Host.Function("scene.load", name);
+    /// <summary>The names of all scenes of the game, for example for a choice of levels.</summary>
+    public static string[] Names() => Host.Function("scene.names").List.Select(name => name.Text).ToArray();
+    /// <summary>Adds everything in another scene to this one, which goes on. Gives its objects that are in no other.</summary>
+    public static Entity[] Add(string name, Vector? position = null) => Engine.Entities(Host.Function("scene.add", name, position));
     public static void Restart() => Host.Function("scene.restart");
 }
 

@@ -98,7 +98,7 @@ impl Workspace {
     fn file_menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(230.0);
         if entry(ui, icons::FILE_PLUS, GRAY, "New scene…") {
-            self.dialog = Some(Dialog::NewScene("scene".into()));
+            self.dialog = Some(Dialog::NewScene("scene".into(), None));
         }
         widgets::submenu(ui, icons::FOLDER_OPEN, AMBER, "Open scene", |ui| {
             for (_, name) in self.assets.clone() {

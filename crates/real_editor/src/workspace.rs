@@ -66,15 +66,16 @@ pub enum Next {
     Update,
     CloseProject,
     Scene(String),
-    NewScene(String),
+    /// By its name, and the scene that it begins as a copy of.
+    NewScene(String, Option<String>),
     /// From a prefab back to what was open before it.
     Back,
 }
 
 pub enum Dialog {
     Unsaved(Next),
-    /// Asks for the name of a new scene.
-    NewScene(String),
+    /// Asks for the name of a new scene, which can be a copy of another.
+    NewScene(String, Option<String>),
     /// Asks for the name of a new script, for this object if there is one, and
     /// in which language it is written.
     NewScript(String, Option<Id>, ScriptLanguage),
@@ -778,9 +779,13 @@ impl Workspace {
                 Ok(scene) => self.replace_scene(name.clone(), &scene),
                 Err(error) => log::error!("{name}: {error}"),
             },
-            Next::NewScene(name) => {
+            Next::NewScene(name, from) => {
                 let name = self.free_name("scenes", name, SCENE_END);
-                match templates::starter_scene(self.project.settings.two_d) {
+                let start = match from {
+                    Some(from) => Scene::read(self.project.path(from)).map_err(|e| e.to_string()),
+                    None => templates::starter_scene(self.project.settings.two_d),
+                };
+                match start {
                     Ok(start) => {
                         self.replace_scene(name, &start);
                         self.save();
