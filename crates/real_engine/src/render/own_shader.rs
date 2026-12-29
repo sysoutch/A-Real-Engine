@@ -571,24 +571,26 @@ impl Shader {
             // otherwise, and Windows does not, so authors would not notice.
             "diagnostic(off, derivative_uniformity);\n",
         );
-        text.push_str(shaders::BASE);
         if let Some(whole) = &self.whole {
-            text.push_str(shaders::PROGRAM);
-            text.push_str(match part {
+            let ending = match part {
                 Part::Picture => shaders::PROGRAM_PICTURE,
                 Part::Depth => shaders::PROGRAM_DEPTH,
-            });
-            text.push_str(&whole.glue());
+            };
+            let glue = whole.glue();
+            let around = [shaders::PROGRAM, ending, &glue];
+            text.push_str(&shaders::needed_by(&[&around[..], &[&whole.code]].concat()));
+            text.extend(around);
             let before = text.matches('\n').count();
             text.push_str(&whole.code);
             return (text, before);
         }
-        text.push_str(shaders::SURFACE);
-        text.push_str(match part {
+        let ending = match part {
             Part::Picture => shaders::SURFACE_PICTURE,
             Part::Depth => shaders::SURFACE_DEPTH,
-        });
-        text.push_str(&self.glue);
+        };
+        let around = [shaders::SURFACE, ending, &self.glue];
+        text.push_str(&shaders::needed_by(&[&around[..], &[&self.code]].concat()));
+        text.extend(around);
         let before = text.matches('\n').count();
         text.push_str(&self.code);
         (text, before)

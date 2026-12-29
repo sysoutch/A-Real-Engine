@@ -3,6 +3,10 @@
 
 use std::borrow::Cow;
 
+mod needed;
+
+pub use needed::needed_by;
+
 /// What every program begins with: the engine's surfaces and passes.
 macro_rules! base {
     () => {
@@ -41,7 +45,7 @@ macro_rules! base {
     };
 }
 
-pub const BASE: &str = base!();
+const BASE: &str = base!();
 /// All of the engine's own programs.
 const ENGINE: &str = concat!(
     base!(),
