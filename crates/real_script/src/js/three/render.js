@@ -1243,8 +1243,9 @@ function sync() {
 }
 
 page.draw = sync;
-page.leave = (owner) => {
-  if (boss && owner !== boss) return;
+page.leave = (owner, alone) => {
+  // Nobody has drawn yet while a page still loads.
+  if (boss ? owner !== boss : !alone) return;
   world++;
   records = new Map();
   others = new Map();

@@ -139,6 +139,7 @@ class Element extends Target {
     this.value = "";
     this._inside = [];
     this._text = this._html = "";
+    this._owner = $engine.owner();
   }
   get children() {
     // Only built when somebody looks: most pages write HTML and never read it again.
@@ -255,6 +256,7 @@ class Element extends Target {
   requestFullscreen() { return Promise.resolve(); }
   requestPointerLock() {
     lock.wanted = this;
+    lock.owner = $engine.owner();
     return Promise.resolve();
   }
 }
@@ -455,7 +457,7 @@ export function later(run) { jobs.push({ run, owner: $engine.owner() }); }
 let numbers = 0;
 const frames = new Map();
 const timers = new Map();
-const lock = { wanted: null, held: false, sent: false };
+const lock = { wanted: null, owner: null, held: false, sent: false };
 const observers = new Set();
 const buttons = new Set();
 
@@ -933,8 +935,8 @@ export const page = {
     clock();
     return loads.length > 0;
   },
-  /** Forgets everything of a script. */
-  drop(owner) {
+  /** Forgets everything of a script. Any object with a script can go while a page runs, which is not `alone` then. */
+  drop(owner, alone) {
     for (const list of [frames, timers]) {
       for (const [id, one] of list) if (one.owner === owner) list.delete(id);
     }
@@ -946,11 +948,11 @@ export const page = {
       target.children?.forEach(clean);
     };
     [window, document, document.documentElement].forEach(clean);
-    document.body.replaceChildren();
-    for (const name of Object.keys(window)) if (/^on[a-z]+$/.test(name)) delete window[name];
-    lock.wanted = null;
+    for (const child of [...document.body.children]) if (child._owner === owner) child.remove();
+    if (alone) for (const name of Object.keys(window)) if (/^on[a-z]+$/.test(name)) delete window[name];
+    if (lock.owner === owner) lock.wanted = null;
     wires.drop(owner);
     sound.drop(owner);
-    page.leave?.(owner);
+    page.leave?.(owner, alone);
   },
 };

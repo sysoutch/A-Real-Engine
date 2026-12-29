@@ -1047,6 +1047,45 @@ fn elements_are_found_until_they_are_removed() {
     assert_eq!(run(&page, 1).1, ["true", "false"]);
 }
 
+/// Objects of other scenes are looked at and removed again while a page runs.
+#[test]
+fn a_page_stays_when_other_scripts_go() {
+    let page = r#"
+        import * as THREE from "three";
+        const box = document.createElement("div");
+        box.id = "box";
+        document.body.appendChild(box);
+        window.onresize = () => {};
+        find("Thing").destroy();
+        find("Second page").destroy();
+        let frame = 0;
+        const look = () => {
+            if (++frame === 3) note(`${document.getElementById("box") === box} ${typeof window.onresize}`);
+            requestAnimationFrame(look);
+        };
+        look();
+    "#;
+    let second = r#"
+        import * as THREE from "three";
+        document.body.appendChild(document.createElement("p")).id = "second";
+    "#;
+    let mut app = app(&[
+        ("scripts/page.js", page),
+        ("scripts/second.js", second),
+        ("scripts/thing.js", "export default class extends Script {}"),
+    ]);
+    app.world.insert_resource(Assets::<Image>::default());
+    add(&mut app, "Page", "scripts/page.js");
+    add(&mut app, "Thing", "scripts/thing.js");
+    add(&mut app, "Second page", "scripts/second.js");
+    let mut said = Vec::new();
+    for _ in 0..5 {
+        app.tick(0.1);
+        said.extend(notes(&mut app));
+    }
+    assert_eq!(said, ["true function"]);
+}
+
 /// A flat picture: its camera sees from -1 to 1 both ways, whatever the shape of
 /// the window. Copies have numbers of their own, one shape loses its triangles
 /// after the first picture, and a small plane shows the picture so far.

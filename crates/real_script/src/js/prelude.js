@@ -648,6 +648,10 @@ function pageOf() {
   return page;
 }
 
+const runsPage = (state) => state.isPage && state.started;
+/** Takes away what a script has on the page. The page itself is only empty when no other script uses it. */
+const leavePage = (state) => page?.drop(state, !order.some((other) => other !== state && runsPage(other)));
+
 /** A file that is the script of a page, not a class. */
 function programOf(file) {
   const Program = class extends Script {
@@ -1082,8 +1086,10 @@ return {
   drop(...ids) {
     const gone = new Set(ids.map(received));
     gone.forEach((object) => byObject.delete(object));
-    if (page) order.filter((state) => gone.has(state.entity)).forEach((state) => page.drop(state));
+    const leaving = order.filter((state) => gone.has(state.entity));
     order = order.filter((state) => !gone.has(state.entity));
+    leaving.forEach(leavePage);
+    if (leaving.includes(host)) host = order.findLast(runsPage) ?? null;
   },
 
   /** Loads changed files again, and those that use them. */
@@ -1117,7 +1123,7 @@ return {
         if (state.file !== file) continue;
         state.failed = state.stopped = false;
         state.isPage = usesThree(file);
-        if (state.isPage) page?.drop(state);
+        if (state.isPage) leavePage(state);
         if (type.isProgram) {
           state.started = false;
           state.tasks = null;
