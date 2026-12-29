@@ -18,6 +18,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Display, Write};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use bevy_ecs::prelude::Component;
 use glam::Vec4;
@@ -278,6 +279,9 @@ pub struct Shader {
     pub(super) sets_roughness: bool,
     /// A program instead of a file.
     pub(super) whole: Option<Box<ShaderProgram>>,
+    /// The program for the picture as the check read it. Reading takes long in
+    /// browsers, so the first renderer takes this instead of doing it again.
+    read: Arc<Mutex<Option<naga::Module>>>,
 }
 
 /// Which program of a shader file.
@@ -590,6 +594,21 @@ impl Shader {
         (text, before)
     }
 
+    /// The same, read already. `None` if it has mistakes.
+    pub(super) fn module(&self, part: Part) -> Option<naga::Module> {
+        let kept = match part {
+            Part::Picture => self.take_read(),
+            Part::Depth => None,
+        };
+        kept.or_else(|| naga::front::wgsl::parse_str(&self.program(part).0).ok())
+    }
+
+    /// What the check kept, which is gone from here then.
+    pub(super) fn take_read(&self) -> Option<naga::Module> {
+        let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
+        read.take()
+    }
+
     /// Finds mistakes without a graphics card.
     fn check(&self) -> Result<(), ShaderProblem> {
         let (text, before) = self.program(Part::Picture);
@@ -615,6 +634,10 @@ impl Shader {
             let message = "`&&` and `||` next to each other need parentheses, or browsers \
                 refuse the shader";
             return Err(self.problem_at(Some(line), before, message));
+        }
+        if checked.is_ok() {
+            let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
+            *read = Some(module);
         }
         checked.map(|_| ()).map_err(|error| {
             // The innermost reason is the one an author can do something about.

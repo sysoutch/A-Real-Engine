@@ -1,5 +1,6 @@
 //! The graphics card's programs. Each one is built when it is first needed.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -1703,6 +1704,15 @@ impl Pipelines {
         modules.is_some_and(|modules| matches!(*lock(&modules.checked), Check::Waiting))
     }
 
+    /// Whether a new shader takes so long that a picture has time for one only.
+    pub fn reads_slowly(&self) -> bool {
+        self.later.is_some()
+    }
+
+    pub fn has_read(&self, version: u64) -> bool {
+        self.modules.contains_key(&version)
+    }
+
     /// Gets the programs of a shader file ready, and tells what to draw with.
     pub fn learn(
         &mut self,
@@ -1811,12 +1821,25 @@ impl Pipelines {
 
 impl OwnModules {
     fn new(device: &wgpu::Device, index: u32, shader: &Shader, twice: bool) -> Self {
+        // Only a browser's own WebGPU reads the text itself. For all others that
+        // is done here, once for all modules.
+        let own_reader = device.adapter_info().backend == wgpu::Backend::BrowserWebGpu;
+        let read = [Part::Picture, Part::Depth].map(|part| match own_reader {
+            true => None,
+            false => shader.module(part),
+        });
+        // Nobody else needs it, and it is large.
+        shader.take_read();
+        let source = |part| match &read[part as usize] {
+            Some(module) => wgpu::ShaderSource::Naga(Cow::Owned(module.clone())),
+            None => wgpu::ShaderSource::Wgsl(shader.program(part).0.into()),
+        };
         let make = |part| {
-            let (text, before) = shader.program(part);
+            let (_, before) = shader.program(part);
             let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("own shader"),
-                source: wgpu::ShaderSource::Wgsl(text.into()),
+                source: source(part),
             });
             let info = module.get_compilation_info();
             (module, before, info, scope.pop())
@@ -1828,7 +1851,7 @@ impl OwnModules {
                 let guard = device.push_error_scope(wgpu::ErrorFilter::Validation);
                 let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("own shader"),
-                    source: wgpu::ShaderSource::Wgsl(shader.program(part).0.into()),
+                    source: source(part),
                 });
                 drop(guard.pop());
                 module

@@ -5,6 +5,18 @@ use super::*;
 /// After how many pictures it is looked again for things that nothing shows yet.
 pub(super) const UNSEEN_EVERY: u32 = 10;
 
+/// Stands for a number of materials when some were left for the next picture.
+const SOME_LEFT: usize = usize::MAX;
+
+/// The version of the shader file that a material needs.
+fn version_of(world: &World, material: &Material) -> Option<u64> {
+    let handle = material
+        .shader
+        .filter(|_| material.surface.takes_shader())?;
+    let (_, version) = world.resource::<Assets<Shader>>().versioned(handle.index)?;
+    Some(version)
+}
+
 /// Which shader file a material is drawn with, and gets that ready. What a
 /// graphics card or a browser finds wrong with it goes to the console.
 pub(super) fn learn(
@@ -58,9 +70,19 @@ impl Renderer {
             let is_first = std::mem::replace(&mut self.warmed, materials.count()) == 0;
             let spare = world.get_resource::<SpareMaterials>();
             let spare = spare.map_or(&[][..], |spare| &spare.0);
+            let mut has_time = true;
             for (handle, material) in materials.iter() {
                 if spare.contains(&handle) {
                     continue;
+                }
+                let is_new = version_of(world, material)
+                    .is_some_and(|version| !self.pipelines.has_read(version));
+                if is_new && self.pipelines.reads_slowly() {
+                    if !has_time {
+                        self.warmed = SOME_LEFT;
+                        continue;
+                    }
+                    has_time = false;
                 }
                 let own = learn(&mut self.pipelines, &self.device, world, material);
                 let mut look = Look::new(material, own, false, false).sketched(quality);

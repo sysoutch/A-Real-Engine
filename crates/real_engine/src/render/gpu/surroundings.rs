@@ -13,11 +13,20 @@ pub(super) struct Bounce {
     pub(super) size: Vec4,
 }
 
+/// Of how many skies the light is remembered. One that is painted anew all the time
+/// is a new one each time.
+const SKIES_KNOWN: usize = 8;
+
 /// The picture of the sky, and the light that comes from it.
 pub(super) struct SkyImage {
     /// The image and its version.
     pub(super) source: Option<(u32, u64)>,
     pub(super) view: wgpu::TextureView,
+    /// Which image that is, and its token. It stays while something without a sky is drawn, such as a
+    /// small picture for the interface, or everything would be bound anew each time.
+    pub(super) bound: Option<(u32, u64, u64)>,
+    /// The light from above and around, of the images shown lately.
+    pub(super) known: HashMap<(u32, u64), (Vec3, Vec3)>,
     pub(super) above: Vec3,
     pub(super) around: Vec3,
 }
@@ -62,19 +71,34 @@ impl Renderer {
         if source == self.sky.source {
             return;
         }
-        // The old sky stays until the new one is there.
-        let index = source.map(|(index, _)| index);
-        if self.prepare_image(world, index, Purpose::Picture).is_none() {
+        if source.is_none() {
+            // Nothing reads the picture then, see `sky_more`.
+            self.sky.source = None;
             return;
         }
+        // The old sky stays until the new one is there.
+        let index = source.map(|(index, _)| index);
+        let Some(token) = self.prepare_image(world, index, Purpose::Picture) else {
+            return;
+        };
         self.sky.source = source;
+        if let (Some(key), Some((_, _, image))) = (source, wanted) {
+            if self.sky.known.len() >= SKIES_KNOWN && !self.sky.known.contains_key(&key) {
+                self.sky.known.clear();
+            }
+            let light = || (average(image, 0.0, 0.4), average(image, 0.42, 0.5));
+            (self.sky.above, self.sky.around) = *self.sky.known.entry(key).or_insert_with(light);
+        }
+        let bound = source.map(|(index, version)| (index, version, token));
+        if self.sky.bound == bound {
+            return;
+        }
+        self.sky.bound = bound;
         self.sky.view = self.white.clone();
-        if let Some((index, _, image)) = wanted {
+        if let Some((index, ..)) = wanted {
             if let Some(sent) = self.images.get(&(index, Purpose::Picture)) {
                 self.sky.view = sent.view.clone();
             }
-            self.sky.above = average(image, 0.0, 0.4);
-            self.sky.around = average(image, 0.42, 0.5);
         }
         self.renew_groups();
         self.forget_around_slot();

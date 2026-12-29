@@ -448,6 +448,8 @@ impl Renderer {
             sky: SkyImage {
                 source: None,
                 view: white.clone(),
+                bound: None,
+                known: HashMap::new(),
                 above: Vec3::ZERO,
                 around: Vec3::ZERO,
             },

@@ -20,7 +20,8 @@ serde.workspace = true
 serde_json.workspace = true
 urlencoding.workspace = true
 web-time.workspace = true
-wgpu.workspace = true
+# Shaders are read once and then handed over as they are.
+wgpu = { workspace = true, features = ["naga-ir"] }
 winit.workspace = true
 zune-jpeg.workspace = true
 
