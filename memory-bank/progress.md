@@ -10,7 +10,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - Bottlefield (its repository, 3789): host and guests wait until the whole map shows, and the bar at the top shows sides in team matches.
 - Checked: every website game, the race and the showcase of shaders in Chrome at the size of a phone, with WebGPU and WebGL. All tests and Clippy.
   Not checked: the installer, a real phone, other browsers.
-- Found: things with shaders of their own are black or white in browsers for seconds at a first start (355).
+- Found and fixed (355): things with shaders of their own were black or white in browsers for seconds at a first start. The small stand-in did not
+  know the shader file. Now `fs_own_simple` runs its `surface` with simple light until the large one is ready. A test acts like a browser, and Chrome
+  shows all colors from the first picture on, with WebGPU and WebGL. A shader that a driver refuses still gets the magenta squares.
 
 ## 2026-12-29: Games can wait until everything shows
 

@@ -24,6 +24,7 @@
 
 **Fixed**
 - Bounced light also shows while a game plays in the editor
+- In browsers, things with a shader of their own have their colors from the start, and are no longer black or white at first
 - Chipped paint on drums looks deeper instead of raised
 - On Linux, the system no longer says that a busy game or editor does not respond
 
