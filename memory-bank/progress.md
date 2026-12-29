@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Sprites with few sides look right from above
+
+- 351: in 3D projects, 4 and 8 sides also take pictures from three heights above, up to straight above. Before, a car that was seen from above
+  showed its front as if it stood upright. Sprites made before get them with a click on **8 sides**.
+- `squeeze` moves the lower edge too, so they do not seem to float. "4 sides" and "8 sides" stay chosen when they are mirrored.
+- Checked: a car beside its model from fifteen views, tests of the engine and the editor. Not checked: browsers.
+
 ## 2026-12-29: Sprites with several sides can stand still, and squeeze between their sides
 
 - Taskitty 349: `turns: false` of `Standing` was ignored by sprites with `SpriteViews`. Now they stay as the object is turned and show

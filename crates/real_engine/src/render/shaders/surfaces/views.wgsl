@@ -86,31 +86,38 @@ fn view_share(way: f32) -> f32 {
     return smoothstep(0.5 - soft, 0.5 + soft, way);
 }
 
-// About how wide the object is from a side, and how high from above. See `SpriteViews::width`.
+// About how wide the object is from a side. See `SpriteViews::width`.
 fn object_width(around: f32) -> f32 {
     let parts = abs(material.cuts[2].zw * vec2<f32>(cos(around), sin(around)));
     return max(parts.x + parts.y + length(parts), 0.0001);
 }
 
-fn object_height(around: f32, above: f32) -> f32 {
+// Where its lower and its upper edge are, from so far above. See `SpriteViews::edges`.
+fn object_edges(around: f32, above: f32) -> vec2<f32> {
     let parts = abs(material.cuts[2].zw * vec2<f32>(sin(around), cos(around)));
-    let top = material.cuts[2].y * material.cuts[3].y / max(cos(material.cuts[1].y), 0.1);
-    return max(top * cos(above) + 2.0 * (parts.x + parts.y) * sin(above), 0.0001);
+    let deep = (parts.x + parts.y) * sin(above);
+    let high = material.cuts[2].y * material.cuts[3].y / max(cos(material.cuts[1].y), 0.1);
+    return vec2<f32>(-deep - material.cuts[3].w * cos(above), max(high * cos(above) + 0.5 * deep, deep));
 }
 
-// How much wider and higher the object is from the eye than in a picture, which was taken
-// from `side` and `row`, in radians.
-fn squeezed(around: f32, side: f32, above: f32, row: f32) -> vec2<f32> {
+// From a place of the sprite to where that is in a picture, which was taken from `side`
+// and `row`, in radians. The object is wider and higher from the eye than in there.
+fn unsqueezed(place: vec2<f32>, around: f32, side: f32, above: f32, row: f32) -> vec2<f32> {
     let much = floor(material.cuts[1].w * 0.5) / 100.0;
     if much <= 0.0 {
-        return vec2<f32>(1.0);
+        return place;
     }
     // From straight above, it turns instead.
     let level = cos(above) * cos(above);
-    let wide = mix(1.0, object_width(around) / object_width(side), much * level);
-    let between = clamp(above, material.cuts[1].y, material.cuts[1].z);
-    let high = select(1.0, object_height(around, between) / object_height(around, row), material.cuts[0].w > 1.5);
-    return vec2<f32>(wide, mix(1.0, high, much));
+    var out = place;
+    out.x /= mix(1.0, object_width(around) / object_width(side), much * level);
+    if material.cuts[0].w > 1.5 {
+        let seen = object_edges(around, clamp(above, material.cuts[1].y, material.cuts[1].z));
+        let taken = object_edges(around, row);
+        let now = mix(taken, seen, much);
+        out.y = taken.x + (place.y - now.x) * (taken.y - taken.x) / max(now.y - now.x, 0.0001);
+    }
+    return out;
 }
 
 struct ViewPlace {
@@ -292,7 +299,7 @@ fn view_place(
         // From above, the picture turns with the object. From the side it does not.
         let lift = sin(above);
         out.turn = turned_z(-angle * lift * lift);
-        place = out.turn * vec3<f32>(place.xy / squeezed(around, around + angle, eye.x, above), 0.0);
+        place = out.turn * vec3<f32>(unsqueezed(place.xy, around, around + angle, eye.x, above), 0.0);
     }
     let at = in_picture(place.xy, out.side);
     out.inside *= select(0.0, 1.0, all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0)));

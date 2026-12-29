@@ -111,6 +111,8 @@ const MOST_FORWARD: f32 = 0.5;
 /// than this.
 const MOST_GROWN: f32 = 4.0;
 
+/// Its height never needs more room than this beside the pictures.
+const MOST_ROOM: f32 = 1.5;
 /// How exactly the shader knows `squeeze`. It gets it in one number with `blend`.
 const SQUEEZE_STEPS: f32 = 100.0;
 
@@ -188,12 +190,14 @@ impl SpriteViews {
         (parts.element_sum() + parts.length()).max(1e-4)
     }
 
-    /// And how high from above, for the same.
-    fn tall(&self, size: Vec2, around: f32, above: f32) -> f32 {
+    /// Where its lower and its upper edge are from its place, from so far above. The roof
+    /// of most things is not as deep as they are. The same as in `views.wgsl`.
+    fn edges(&self, size: Vec2, around: f32, above: f32) -> Vec2 {
         let (sin, cos) = around.sin_cos();
-        let deep = (self.reach * Vec2::new(sin, cos)).abs().element_sum();
-        let top = (size.y * 0.5 - self.origin.y) / self.lowest.to_radians().cos().max(0.1);
-        (top * above.cos() + 2.0 * deep * above.sin()).max(1e-4)
+        let deep = (self.reach * Vec2::new(sin, cos)).abs().element_sum() * above.sin();
+        let high = (size.y * 0.5 - self.origin.y) / self.lowest.to_radians().cos().max(0.1);
+        let low = -deep - self.below.abs() * above.cos();
+        Vec2::new(low, (high * above.cos() + 0.5 * deep).max(deep))
     }
 
     /// How much larger than a picture it can get by `squeeze`.
@@ -207,17 +211,16 @@ impl SpriteViews {
         let narrowest = self.width(side * step).min(self.width((side + 1.0) * step));
         let wide = self.width(around) / narrowest;
         let (lowest, highest) = (self.lowest.to_radians(), self.highest.to_radians());
-        let high = match self.heights > 1 && highest > lowest {
+        let high = match self.heights > 1 {
             true => {
-                let each = (highest - lowest) / (self.heights - 1) as f32;
-                let above = above.clamp(lowest, highest);
-                let row = ((above - lowest) / each).floor();
-                let tall = |row: f32| self.tall(size, around, (lowest + row * each).min(highest));
-                self.tall(size, around, above) / tall(row).min(tall(row + 1.0))
+                let edges = self.edges(size, around, above.clamp(lowest, highest.max(lowest)));
+                let room = Vec2::new(size.y * 0.5 + self.origin.y, size.y * 0.5 - self.origin.y);
+                let room = room.max(Vec2::splat(1e-4));
+                (-edges.x / room.x).max(edges.y / room.y)
             }
             false => 1.0,
         };
-        (1.0 + (wide.max(high) - 1.0) * squeeze).clamp(1.0, MOST_GROWN)
+        (1.0 + (wide.max(high.min(MOST_ROOM)) - 1.0) * squeeze).clamp(1.0, MOST_GROWN)
     }
 
     /// The meters of its depth, or 0 if nothing in the pictures is moved.
