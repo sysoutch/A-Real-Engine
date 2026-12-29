@@ -3,12 +3,27 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Large maps of Bottlefield load faster
+
+- After Play the page stood still for 13 seconds in Chrome with WebGL. That was the limit of ten seconds for programs from earlier that day: the program of
+  `Surface::Ground` takes Chrome 22 to 32 seconds, and taking it before it is done makes the page wait for the rest. The limit is out of `aside.rs`. Until a program is
+  done, the ground shows its simple one, as before.
+- Canvases of pages paint row by row (`js/canvas/rows.rs`): pictures in their own size or only stretched, gradients along a line, plain areas. Shadows blur only their
+  opacity. `real_script` is built for size in browsers, so such loops must need little for each pixel. A test compares all brushes, four ways to mix, covers and
+  clips with the way pixel by pixel: at most one step of 255 apart.
+- The Plant in Chrome with WebGL, old and new player right after each other: the longest standstill after Play 19.1 and now 2.4 seconds, the countdown is seen after about 31 and
+  now 14 seconds. In profiles, the game's own start took 4.8 and now 2.6 seconds, painting 2.6 and now 0.75 of them.
+- Checked: `real_script` 88 and `real_engine` 150 tests, Clippy and format, the Yard with WebGL, the Plant with WebGPU. Not checked: phones, the games on the website,
+  all tests of the workspace (before the next push).
+- Open: about 9 of the 14 seconds are waiting for some ten shaders of the page, which take Chrome 7 to 9 seconds each while they are made at the same time. In one of them, leaving out `shade` (the light of lamps)
+  saved more than half, and no other function helped (a rough measurement, one run each).
+
 ## 2026-12-29: Why matches never began, and game shaders without unused engine code
 
 - 359: the limit of ten seconds in the entry below was not the cure. Two runs that stayed at "Getting the match ready" were caught with a player that names what it
   waits for: bottles of glass with a full shadow. They cast it like a solid thing, and `gpu/stats.rs` asked whether the program for the solid look is ready, which
   is never shown and so never made. While such a bottle moved, something was missing in every picture. Now the program counts that the shadow is drawn with.
-  The new test `what_only_a_shadow_uses_is_not_missing_for_long` failed before, with one missing in each picture. The limit stays, for a Chrome that never answers.
+  The new test `what_only_a_shadow_uses_is_not_missing_for_long` failed before, with one missing in each picture. The limit itself did harm and is out again, see the entry above.
 - 361: `shaders/needed.rs` leaves out of a game's shader what it does not use of the engine. On Windows, reading one takes 11 to 15 ms instead of 38,
   and those for depth 4 to 5 ms.
 - Checked in Chrome, one match after the other: four of the Plant and three of the Yard with WebGL all began, two of the Plant with WebGPU too. Memory of the Plant with
