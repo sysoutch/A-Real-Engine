@@ -27,7 +27,7 @@ Not checked: phones, the games on the website with the new player, all tests of 
   made in the editor, two players on that arena, the menu on low and on narrow screens, and that changed scenes stay when the project is built again.
 - Found in Chrome and fixed (357): any removed object with a script emptied the page of the three.js script that still ran, so the small portrait filled
   the screen. Now only what belongs to the script that goes is taken away. Played after that in Chrome: the Yard with WebGPU and WebGL, and the
-  Plant chosen in the menu with both. The Plant runs at only about 8 pictures a second with WebGL (WebGPU: over 100), which is still open.
+  Plant chosen in the menu with both. With WebGL the Plant stood still for seconds at times (WebGPU: over 100 pictures a second), see the entry above.
   Not checked: phones, the other three maps in browsers, two players in browsers.
 
 ## 2026-12-29: A whole new map for Bottlefield, and HTML of pages
