@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: 0.7.0 is prepared, not released
+
+- Taskitty 354: the version number, `.github/release-notes.md`, a card about fake 3D on the front page, and all website games built with 0.7.0.
+  Still to do, each with the owner's OK: push both repositories, upload the games (`publish_games.py`), the tag `v0.7.0`, `update.mjs` after the release, a deploy.
+- Bottlefield (its repository, 3789): host and guests wait until the whole map shows, and the bar at the top shows sides in team matches.
+- Checked: every website game, the race and the showcase of shaders in Chrome at the size of a phone, with WebGPU and WebGL. All tests and Clippy.
+  Not checked: the installer, a real phone, other browsers.
+- Found: things with shaders of their own are black or white in browsers for seconds at a first start (355).
+
 ## 2026-12-29: Games can wait until everything shows
 
 - Bottlefield began in Chrome while its ground and houses were still missing. `FrameStats.missing` counts what the picture leaves out for now:
