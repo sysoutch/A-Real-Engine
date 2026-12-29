@@ -15,11 +15,11 @@ class Builder {
     this.groups = [];
   }
   get count() { return this.positions.length / 3; }
+  /** Returns its number. */
   corner(x, y, z, nx, ny, nz, u, v) {
-    this.positions.push(x, y, z);
     this.normals.push(nx, ny, nz);
     this.uvs.push(u, v);
-    return this.count - 1;
+    return this.positions.push(x, y, z) / 3 - 1;
   }
   /** Two triangles for each field of a grid of corners. */
   fields(first, across, down, skip = () => false) {
@@ -51,23 +51,25 @@ export class BoxGeometry extends BufferGeometry {
   constructor(width = 1, height = 1, depth = 1, widthSegments = 1, heightSegments = 1, depthSegments = 1) {
     super();
     const made = new Builder();
-    // Right, left, top, bottom, front, back: which way u, v and the side go.
+    // Right, left, top, bottom, front, back: the axis of the side, and which way u and v go.
     const sides = [
-      ["z", "y", "x", -1, -1, depth, height, width, depthSegments, heightSegments],
-      ["z", "y", "x", 1, -1, depth, height, -width, depthSegments, heightSegments],
-      ["x", "z", "y", 1, 1, width, depth, height, widthSegments, depthSegments],
-      ["x", "z", "y", 1, -1, width, depth, -height, widthSegments, depthSegments],
-      ["x", "y", "z", 1, -1, width, height, depth, widthSegments, heightSegments],
-      ["x", "y", "z", -1, -1, width, height, -depth, widthSegments, heightSegments],
+      ["x", -1, -1, depth, height, width, depthSegments, heightSegments],
+      ["x", 1, -1, depth, height, -width, depthSegments, heightSegments],
+      ["y", 1, 1, width, depth, height, widthSegments, depthSegments],
+      ["y", 1, -1, width, depth, -height, widthSegments, depthSegments],
+      ["z", 1, -1, width, height, depth, widthSegments, heightSegments],
+      ["z", -1, -1, width, height, -depth, widthSegments, heightSegments],
     ];
-    sides.forEach(([u, v, w, du, dv, wide, high, far, across, down], material) => {
+    sides.forEach(([w, du, dv, wide, high, far, across, down], material) => {
       [across, down] = [floor(across), floor(down)];
       const [first, start] = [made.count, made.indices.length];
+      const way = far > 0 ? 1 : -1;
       for (let y = 0; y <= down; y++) {
         for (let x = 0; x <= across; x++) {
-          const p = { [u]: ((x / across) * wide - wide / 2) * du, [v]: ((y / down) * high - high / 2) * dv, [w]: far / 2 };
-          const n = { [u]: 0, [v]: 0, [w]: far > 0 ? 1 : -1 };
-          made.corner(p.x, p.y, p.z, n.x, n.y, n.z, x / across, 1 - y / down);
+          const a = ((x / across) * wide - wide / 2) * du, b = ((y / down) * high - high / 2) * dv;
+          if (w === "x") made.corner(far / 2, b, a, way, 0, 0, x / across, 1 - y / down);
+          else if (w === "y") made.corner(a, far / 2, b, 0, way, 0, x / across, 1 - y / down);
+          else made.corner(a, b, far / 2, 0, 0, way, x / across, 1 - y / down);
         }
       }
       made.fields(first, across, down);

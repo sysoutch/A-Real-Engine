@@ -376,6 +376,7 @@ impl Host {
                 let numbers = Array::new(ctx.clone())?;
                 numbers.set(0, Function::new(ctx.clone(), pour)?)?;
                 numbers.set(1, Function::new(ctx.clone(), pull)?)?;
+                numbers.set(2, Function::new(ctx.clone(), super::shapes::shapes)?)?;
                 let engine: Object = start.call((
                     Function::new(ctx.clone(), compile)?,
                     Function::new(ctx.clone(), read)?,

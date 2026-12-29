@@ -218,11 +218,32 @@ export function mergeGeometries(geometries, useGroups = false) {
 }
 export { mergeGeometries as mergeBufferGeometries };
 
+const isPlain = (one) => one.isBufferAttribute && !one.normalized;
+/** What `mergeVertices` returns, or nothing if JavaScript has to do it. */
+function weldQuickly(geometry, names, total, tolerance) {
+  const { index, attributes: { position } } = geometry, { count } = position;
+  const parts = names.map((name) => geometry.attributes[name]);
+  if (index && !isPlain(index)) return null;
+  if (!parts.every((one) => isPlain(one) && one.count >= count && one.array instanceof Float32Array)) return null;
+  const [corners, first] = [new Uint32Array(total), new Uint32Array(count)];
+  const found = $engine.shapes("weld", [corners, first, index?.array ?? null, ...parts.map((one) => one.array)], [total, count, tolerance, ...parts.map((one) => one.itemSize)]);
+  if (!found) return null;
+  const [left] = found, merged = geometry.clone();
+  names.forEach((name, i) => {
+    const { array, itemSize } = parts[i], all = new Float32Array(left * itemSize);
+    $engine.shapes("pick", [all, array, first], [left, itemSize, array.BYTES_PER_ELEMENT]);
+    merged.setAttribute(name, new BufferAttribute(all, itemSize));
+  });
+  return merged.setIndex(new BufferAttribute(left > 65535 ? corners : new Uint16Array(corners), 1));
+}
+
 export function mergeVertices(geometry, tolerance = 1e-4) {
   const names = Object.keys(geometry.attributes);
   const { index, attributes: { position } } = geometry;
-  const [known, kept, corners] = [new Map(), [], []];
   const total = index ? index.count : position.count;
+  const quick = weldQuickly(geometry, names, total, tolerance);
+  if (quick) return quick;
+  const [known, kept, corners] = [new Map(), [], []];
   for (let i = 0; i < total; i++) {
     const from = index ? index.getX(i) : i;
     const key = names.map((name) => {

@@ -9,7 +9,7 @@ import {
 import { copiesAsShape, hasOwnValues } from "./copies.js";
 import { WebGLRenderTarget } from "./loaders.js";
 import { edges, PlaneGeometry } from "./shapes.js";
-import { extrasOf, forgetPrograms, hasProgram, numbersOf, picturesFor, programOf } from "./programs.js";
+import { extrasOf, forgetPrograms, hasProgram, numbersOf, picturesFor, programOf, spread } from "./programs.js";
 import { Canvas, colors, hint, page, shown } from "./page.js";
 
 const { command, pour, vec } = $engine;
@@ -160,9 +160,7 @@ function floats(attribute, size, fill = 0) {
   const { array, itemSize, count, normalized } = attribute;
   if (itemSize === size && !normalized) return array instanceof Float32Array ? array : Float32Array.from(array);
   const all = new Float32Array(count * size).fill(fill);
-  for (let i = 0; i < count; i++) {
-    for (let k = 0; k < Math.min(size, itemSize); k++) all[i * size + k] = attribute.getComponent(i, k);
-  }
+  spread(all, size, 0, attribute, size, count);
   return all;
 }
 

@@ -267,6 +267,15 @@ export function numbersOf(state) {
   return null;
 }
 
+/** Puts the first `size` parts of so many points into `all`, which has `each` for a point, from the part `at` on. */
+export function spread(all, each, at, from, size, count) {
+  const parts = Math.min(size, from.itemSize), points = Math.min(count, from.count);
+  if (from.isBufferAttribute && $engine.shapes("spread", [all, from.array], [points, each, at, parts, from.itemSize, from._unit])) return;
+  for (let i = 0; i < points; i++) {
+    for (let k = 0; k < parts; k++) all[i * each + at + k] = from.getComponent(i, k);
+  }
+}
+
 /** What a shape brings for a program besides the usual, for all of its points.
  * With `copies` it is what differs from one copy to the next, for so many. */
 export function extrasOf(program, geometry, copies) {
@@ -283,9 +292,7 @@ export function extrasOf(program, geometry, copies) {
       if (!geometry.isInstancedBufferGeometry) hint(`the attribute \`${name}\` is different for each copy, which shaders only read of an InstancedBufferGeometry or an InstancedMesh`);
       continue;
     }
-    for (let i = 0; i < Math.min(count, from.count); i++) {
-      for (let k = 0; k < Math.min(size, from.itemSize); k++) all[i * each + at + k] = from.getComponent(i, k);
-    }
+    spread(all, each, at, from, size, count);
   }
   return all;
 }

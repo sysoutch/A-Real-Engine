@@ -12,11 +12,12 @@
 // see `KIND`. Returns what the engine calls.
 //
 // `lists` has `pour(op, lists)` and `pull(kind, name, part)`, which pass typed
-// lists, for three.js.
+// lists, for three.js. On computers also `shapes(what, lists, numbers)`, which
+// changes many points at once, see `shapes.rs`.
 (function (compile, read, place, call, items, ops, lists) {
 "use strict";
 
-const [pour, pull] = lists;
+const [pour, pull, shapes] = lists;
 
 const KIND = { problem: 0, vector: 4, entity: 5, list: 6, map: 7 };
 /** Lists inside lists that can be handed to the engine. */
@@ -583,15 +584,26 @@ let host = null;
 const told = new Set();
 
 const helpers = new Set();
+/** The names of the files that code imports. A pattern alone needs seconds for all of a large game. */
+function importsOf(code) {
+  const names = [], name = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/y;
+  for (const start of ["$import(", "$all("]) {
+    for (let at = code.indexOf(start); at >= 0; at = code.indexOf(start, at + 1)) {
+      name.lastIndex = at + start.length;
+      const found = name.exec(code);
+      if (found) names.push(found[1] ?? found[2]);
+    }
+  }
+  return names;
+}
 const isOfPage = (file) => usesThree(file) || helpers.has(file);
 function usesThree(file) {
   if (file.startsWith("engine:")) return true;
   if (threes.has(file)) return threes.get(file);
   threes.set(file, false); // for files that import each other
   const { code, page } = codeOf(file);
-  const imports = (code ?? page ?? "").matchAll(/\$(?:import|all)\(("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g);
-  const uses = [...imports].some(([, wanted]) => {
-    const other = call(ops.find, [wanted.slice(1, -1), file]);
+  const uses = importsOf(code ?? page ?? "").some((wanted) => {
+    const other = call(ops.find, [wanted, file]);
     return other && usesThree(other);
   });
   threes.set(file, uses);
@@ -607,6 +619,8 @@ const engine = {
   wires: (name, ...values) => ask(ops.wires, [name, ...values]),
   sounds: (name, ...values) => ask(ops.sounds, [name, ...values]),
   pour: (op, lists) => received(pour(op, lists)),
+  /** Numbers, or `false` for what JavaScript has to do itself, as always in browsers. */
+  shapes: shapes ?? (() => false),
   pull(kind, name, part) {
     const answer = pull(kind, name, part);
     return Array.isArray(answer) ? received(answer) : answer;
@@ -845,7 +859,8 @@ function classOf(file) {
   try {
     if (!call(ops.find, [file, ""])) throw new ScriptError("there is no such file");
     const { code, page } = codeOf(file);
-    const isClass = /^\$export\(\{(?:[^{}]*,)?"default":/.test(code ?? page ?? "");
+    const text = code ?? page ?? "";
+    const isClass = text.startsWith("$export({") && /^\$export\(\{(?:[^{}]*,)?"default":/.test(text.slice(0, text.indexOf("}") + 1));
     const found = !isClass && usesThree(file) ? programOf(file) : load(file).values.default;
     if (typeof found !== "function" || !(found.prototype instanceof Script)) {
       throw new ScriptError("a script has to say: export default class Name extends Script { … }");

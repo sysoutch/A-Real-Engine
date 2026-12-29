@@ -303,4 +303,7 @@ stones and trees use `InstancedMesh`, or join them with `mergeGeometries`. Share
 materials and shapes between meshes, which the engine then draws together.
 
 On a computer, a small JavaScript engine without a compiler of its own runs the
-scripts. Long calculations in every frame take longer there than in a browser.
+scripts. Long calculations in every frame take longer there than in a browser. What three.js
+does with whole shapes is quick there too: `applyMatrix4`, `computeVertexNormals`,
+`computeBoundingBox`, `computeBoundingSphere`, `toNonIndexed` and `mergeVertices`.
+Prefer them to loops of your own over all points.

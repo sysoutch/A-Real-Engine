@@ -111,7 +111,8 @@ draws and handles the mouse, `palette.rs` is the list, `tidy.rs` puts nodes in o
 
 JavaScript: `js/prelude.js` holds everything that scripts see and runs on every
 platform. Only `Host` differs: `browser.rs` lets the browser run the code,
-`quickjs.rs` has QuickJS for computers. The world is lent like to C#. `js/parse.rs`
+`quickjs.rs` has QuickJS for computers, and `shapes.rs` does there what pages do with
+all points of a shape. The world is lent like to C#. `js/parse.rs`
 reads the whole language once, takes out types and turns `import` and `export`
 into calls, so that files load at once and the same everywhere, and lines stay
 where they are. Files run as functions that get the engine's names as arguments,

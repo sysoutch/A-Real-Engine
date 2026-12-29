@@ -8,6 +8,8 @@ mod glsl;
 mod letters;
 mod lex;
 mod parse;
+#[cfg(not(target_arch = "wasm32"))]
+mod shapes;
 mod sounds;
 #[cfg(test)]
 mod tests;

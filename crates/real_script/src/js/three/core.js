@@ -492,6 +492,7 @@ export class BufferAttribute {
     const all = this._points;
     const [a, b, c, p, d, e, f, q, g, h, i, r, x, y, z, w] = m.elements;
     if (!all || p !== 0 || q !== 0 || r !== 0 || w !== 1) return this._each((v) => v.applyMatrix4(m));
+    if ($engine.shapes("move", [all], [this.count, a, b, c, d, e, f, g, h, i, x, y, z])) return this;
     for (let at = 0, end = this.count * 3; at < end; at += 3) {
       const u = all[at], v = all[at + 1], o = all[at + 2];
       all[at] = a * u + d * v + g * o + x;
@@ -504,6 +505,7 @@ export class BufferAttribute {
     const all = this._points;
     if (!all) return this._each((v) => v.applyNormalMatrix(m));
     const [a, b, c, d, e, f, g, h, i] = m.elements;
+    if ($engine.shapes("turn", [all], [this.count, a, b, c, d, e, f, g, h, i])) return this;
     for (let at = 0, end = this.count * 3; at < end; at += 3) {
       const u = all[at], v = all[at + 1], o = all[at + 2];
       const x = a * u + d * v + g * o, y = b * u + e * v + h * o, z = c * u + f * v + i * o;
@@ -686,7 +688,9 @@ export class BufferGeometry extends EventDispatcher {
     const all = position._points;
     if (all) {
       const { x, y, z } = center;
-      for (let i = 0, end = position.count * 3; i < end; i += 3) {
+      const found = $engine.shapes("far", [all], [position.count, x, y, z]);
+      if (found) far = found[0];
+      else for (let i = 0, end = position.count * 3; i < end; i += 3) {
         const a = all[i] - x, b = all[i + 1] - y, c = all[i + 2] - z, away = a * a + b * b + c * c;
         if (away > far) far = away;
       }
@@ -698,6 +702,9 @@ export class BufferGeometry extends EventDispatcher {
     if (!position) return;
     const all = new Float32Array(position.count * 3);
     const points = position._points, order = index?.isBufferAttribute ? index.array : null;
+    if (points && (order || !index) && $engine.shapes("normals", [points, all, order], [position.count, (index ?? position).count])) {
+      return this._setNormals(all);
+    }
     if (points && (order || !index)) {
       for (let i = 0, end = index ? index.count : position.count; i + 2 < end; i += 3) {
         const p = (order ? order[i] : i) * 3, q = (order ? order[i + 1] : i + 1) * 3, r = (order ? order[i + 2] : i + 2) * 3;
@@ -738,6 +745,7 @@ export class BufferGeometry extends EventDispatcher {
     const { normal } = this.attributes;
     const all = normal._points;
     if (!all) return void normal._each((v) => v.normalize());
+    if ($engine.shapes("normalize", [all], [normal.count])) return;
     for (let i = 0, end = normal.count * 3; i < end; i += 3) {
       const x = all[i], y = all[i + 1], z = all[i + 2], length = Math.sqrt(x * x + y * y + z * z) || 1;
       all[i] = x / length;
@@ -754,7 +762,8 @@ export class BufferGeometry extends EventDispatcher {
     for (const [name, attribute] of Object.entries(this.attributes)) {
       const { itemSize, array } = attribute;
       const to = new array.constructor(count * itemSize);
-      for (let i = 0, at = 0; i < count; i++) {
+      const isDone = $engine.shapes("pick", [to, array, order], [count, itemSize, array.BYTES_PER_ELEMENT]);
+      for (let i = 0, at = 0; i < count && !isDone; i++) {
         for (let from = order[i] * itemSize, end = from + itemSize; from < end; from++) to[at++] = array[from];
       }
       flat.setAttribute(name, new BufferAttribute(to, itemSize, attribute.normalized));

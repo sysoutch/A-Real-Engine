@@ -1605,3 +1605,50 @@ fn a_worker_without_an_end_can_be_ended() {
     said.sort();
     assert_eq!(said, ["begun", "goes on", "three"]);
 }
+
+/// What is done outside JavaScript on computers gives the same as in browsers.
+/// Lists with 64 bits are always changed by JavaScript.
+#[test]
+fn shapes_change_alike_in_both_ways() {
+    let (_, notes) = run(
+        r#"
+        import * as THREE from "three";
+        import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+        const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-5);
+        const lists = (shape) => [shape.index?.array ?? [], ...["position", "normal", "uv"].map((name) => shape.attributes[name].array)].map((all) => [...all]);
+        const slow = (shape) => {
+          const other = shape.clone();
+          for (const [name, one] of Object.entries(shape.attributes)) other.setAttribute(name, new THREE.BufferAttribute(new Float64Array(one.array), one.itemSize));
+          return other;
+        };
+        const same = (what, change) => {
+          for (const made of [new THREE.TorusGeometry(2, 0.5, 7, 9), new THREE.BoxGeometry(1, 2, 3, 2, 1, 2)]) {
+            const [a, b] = [made, slow(made)].map((shape) => change(shape) ?? shape);
+            for (const shape of [a, b]) { shape.computeBoundingBox(); shape.computeBoundingSphere(); }
+            const others = lists(b);
+            const alike = lists(a).every((all, i) => near(all, others[i]));
+            const around = near([...a.boundingBox.min.toArray(), ...a.boundingBox.max.toArray(), a.boundingSphere.radius], [...b.boundingBox.min.toArray(), ...b.boundingBox.max.toArray(), b.boundingSphere.radius]);
+            note(`${what} ${alike && around}`);
+          }
+        };
+        const turn = new THREE.Matrix4().makeRotationY(0.7).scale(new THREE.Vector3(1, 2, -3)).setPosition(4, 5, 6);
+        same("move", (shape) => shape.applyMatrix4(turn));
+        same("flat", (shape) => shape.toNonIndexed());
+        same("normals", (shape) => shape.computeVertexNormals());
+        same("flat normals", (shape) => { const flat = shape.toNonIndexed(); flat.computeVertexNormals(); return flat; });
+        same("weld", (shape) => mergeVertices(shape.toNonIndexed()));
+        const wrong = new THREE.BoxGeometry();
+        wrong.setIndex([0, 1, 9999]);
+        try { wrong.computeVertexNormals(); note("missed"); } catch { note("noticed"); }
+        wrong.toNonIndexed();
+        note("end");
+        "#,
+        2,
+    );
+    let mut wanted = Vec::new();
+    for what in ["move", "flat", "normals", "flat normals", "weld"] {
+        wanted.extend([format!("{what} true"), format!("{what} true")]);
+    }
+    wanted.extend(["noticed".to_string(), "end".to_string()]);
+    assert_eq!(notes, wanted);
+}

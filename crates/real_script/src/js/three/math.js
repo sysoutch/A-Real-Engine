@@ -801,6 +801,12 @@ export class Box3 {
       for (let i = 0; i < a.count; i++) this.expandByPoint(someVector.fromBufferAttribute(a, i));
       return this;
     }
+    const found = $engine.shapes("box", [all], [a.count]);
+    if (found) {
+      this.min.set(found[0], found[1], found[2]);
+      this.max.set(found[3], found[4], found[5]);
+      return this;
+    }
     let { x: left, y: low, z: near } = this.min;
     let { x: right, y: high, z: far } = this.max;
     for (let i = 0, end = a.count * 3; i < end; i += 3) {
