@@ -63,6 +63,42 @@ fn compile_async_waits_for_what_is_missing() {
     assert_eq!(said_with(0, true), ["ready"]);
 }
 
+/// Scripts of pages write HTML and then change what is in it.
+#[test]
+fn html_becomes_elements() {
+    let (_, said) = run(
+        r#"
+        import * as THREE from "three";
+        const box = document.createElement("div");
+        document.body.append(box);
+        box.innerHTML = `<!-- a key --><kbd class="key big" data-long-name="1 > 0">E</kbd><br><img src=''/><span id="who" hidden style="width: 50%; --turn: 2">Hop &amp; go <b>on</b></span>`;
+        note(box.children.map((one) => one.tagName).join(" "));
+        note([box.firstChild.dataset.longName, box.querySelector(".big").textContent, box.lastChild.hidden].join(" "));
+        const who = document.getElementById("who");
+        note([who.style.width, who.style["--turn"], who.textContent, who.parentNode === box].join(" "));
+        box.lastChild.textContent = "gone";
+        note([box.lastChild.textContent, box.lastChild.children.length].join(" "));
+        const old = box.firstChild;
+        box.innerHTML = "1 &lt; 2";
+        note([box.textContent, box.firstChild, old.parentNode].join(" "));
+        box.innerHTML = "</p><b>open";
+        note([box.children.length, box.firstChild.textContent].join(" "));
+        "#,
+        1,
+    );
+    assert_eq!(
+        said,
+        [
+            "KBD BR IMG SPAN",
+            "1 > 0 E true",
+            "50% 2 Hop & go on true",
+            "gone 0",
+            "1 < 2  ",
+            "1 open"
+        ]
+    );
+}
+
 const CUBE: &str = r#"
     import * as THREE from "three";
     const scene = new THREE.Scene();

@@ -134,12 +134,21 @@ class Element extends Target {
     this.className = "";
     this.style = styles();
     this.dataset = {};
-    this.children = [];
     this.parentNode = null;
     this.attributes = {};
     this.value = "";
-    this._text = "";
+    this._inside = [];
+    this._text = this._html = "";
   }
+  get children() {
+    // Only built when somebody looks: most pages write HTML and never read it again.
+    if (this._waiting) {
+      this._waiting = false;
+      build(this, this._html);
+    }
+    return this._inside;
+  }
+  set children(all) { this._inside = all; }
   get ownerDocument() { return document; }
   get parentElement() { return this.parentNode; }
   get childNodes() { return this.children; }
@@ -152,13 +161,25 @@ class Element extends Target {
   get offsetHeight() { return now.height; }
   get offsetLeft() { return 0; }
   get offsetTop() { return 0; }
-  get textContent() { return this._text; }
+  get textContent() { return this.children.reduce((text, child) => text + child.textContent, this._text); }
   set textContent(text) { this._write(text); }
-  get innerText() { return this._text; }
+  get innerText() { return this.textContent; }
   set innerText(text) { this._write(text); }
-  get innerHTML() { return this._text; }
-  set innerHTML(text) { this._write(text); }
+  get innerHTML() { return this._html || this._text; }
+  set innerHTML(text) {
+    this._write(text);
+    if (!this._text.includes("<")) this._text = plain(this._text);
+    else {
+      this._html = this._text;
+      this._text = "";
+      this._waiting = true;
+    }
+  }
   _write(text) {
+    this._waiting = false;
+    this._html = "";
+    for (const child of this._inside) child.parentNode = null;
+    this._inside = [];
     this._text = String(text);
     if (this._text.trim() && !["STYLE", "SCRIPT", "TITLE"].includes(this.tagName)) {
       hint("text of a page is not shown. Make an interface with the engine for it");
@@ -210,6 +231,7 @@ class Element extends Target {
     this.attributes[name] = String(value);
     if (name === "id" || name === "src") this[name] = value;
     if (name === "class") this.className = value;
+    if (name.startsWith("data-")) this.dataset[camel(name.slice(5))] = this.attributes[name];
   }
   getAttribute(name) { return this.attributes[name] ?? null; }
   hasAttribute(name) { return name in this.attributes; }
@@ -235,6 +257,57 @@ class Element extends Target {
     lock.wanted = this;
     return Promise.resolve();
   }
+}
+
+const camel = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+
+// ------------------------------------------------------------------ HTML
+
+const SIGNS = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
+/** Text of HTML with its signs, such as &amp;, as they are read. */
+const plain = (text) => text.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (whole, number, hex, name) => {
+  const code = number ? Number(number) : hex ? parseInt(hex, 16) : null;
+  if (code !== null) return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  return SIGNS[name] ?? whole;
+});
+// These have nothing inside, so nothing closes them.
+const CLOSED = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const TAGS = /<!--[^]*?-->|<\/([a-z][\w:-]*)\s*>|<([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
+const ATTRIBUTES = /([^\s=/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
+
+/** Makes the elements of a text of HTML inside of `root`. Text belongs to the element around it and is no node of its own. */
+function build(root, html) {
+  let inside = root, from = 0;
+  const say = (text) => { inside._text += plain(text); };
+  for (const tag of html.matchAll(TAGS)) {
+    say(html.slice(from, tag.index));
+    from = tag.index + tag[0].length;
+    const [, closes, opens, about] = tag;
+    if (closes) {
+      let one = inside;
+      while (one !== root && one.tagName !== closes.toUpperCase()) one = one.parentNode;
+      // One that was never opened closes nothing.
+      if (one !== root) inside = one.parentNode;
+    } else if (opens) {
+      const made = document.createElement(opens);
+      for (const [, name, ...values] of about.matchAll(ATTRIBUTES)) {
+        const value = plain(values.find((one) => one !== undefined) ?? "");
+        made.setAttribute(name, value);
+        if (name === "style") {
+          for (const rule of value.split(";").filter((rule) => rule.includes(":"))) {
+            const at = rule.indexOf(":"), key = rule.slice(0, at).trim();
+            made.style[key.startsWith("--") ? key : camel(key)] = rule.slice(at + 1).trim();
+          }
+        } else if (name === "hidden" || name === "disabled" || name === "checked") made[name] = true;
+        else if (name === "value" || name === "type") made[name] = value;
+        else if ((name === "width" || name === "height") && opens.toLowerCase() === "canvas") made[name] = Number(value);
+      }
+      made.parentNode = inside;
+      inside._inside.push(made);
+      if (!CLOSED.has(opens.toLowerCase()) && !about.endsWith("/")) inside = made;
+    }
+  }
+  say(html.slice(from));
 }
 
 /** Tells whether something is what a page looks for. */

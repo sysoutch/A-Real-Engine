@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: A whole new map for Bottlefield, and HTML of pages
+
+- Bottlefield (its task 3794): the scene also has the floor (size and material), the fence, start places of teams, and the crane's hook. A script on
+  the group of start places says whether drinks who play alone start anywhere. More materials to build with, such as grass and tiles.
+- Engine (356): `innerHTML` of a page in `three/page.js` makes elements, once somebody looks at them. Before, scripts that change the first or last child
+  stopped with an error. In Bottlefield a team match froze as soon as one could hop on a rolling teammate. Its hint shows in the match now.
+- Checked without a window: the unchanged Yard is as before, with the same start places. A small arena of grass made in the editor, played alone and in
+  teams with bots. The tests of the three.js layer. Not checked: browsers (their player has to be built again), phones, a network match on such a map.
+
 ## 2026-12-29: Bottlefield's map is a scene
 
 - In Bottlefield's repository (its task 3793): `tools/real-engine/build.mjs` writes the Yard as a scene, with a prefab for each part, and the game builds its
