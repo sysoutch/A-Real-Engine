@@ -1044,6 +1044,7 @@ fn material(world: &mut World, fields: &Fields) -> Material {
         made.color2 = Vec4::new(0.42, 0.42, 0.42, 0.0);
     }
     made.unlit = fields.text("kind") == "plain";
+    made.tone_mapped = fields.flag("toned");
     made.emissive = fields.vector("glow");
     made.texture = image("map");
     if fields.text("kind") != "toon" {

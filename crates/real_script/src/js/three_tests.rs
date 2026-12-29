@@ -834,6 +834,40 @@ fn a_shader_that_changes_nothing_looks_the_same() {
     assert!(share < 0.01, "{share} of the picture is different");
 }
 
+/// White things without light, side by side: as usual, with a shader of the page, and
+/// without tone mapping.
+#[test]
+fn tone_mapping_also_changes_what_needs_no_light() {
+    let page = r##"
+        import * as THREE from "three";
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000000);
+        const camera = new THREE.OrthographicCamera(-1.5, 1.5, 1, -1, 0, 10);
+        camera.position.z = 5;
+        const renderer = new THREE.WebGLRenderer();
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        const own = { onBeforeCompile: () => {} };
+        [{}, own, { toneMapped: false }].forEach((more, i) => {
+          const material = Object.assign(new THREE.MeshBasicMaterial({ color: 0xffffff }), more);
+          const wall = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2), material);
+          wall.position.x = i - 1;
+          scene.add(wall);
+        });
+        renderer.setAnimationLoop(() => renderer.render(scene, camera));
+    "##;
+    let Some(picture) = picture_of(page) else {
+        return;
+    };
+    let middle = (HIGH / 2 * WIDE) as usize;
+    let [usual, own, plain] = [1, 3, 5].map(|part| {
+        let at = middle + WIDE as usize * part / 6;
+        picture.rgba[at * 4]
+    });
+    assert_eq!(plain, 255);
+    assert!((215..240).contains(&usual), "{usual}");
+    assert!(usual.abs_diff(own) < 4, "{usual} and {own}");
+}
+
 /// Holes, a line around a thing, waves, light that
 /// adds up, numbers of corners, and planes that cut.
 const EFFECTS: &str = r##"

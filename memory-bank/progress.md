@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Tone mapping also for things without light, in three.js pages
+
+- Bottlefield's bullet holes, signs and sparks were too bright: `MeshBasicMaterial` ignored the tone mapping of the page. Now `toneMapped` counts
+  there too (`tone_mapped` of a material), also with shaders of the page. Games of the engine itself look as before.
+- Bottlefield (its repository): a scoreboard while Tab is held (3782), and its interface fits narrow windows.
+- Checked: `fades`, a new page in `games/tools/three_pages`, has the colors of Chrome within a few steps of 255. A match played: aim, shoot,
+  reload, change the gun, pause, leave. Tests of the engine, scripts and runtime.
+
 ## 2026-12-29: One side of a 2D sprite can be the other one mirrored
 
 - 352: **Mirrored** also for 4 and 8 sides in 2D projects: only the right sides are photographed, and the clips of the left ones show them

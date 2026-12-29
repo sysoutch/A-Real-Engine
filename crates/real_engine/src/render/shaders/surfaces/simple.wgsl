@@ -68,7 +68,7 @@ fn fs_lit_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(
     }
     let alpha = select(1.0, base.a, material.options.z > 0.5);
     if material.options.y > 0.5 {
-        return vec4<f32>(encode_target(clamp(base.rgb, vec3<f32>(0.0), vec3<f32>(1.0))), alpha);
+        return vec4<f32>(encode_target(unlit_color(base.rgb)), alpha);
     }
     let glow = textureSample(emissive_texture, color_sampler, in.uv).rgb * material.emissive.rgb;
     return vec4<f32>(simple(in, front, base.rgb, glow), alpha);

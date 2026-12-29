@@ -453,6 +453,9 @@ pub struct Material {
     pub double_sided: bool,
     /// Show the plain color, without light, shadow or fog.
     pub unlit: bool,
+    /// With `unlit`: the color is light, which tone mapping makes paler like that of lit
+    /// things. Else the screen shows it exactly as it is.
+    pub tone_mapped: bool,
     /// A line around the object: its color, and its width in pixels of a
     /// picture that is 1080 high. Zero wide for none. Only for solid materials
     /// of [`Surface::Lit`], [`Surface::Toon`] and [`Surface::SnowIce`].
@@ -583,6 +586,7 @@ impl Material {
             transparency: Transparency::None,
             double_sided: false,
             unlit: false,
+            tone_mapped: false,
             outline: Vec4::ZERO,
             shader: None,
             values: BTreeMap::new(),

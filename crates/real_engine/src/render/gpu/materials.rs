@@ -135,7 +135,8 @@ pub(super) fn same_besides_numbers(one: &Material, other: &Material) -> bool {
         && one.images == other.images
         && one.surface == other.surface
         && one.transparency == other.transparency
-        && (one.unlit, one.on_top, one.adds) == (other.unlit, other.on_top, other.adds)
+        && (one.unlit, one.tone_mapped, one.on_top, one.adds)
+            == (other.unlit, other.tone_mapped, other.on_top, other.adds)
 }
 
 /// The images of a material and what they are for: color, normals, surface,
@@ -321,7 +322,11 @@ impl Renderer {
             extra,
             options: Vec4::new(
                 cutout,
-                material.unlit as u32 as f32,
+                match (material.unlit, material.tone_mapped) {
+                    (false, _) => 0.0,
+                    (true, false) => 1.0,
+                    (true, true) => 2.0,
+                },
                 blend,
                 material.texture.is_some() as u32 as f32,
             ),

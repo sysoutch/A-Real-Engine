@@ -504,7 +504,7 @@ const neverShaded = (material, object) => object?.isMesh === true && !object.rec
 const TRAITS = [
   "flatShading", "vertexColors", "wireframe", "visible", "side", "blending", "transmission", "opacity", "transparent", "alphaTest",
   "alphaHash", "depthTest", "depthWrite", "forceSinglePass", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "metalness",
-  "roughness", "clearcoat", "clearcoatRoughness", "shininess", "emissiveIntensity", "clippingPlanes",
+  "roughness", "clearcoat", "clearcoatRoughness", "shininess", "emissiveIntensity", "clippingPlanes", "toneMapped",
 ];
 const MAPS = ["normalMap", "emissiveMap", "aoMap", "roughnessMap", "metalnessMap"];
 
@@ -606,6 +606,7 @@ function materialOf(material, object) {
     rough,
     map: m.alphaMap ? maskedOf(sent, map, m.alphaMap, glows) : imageOf(map, true, glows),
     bump_strength: m.normalScale?.x ?? 1,
+    toned: !lit && m.toneMapped !== false,
     both_sides: m.side === DoubleSide,
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
     blend: m.transparent || glows || clear,

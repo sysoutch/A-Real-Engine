@@ -71,7 +71,7 @@ pub(super) struct MaterialUniform {
     pub(super) emissive: Vec4,
     pub(super) params: Vec4,
     pub(super) extra: Vec4,
-    /// Cutout limit, unlit, see-through.
+    /// Cutout limit, unlit (2 with tone mapping), see-through.
     pub(super) options: Vec4,
     pub(super) outline: Vec4,
     /// How often images repeat, and how far they are moved.

@@ -234,7 +234,7 @@ fn lit_picture(in: Varyings, s: LitSurface) -> vec4<f32> {
         }
     }
     if material.options.y > 0.5 {
-        let plain = clamp(s.base.rgb + s.glow, vec3<f32>(0.0), vec3<f32>(1.0));
+        let plain = unlit_color(s.base.rgb + s.glow);
         // It shines as bright as white paper, whatever its color would mean as
         // light, see fs_bloom_bright.
         let solid = material.options.x <= 0.0 && material.options.z < 0.5 && material.slant.z < 0.5;

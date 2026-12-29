@@ -31,7 +31,7 @@ fn page_finish(light: vec3<f32>) -> vec3<f32> {
     page_finished = true;
     if material.options.y > 0.5 {
         let fog = select(0.0, fog_share(distance(page_in.world, globals.camera.xyz)), globals.fog.x > 0.5);
-        return mix(clamp(light, vec3<f32>(0.0), vec3<f32>(1.0)), globals.horizon.rgb, fog);
+        return mix(clamp(unlit_color(light), vec3<f32>(0.0), vec3<f32>(1.0)), globals.horizon.rgb, fog);
     }
     let stored = with_mirror_image(
         finish(max(light, vec3<f32>(0.0)), page_in.world), page_lit_at, page_lit, page_open);

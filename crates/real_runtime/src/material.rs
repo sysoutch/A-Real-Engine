@@ -173,6 +173,7 @@ impl MaterialFile {
             transparency: self.transparency,
             double_sided: self.double_sided,
             unlit: self.unlit,
+            tone_mapped: false,
             outline: self.outline,
         }
     }

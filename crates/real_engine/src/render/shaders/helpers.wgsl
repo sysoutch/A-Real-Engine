@@ -120,6 +120,14 @@ fn store_light(light: vec3<f32>) -> vec3<f32> {
     return clamp(select(shown, above, light > vec3<f32>(WHITE)), vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
 }
 
+// The color of a surface without light, as the screen shows it.
+fn unlit_color(color: vec3<f32>) -> vec3<f32> {
+    if material.options.y > 1.5 {
+        return store_light(max(color, vec3<f32>(0.0)));
+    }
+    return clamp(color, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 fn stored_light(stored: vec3<f32>) -> vec3<f32> {
     let kept = clamp(stored, vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
     if globals.light_above.w > 0.5 {
