@@ -472,6 +472,9 @@ fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua(language: Language, pa
     }
 }
 
+/// At the bottom of the pond between the bends of the karts' road.
+const POND: Vec3 = Vec3::new(-7.0, -1.9, -4.0);
+
 fn karts_roll_and_steer(language: Language) {
     watch_problems();
     let turned = |app: &mut App, wanted: &str| {
@@ -527,6 +530,23 @@ fn karts_roll_and_steer(language: Language) {
             let axle = (turned(&mut app, part) * Vec3::X).angle_between(still * Vec3::X);
             let front = part.starts_with("Front");
             assert_eq!(axle > 0.08, front, "{slug}: {part} steers {axle}");
+        }
+        if recipe.kind == Kind::ThreeD {
+            // A car in the pond is back on land soon, near where it was.
+            let mut app = game(&recipe);
+            run(&mut app, 120);
+            let land = player(&mut app);
+            let world = &mut app.world;
+            let mut all = world.query::<(&Name, &mut Transform)>();
+            let mut all = all.iter_mut(world);
+            let (_, mut at) = all.find(|(name, _)| name.as_str() == "Player").unwrap();
+            at.translation = POND;
+            run(&mut app, 30);
+            let wet = player(&mut app);
+            assert!(wet.distance(POND) < 3.0, "{slug}: it never got wet: {wet}");
+            run(&mut app, 90);
+            let back = player(&mut app);
+            assert!(back.distance(land) < 1.0, "{slug}: {back}, not {land}");
         }
         no_problems(&recipe, "while steering");
     }

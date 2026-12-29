@@ -6,14 +6,18 @@ public class Kart : Script
     public bool active = true; // Garage.cs turns this off while the player chooses
     public bool twoD = false; // seen from above in a 2D game
     public float lowest = -10; // further down, the car has fallen off the world
+    public float sinks = 0.8f; // seconds in deep water until it is back on land
 
-    Vector home, heading;
+    const float Deep = 0.4f; // meters of water above the middle of the car
+    const float Dry = 1; // meters above the water that count as land
+    const float Apart = 0.5f; // seconds between two places on land that it keeps
+    const int Kept = 3; // it goes back to the oldest of so many, well before the shore
 
-    public override void Start()
-    {
-        home = Entity.Position;
-        heading = Entity.Rotation;
-    }
+    (Vector place, Vector heading) home;
+    readonly List<(Vector place, Vector heading)> land = new();
+    float since, wet;
+
+    public override void Start() => home = (Entity.Position, Entity.Rotation);
 
     public override void FixedUpdate(float dt)
     {
@@ -26,23 +30,53 @@ public class Kart : Script
         }
         else
             Entity.Drive(0, 0, true); // it waits
-        if (!twoD && Entity.Position.Y < lowest)
-            Back();
+        if (!twoD)
+            KeepOnLand(dt);
+    }
+
+    void KeepOnLand(float dt)
+    {
+        var place = Entity.Position;
+        var water = Water.Height(place);
+        if (place.Y < water - Deep)
+        {
+            if (wet == 0)
+                Particles.Play("splash", new Vector(place.X, water.Value, place.Z), scale: 2);
+            wet += dt;
+        }
+        else
+            wet = 0;
+        if (place.Y < lowest || wet > sinks)
+        {
+            Back(land.Count > 0 ? land[0] : home);
+            return;
+        }
+        since += dt;
+        var dry = water == null || place.Y > water + Dry;
+        if (since > Apart && dry && Entity.Grounded && Entity.Up.Y > 0.8f)
+        {
+            since = 0;
+            land.Add((place, Entity.Rotation));
+            if (land.Count > Kept)
+                land.RemoveAt(0);
+        }
     }
 
     public override void Update(float dt)
     {
         if (active && Actions.Pressed("Restart"))
-            Back();
+            Back(home);
         var shown = Find("Speed");
         if (shown != null)
             shown.Text = $"{MathF.Round(MathF.Abs(Entity.CarSpeed) * 3.6f)} km/h";
     }
 
-    // To where it started.
-    void Back()
+    // To where it started, or was last on land.
+    void Back((Vector place, Vector heading) to)
     {
-        Entity.Rotation = heading;
-        Entity.Teleport(home);
+        Entity.Rotation = to.heading;
+        Entity.Teleport(to.place);
+        land.Clear();
+        since = wet = 0;
     }
 }

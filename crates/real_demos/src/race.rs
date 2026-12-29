@@ -321,7 +321,15 @@ mod tests {
         game(&mut app);
         let done = crate::play(
             &mut app,
-            |world, _| drive(world),
+            |world, time| {
+                drive(world);
+                // Into the pond once, where the way of the car must not get lost.
+                if (20.0..20.0 + crate::STEP).contains(&time) {
+                    let mut cars = world.query::<(&Name, &mut Transform)>();
+                    let car = (cars.iter_mut(world)).find(|(name, _)| name.as_str() == "Player");
+                    car.expect("there is a player").1.translation = Vec3::new(-7.0, -1.9, -4.0);
+                }
+            },
             200.0,
             |app| {
                 let mut elements = app.world.query::<(&Name, &real_ui::UiElement)>();

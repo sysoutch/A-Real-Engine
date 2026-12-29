@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Cars come back from the water
+
+- Taskitty 348: a car of the kart starter that sinks makes a splash and is back on land after a moment, where it stood about a second before.
+  Before, it went on under water, and phones had no button for it. `kart` in Lua, TypeScript, JavaScript and C#, with the field `sinks`.
+- The race keeps its count of the way when a car is put somewhere else, also with Restart.
+- Checked: karts in the pond in Lua, JavaScript and C#, the race to its end with a dip, pictures of driving into the sea. Not checked: again in a browser.
+
 ## 2026-12-29: The website games with the new shaders
 
 - Taskitty 347: all games of the website are built again and lie in its folder. Not uploaded.

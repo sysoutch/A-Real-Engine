@@ -8,6 +8,7 @@ local Race = {
 
 local STEP = 1 -- meters between two points of the line
 local NEAR = 30 -- how many points around the last one are looked at
+local JUMP = 5 -- meters in one picture: a car that was put somewhere else
 local PLACES = { "1st", "2nd", "3rd", "4th", "5th", "6th" }
 
 -- A soft curve through b and c, as the road itself is drawn.
@@ -23,7 +24,8 @@ function Race:start()
 		self.cars[#self.cars + 1] = { car = car, name = car:script("rival").driver }
 	end
 	for _, one in ipairs(self.cars) do
-		one.at = self:nearest(one.car.position)
+		one.place = one.car.position
+		one.at = self:nearest(one.place)
 		-- All start behind the line.
 		one.way = (one.at - self.line + #self.points // 2) % #self.points - #self.points // 2
 	end
@@ -126,8 +128,15 @@ end
 -- How far a car has come, in points of the line.
 function Race:follow(one)
 	local count = #self.points
-	local at = self:nearest(one.car.position, one.at)
+	local place = one.car.position
+	local jumped = flat_distance(place, one.place) > JUMP * JUMP
+	local at = self:nearest(place, not jumped and one.at or nil)
 	local moved = (at - one.at + count // 2) % count - count // 2
+	-- Nobody gets further by being put back.
+	if jumped and moved > NEAR then
+		moved = moved - count
+	end
+	one.place = place
 	one.at, one.way = at, one.way + moved
 	if not one.done and one.way >= self.laps * count then
 		one.done = self.time
