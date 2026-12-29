@@ -1043,6 +1043,12 @@ fn cameras_draw_into_images() {
         let red = material(&mut app, plain(Vec3::new(1.0, 0.0, 0.0)));
         spawn_square(&mut app, 9.0, red, Vec3::new(0.0, 0.0, -2.0));
         let shown = picture(&mut renderer, &mut app);
+        let stats = app.world.resource::<FrameStats>();
+        assert_eq!(
+            (stats.pictures, stats.missing),
+            (1, 0),
+            "only the screen counts"
+        );
         let [red, green, _] = pixel(&shown, SIZE / 2, SIZE / 2);
         assert!(red < 5 && (green - 188).abs() < 4, "{red} {green}");
         // The rest of the image is clear.

@@ -7,7 +7,7 @@ impl Renderer {
         let extra = std::mem::take(&mut self.around_stats);
         let mut stats = FrameStats {
             hidden: self.hidden.found,
-            missing: self.arriving.as_ref().map_or(0, Arriving::count) as u32,
+            missing: self.arriving.as_ref().map_or(0, Arriving::count) as u32 + self.lacks as u32,
             ..extra
         };
         for view in views {
@@ -34,7 +34,7 @@ impl Renderer {
                 )
             {
                 let count = draw.instances.len() as u32;
-                if !self.is_ready(draw.pipeline) {
+                if !self.is_ready(draw.pipeline) || self.group(draw, draw.pipeline).is_none() {
                     stats.missing += count;
                 }
                 let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));

@@ -145,6 +145,9 @@ impl Renderer {
         let started = web_time::Instant::now();
         let quality = quality_of(world);
         self.waiting = false;
+        if !self.is_picture {
+            self.lacks = false;
+        }
         self.pipelines.go_on(&self.device);
         let grid = match eye {
             Some(_) => None,
@@ -275,7 +278,8 @@ impl Renderer {
         stats.passes += finish.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);
         let before = world.get_resource::<FrameStats>();
-        stats.pictures = before.map_or(0, |stats| stats.pictures).wrapping_add(1);
+        let before = before.map_or(0, |stats| stats.pictures);
+        stats.pictures = before.wrapping_add(!self.is_picture as u32);
         stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
         world.insert_resource(stats);
     }

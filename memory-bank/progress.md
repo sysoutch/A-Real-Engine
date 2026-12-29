@@ -8,7 +8,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - Bottlefield began in Chrome while its ground and houses were still missing. `FrameStats.missing` counts what the picture leaves out for now:
   things whose shaders are made ready, and large meshes and images on their way to the graphics card.
 - `renderer.compileAsync()` of three.js pages waits until it is 0. The assistant's report about speed says it too.
-- Scripts can run several times between two pictures, for example after a long load. So it counts pictures (`FrameStats.pictures`), not frames of the page.
+- Scripts can run several times between two pictures, for example after a long load. So it counts pictures of the screen (`FrameStats.pictures`), not frames of the page and not pictures that cameras draw onto images.
 - Checked: tests for all of it.
 
 ## 2026-12-29: Tone mapping also for things without light, in three.js pages
