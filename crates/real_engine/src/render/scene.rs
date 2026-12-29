@@ -1396,6 +1396,9 @@ pub struct FrameStats {
     /// way to the graphics card. 0 once everything shows, which is the moment
     /// to take a loading screen away.
     pub missing: u32,
+    /// How many pictures were drawn so far. Scripts can run several times
+    /// between two of them, for example after a long load.
+    pub pictures: u32,
     /// Passes over the scene or the screen.
     pub passes: u32,
     /// Memory of the graphics card that images on models and sprites take, in

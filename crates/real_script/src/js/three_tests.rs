@@ -45,20 +45,22 @@ fn compile_async_waits_for_what_is_missing() {
         "#,
         1,
     );
-    let mut said_with = |missing: u32| {
+    let mut said_with = |missing: u32, draws: bool| {
         let mut all = Vec::new();
-        app.world.insert_resource(FrameStats {
-            missing,
-            ..FrameStats::default()
-        });
-        for _ in 0..8 {
+        for number in 0..8 {
+            app.world.insert_resource(FrameStats {
+                missing,
+                pictures: if draws { number } else { 0 },
+                ..FrameStats::default()
+            });
             app.tick(0.1);
             all.extend(notes(&mut app));
         }
         all
     };
-    assert!(said_with(2).is_empty());
-    assert_eq!(said_with(0), ["ready"]);
+    assert!(said_with(0, false).is_empty(), "nothing was drawn since");
+    assert!(said_with(2, true).is_empty(), "something is missing");
+    assert_eq!(said_with(0, true), ["ready"]);
 }
 
 const CUBE: &str = r#"

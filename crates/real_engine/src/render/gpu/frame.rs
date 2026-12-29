@@ -274,6 +274,8 @@ impl Renderer {
         let glows = finish.as_ref().is_some_and(|finish| finish.glows);
         stats.passes += finish.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);
+        let before = world.get_resource::<FrameStats>();
+        stats.pictures = before.map_or(0, |stats| stats.pictures).wrapping_add(1);
         stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
         world.insert_resource(stats);
     }

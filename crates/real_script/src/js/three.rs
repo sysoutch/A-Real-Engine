@@ -1821,9 +1821,10 @@ pub(super) fn pull(world: &World, kind: &str, name: &str, part: usize) -> Result
         return Ok(Numbers::Floats(numbers));
     }
     if kind == "missing" {
-        // Games that nobody sees have no pictures, and miss nothing in them.
+        // Nothing before the first picture.
         let stats = world.get_resource::<FrameStats>();
-        return Ok(Numbers::Whole(vec![stats.map_or(0, |stats| stats.missing)]));
+        let stats = stats.map_or_else(Vec::new, |stats| vec![stats.missing, stats.pictures]);
+        return Ok(Numbers::Whole(stats));
     }
     let meshes = world.resource::<Assets<Mesh>>();
     let mesh = meshes.find(name).and_then(|mesh| meshes.get(mesh));

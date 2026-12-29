@@ -22,6 +22,8 @@ const FORGET_THINGS = 600;
 const FORGET_REST = 3600;
 // How many pictures it takes until what a page added is drawn and counted.
 const PICTURES_UNTIL_COUNTED = 3;
+// How often to look for a first picture. Games that nobody sees never have one.
+const LOOKS_FOR_A_PICTURE = 120;
 
 colors.read = (name) => {
   const hex = Color.NAMES[name.toLowerCase()];
@@ -1356,11 +1358,15 @@ export class WebGLRenderer {
     const { requestAnimationFrame } = page.names;
     return new Promise((done) => {
       // What was added just now is only in the next picture, and counted after it.
-      let early = PICTURES_UNTIL_COUNTED;
-      const look = () => {
-        if (early-- > 0 || $engine.pull("missing", "", 0)[0]) requestAnimationFrame(look);
-        else done();
+      // This runs several times between two pictures after a long load, so the pictures themselves are counted.
+      let first = null, looks = 0;
+      const isReady = () => {
+        const [missing, pictures] = $engine.pull("missing", "", 0);
+        if (pictures === undefined) return ++looks > LOOKS_FOR_A_PICTURE;
+        first ??= pictures;
+        return !missing && pictures >= first + PICTURES_UNTIL_COUNTED;
       };
+      const look = () => (isReady() ? done() : requestAnimationFrame(look));
       requestAnimationFrame(look);
     });
   }
