@@ -195,13 +195,13 @@ fn prefab_text(
         let at_once = changes_at_once(views);
         if before.as_ref().map(changes_at_once).unwrap_or(false) != at_once {
             let usual = SpriteViews::default();
-            let (blend, smooth) = match at_once {
-                true => (0.0, false),
-                false => (usual.blend, true),
+            let (blend, squeeze, smooth) = match at_once {
+                true => (0.0, 1.0, false),
+                false => (usual.blend, usual.squeeze, true),
             };
             change(
                 "SpriteViews",
-                &format!("(blend: {blend:?}, smooth: {smooth})"),
+                &format!("(blend: {blend:?}, squeeze: {squeeze:?}, smooth: {smooth})"),
             )?;
         }
         change(

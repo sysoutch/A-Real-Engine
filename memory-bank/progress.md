@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Sprites with several sides can stand still, and squeeze between their sides
+
+- Taskitty 349: `turns: false` of `Standing` was ignored by sprites with `SpriteViews`. Now they stay as the object is turned and show
+  their front, from behind their back, and throw the shadow of a flat picture.
+- 350: `squeeze` of `SpriteViews` fits the width of the picture (and its height with several heights) to where it is seen from. New sprites with
+  4 or 8 sides start with it. Not with `smooth`, which moves everything already.
+- The selection frame of such sprites is as large as the object.
+- Checked: tests, pictures from eight angles. Not checked: the frame and the slider in the open editor, browsers (a shader changed: rebuild the games).
+
 ## 2026-12-29: Cars come back from the water
 
 - Taskitty 348: a car of the kart starter that sinks makes a splash and is back on land after a moment, where it stood about a second before.

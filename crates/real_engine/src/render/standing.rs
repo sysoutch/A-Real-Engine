@@ -22,7 +22,8 @@ use crate::assets::{Assets, Handle};
 #[serde(default)]
 pub struct Standing {
     /// Turns to the camera. Otherwise it stays as its object is turned, such as a
-    /// sign or a fence, and shows its back from behind.
+    /// sign or a fence, and shows its back from behind. With [`SpriteViews`] that is the
+    /// picture from behind, and the pictures between are not shown.
     pub turns: bool,
     /// How far it leans back when it is looked at from above, from 0, always
     /// upright, to 1, straight to the camera. Only if it turns.

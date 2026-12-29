@@ -180,7 +180,10 @@ fn add_standing(
         // The sun sees another side of it than the camera, so its shadow is another
         // picture.
         if let (true, Some(to_sun)) = (model.shades, to_sun) {
-            let seen = views.seen(transform.0, ViewFrom::Way(to_sun), Vec3::Y);
+            let seen = match standing.turns {
+                true => views.seen(transform.0, sprite.size, ViewFrom::Way(to_sun), Vec3::Y),
+                false => views.fixed(transform.0, ViewFrom::Way(to_sun)),
+            };
             models.push(Model {
                 renderer: model.renderer,
                 values: None,
@@ -191,7 +194,10 @@ fn add_standing(
             });
         }
         if !model.unseen {
-            let seen = views.seen(transform.0, eye_at, up);
+            let seen = match standing.turns {
+                true => views.seen(transform.0, sprite.size, eye_at, up),
+                false => views.fixed(transform.0, eye_at),
+            };
             model.matrix = seen.matrix;
             model.picked = Some(seen.picked);
             model.shades = false;

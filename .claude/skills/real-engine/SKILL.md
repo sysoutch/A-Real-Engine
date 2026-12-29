@@ -436,7 +436,9 @@ not in the world. They have no `position` of the world.
   move it like a 3D object. Light, normal maps and shadows work. `tilt` is the lowest height, `mirrored: true` halves the
   pictures of symmetric things, and `Animations` work too. For a camera at a fixed angle use `heights: 1` and set `tilt`
   to that angle. The depth in the alpha of the normal map lets
-  it turn without jumps. For the look of old games set `smooth: false`, `blend: 0.0` and `size_steps: 6` in `SpriteViews` and
+  it turn without jumps. With few sides (4 or 8) and `smooth: false`, `squeeze: 1.0` fits the width of the picture to where
+  it is seen from, so the outline does not jump. `turns: false` in `Standing` keeps it as the object is turned, front and
+  back only. For the look of old games set `smooth: false`, `blend: 0.0` and `size_steps: 6` in `SpriteViews` and
   keep its other fields as sprite_make wrote them, since a component is replaced as a whole. All pictures have to fit
   into an image of 4096 pixels: with an error, take fewer pixels per meter, sides or heights.
 - A whole 3D scene as fake 3D: `scene_fake_3d` with `only_look: true` lists what each kind of object would become and why, then

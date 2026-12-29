@@ -35,6 +35,10 @@ pub struct SpriteViews {
     /// How softly one picture goes over into the next: 0 changes at once, as in old
     /// games, and 1 blends all the way between them. Pixel art always changes at once.
     pub blend: f32,
+    /// How much the picture is squeezed or stretched to the size that the object has from
+    /// where it is seen, from 0 to 1. With 1, two pictures are equally wide when one goes
+    /// over into the next. Only without `smooth`, which moves everything already.
+    pub squeeze: f32,
     /// In how many steps it gets twice as large when the camera comes closer, as in
     /// old games. 0 is smooth.
     pub size_steps: u32,
@@ -69,6 +73,7 @@ impl Default for SpriteViews {
             highest: 0.0,
             mirrored: false,
             blend: 0.6,
+            squeeze: 0.0,
             size_steps: 0,
             pose: 0,
             origin: Vec2::ZERO,
@@ -106,6 +111,12 @@ const MOST_FORWARD: f32 = 0.5;
 /// than this.
 const MOST_GROWN: f32 = 4.0;
 
+/// How exactly the shader knows `squeeze`. It gets it in one number with `blend`.
+const SQUEEZE_STEPS: f32 = 100.0;
+
+/// Instead of how far away the eye is: a flat picture that stays as its object is turned.
+const FIXED: f32 = -1.0;
+
 /// From where something is looked at.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum From {
@@ -120,8 +131,8 @@ pub(super) enum From {
 pub(super) struct Seen {
     pub matrix: Mat4,
     /// For `views.wgsl`: which pictures, from how far above, how far away the eye is in
-    /// meters of the object with 0 for endlessly far, and how much more than a picture
-    /// it shows.
+    /// meters of the object with 0 for endlessly far and [`FIXED`] if it does not turn,
+    /// and how much more than a picture it shows.
     pub picked: Vec4,
 }
 
@@ -150,11 +161,11 @@ impl SpriteViews {
                 self.stored() as f32,
                 self.lowest.to_radians(),
                 self.highest.to_radians(),
-                if softly {
-                    self.blend.clamp(0.0, 1.0)
-                } else {
-                    0.0
-                },
+                2.0 * (self.squeeze.clamp(0.0, 1.0) * SQUEEZE_STEPS).round()
+                    + match softly {
+                        true => self.blend.clamp(0.0, 1.0),
+                        false => 0.0,
+                    },
             ),
             Vec4::new(place.x, place.y, self.reach.x, self.reach.y),
             Vec4::new(
@@ -167,6 +178,46 @@ impl SpriteViews {
                 self.below.abs(),
             ),
         ]
+    }
+
+    /// About how wide the object is from a side, between a box and something round. The
+    /// same as in `views.wgsl`.
+    fn width(&self, around: f32) -> f32 {
+        let (sin, cos) = around.sin_cos();
+        let parts = (self.reach * Vec2::new(cos, sin)).abs();
+        (parts.element_sum() + parts.length()).max(1e-4)
+    }
+
+    /// And how high from above, for the same.
+    fn tall(&self, size: Vec2, around: f32, above: f32) -> f32 {
+        let (sin, cos) = around.sin_cos();
+        let deep = (self.reach * Vec2::new(sin, cos)).abs().element_sum();
+        let top = (size.y * 0.5 - self.origin.y) / self.lowest.to_radians().cos().max(0.1);
+        (top * above.cos() + 2.0 * deep * above.sin()).max(1e-4)
+    }
+
+    /// How much larger than a picture it can get by `squeeze`.
+    fn stretched(&self, size: Vec2, around: f32, above: f32) -> f32 {
+        let squeeze = self.squeeze.clamp(0.0, 1.0);
+        if squeeze == 0.0 || self.moves() > 0.0 {
+            return 1.0;
+        }
+        let step = std::f32::consts::TAU / self.sides.max(1) as f32;
+        let side = (around / step).floor();
+        let narrowest = self.width(side * step).min(self.width((side + 1.0) * step));
+        let wide = self.width(around) / narrowest;
+        let (lowest, highest) = (self.lowest.to_radians(), self.highest.to_radians());
+        let high = match self.heights > 1 && highest > lowest {
+            true => {
+                let each = (highest - lowest) / (self.heights - 1) as f32;
+                let above = above.clamp(lowest, highest);
+                let row = ((above - lowest) / each).floor();
+                let tall = |row: f32| self.tall(size, around, (lowest + row * each).min(highest));
+                self.tall(size, around, above) / tall(row).min(tall(row + 1.0))
+            }
+            false => 1.0,
+        };
+        (1.0 + (wide.max(high) - 1.0) * squeeze).clamp(1.0, MOST_GROWN)
     }
 
     /// The meters of its depth, or 0 if nothing in the pictures is moved.
@@ -196,8 +247,30 @@ impl SpriteViews {
         ((picture * STEPS + turned % STEPS) * STEPS + raised % STEPS) as f32
     }
 
-    /// `up` is what is up on the screen.
-    pub(super) fn seen(&self, model: Mat4, from: From, up: Vec3) -> Seen {
+    /// If it does not turn to the camera: like a sign, with the picture of its front, and
+    /// from behind that of its back.
+    pub(super) fn fixed(&self, model: Mat4, from: From) -> Seen {
+        let (scale, turned, place) = model.to_scale_rotation_translation();
+        let toward = match from {
+            From::Place(eye) => eye - place,
+            From::Way(way) => way,
+        };
+        let around = match toward.dot(turned * Vec3::Z) < 0.0 {
+            true => std::f32::consts::PI,
+            false => 0.0,
+        };
+        let turn = turned * Quat::from_rotation_y(around);
+        let size = scale.abs();
+        let middle = place - turn * (self.origin.extend(0.0) * size);
+        let above = self.lowest.to_radians();
+        Seen {
+            matrix: Mat4::from_scale_rotation_translation(size, turn, middle),
+            picked: Vec4::new(self.pick(around, above), above, FIXED, 1.0),
+        }
+    }
+
+    /// `up` is what is up on the screen, and `picture` how large a picture is.
+    pub(super) fn seen(&self, model: Mat4, picture: Vec2, from: From, up: Vec3) -> Seen {
         let (scale, turned, place) = model.to_scale_rotation_translation();
         let scale = scale.abs();
         let (toward, away) = match from {
@@ -238,7 +311,8 @@ impl SpriteViews {
             size *= (away - forward) / away.max(1e-6);
         }
         let mut distance = 0.0;
-        let mut grown = 1.0;
+        let mut grown = self.stretched(picture, around, above);
+        size *= grown;
         if away.is_finite() {
             distance = away / scale.y.max(1e-6);
             if self.moves() > 0.0 {
@@ -284,13 +358,22 @@ mod tests {
         let views = views();
         let from = |place: Vec3, turn: f32| {
             let model = Mat4::from_rotation_y(turn.to_radians());
-            unpacked(views.seen(model, From::Place(place), Vec3::Y).picked)
+            unpacked(
+                views
+                    .seen(model, Vec2::ONE, From::Place(place), Vec3::Y)
+                    .picked,
+            )
         };
         assert_eq!(from(Vec3::Z * 5.0, 0.0), (0, 0.0, 0.0));
         // Turned by an eighth, it is the next picture, and so it is from the other side.
         assert_eq!(from(Vec3::Z * 5.0, 45.0).0, 1);
         assert_eq!(from(Vec3::NEG_X * 5.0, 0.0).0, 2);
-        let above = views.seen(Mat4::IDENTITY, From::Place(Vec3::Y * 5.0), Vec3::NEG_Z);
+        let above = views.seen(
+            Mat4::IDENTITY,
+            Vec2::ONE,
+            From::Place(Vec3::Y * 5.0),
+            Vec3::NEG_Z,
+        );
         assert_eq!(unpacked(above.picked).0, 16);
         let (first, side, height) = from(Vec3::new(0.0, 5.0, 5.0), 22.5);
         assert_eq!(first, 8);
@@ -301,16 +384,66 @@ mod tests {
     }
 
     #[test]
+    fn pictures_are_equally_wide_where_they_change() {
+        let views = SpriteViews {
+            reach: Vec2::new(1.0, 2.5),
+            squeeze: 1.0,
+            smooth: false,
+            ..views()
+        };
+        let size = Vec2::new(5.0, 2.0);
+        let from = |degrees: f32| views.stretched(size, degrees.to_radians(), 0.0);
+        // As it is where a picture was taken, and the narrow one is stretched between.
+        assert!((views.width(0.0) / 4.0 - 0.5).abs() < 0.01);
+        assert!(from(22.5) > 1.2, "{}", from(22.5));
+        let still = SpriteViews {
+            squeeze: 0.0,
+            ..views
+        };
+        assert_eq!(still.stretched(size, 0.4, 0.0), 1.0);
+        // It does not disturb how softly they blend.
+        let told = views.sheet(size, true)[1].w;
+        assert!((told - 200.6).abs() < 1e-3, "{told}");
+    }
+
+    #[test]
+    fn it_can_stay_as_its_object_is_turned() {
+        let views = SpriteViews {
+            origin: Vec2::new(0.0, -1.0),
+            ..views()
+        };
+        let place = Vec3::new(3.0, 0.0, -2.0);
+        let model = Mat4::from_rotation_translation(Quat::from_rotation_y(0.7), place);
+        let ahead = model.transform_vector3(Vec3::Z);
+        let side = model.transform_vector3(Vec3::X);
+        let from = |way: Vec3| views.fixed(model, From::Place(place + way * 5.0));
+        let front = from(ahead);
+        assert_eq!(unpacked(front.picked).0, 0);
+        // The same from the side and from above, and it stands on its place.
+        for way in [ahead + side * 2.0, ahead * 0.1 + Vec3::Y] {
+            let seen = from(way);
+            assert_eq!(seen.picked, front.picked);
+            assert!(seen.matrix.abs_diff_eq(front.matrix, 1e-5));
+        }
+        let own = front.matrix.transform_point3(views.origin.extend(0.0));
+        assert!(own.distance(place) < 1e-5, "{own}");
+        // Its back, in the same plane.
+        let back = from(-ahead);
+        assert_eq!(unpacked(back.picked).0, 4);
+        assert!(back.matrix.z_axis.truncate().dot(ahead) < -0.99);
+    }
+
+    #[test]
     fn every_pose_has_pictures_of_its_own() {
         let views = SpriteViews { pose: 2, ..views() };
-        let seen = views.seen(Mat4::IDENTITY, From::Way(Vec3::Z), Vec3::Y);
+        let seen = views.seen(Mat4::IDENTITY, Vec2::ONE, From::Way(Vec3::Z), Vec3::Y);
         assert_eq!(unpacked(seen.picked).0, 48);
         // Numbers that are too large are no other pictures.
         let views = SpriteViews {
             pose: u32::MAX,
             ..views
         };
-        let seen = views.seen(Mat4::IDENTITY, From::Way(Vec3::Z), Vec3::Y);
+        let seen = views.seen(Mat4::IDENTITY, Vec2::ONE, From::Way(Vec3::Z), Vec3::Y);
         assert_eq!(unpacked(seen.picked).0, MOST - 1);
     }
 
@@ -323,7 +456,7 @@ mod tests {
         let place = Vec3::new(3.0, 0.0, -2.0);
         let model = Mat4::from_rotation_translation(Quat::from_rotation_y(0.7), place);
         for eye in [Vec3::new(9.0, 1.0, 4.0), Vec3::new(3.0, 12.0, 0.0)] {
-            let seen = views.seen(model, From::Place(eye), Vec3::Y);
+            let seen = views.seen(model, Vec2::ONE, From::Place(eye), Vec3::Y);
             let own = seen.matrix.transform_point3(views.origin.extend(0.0));
             // On the line from the eye to the object, so it is seen at the same place.
             let (to_own, to_place) = ((own - eye).normalize(), (place - eye).normalize());

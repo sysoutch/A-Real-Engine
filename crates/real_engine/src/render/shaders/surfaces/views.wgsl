@@ -1,7 +1,8 @@
 // Sprites with pictures of an object from all around, see views.rs. Their material holds
 // what `SpriteViews::sheet` gives in place of planes that cut it:
 //   cuts[0]  columns, rows, sides, heights
-//   cuts[1]  sides that are in the image, lowest and highest angle, how softly they blend
+//   cuts[1]  sides that are in the image, lowest and highest angle, and in one number how
+//            much they are squeezed (hundredths, times two) and how softly they blend
 //   cuts[2]  where the object is in a picture, how far it reaches to the side and ahead
 //   cuts[3]  width and height of a picture in meters, meters of depth, how far it reaches
 //            below its place
@@ -21,7 +22,8 @@ struct ViewVaryings {
     @location(5) @interpolate(flat) up: vec3<f32>,
     // Where the object is, and how far it reaches.
     @location(6) @interpolate(flat) origin: vec4<f32>,
-    // From how far above it is seen, and from how far away, 0 for endlessly.
+    // From how far above it is seen, and from how far away, 0 for endlessly. Below 0 it does
+    // not turn to the eye and is as flat as it looks.
     @location(7) @interpolate(flat) eye: vec2<f32>,
     // How large a meter of its own is in the world: to the right, up and toward the eye.
     @location(8) @interpolate(flat) meter: vec3<f32>,
@@ -77,11 +79,38 @@ fn view_way(place: vec2<f32>, eye: vec2<f32>) -> vec3<f32> {
 
 // How much of the second of two pictures shows.
 fn view_share(way: f32) -> f32 {
-    let soft = material.cuts[1].w * 0.5;
+    let soft = (material.cuts[1].w - 2.0 * floor(material.cuts[1].w * 0.5)) * 0.5;
     if soft < 0.005 {
         return step(0.5, way);
     }
     return smoothstep(0.5 - soft, 0.5 + soft, way);
+}
+
+// About how wide the object is from a side, and how high from above. See `SpriteViews::width`.
+fn object_width(around: f32) -> f32 {
+    let parts = abs(material.cuts[2].zw * vec2<f32>(cos(around), sin(around)));
+    return max(parts.x + parts.y + length(parts), 0.0001);
+}
+
+fn object_height(around: f32, above: f32) -> f32 {
+    let parts = abs(material.cuts[2].zw * vec2<f32>(sin(around), cos(around)));
+    let top = material.cuts[2].y * material.cuts[3].y / max(cos(material.cuts[1].y), 0.1);
+    return max(top * cos(above) + 2.0 * (parts.x + parts.y) * sin(above), 0.0001);
+}
+
+// How much wider and higher the object is from the eye than in a picture, which was taken
+// from `side` and `row`, in radians.
+fn squeezed(around: f32, side: f32, above: f32, row: f32) -> vec2<f32> {
+    let much = floor(material.cuts[1].w * 0.5) / 100.0;
+    if much <= 0.0 {
+        return vec2<f32>(1.0);
+    }
+    // From straight above, it turns instead.
+    let level = cos(above) * cos(above);
+    let wide = mix(1.0, object_width(around) / object_width(side), much * level);
+    let between = clamp(above, material.cuts[1].y, material.cuts[1].z);
+    let high = select(1.0, object_height(around, between) / object_height(around, row), material.cuts[0].w > 1.5);
+    return vec2<f32>(wide, mix(1.0, high, much));
 }
 
 struct ViewPlace {
@@ -263,7 +292,7 @@ fn view_place(
         // From above, the picture turns with the object. From the side it does not.
         let lift = sin(above);
         out.turn = turned_z(-angle * lift * lift);
-        place = out.turn * place;
+        place = out.turn * vec3<f32>(place.xy / squeezed(around, around + angle, eye.x, above), 0.0);
     }
     let at = in_picture(place.xy, out.side);
     out.inside *= select(0.0, 1.0, all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0)));
@@ -347,7 +376,7 @@ fn before_ground(uv: vec2<f32>, eye: vec2<f32>, along: f32) -> f32 {
 
 // Where the place is that a pixel shows.
 fn view_world(in: ViewVaryings, along: f32) -> vec3<f32> {
-    if material.cuts[3].z == 0.0 {
+    if material.cuts[3].z == 0.0 || in.eye.y < 0.0 {
         return in.world;
     }
     let foot = material.cuts[2].xy;
@@ -449,7 +478,7 @@ fn view_lit(in: ViewVaryings, seen: ViewSurface, world: vec3<f32>) -> LitSurface
     out.thin = 0.0;
     let sun = globals.sun_direction.xyz;
     var room = in.origin.w * select(SHADOW_ROOM, SHADOW_ROOM_AS_IS, material.cuts[3].z < 0.0);
-    if material.cuts[3].z == 0.0 || (material.cuts[3].z < 0.0 && material.cuts[0].z <= FEW_SIDES) {
+    if material.cuts[3].z == 0.0 || in.eye.y < 0.0 || (material.cuts[3].z < 0.0 && material.cuts[0].z <= FEW_SIDES) {
         // It is flat, and would lie in its own shadow. With few sides, the picture that the
         // sun sees is turned so much further that its shadow would be a patch on it.
         room = max(in.origin.w * 2.0 - dot(world - in.origin.xyz, sun), 0.0);

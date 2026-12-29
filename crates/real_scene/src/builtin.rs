@@ -142,6 +142,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Standing.lean", Hint::Range(0.0, 1.0))
         .register::<Standing>("Standing")
         .hint("SpriteViews.blend", Hint::Range(0.0, 1.0))
+        .hint("SpriteViews.squeeze", Hint::Range(0.0, 1.0))
         .register::<SpriteViews>("SpriteViews")
         .register::<Presence>("Presence")
         .register::<SnowTrail>("SnowTrail")
