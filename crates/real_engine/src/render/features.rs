@@ -36,14 +36,13 @@ impl Features {
         }
     }
 
-    /// For the constants in `shaders/frame.wgsl`.
-    pub fn constants(self) -> [(&'static str, f64); 4] {
-        [
-            ("HAS_CLOUDS", self.clouds),
-            ("HAS_WATER", self.water),
-            ("HAS_BOUNCE", self.bounce),
-            ("HAS_MIRRORS", self.mirrors),
-        ]
-        .map(|(name, there)| (name, there as u32 as f64))
+    /// The constant `PARTS` in `shaders/frame.wgsl`. It has to be a single one: wgpu
+    /// takes several in any order when it looks for a program that it has, and then
+    /// a browser translates the same one again and again.
+    pub fn constant(self, relief: bool) -> (&'static str, f64) {
+        let parts = [self.clouds, self.water, self.bounce, self.mirrors, relief];
+        let bits = parts.iter().enumerate();
+        let sum: u32 = bits.map(|(bit, there)| (*there as u32) << bit).sum();
+        ("PARTS", sum as f64)
     }
 }

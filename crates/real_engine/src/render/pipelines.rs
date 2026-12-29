@@ -1036,8 +1036,7 @@ impl Maker {
             },
         })];
         let relief = matches!(pipeline, Pipeline::Mesh(look) if look.relief);
-        let mut constants = vec![("SHOWS_RELIEF", relief as u32 as f64)];
-        constants.extend(pipeline.features(features).constants());
+        let constants = [pipeline.features(features).constant(relief)];
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&format!("{pipeline:?}")),
             layout: Some(layout),

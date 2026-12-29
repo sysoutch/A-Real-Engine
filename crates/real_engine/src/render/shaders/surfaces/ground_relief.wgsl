@@ -287,9 +287,6 @@ fn view_reach(turf: f32, laid: f32) -> f32 {
     return select(0.32, 0.11, on_gravel);
 }
 
-// Set for each program. Without it, everything about bumps is left out.
-override SHOWS_RELIEF: bool = false;
-
 // What the bumps of the ground do to one pixel.
 struct GroundHit {
     // Where the view really meets the ground, and the height there.

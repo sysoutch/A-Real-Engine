@@ -164,7 +164,11 @@ struct Varyings {
 };
 
 // Set for each program: what the scene has none of is left out, see features.rs.
-override HAS_CLOUDS: bool = true;
-override HAS_WATER: bool = true;
-override HAS_BOUNCE: bool = true;
-override HAS_MIRRORS: bool = true;
+// One number for all of it, because of how wgpu compares programs.
+override PARTS: u32 = 15u;
+override HAS_CLOUDS: bool = (PARTS & 1u) != 0u;
+override HAS_WATER: bool = (PARTS & 2u) != 0u;
+override HAS_BOUNCE: bool = (PARTS & 4u) != 0u;
+override HAS_MIRRORS: bool = (PARTS & 8u) != 0u;
+// Everything about bumps of the ground.
+override SHOWS_RELIEF: bool = (PARTS & 16u) != 0u;
