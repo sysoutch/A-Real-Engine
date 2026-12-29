@@ -5,10 +5,13 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::ops::{Add, Mul, Sub};
 use std::rc::Rc;
 
 use real_engine::prelude::*;
 use zeno::{Bounds, Cap, Command, Fill, Join, Mask, Point, Stroke};
+
+mod rows;
 
 use super::letters::{self, Words};
 use super::three::Numbers;
@@ -25,6 +28,9 @@ const LARGEST: u32 = 16384;
 const SHADES: usize = 1024;
 /// The most samples for one pixel, along each side, of a picture made smaller.
 const MOST_SAMPLES: f32 = 16.0;
+
+/// A picture that lies this close to whole pixels is not smoothed.
+const NEARLY_WHOLE: f32 = 0.002;
 
 type Color = [f32; 4];
 
@@ -106,6 +112,13 @@ impl Cover {
             return 0;
         }
         self.shares[(y - area.top) as usize * area.width() + (x - area.left) as usize]
+    }
+
+    /// The shares from here on to the right, which have to lie within its area.
+    fn row(&self, left: i32, y: i32, count: usize) -> &[u8] {
+        let area = self.area;
+        let start = (y - area.top) as usize * area.width() + (left - area.left) as usize;
+        &self.shares[start..start + count]
     }
 
     /// Mixes the shares of its pixels with those of another one.
@@ -701,14 +714,20 @@ fn cover(path: &[Command], fill: Fill, limits: Area) -> Option<Cover> {
         let across: Vec<f32> = (area.left..area.right)
             .map(|x| share(x, bounds.min.x, bounds.max.x) * 255.0)
             .collect();
-        let shares = (area.top..area.bottom).flat_map(|y| {
-            let high = share(y, bounds.min.y, bounds.max.y);
-            across.iter().map(move |wide| (wide * high + 0.5) as u8)
-        });
-        return Some(Cover {
-            area,
-            shares: shares.collect(),
-        });
+        let row = |high: f32| -> Vec<u8> {
+            let row = across.iter().map(|wide| (wide * high + 0.5) as u8);
+            row.collect()
+        };
+        // Most rows are the same.
+        let whole = row(1.0);
+        let mut shares = Vec::with_capacity(area.width() * area.height());
+        for y in area.top..area.bottom {
+            match share(y, bounds.min.y, bounds.max.y) {
+                1.0 => shares.extend_from_slice(&whole),
+                high => shares.extend_from_slice(&row(high)),
+            }
+        }
+        return Some(Cover { area, shares });
     }
     let bounds = zeno::bounds(path, fill, None);
     let area = pixels(bounds).within(limits)?;
@@ -1026,11 +1045,6 @@ impl Brush {
         else {
             return [0.0; 4];
         };
-        let fit = |value: i32, from: i32, to: i32, beyond: Beyond| match beyond {
-            Beyond::Again => Some(from + (value - from).rem_euclid(to - from)),
-            Beyond::Edge => Some(value.clamp(from, to - 1)),
-            Beyond::Nothing => (from..to).contains(&value).then_some(value),
-        };
         let one = |x: i32, y: i32| {
             let x = fit(x, part.left, part.right, repeats[0]);
             let y = fit(y, part.top, part.bottom, repeats[1]);
@@ -1045,7 +1059,7 @@ impl Brush {
             let (corner, share) = (at.floor(), at - at.floor());
             let (x, y) = (corner.x as i32, corner.y as i32);
             // Most often a picture is drawn as large as it is.
-            if share.max_element() < 0.002 {
+            if share.max_element() < NEARLY_WHOLE {
                 one(x, y)
             } else {
                 let above = one(x, y).lerp(one(x + 1, y), share.x);
@@ -1056,6 +1070,15 @@ impl Brush {
             one(at.x.floor() as i32, at.y.floor() as i32)
         };
         (color / 255.0).to_array()
+    }
+}
+
+/// Which pixel of a picture shows at a place that may lie beside it.
+fn fit(value: i32, from: i32, to: i32, beyond: Beyond) -> Option<i32> {
+    match beyond {
+        Beyond::Again => Some(from + (value - from).rem_euclid(to - from)),
+        Beyond::Edge => Some(value.clamp(from, to - 1)),
+        Beyond::Nothing => (from..to).contains(&value).then_some(value),
     }
 }
 
@@ -1091,7 +1114,7 @@ impl Layer {
         }
         let (width, height) = (self.area.width(), self.area.height());
         for weights in blurs(size) {
-            blur_lines(&mut self.colors, width, height, &weights);
+            blur_lines::<_, Vec4>(&mut self.colors, width, height, &weights);
         }
     }
 
@@ -1176,54 +1199,77 @@ enum Blur {
     Box(usize, usize),
 }
 
+/// What can be blurred: colors, or only how much of a pixel is covered.
+trait Soft: Copy + Default + Add<Output = Self> + Sub<Output = Self> + Mul<f32, Output = Self> {
+    /// Without the tiny negative numbers that adding and taking away leaves.
+    fn positive(self) -> Self;
+}
+
+impl Soft for Vec4 {
+    fn positive(self) -> Self {
+        self.max(Self::ZERO)
+    }
+}
+
+impl Soft for f32 {
+    fn positive(self) -> Self {
+        self.max(0.0)
+    }
+}
+
 impl Blur {
-    fn line(&self, from: &[Vec4], to: &mut [Vec4]) {
+    fn line<T: Soft>(&self, from: &[T], to: &mut [T]) {
         let get = |at: i32| match at >= 0 {
-            true => from.get(at as usize).copied().unwrap_or(Vec4::ZERO),
-            false => Vec4::ZERO,
+            true => from.get(at as usize).copied().unwrap_or_default(),
+            false => T::default(),
         };
         match self {
             Self::Weights(weights) => {
                 let far = weights.len() as i32 / 2;
                 for (at, to) in to.iter_mut().enumerate() {
                     let near = weights.iter().zip(at as i32 - far..);
-                    *to = near.map(|(weight, at)| get(at) * *weight).sum();
+                    *to = near.fold(T::default(), |sum, (weight, at)| sum + get(at) * *weight);
                 }
             }
             Self::Box(before, after) => {
                 let (before, after) = (*before as i32, *after as i32);
                 let share = 1.0 / (before + after + 1) as f32;
-                let mut sum: Vec4 = (0..after).map(get).sum();
+                let mut sum = (0..after).fold(T::default(), |sum, at| sum + get(at));
                 for (at, to) in to.iter_mut().enumerate() {
                     let at = at as i32;
-                    sum += get(at + after);
-                    *to = (sum * share).max(Vec4::ZERO);
-                    sum -= get(at - before);
+                    sum = sum + get(at + after);
+                    *to = (sum * share).positive();
+                    sum = sum - get(at - before);
                 }
             }
         }
     }
 }
 
-fn blur_lines(colors: &mut [Color], width: usize, height: usize, blur: &Blur) {
+fn blur_lines<T: Copy, S: Soft + From<T> + Into<T>>(
+    pixels: &mut [T],
+    width: usize,
+    height: usize,
+    blur: &Blur,
+) {
     let long = width.max(height);
-    let (mut from, mut to) = (vec![Vec4::ZERO; long], vec![Vec4::ZERO; long]);
-    for row in colors.chunks_exact_mut(width) {
-        for (from, color) in from.iter_mut().zip(&*row) {
-            *from = Vec4::from(*color);
+    let (mut from, mut to) = (vec![S::default(); long], vec![S::default(); long]);
+    for row in pixels.chunks_exact_mut(width) {
+        for (from, pixel) in from.iter_mut().zip(&*row) {
+            *from = S::from(*pixel);
         }
         blur.line(&from[..width], &mut to[..width]);
-        for (color, to) in row.iter_mut().zip(&to) {
-            *color = to.to_array();
+        for (pixel, to) in row.iter_mut().zip(&to) {
+            *pixel = (*to).into();
         }
     }
     for column in 0..width {
         for (row, from) in from[..height].iter_mut().enumerate() {
-            *from = Vec4::from(colors[row * width + column]);
+            *from = S::from(pixels[row * width + column]);
         }
         blur.line(&from[..height], &mut to[..height]);
         for (row, to) in to[..height].iter().enumerate() {
-            colors[row * width + column] = to.to_array();
+            pixels[row * width + column] = (*to).into();
         }
     }
 }
@@ -1356,39 +1402,31 @@ fn paint(
         target.everywhere(|_, _| [0.0; 4]);
         return;
     };
-    let mut layer = Layer {
-        area: cover.area.grown(reach(soft), reach(soft)),
-        colors: Vec::new(),
-    };
-    let area = layer.area;
-    layer.colors.reserve(area.width() * area.height());
-    for y in area.top..area.bottom {
-        for x in area.left..area.right {
-            let share = f32::from(cover.at(x, y)) / 255.0 * head.alpha;
-            layer.colors.push(match share > 0.0 {
-                true => brush.at(x, y).map(|part| part * share),
-                false => [0.0; 4],
-            });
-        }
-    }
+    let mut layer = Layer::of(&cover, &brush, head.alpha, reach(soft));
     layer.change(filter);
     if has_shadow {
         let far = reach(head.blur / 2.0);
         let area = layer.area.grown(far, far);
-        let mut shadow = Layer {
-            area,
-            colors: vec![[0.0; 4]; area.width() * area.height()],
-        };
-        let [r, g, b, a] = head.shadow;
+        // It has one color, so only its opacity is blurred.
+        let mut shares = vec![0.0f32; area.width() * area.height()];
         for (row, colors) in layer.colors.chunks_exact(layer.area.width()).enumerate() {
             let start = (row + far as usize) * area.width() + far as usize;
-            for (to, from) in shadow.colors[start..].iter_mut().zip(colors) {
-                let share = from[3] * a;
-                *to = [r * share, g * share, b * share, share];
+            for (to, from) in shares[start..].iter_mut().zip(colors) {
+                *to = from[3];
             }
         }
-        shadow.blur(head.blur / 2.0);
-        shadow.area = area.moved(offset.x, offset.y);
+        if head.blur > 0.0 {
+            for blur in blurs(head.blur / 2.0) {
+                blur_lines::<_, f32>(&mut shares, area.width(), area.height(), &blur);
+            }
+        }
+        let [r, g, b, a] = head.shadow;
+        let color = Vec4::new(r, g, b, 1.0) * a;
+        let colors = shares.iter().map(|share| (color * *share).to_array());
+        let shadow = Layer {
+            area: area.moved(offset.x, offset.y),
+            colors: colors.collect(),
+        };
         target.layer(&shadow);
     }
     target.layer(&layer);
@@ -1417,37 +1455,6 @@ impl Target<'_> {
         for i in 0..4 {
             let value = under[i] + (mixed[i] - under[i]) * clip;
             pixel[i] = (value * 255.0 + 0.5) as u8;
-        }
-    }
-
-    fn shape(&mut self, cover: &Cover, brush: &Brush, alpha: f32) {
-        let Some(area) = cover.area.within(self.shown) else {
-            return;
-        };
-        let solid = match brush {
-            Brush::Plain(color) if color[3] * alpha >= 1.0 && self.mode == Mode::Over => {
-                Some(color.map(|part| (part * 255.0 + 0.5) as u8))
-            }
-            _ => None,
-        };
-        for y in area.top..area.bottom {
-            for x in area.left..area.right {
-                let share = cover.at(x, y);
-                if share == 0 {
-                    continue;
-                }
-                let clip = self.clip_at(x, y);
-                if let (Some(solid), 255, true) = (solid, share, clip == 1.0) {
-                    let at = (y as usize * self.width + x as usize) * 4;
-                    self.rgba[at..at + 4].copy_from_slice(&solid);
-                    continue;
-                }
-                if clip > 0.0 {
-                    let share = f32::from(share) / 255.0 * alpha;
-                    let color = brush.at(x, y).map(|part| part * share);
-                    self.mix(x, y, color, clip);
-                }
-            }
         }
     }
 
@@ -1491,3 +1498,6 @@ impl Target<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
