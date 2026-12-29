@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Shaders of pages leave out what the scene does not have
+
+- 363: most of the time that Chrome needs for a large shader of a page went into clouds, water, mirror images and bounced light, also where there are none. In one of
+  them, leaving out these four took it from about 2.9 to 1.0 seconds. The lamps alone, which the entry below suspected, are about 0.9 of the 2.9.
+- `render/features.rs` says what a scene has, and `PARTS` in `shaders/frame.wgsl` leaves the rest out. When something comes later, the old program is shown until the
+  new one is there (test `a_page_learns_about_clouds_when_they_come`). Only in browsers, and only for programs of pages.
+- `PARTS` has to be a single constant: wgpu's cache of programs for WebGL takes several of them in random order, so the same program was made two to four times.
+- Not for the engine's own programs: they begin during the start screen, before sky and water are loaded. Landscape made many of them twice, and its snow and water got
+  their full look later (by 31 instead of by 22 seconds). Now it makes as many as before.
+- The Plant in Chrome with WebGL, one run each: the countdown came between 7.3 and 9.6 seconds after Play, with the player before between 10.7 and 12.9.
+- Checked: `real_engine` 151 and `real_script` 88 tests, Clippy and format, the Plant with WebGL and WebGPU, Landscape with WebGL. Not checked: phones, the games on the
+  website, `web/check.mjs`, all tests of the workspace (before the next push).
+- Open: the realistic ground still takes Chrome 22 to 32 seconds, with its simple look until then.
+
 ## 2026-12-29: Large maps of Bottlefield load faster
 
 - After Play the page stood still for 13 seconds in Chrome with WebGL. That was the limit of ten seconds for programs from earlier that day: the program of
