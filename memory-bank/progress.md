@@ -3,6 +3,21 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Why matches never began, and game shaders without unused engine code
+
+- 359: the limit of ten seconds in the entry below was not the cure. Two runs that stayed at "Getting the match ready" were caught with a player that names what it
+  waits for: bottles of glass with a full shadow. They cast it like a solid thing, and `gpu/stats.rs` asked whether the program for the solid look is ready, which
+  is never shown and so never made. While such a bottle moved, something was missing in every picture. Now the program counts that the shadow is drawn with.
+  The new test `what_only_a_shadow_uses_is_not_missing_for_long` failed before, with one missing in each picture. The limit stays, for a Chrome that never answers.
+- 361: `shaders/needed.rs` leaves out of a game's shader what it does not use of the engine. On Windows, reading one takes 11 to 15 ms instead of 38,
+  and those for depth 4 to 5 ms.
+- Checked in Chrome, one match after the other: four of the Plant and three of the Yard with WebGL all began, two of the Plant with WebGPU too. Memory of the Plant with
+  WebGL is 610 to 650 MB (before up to 890). Its longest pause in the match was 0.26 to 0.81 seconds in three runs (at noon 0.7 and 0.9, at the start 3.2).
+  `real_engine` 150 tests, Clippy and format are fine.
+- Open: pauses of up to 0.8 seconds in which no program was made, so their cause is another one. The speed of this computer differs much between runs: with WebGPU
+  the Plant had 91 to 140 pictures a second in the morning and 12 to 90 now, and the older player was slower still a minute before. Compare only runs made right after each other.
+- Not checked: phones, the games on the website with the new player, all tests of the workspace (before the next push).
+
 ## 2026-12-29: Shorter pauses with WebGL, and matches that never began
 
 Bottlefield's Bottling Plant in Chrome with WebGL stood still for up to 3.2 seconds when new things came into view. Causes, all in the engine:
