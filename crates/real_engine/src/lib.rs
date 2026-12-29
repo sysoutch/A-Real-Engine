@@ -9,6 +9,8 @@ mod comeback;
 pub mod dice;
 pub mod input;
 mod logging;
+#[cfg(target_arch = "wasm32")]
+mod memory;
 pub mod model;
 mod model_file;
 pub mod names;
