@@ -491,3 +491,38 @@ fn plain<'js>(ctx: &Ctx<'js>, data: &Data) -> Answer<Value<'js>> {
         simple => to_js(ctx, simple),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Our copy of QuickJS compares numbers with a fraction in a way of its own.
+    #[test]
+    fn numbers_are_compared_as_the_language_says() {
+        let context = Context::full(&Runtime::new().unwrap()).unwrap();
+        let wrong: String = context.with(|ctx| {
+            ctx.eval(
+                r#"
+                // The slow way, for things that are no plain numbers, knows the right answers.
+                const all = [0, -0, 1, -1, 2, 0.5, 1.5, -1.5, 2 ** 31, 2 ** 53, 1e300, NaN, Infinity, -Infinity];
+                const others = [undefined, null, true, "1.5", "x"], wrong = [];
+                for (const a of all) for (const b of all) {
+                  const [x, y] = [Object(a), Object(b)], text = `${a} ${b}`;
+                  if ((a < b) !== (x < y)) wrong.push(`${text} <`);
+                  if ((a <= b) !== (x <= y)) wrong.push(`${text} <=`);
+                  if ((a > b) !== (x > y)) wrong.push(`${text} >`);
+                  if ((a >= b) !== (x >= y)) wrong.push(`${text} >=`);
+                  if ((a == b) !== (a == y)) wrong.push(`${text} ==`);
+                  if ((a === b) !== (a == y)) wrong.push(`${text} ===`);
+                  if ((a != b) === (a === b) || (a !== b) === (a === b)) wrong.push(`${text} !=`);
+                }
+                for (const b of others) if (1.5 === b || (1.5 == b) !== (b === "1.5") || (1.5 <= b) !== (b === "1.5")) wrong.push(`1.5 ${b}`);
+                if (NaN === NaN || !(0 === -0) || 0.5 < null || !(-0.5 < null)) wrong.push("special");
+                wrong.join()
+                "#,
+            )
+            .unwrap()
+        });
+        assert_eq!(wrong, "");
+    }
+}

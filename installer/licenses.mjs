@@ -70,7 +70,8 @@ for (const platform of platforms) {
 const isText = /^(licen[sc]e|copying|unlicense|notice|copyright|authors)/i;
 const libraries = [...used]
   .map((id) => packages.get(id))
-  .filter((one) => one.source !== null) // Not the engine's own crates.
+  // Not the engine's own crates, but changed copies of others.
+  .filter((one) => one.source !== null || dirname(dirname(one.manifest_path)) === join(root, "vendor"))
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 
 // Code by others inside of a library, with its texts in places of their own.

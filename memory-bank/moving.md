@@ -13,6 +13,7 @@ Conversations with Claude do not come along. What it needs to know is in
 | What | Needed for |
 | --- | --- |
 | Visual Studio Build Tools with "Desktop development with C++" | Building anything in Rust on Windows |
+| LLVM (`winget install LLVM.LLVM`), optional | On Windows, `vendor/rquickjs-sys` then builds QuickJS with Clang: scripts in JavaScript and TypeScript are faster on computers. Without it, everything works |
 | Rust from rustup.rs (1.100.1 was used) | Everything |
 | Git | Saving versions |
 | Node.js (26 was used) | The two local web servers and the website's guides |

@@ -45,7 +45,8 @@ editor:
 cargo run -p real_runtime -- games/coin_rush
 ```
 
-C# scripts also need the .NET SDK 10.
+C# scripts also need the .NET SDK 10. On Windows, JavaScript and TypeScript run faster if
+[LLVM](https://llvm.org) is installed when the engine is built: its compiler Clang then builds the JavaScript engine.
 
 On Linux, the build needs a C compiler, `pkg-config` and the development files of
 ALSA, D-Bus and udev. The editor asks for files through the desktop's

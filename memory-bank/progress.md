@@ -3,6 +3,18 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: QuickJS is built with Clang on Windows
+
+- 367: `vendor/rquickjs-sys` is a changed copy of the library with QuickJS, put in place by `[patch.crates-io]`. On Windows its `build.rs` looks for `clang-cl.exe` and takes it.
+  Without one, Microsoft's compiler builds it as before. Every change is in its `CHANGES.md`. `QUICKJS_WITHOUT_CLANG=1` builds without Clang, to compare.
+- Its `DIRECT_DISPATCH` (each instruction jumps straight to the next one) works with Clang on Windows now. Numbers with a fraction are compared at once, not in a slow function.
+- Start of a match of Bottlefield in the Yard, slowest step. Debug build, two runs each: Microsoft 6.8 and 7.4 s, Clang 6.1 to 6.5 s, with the comparisons 5.6 and 6.1 s.
+  Release build: 6.5 and 6.6 s before (measured the day before), now 5.6, 5.7 and 5.8 s. That is about an eighth, less than the 20 to 28 percent of the small test: a part of the start is no JavaScript.
+- Garbage collection is not the cause: it took 5 ms in all of it. The time is spread over the interpreter, with no single place that stands out.
+- `installer/licenses.mjs` lists copies in `vendor` like other libraries.
+- Checked: all tests of `real_script` with Clang, one of them new for comparisons; Clippy, format, the picture of the match, the list of licenses. The build without Clang was made and
+  played, its tests were not run. Not checked: Linux, whether GitHub's Windows machines have Clang (they fall back if not), the installer, all other tests. Browsers do not use QuickJS.
+
 ## 2026-12-29: Pages work on whole shapes outside JavaScript on computers
 
 - 366: a match of Bottlefield began with a standstill, behind its loading picture. All of it is the game's own JavaScript building the map, spread over many functions. QuickJS does not
