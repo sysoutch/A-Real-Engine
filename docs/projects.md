@@ -103,6 +103,10 @@ Choose **Finished game** under **Start from** to get a complete copy of one of o
 all its scenes, models, materials, sounds and scripts. It is the fastest way to see how
 something is done, and everything in it can be changed or used in your own game.
 
+The games do not come with the editor, which keeps its installer small. The editor downloads one from
+[GitHub](https://github.com/sysoutch/A-Real-Engine/tree/main/games) when you create a project from it. The size is on its
+picture. The files stay on your computer, so the next project made from the same game needs no internet.
+
 ![The page for a new project with the finished games, and Landscape chosen](https://arealengine.com/img/docs/finished-games.webp "Each of them opens as a project of your own.")
 
 | Game | What it shows |
@@ -342,7 +346,7 @@ The bounced light is worked out ahead of time and kept in `light/main.light`. Af
 sun, work it out again: [Realistic light](realistic-light.md) shows where, and how to do the same in a scene of your own. To walk
 through as a figure instead of only eyes, put one into **Body**, which is inside **Player**.
 
-The models and textures take about 37 MB, more than those of the other game types. For a game in the browser, make the images
+The models and textures take about 38 MB, which the editor downloads the first time. All other game types work without internet. For a game in the browser, make the images
 smaller or take out what you do not need.
 
 ### What is around the game

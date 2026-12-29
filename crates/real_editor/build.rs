@@ -1,37 +1,15 @@
 //! Puts the gem icon and the program's name into the Windows program file,
 //! for Explorer, the Start menu and the taskbar, and lists the files of a
-//! preset and of the finished games.
+//! preset and of the finished games with their checksums.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-/// The demo that the preset "Realistic room" is made of, and what it takes from there.
-const ROOM: &str = "../../games/quiet_room";
-const ROOM_FOLDERS: [&str; 4] = ["images", "light", "materials", "models"];
+use sha2::{Digest, Sha256};
 
-/// Writes a list of the files of the room, which the program then contains.
-fn room() {
-    let mut list = String::from("const FILES: &[(&str, &[u8])] = &[\n");
-    for folder in ROOM_FOLDERS {
-        let place = Path::new(ROOM).join(folder);
-        println!("cargo:rerun-if-changed={}", place.display());
-        let entries = std::fs::read_dir(&place).expect("the demo Quiet room");
-        let mut files: Vec<_> = entries.map(|entry| entry.unwrap().path()).collect();
-        files.sort();
-        for file in files {
-            let name = file.file_name().unwrap().to_string_lossy();
-            let full = std::path::absolute(&file).unwrap();
-            writeln!(
-                list,
-                "    ({:?}, include_bytes!({full:?})),",
-                format!("{folder}/{name}")
-            )
-            .unwrap();
-        }
-    }
-    let written = Path::new(&std::env::var("OUT_DIR").unwrap()).join("room.rs");
-    std::fs::write(written, list + "];\n").unwrap();
-}
+/// The demo that the preset "Realistic room" is made of, and what it takes from there.
+const ROOM: &str = "quiet_room";
+const ROOM_FOLDERS: [&str; 4] = ["images", "light", "materials", "models"];
 
 /// The demos that new projects can start from as they are, by their folders.
 const GAMES: &str = "../../games";
@@ -50,9 +28,13 @@ const FINISHED: [&str; 11] = [
 ];
 /// Folders that only the tools need that write a demo.
 const LEFT_OUT: [&str; 2] = ["art", "levels"];
-/// What scripts and scenes are written in, and licenses.
+/// What belongs to a project. Anything else are notes, and what an editor or an
+/// assistant left there.
+const ENDS: [&str; 13] = [
+    "ron", "lua", "js", "wgsl", "txt", "glb", "png", "jpg", "ttf", "ogg", "wav", "terrain", "light",
+];
+
 const TEXTS: [&str; 5] = ["ron", "lua", "js", "wgsl", "txt"];
-const OTHERS: [&str; 7] = ["glb", "png", "jpg", "ttf", "ogg", "wav", "terrain"];
 
 /// All files below a folder, in a fixed order.
 fn files_in(folder: &Path, found: &mut Vec<PathBuf>) {
@@ -73,42 +55,57 @@ fn files_in(folder: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// Writes a list of the finished games with all their files, which the program then
-/// contains.
-fn finished() {
-    let mut list = String::from("const FINISHED: &[Files] = &[\n");
-    for game in FINISHED {
+/// Writes a list of the demos with the names, sizes and checksums of their files. The
+/// editor downloads the files when somebody wants them.
+fn starters() {
+    let mut list = String::from("const STARTERS: &[Starter] = &[\n");
+    for game in FINISHED.into_iter().chain([ROOM]) {
         let folder = Path::new(GAMES).join(game);
         let mut files = Vec::new();
-        files_in(&folder, &mut files);
-        let (mut texts, mut others) = (String::new(), String::new());
+        match game {
+            ROOM => {
+                for part in ROOM_FOLDERS {
+                    files_in(&folder.join(part), &mut files);
+                }
+            }
+            _ => files_in(&folder, &mut files),
+        }
+        writeln!(list, "    Starter {{ folder: {game:?}, files: &[").unwrap();
         for file in files {
             let end = file.extension().unwrap_or_default().to_string_lossy();
-            let (list, how) = match &*end {
-                end if TEXTS.contains(&end) => (&mut texts, "include_str"),
-                end if OTHERS.contains(&end) => (&mut others, "include_bytes"),
-                // Notes, and what an editor or an assistant left there.
-                _ => continue,
-            };
+            if !ENDS.contains(&&*end) {
+                continue;
+            }
             let name = file.strip_prefix(&folder).unwrap();
             let name = name.to_string_lossy().replace('\\', "/");
-            let full = std::path::absolute(&file).unwrap();
-            writeln!(list, "            ({name:?}, {how}!({full:?})),").unwrap();
+            let mut content = std::fs::read(&file).unwrap();
+            if TEXTS.contains(&&*end) {
+                // Git may have written them with the line ends of Windows. Those in the
+                // repository, which the checksums are for, have none.
+                content = String::from_utf8(content)
+                    .expect("text")
+                    .replace("\r\n", "\n")
+                    .into_bytes();
+            }
+            let mut sum = String::new();
+            for byte in Sha256::digest(&content) {
+                write!(sum, "{byte:02x}").unwrap();
+            }
+            writeln!(
+                list,
+                "        File {{ path: {name:?}, bytes: {}, sha256: {sum:?} }},",
+                content.len()
+            )
+            .unwrap();
         }
-        write!(
-            list,
-            "    Files {{\n        folder: {game:?},\n        texts: &[\n{texts}        ],\n        \
-             others: &[\n{others}        ],\n    }},\n"
-        )
-        .unwrap();
+        list.push_str("    ] },\n");
     }
-    let written = Path::new(&std::env::var("OUT_DIR").unwrap()).join("finished.rs");
+    let written = Path::new(&std::env::var("OUT_DIR").unwrap()).join("starters.rs");
     std::fs::write(written, list + "];\n").unwrap();
 }
 
 fn main() {
-    room();
-    finished();
+    starters();
     println!("cargo:rerun-if-changed=../../installer/icon.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;

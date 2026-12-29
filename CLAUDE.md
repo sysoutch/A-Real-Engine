@@ -71,8 +71,10 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
   every combination, so add new choices to `options.rs` first. The hub
   shows a picture of each preset (`"previews 2d-kart"` makes some of them). The pictures of 2D presets are taken from 3D models
   (`templates/art.rs`): `cargo run --bin real_editor -- --shot crates/real_editor/templates/pictures art [start of a name]`, then build
-  again. `phones [start of a name]` shows presets on a phone. The preset Realistic room takes its files from `games/quiet_room` while building. Finished games in the hub are the folders of `games` that `build.rs` of
-  the editor lists, copied as they are: a new one also needs a line in `templates/finished.rs`, `icons.rs`, the tool `project_create`, `docs/projects.md` and the skill,
+  again. `phones [start of a name]` shows presets on a phone. The preset Realistic room (from `games/quiet_room`) and the finished games in the hub are not in the program: `build.rs` of the editor lists the files of these
+  folders of `games` with their checksums, and the editor downloads them from this repository on GitHub, from the tag of its version, else from `main` (`templates/starters.rs`). So push changed games before
+  giving anybody an editor. One built from source takes them from the folder `games` next to it. The whole way, in a copy of the editor elsewhere: `--shot <folder> starters`, with `LOCALAPPDATA` set to an empty folder.
+  For finished games: a new one also needs a line in `templates/finished.rs`, `icons.rs`, the tool `project_create`, `docs/projects.md` and the skill,
   and a picture (`"previews finished"`). `"presets finished"` makes and plays them all. After changing what a preset makes, run
   `cargo run --bin real_editor -- --shot crates/real_editor/previews previews`.
 - After changing `docs/`, run `node ../a-real-engine-website/tools/update.mjs`.

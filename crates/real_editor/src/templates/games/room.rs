@@ -1,13 +1,11 @@
 //! A room that looks like a photo: baked bounced light, materials with normal maps, soft
-//! shadows and dust in the sun. It is the one of the demo Quiet room, whose files
-//! `build.rs` of this crate puts into the program, with a player to walk through it.
+//! shadows and dust in the sun. It is the one of the demo Quiet room, with a player to walk
+//! through it. Its models and images are downloaded, see `starters.rs`.
 
 use real_engine::prelude::*;
 
 use crate::templates::build::{Build, Button, FOUR_WAY};
 use crate::templates::scene::Object;
-
-include!(concat!(env!("OUT_DIR"), "/room.rs"));
 
 const SCENE: &str = include_str!("../../../../../games/quiet_room/scenes/main.scene.ron");
 /// The demo has its own way to look around, so everything from here on is left out.
@@ -57,12 +55,4 @@ pub fn build(build: &mut Build) {
     let mut buttons: Vec<Button> = FOUR_WAY.into();
     buttons.push(Button::Jump);
     build.touch(&buttons);
-}
-
-/// Models, images, materials and the light, for a project whose files use them.
-pub fn used(files: &[(String, String)]) -> impl Iterator<Item = (&'static str, &'static [u8])> {
-    let used = files
-        .iter()
-        .any(|(_, text)| text.contains("models/room.glb"));
-    FILES.iter().copied().filter(move |_| used)
 }

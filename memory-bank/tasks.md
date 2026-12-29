@@ -319,6 +319,7 @@ tool.
 - [ ] SHIP-6 Getting-started guide, API docs, examples
 - [x] SHIP-7 Project templates for 2D and 3D (the presets of the hub)
 - [x] SHIP-7c Finished games to start from, as copies (Taskitty 327)
+- [x] SHIP-7d Finished games and Realistic room are downloaded from this repository when chosen, not in the installer (Taskitty 267)
 - [x] SHIP-7b Presets that look good: island, water, plants, stone, a figure, clear pickups and targets, shaded 2D
 - [ ] SHIP-8 Automated builds and tests
 - [x] SHIP-9 Ship one complete small game: Coin rush with five levels, menus, settings and saved progress (online with the next deploy)

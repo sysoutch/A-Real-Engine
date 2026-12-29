@@ -263,13 +263,18 @@ fn lists_that_want_to_leave_the_folder_are_not_believed() {
 fn the_library_online_can_be_read() {
     let mut test = Test::new("online");
     let store = test.library().store.clone();
-    let job = fetch::index(fetch::Source::Servers, store.clone());
+    let job = fetch::index(fetch::Source::Servers(fetch::SERVERS), store.clone());
     let index = wait_for(&job).unwrap();
     let chest = index.entries.iter().find(|one| one.id == "treasure-chest");
     let wanted: Vec<_> = fetch::Wanted::of(chest.unwrap()).collect();
     let files = wanted.iter().map(|one| one.file.clone());
     let files: Vec<_> = files.collect();
-    wait_for(&fetch::files(fetch::Source::Servers, store.clone(), wanted)).unwrap();
+    wait_for(&fetch::files(
+        fetch::Source::Servers(fetch::SERVERS),
+        store.clone(),
+        wanted,
+    ))
+    .unwrap();
     assert!(files.iter().all(|file| store.read(file).is_some()));
 }
 

@@ -4,11 +4,13 @@ use super::surfaces::written;
 use super::{dialog_name, done, label, leave, need, question, text, Answer, Context};
 use crate::assistant::ron_text::{merge, unknown};
 use crate::assistant::Outcome;
+use crate::editor::Editor;
 use crate::export::Target;
 use crate::objects::{self, TEMPLATES};
 use crate::templates::{
-    platform_label, Angle, Camera, Finished, Game, Kind, Language, Recipe, PLATFORMS,
+    platform_label, starters, Angle, Camera, Finished, Game, Kind, Language, Recipe, PLATFORMS,
 };
+use crate::workspace::Workspace;
 use real_engine::prelude::*;
 use real_runtime::AssetKind;
 use real_scene::Value as Tree;
@@ -122,18 +124,17 @@ pub(super) fn project_open(context: &mut Context, arguments: &Value) -> Answer {
 
 /// Says what was opened, or why not.
 pub(super) fn opened(context: &mut Context, folder: &Path) -> Answer {
-    let shows = context
-        .editor
-        .workspace
-        .as_ref()
-        .is_some_and(|workspace| real_mcp::same_folder(&workspace.project.folder, folder));
-    if !shows {
-        let problem = context.editor.hub.problem.clone();
+    shown(context.editor, folder).map(Outcome::Done)
+}
+
+fn shown(editor: &Editor, folder: &Path) -> Result<String, String> {
+    let is_it = |workspace: &&Workspace| real_mcp::same_folder(&workspace.project.folder, folder);
+    let Some(workspace) = editor.workspace.as_ref().filter(is_it) else {
+        let problem = editor.hub.problem.clone();
         return Err(problem.unwrap_or_else(|| "The project could not be opened.".into()));
-    }
-    let workspace = context.workspace()?;
+    };
     let count = workspace.document.ids().len();
-    done(format!(
+    Ok(format!(
         "Opened {} with the scene {} and {count} objects.",
         workspace.project.settings.name, workspace.scene_name
     ))
@@ -170,17 +171,29 @@ pub(super) fn project_create(context: &mut Context, arguments: &Value) -> Answer
     if let Some(problem) = recipe.problem() {
         return Err(format!("Not possible: {problem}."));
     }
+    let download = starters::of(&recipe).filter(|starter| !starter.is_here());
     if let Some(workspace) = &mut context.editor.workspace {
         leave(workspace, arguments)?;
     }
-    context.editor.create(&folder, &recipe);
-    opened(context, &folder).map(|outcome| match outcome {
-        Outcome::Done(text) => Outcome::Done(format!(
+    let make = move |editor: &mut Editor| {
+        editor.create(&folder, &recipe);
+        let text = shown(editor, &folder)?;
+        Ok(format!(
             "Made the project in {}. {text} Call game_start to play it.",
             folder.display()
-        )),
-        other => other,
-    })
+        ))
+    };
+    let Some(starter) = download else {
+        return make(context.editor).map(Outcome::Done);
+    };
+    let job = starter.fetch();
+    Ok(Outcome::When(Box::new(move |editor| {
+        let result = job.result()?;
+        Some(match result {
+            Ok(()) => make(editor),
+            Err(problem) => Err(starters::in_words(&problem)),
+        })
+    })))
 }
 
 /// A copy of a finished game, which has nothing else to choose.

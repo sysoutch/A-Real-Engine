@@ -16,11 +16,13 @@ mod looks;
 mod options;
 mod scene;
 mod scenery;
+pub mod starters;
 #[cfg(test)]
 mod tests;
 mod theme;
 mod things;
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use real_runtime::{Project, ProjectSettings};
@@ -33,27 +35,68 @@ pub use options::{
     PLATFORMS,
 };
 
-/// All files of a new project, by their name inside its folder.
-pub fn files(recipe: &Recipe) -> Result<Vec<(String, String)>, String> {
+/// The settings of a finished game, which a copy takes over.
+const SETTINGS: &str = "project.ron";
+
+/// The names of the scripts of a new project.
+pub fn scripts(recipe: &Recipe) -> Vec<String> {
+    const FOLDER: &str = "scripts/";
+    let names: Vec<String> = match (recipe.finished, starters::of(recipe)) {
+        (Some(_), Some(starter)) => starter.names().map(String::from).collect(),
+        _ => {
+            let files = texts(recipe).unwrap_or_default();
+            files.into_iter().map(|(name, _)| name).collect()
+        }
+    };
+    names
+        .into_iter()
+        .filter(|name| name.starts_with(FOLDER))
+        .collect()
+}
+
+/// All files of a new project that are text, by their name inside its folder. Those of
+/// finished games are not here, because they may have to be downloaded.
+pub fn texts(recipe: &Recipe) -> Result<Vec<(String, String)>, String> {
     if let Some(problem) = recipe.problem() {
         return Err(problem);
-    }
-    if let Some(finished) = recipe.finished {
-        return Ok(finished.texts());
     }
     Ok(make(build::Build::new(recipe)).into_iter().collect())
 }
 
-/// What the files of a project use that is no text: tiles and ground.
-fn binary_files(recipe: &Recipe, files: &[(String, String)]) -> Vec<(&'static str, &'static [u8])> {
-    if let Some(finished) = recipe.finished {
-        return finished.others().to_vec();
+type File = (String, Cow<'static, [u8]>);
+
+/// Everything in a new project, with its settings. Waits for what has to be downloaded.
+fn whole(recipe: &Recipe) -> Result<(ProjectSettings, Vec<File>), String> {
+    let starter = || match starters::of(recipe) {
+        Some(starter) => starter.read(),
+        None => Ok(Vec::new()),
+    };
+    let owned = |(name, bytes): (String, Vec<u8>)| (name, Cow::Owned(bytes));
+    if recipe.finished.is_some() {
+        let (settings, files): (Vec<_>, Vec<_>) = starter()?
+            .into_iter()
+            .partition(|(name, _)| name == SETTINGS);
+        let (_, text) = settings.first().ok_or("the game has no settings")?;
+        let settings: ProjectSettings =
+            ron::de::from_bytes(text).map_err(|error| error.to_string())?;
+        let settings = ProjectSettings {
+            name: recipe.name.clone(),
+            platforms: recipe.platforms.clone(),
+            ..settings
+        };
+        return Ok((settings, files.into_iter().map(owned).collect()));
     }
-    files::tiles(files)
-        .chain(land::Land::used(files))
-        .chain(art::Picture::used(files))
-        .chain(games::room::used(files))
-        .collect()
+    let texts = texts(recipe)?;
+    let settings = settings(recipe, &texts);
+    let known = files::tiles(&texts)
+        .chain(land::Land::used(&texts))
+        .chain(art::Picture::used(&texts))
+        .map(|(name, bytes)| (name.to_string(), Cow::Borrowed(bytes)));
+    let mut files: Vec<File> = known.collect();
+    files.extend(starter()?.into_iter().map(owned));
+    let texts = texts.into_iter();
+    files.extend(texts.map(|(name, text)| owned((name, text.into_bytes()))));
+    Ok((settings, files))
 }
 
 fn make(mut build: build::Build) -> std::collections::BTreeMap<String, String> {
@@ -73,9 +116,6 @@ fn make(mut build: build::Build) -> std::collections::BTreeMap<String, String> {
 }
 
 fn settings(recipe: &Recipe, files: &[(String, String)]) -> ProjectSettings {
-    if let Some(finished) = recipe.finished {
-        return finished.settings(recipe);
-    }
     let input = files.iter().find(|(name, _)| name == input::FILE);
     ProjectSettings {
         input: input.map_or(String::new(), |(name, _)| name.clone()),
@@ -89,16 +129,13 @@ fn settings(recipe: &Recipe, files: &[(String, String)]) -> ProjectSettings {
 /// Makes the folder and writes the project into it. Never touches a folder
 /// that has something in it.
 pub fn create(folder: &Path, recipe: &Recipe) -> Result<(), String> {
-    let files = files(recipe)?;
     let used = std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some());
     if used {
         return Err(format!("{} is not empty", folder.display()));
     }
-    let project = Project::create(folder, settings(recipe, &files))?;
-    for (name, text) in &files {
-        project.write(name, text)?;
-    }
-    for (name, bytes) in binary_files(recipe, &files) {
+    let (settings, files) = whole(recipe)?;
+    let project = Project::create(folder, settings)?;
+    for (name, bytes) in &files {
         project.write(name, bytes)?;
     }
     // So that an assistant can work in it right away. The game is fine

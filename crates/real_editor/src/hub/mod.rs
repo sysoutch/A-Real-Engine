@@ -172,6 +172,8 @@ impl Hub {
 
     /// Back from the editor.
     pub fn come_back(&mut self) {
+        // It may say that a download is needed that was done since.
+        self.summary = None;
         self.recent.refresh();
         self.page = Page::Projects;
     }

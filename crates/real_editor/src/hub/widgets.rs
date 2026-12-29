@@ -91,6 +91,8 @@ fn hand(response: Response, enabled: bool) -> Response {
 pub enum Mark {
     None,
     Check,
+    /// How much has to be downloaded for it.
+    Download(u64),
 }
 
 /// A large choice with an icon, a name and a line about it, and perhaps a
@@ -180,6 +182,19 @@ pub fn card(
             18.0,
             color,
         );
+    }
+    if let Mark::Download(bytes) = mark {
+        // On the picture, where it leaves the name its room.
+        let words = crate::templates::starters::size(bytes);
+        let words = painter.layout_no_wrap(words, font(SMALL), TEXT);
+        let size = words.size() + vec2(28.0, 8.0);
+        let corner = rect.left_top() + vec2(rect.width() - size.x - 8.0, 8.0);
+        let plate = egui::Rect::from_min_size(corner, size);
+        painter.rect_filled(plate, 6.0, egui::Color32::from_black_alpha(170));
+        let sign = plate.left_center() + vec2(7.0, 0.0);
+        let icon = crate::icons::DOWNLOAD_SIMPLE;
+        sign_at(painter, sign, Align2::LEFT_CENTER, icon, 13.0, TEXT);
+        painter.galley(plate.min + vec2(23.0, 4.0), words, TEXT);
     }
     let about = painter.layout(
         about.into(),

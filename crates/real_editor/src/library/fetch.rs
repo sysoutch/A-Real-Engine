@@ -1,21 +1,22 @@
 //! Gets files of the library and keeps them on this computer.
 //!
 //! A file is kept under its checksum, so it is fetched once, and what was
-//! fetched works without a connection. The addresses are always these two;
-//! none is ever taken from what was read.
+//! fetched works without a connection. The servers are written into the
+//! program; none is ever taken from what was read. The starter projects of the hub
+//! (`templates/starters.rs`) come the same way.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::entry::{Entry, Index, Listed};
 use crate::updates::{agent, curl, hash_of};
 
 /// The own server, and the repository in case that one does not answer.
-const SERVERS: [&str; 2] = [
+pub const SERVERS: &[&str] = &[
     "https://assets.arealengine.com",
     "https://raw.githubusercontent.com/sysoutch/A-Real-Engine-Assets/main",
 ];
@@ -25,33 +26,50 @@ pub const ENTRIES: &str = "entries";
 const LARGEST_INDEX: &str = "8000000";
 /// Files that one `curl` gets over the same connection.
 const AT_ONCE: usize = 12;
+/// `curl` is ended when nothing arrives for so long, should it not notice by itself.
+const SILENCE: Duration = Duration::from_secs(25);
 const GLANCE: Duration = Duration::from_millis(30);
 
 /// Where the library is.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
-    Servers,
+    /// Each is asked for what the ones before it did not have.
+    Servers(&'static [&'static str]),
     /// A folder with the repository, for tests and for those who add to it.
     Folder(PathBuf),
 }
 
-/// A file that is wanted: of which entry, and what it has to be.
+/// A file that is wanted: where it is on a server, and what it has to be.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Wanted {
-    pub id: String,
+    pub address: String,
     pub file: Listed,
 }
 
 impl Wanted {
     pub fn of(entry: &Entry) -> impl Iterator<Item = Self> + '_ {
-        entry.files.iter().map(|file| Self {
-            id: entry.id.clone(),
-            file: file.clone(),
-        })
+        entry.files.iter().map(|file| Self::from(&entry.id, file))
     }
 
-    fn address(&self) -> String {
-        format!("{ENTRIES}/{}/{}", self.id, self.file.path)
+    pub fn from(id: &str, file: &Listed) -> Self {
+        Self {
+            address: format!("{ENTRIES}/{id}/{}", file.path),
+            file: file.clone(),
+        }
+    }
+
+    /// The address without spaces and other signs that mean something in one.
+    fn link(&self, server: &str) -> String {
+        let mut link = format!("{server}/");
+        for byte in self.address.bytes() {
+            match byte {
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'.' | b'-' | b'_' => {
+                    link.push(byte as char)
+                }
+                other => link.push_str(&format!("%{other:02X}")),
+            }
+        }
+        link
     }
 }
 
@@ -65,7 +83,11 @@ impl Store {
     }
 
     pub fn usual() -> Self {
-        let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
+        let named = |name: &str| std::env::var_os(name).map(PathBuf::from);
+        let base = named("LOCALAPPDATA")
+            .or_else(|| named("XDG_CACHE_HOME"))
+            .or_else(|| Some(named("HOME")?.join(".cache")))
+            .unwrap_or_else(std::env::temp_dir);
         Self(base.join("A Real Engine").join("library"))
     }
 
@@ -114,7 +136,7 @@ fn write_whole(place: &Path, bytes: &[u8]) -> Result<(), String> {
     write().map_err(|error| format!("could not write {}: {error}", place.display()))
 }
 
-fn is_right(bytes: &[u8], file: &Listed) -> bool {
+pub fn is_right(bytes: &[u8], file: &Listed) -> bool {
     bytes.len() as u64 == file.bytes && hash_of(bytes).is_some_and(|hash| hash == file.sha256)
 }
 
@@ -155,6 +177,13 @@ impl<T: Send + 'static> Job<T> {
         }
     }
 
+    /// Stays here until it is over.
+    pub fn wait(&self) -> Result<T, String> {
+        self.end
+            .recv()
+            .unwrap_or_else(|_| Err("it ended early".into()))
+    }
+
     /// Bytes that are there.
     pub fn have(&self) -> u64 {
         self.have.load(Ordering::Relaxed)
@@ -169,7 +198,7 @@ pub fn index(source: Source, store: Store) -> Job<Index> {
             Source::Folder(folder) => vec![std::fs::read_to_string(folder.join(INDEX))
                 .map_err(|error| format!("{}: {error}", folder.join(INDEX).display()))],
             // One after the other, and only as many as needed.
-            Source::Servers => Vec::new(),
+            Source::Servers(_) => Vec::new(),
         };
         let mut look = |text: Result<String, String>| match text
             .and_then(|text| Index::read(&text).map(|index| (text, index)))
@@ -188,8 +217,8 @@ pub fn index(source: Source, store: Store) -> Job<Index> {
                 return Ok(index);
             }
         }
-        if source == Source::Servers {
-            for server in SERVERS {
+        if let Source::Servers(servers) = source {
+            for server in servers {
                 if stop.load(Ordering::Relaxed) {
                     break;
                 }
@@ -243,25 +272,35 @@ pub fn files(source: Source, store: Store, wanted: Vec<Wanted>) -> Job<()> {
                 None => missing.push(one),
             }
         }
-        if let Source::Folder(folder) = &source {
-            for one in &missing {
-                let bytes = std::fs::read(folder.join(one.address()))
-                    .map_err(|error| format!("{}: {error}", one.address()))?;
-                take(&store, one, &bytes, have)?;
+        let servers = match source {
+            Source::Servers(servers) => servers,
+            Source::Folder(folder) => {
+                for one in &missing {
+                    let bytes = std::fs::read(folder.join(&one.address))
+                        .map_err(|error| format!("{}: {error}", one.address))?;
+                    take(&store, one, &bytes, have)?;
+                }
+                return Ok(());
             }
+        };
+        if missing.is_empty() {
             return Ok(());
         }
-        for server in SERVERS {
+        for server in servers {
             for some in missing.chunks(AT_ONCE) {
-                fetch(server, some, &store, stop, have)?;
+                let kept = fetch(server, some, &store, stop, have)?;
+                if kept == 0 {
+                    // It is not there, or has another version.
+                    break;
+                }
             }
             missing.retain(|one| !store.has(&one.file));
             if missing.is_empty() {
                 return Ok(());
             }
         }
-        let names: Vec<String> = missing.iter().map(Wanted::address).collect();
-        log::warn!("not fetched from the library: {}", names.join(", "));
+        let names: Vec<&str> = missing.iter().map(|one| one.address.as_str()).collect();
+        log::warn!("not fetched: {}", names.join(", "));
         Err("Not everything could be fetched. Try again in a moment.".into())
     })
 }
@@ -269,14 +308,14 @@ pub fn files(source: Source, store: Store, wanted: Vec<Wanted>) -> Job<()> {
 /// Keeps a file if it is the right one.
 fn take(store: &Store, one: &Wanted, bytes: &[u8], have: &AtomicU64) -> Result<(), String> {
     if !is_right(bytes, &one.file) {
-        return Err(format!("{} is not what the list says", one.address()));
+        return Err(format!("{} is not what the list says", one.address));
     }
     store.keep(&one.file, bytes)?;
     have.fetch_add(one.file.bytes, Ordering::Relaxed);
     Ok(())
 }
 
-/// Gets what this server has. Only a disk that takes nothing is an error:
+/// Gets what this server has, and returns how many files that were. Only a disk that takes nothing is an error:
 /// what is still missing is asked from the next server.
 fn fetch(
     server: &str,
@@ -284,7 +323,7 @@ fn fetch(
     store: &Store,
     stop: &AtomicBool,
     have: &AtomicU64,
-) -> Result<(), String> {
+) -> Result<usize, String> {
     static COUNT: AtomicU64 = AtomicU64::new(0);
     let count = COUNT.fetch_add(1, Ordering::Relaxed);
     let folder = store.0.join(format!("new-{}-{count}", std::process::id()));
@@ -296,12 +335,21 @@ fn fetch(
         .args(["--max-filesize", &largest.to_string()]);
     for (index, one) in some.iter().enumerate() {
         command.arg("--output").arg(folder.join(index.to_string()));
-        command.arg(format!("{server}/{}", one.address()));
+        command.arg(one.link(server));
     }
+    let before = have.load(Ordering::Relaxed);
+    let arrived = || {
+        let sizes = (0..some.len()).map(|index| {
+            let file = std::fs::metadata(folder.join(index.to_string()));
+            file.map_or(0, |file| file.len())
+        });
+        sizes.sum::<u64>()
+    };
     let mut run = || {
         let mut child = command
             .spawn()
             .map_err(|error| format!("curl does not start: {error}"))?;
+        let mut last = (0, Instant::now());
         loop {
             if stop.load(Ordering::Relaxed) {
                 child.kill().ok();
@@ -309,7 +357,19 @@ fn fetch(
                 return Err("stopped".to_string());
             }
             match child.try_wait() {
-                Ok(None) => std::thread::sleep(GLANCE),
+                Ok(None) => {
+                    let now = arrived();
+                    have.store(before + now, Ordering::Relaxed);
+                    if now != last.0 {
+                        last = (now, Instant::now());
+                    } else if last.1.elapsed() > SILENCE {
+                        log::warn!("{server} went silent");
+                        child.kill().ok();
+                        child.wait().ok();
+                        break;
+                    }
+                    std::thread::sleep(GLANCE);
+                }
                 Ok(Some(_)) => break,
                 Err(error) => return Err(error.to_string()),
             }
@@ -321,13 +381,17 @@ fn fetch(
             if is_right(&bytes, &one.file) {
                 take(store, one, &bytes, have)?;
             } else {
-                log::warn!("{server} has another {}", one.address());
+                log::warn!("{server} has another {}", one.address);
             }
         }
         Ok(())
     };
     let result = run();
+    // From here on, only what was kept counts.
+    let kept: Vec<_> = some.iter().filter(|one| store.has(&one.file)).collect();
+    let bytes: u64 = kept.iter().map(|one| one.file.bytes).sum();
+    have.store(before + bytes, Ordering::Relaxed);
     // Only what was written here a moment ago.
     std::fs::remove_dir_all(&folder).ok();
-    result
+    result.map(|()| kept.len())
 }

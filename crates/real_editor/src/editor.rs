@@ -212,7 +212,7 @@ impl Editor {
         }
         if let Some(opening) = &mut self.opening {
             opening.ui(ui.ctx(), self.hub.look_of_logo.hue, delta);
-            if opening.is_over() {
+            if opening.is_over() || opening.is_cancelled {
                 self.opening = None;
             }
         }

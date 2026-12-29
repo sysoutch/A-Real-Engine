@@ -25,6 +25,8 @@ Every tool call that changes the scene shows at once and is one step of undo.
    person camera, and V changes between them; `default_camera` says which one
    it starts with, and `camera` makes it only one. Ask the user if you do not know which one
    they like. C# makes a game for browsers about 3.5 MB larger.
+   Realistic room and finished games are downloaded from GitHub the first time, which can take a
+   minute; everything else works without internet.
    Instead of a preset, `finished_game` copies a complete demo, whose scenes and scripts
    are good examples to read: Landscape (water, grass, snow with trails, a road,
    reflections), Gem digger (digging into ground), Meltdown (melting rock with a gun),

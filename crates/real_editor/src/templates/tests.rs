@@ -8,7 +8,7 @@ use real_vehicles::{Car, CarKind};
 
 use super::options::{Angle, Camera, Game, Kind, Language, Platform, Recipe};
 use super::Finished;
-use super::{files, settings};
+use super::{texts, whole};
 
 const STEP: f32 = 1.0 / 60.0;
 
@@ -55,14 +55,12 @@ fn no_problems(recipe: &Recipe, when: &str) {
 /// The game of a recipe, ready to run without a window or sound.
 fn game(recipe: &Recipe) -> App {
     remember_between_games();
-    let texts = files(recipe).expect("the recipe is valid");
-    let project = ron::to_string(&settings(recipe, &texts)).unwrap();
-    let mut files: Vec<(String, Vec<u8>)> = super::binary_files(recipe, &texts)
+    let (settings, files) = whole(recipe).expect("the recipe is valid");
+    let project = ron::to_string(&settings).unwrap();
+    let mut files: Vec<(String, Vec<u8>)> = files
         .into_iter()
-        .map(|(name, bytes)| (name.into(), bytes.into()))
+        .map(|(name, bytes)| (name, bytes.into_owned()))
         .collect();
-    let texts = texts.into_iter();
-    files.extend(texts.map(|(name, text)| (name, text.into_bytes())));
     files.push(("project.ron".into(), project.into_bytes()));
     let mut app = App::new();
     app.insert_resource(real_audio::Audio::silent());
@@ -277,7 +275,7 @@ fn every_finished_game_can_be_copied_and_runs() {
         let mut recipe = Recipe::of_finished("My copy", finished);
         recipe.platforms = vec![Platform::Web];
         assert_eq!(recipe.problem(), None);
-        let made = settings(&recipe, &files(&recipe).unwrap());
+        let (made, _) = whole(&recipe).unwrap();
         assert_eq!(made.name, "My copy");
         assert_eq!(made.platforms, [Platform::Web]);
         assert_eq!(made.two_d, recipe.two_d(), "{}", recipe.slug());
@@ -413,7 +411,7 @@ fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua(language: Language, pa
     for lua in share(recipes, part) {
         let mut nodes = lua.clone();
         nodes.language = language;
-        for (name, _) in files(&nodes).unwrap() {
+        for (name, _) in texts(&nodes).unwrap() {
             assert!(!name.ends_with(".lua"), "{name}");
         }
         let play = |recipe: &Recipe| {
@@ -1028,7 +1026,7 @@ fn a_slime_finds_the_player_behind_a_wall(language: Language) {
 fn every_script_belongs_to_a_project() {
     let mut used = std::collections::BTreeSet::new();
     for recipe in Recipe::all(Platform::Mobile) {
-        for (name, _) in files(&recipe).unwrap() {
+        for (name, _) in texts(&recipe).unwrap() {
             used.insert(name);
         }
     }
@@ -1051,10 +1049,10 @@ fn a_new_scene_needs_no_files_of_the_project() {
 fn choices_that_do_not_fit_are_refused_and_settled() {
     let mut recipe = Recipe::new("Test", Kind::ThreeD, Game::Kart);
     recipe.angle = Some(Angle::Side);
-    assert!(files(&recipe).is_err());
+    assert!(texts(&recipe).is_err());
     recipe.settle();
     assert_eq!(recipe.angle, Some(Angle::Free));
-    assert!(files(&recipe).is_ok());
+    assert!(texts(&recipe).is_ok());
 
     // First person has no angle, and going back to third person gets one.
     recipe.camera = Some(Camera::FirstPerson);
@@ -1071,12 +1069,12 @@ fn choices_that_do_not_fit_are_refused_and_settled() {
 
     // The room is only there in 3D.
     let mut room = Recipe::new("Test", Kind::ThreeD, Game::Room);
-    assert!(files(&room).is_ok());
+    assert!(texts(&room).is_ok());
     room.kind = Kind::TwoD;
-    assert!(files(&room).is_err());
+    assert!(texts(&room).is_err());
     room.settle();
     assert_eq!(room.game, Game::Platformer);
-    assert!(files(&room).is_ok());
+    assert!(texts(&room).is_ok());
 }
 
 /// Games with both cameras start with the one that was chosen, and V changes to the
@@ -1113,7 +1111,7 @@ fn the_actions_of_every_project_are_fine() {
     let mut seen = std::collections::BTreeSet::new();
     for recipe in languages.into_iter().flat_map(all) {
         let slug = recipe.slug();
-        let files = files(&recipe).unwrap();
+        let files = texts(&recipe).unwrap();
         let Some((_, text)) = files.iter().find(|(name, _)| name == super::input::FILE) else {
             assert_eq!(recipe.game, Game::Empty, "{slug} has no actions");
             continue;

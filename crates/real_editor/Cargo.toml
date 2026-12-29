@@ -52,4 +52,5 @@ sha2.workspace = true
 real_vehicles.workspace = true
 
 [build-dependencies]
+sha2.workspace = true
 winresource.workspace = true

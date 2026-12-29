@@ -7,8 +7,8 @@
 //! from where, and exports write it down for players.
 
 mod build;
-mod entry;
-mod fetch;
+pub(crate) mod entry;
+pub(crate) mod fetch;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -131,7 +131,7 @@ impl Library {
         #[allow(unused_mut)]
         let mut source = match quiet {
             true => Source::Folder(PathBuf::new()),
-            false => Source::Servers,
+            false => Source::Servers(fetch::SERVERS),
         };
         // For trying entries out before they are in the library.
         #[cfg(debug_assertions)]
@@ -267,10 +267,7 @@ impl Library {
         let mut waiting = self.wanted.iter().chain(&self.asked);
         let known = waiting.any(|one| one.file == *file);
         if !known && !self.given_up.contains(&file.sha256) {
-            self.wanted.push(Wanted {
-                id: entry.id.clone(),
-                file: file.clone(),
-            });
+            self.wanted.push(Wanted::from(&entry.id, file));
         }
         None
     }
@@ -304,12 +301,12 @@ impl Library {
                     let size = [picture.width() as usize, picture.height() as usize];
                     let picture = egui::ColorImage::from_rgba_unmultiplied(size, &picture);
                     let options = egui::TextureOptions::LINEAR;
-                    let name = format!("library {}", one.id);
+                    let name = format!("library {}", one.address);
                     let texture = context.load_texture(name, picture, options);
                     self.pictures.insert(one.file.sha256, texture);
                 }
                 Err(error) => {
-                    log::warn!("the picture of {}: {error}", one.id);
+                    log::warn!("the picture of {}: {error}", one.address);
                     self.given_up.insert(one.file.sha256);
                 }
             }
@@ -352,10 +349,7 @@ impl Library {
         }
         let main = entry.files.iter().find(|file| file.path == entry.card.main);
         if let (false, Some(main)) = (heard, main) {
-            let wanted = Wanted {
-                id: entry.id.clone(),
-                file: main.clone(),
-            };
+            let wanted = Wanted::from(&entry.id, main);
             let job = fetch::files(source, store, vec![wanted]);
             listening.fetching = Some((main.clone(), job));
         }

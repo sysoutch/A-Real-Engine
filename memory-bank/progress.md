@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Starter games are downloaded
+
+- 267: the finished games and the files of the preset Realistic room are not in the editor any more (`templates/starters.rs`). `build.rs` writes down their names, sizes
+  and checksums. When a project is made from one, the editor gets the files from the folder `games` of this repository on GitHub: from the tag of its version, else from
+  `main`. No repository of their own, so nothing exists twice (decided by the owner). The debug editor went from 177 to 96 MB.
+- In the hub the size is on the picture, the button says "Download and create", the opening screen shows how much has arrived and can be cancelled. What arrived
+  is kept with the files of the library, so the next time needs no internet. An editor built from source takes the files from `games` next to it.
+- The tool `project_create` waits for the download without stopping the editor.
+- `curl --parallel` got stuck in a test, so files come one after the other over one connection. A download that brings nothing for 25 seconds is ended.
+- Pictures of the editor wait until the views are drawn. Since views stay empty until their programs are made, the first picture of a large scene was empty.
+- Checked: all `real_editor` tests, Clippy and format. In a copy of the editor outside the repository with an empty store: Race and Realistic room chosen, downloaded, cancelled, downloaded, opened, played and made
+  again, in four window sizes, and without a connection. All files of all starters are the same on GitHub. Not checked: Linux, a slow connection, the download
+  through `project_create`, the release build.
+
 ## 2026-12-29: Shaders of pages leave out what the scene does not have
 
 - 363: most of the time that Chrome needs for a large shader of a page went into clouds, water, mirror images and bounced light, also where there are none. In one of

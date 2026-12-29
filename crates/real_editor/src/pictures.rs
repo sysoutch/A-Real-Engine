@@ -30,6 +30,7 @@ mod panels;
 mod paths;
 mod props;
 mod race;
+mod starters;
 mod textures;
 mod tiles;
 mod updates;
@@ -64,6 +65,8 @@ use crate::workspace::{Action, Workspace};
 use real_runtime::AssetKind;
 
 const SIZE: (u32, u32) = (1600, 900);
+/// How long a picture waits for the programs of the graphics card.
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
 const STEP: f32 = 1.0 / 60.0;
 
 pub struct Robot {
@@ -337,7 +340,14 @@ impl Robot {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        self.frame(Vec::new(), Some(&texture.create_view(&Default::default())));
+        let target = texture.create_view(&Default::default());
+        self.frame(Vec::new(), Some(&target));
+        // A view stays empty until its programs are made, a few with each frame.
+        let start = std::time::Instant::now();
+        while self.screen.as_ref().is_some_and(|(_, s)| s.is_waiting) && start.elapsed() < PATIENCE
+        {
+            self.frame(Vec::new(), Some(&target));
+        }
         let (renderer, _) = self.screen.as_ref().ok_or("no graphics")?;
         let picture = renderer.read(&texture)?;
         if let Some(folder) = path.parent() {
@@ -454,6 +464,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "hub" => hub_tour(&mut robot, folder),
         "languages" => languages::tour(&mut robot, folder),
         "opening" => opening::tour(&mut robot, folder),
+        "starters" => starters::tour(&mut robot, folder),
         "updates" => updates::tour(&mut robot, folder),
         "logo" => logo_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder, ""),

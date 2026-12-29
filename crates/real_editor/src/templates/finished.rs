@@ -1,21 +1,7 @@
-//! Finished games to start from: complete copies of the demos in `games`, whose files
-//! `build.rs` of this crate puts into the program.
+//! Finished games to start from: complete copies of the demos in `games`, which come from
+//! the internet when someone chooses one, see `starters.rs`.
 
-use real_runtime::ProjectSettings;
-
-use super::options::{Kind, Language, Recipe};
-
-/// The files of one game, by their names in its folder.
-struct Files {
-    /// The name of the game's folder.
-    folder: &'static str,
-    texts: &'static [(&'static str, &'static str)],
-    others: &'static [(&'static str, &'static [u8])],
-}
-
-include!(concat!(env!("OUT_DIR"), "/finished.rs"));
-
-const SETTINGS: &str = "project.ron";
+use super::options::{Kind, Language};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Finished {
@@ -71,7 +57,7 @@ impl Finished {
             Self::CoinRush => "Run and jump through levels, with a menu and enemies",
             Self::GlyphMine => "A mine made of ASCII letters, with torches and traps",
             Self::CrateCrash => "Two players at one computer, and keys that can be changed",
-            Self::Race => "Three laps against others, with cars as sprites or as models",
+            Self::Race => "Three laps against others, as sprites or as models",
             Self::CoinParty => "Collect coins together over the network",
             Self::SkyGarden => "Islands in the sky, written with three.js",
             Self::CustomShaders => "Glass, liquid and bullet holes from your own shader files",
@@ -94,7 +80,8 @@ impl Finished {
         }
     }
 
-    fn folder(self) -> &'static str {
+    /// The name of its folder in `games`.
+    pub fn folder(self) -> &'static str {
         match self {
             Self::Landscape => "landscape",
             Self::GemDigger => "gem_digger",
@@ -107,40 +94,6 @@ impl Finished {
             Self::SkyGarden => "three_js",
             Self::CustomShaders => "custom_shaders",
             Self::InterfaceParts => "interface_parts",
-        }
-    }
-
-    fn game(self) -> &'static Files {
-        let folder = self.folder();
-        let mut all = FINISHED.iter();
-        all.find(|game| game.folder == folder)
-            .expect("build.rs lists its files")
-    }
-
-    /// Scenes, scripts and all else that is text, without the settings of the project.
-    pub fn texts(self) -> Vec<(String, String)> {
-        let texts = self.game().texts.iter();
-        texts
-            .filter(|(name, _)| *name != SETTINGS)
-            .map(|(name, text)| (name.to_string(), text.to_string()))
-            .collect()
-    }
-
-    pub fn others(self) -> &'static [(&'static str, &'static [u8])] {
-        self.game().others
-    }
-
-    /// Those of the game, with what was chosen for the new project.
-    pub fn settings(self, recipe: &Recipe) -> ProjectSettings {
-        let mut texts = self.game().texts.iter();
-        let (_, text) = texts
-            .find(|(name, _)| *name == SETTINGS)
-            .expect("every project has settings");
-        let settings: ProjectSettings = ron::from_str(text).expect("a test reads them");
-        ProjectSettings {
-            name: recipe.name.clone(),
-            platforms: recipe.platforms.clone(),
-            ..settings
         }
     }
 }

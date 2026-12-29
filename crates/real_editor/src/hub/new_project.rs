@@ -10,7 +10,7 @@ use crate::choosing::What;
 use crate::icons;
 use crate::scripts::ScriptLanguage;
 use crate::templates::{
-    self, Angle, Camera, Finished, Game, Kind, Language, Platform, Recipe, PLATFORMS,
+    self, starters, Angle, Camera, Finished, Game, Kind, Language, Platform, Recipe, PLATFORMS,
 };
 use crate::theme::*;
 
@@ -38,14 +38,16 @@ pub struct Summary {
     recipe: Recipe,
     place: String,
     scripts: Vec<String>,
+    /// Bytes to download first, and whether that was done before.
+    download: Option<(u64, bool)>,
     /// Why the project cannot be made as it is.
     problem: Option<String>,
 }
 
 impl Summary {
     fn of(recipe: &Recipe, place: &str) -> Self {
-        let files = templates::files(recipe).unwrap_or_default();
-        let scripts = files.iter().filter_map(|(name, _)| {
+        let files = templates::scripts(recipe);
+        let scripts = files.iter().filter_map(|name| {
             let name = name.strip_prefix("scripts/")?;
             let name = name.strip_suffix(ScriptLanguage::of(name).end())?;
             Some(name.to_string())
@@ -54,6 +56,7 @@ impl Summary {
             recipe: recipe.clone(),
             place: place.into(),
             scripts: scripts.collect(),
+            download: starters::of(recipe).map(|starter| (starter.bytes(), starter.is_here())),
             problem: problem(recipe, place),
         }
     }
@@ -234,6 +237,10 @@ fn starts(hub: &mut Hub, ui: &mut Ui, width: f32) {
     });
 }
 
+fn download_mark(recipe: &Recipe) -> Mark {
+    starters::of(recipe).map_or(Mark::None, |starter| Mark::Download(starter.bytes()))
+}
+
 fn finished_games(hub: &mut Hub, ui: &mut Ui, width: f32) {
     widgets::section(ui, "Finished game");
     cards(ui, |ui| {
@@ -251,7 +258,7 @@ fn finished_games(hub: &mut Hub, ui: &mut Ui, width: f32) {
                 finished.about(),
                 chosen,
                 true,
-                Mark::None,
+                download_mark(&recipe),
             );
             hub.spots.push((format!("finished {label}"), card.rect));
             if card.clicked() && !chosen {
@@ -324,7 +331,7 @@ fn preset(hub: &mut Hub, ui: &mut Ui, width: f32) {
                 about,
                 chosen,
                 problem.is_none(),
-                Mark::None,
+                download_mark(&usual),
             );
             hub.spots.push((format!("game {label}"), card.rect));
             if let (true, Some(problem)) = (card.clicked(), problem) {
@@ -709,7 +716,25 @@ fn summary(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
             widgets::note(ui, icons::WARNING, &problem, ERROR);
             ui.add_space(10.0);
         }
-        let (icon, label) = (icons::ROCKET_LAUNCH, "Create project");
+        let (icon, label) = match summary.download {
+            Some((_, false)) => (icons::DOWNLOAD_SIMPLE, "Download and create"),
+            _ => (icons::ROCKET_LAUNCH, "Create project"),
+        };
+        if let Some((bytes, is_here)) = summary.download {
+            let size = starters::size(bytes);
+            let (icon, words) = match is_here {
+                true => (
+                    icons::CHECK_CIRCLE,
+                    format!("{size}, already on this computer."),
+                ),
+                false => (
+                    icons::DOWNLOAD_SIMPLE,
+                    format!("Downloads {size} once. After that it works without internet."),
+                ),
+            };
+            widgets::note(ui, icon, &words, WEAK);
+            ui.add_space(10.0);
+        }
         let create = widgets::button(ui, icon, label, Weight::Primary, ready, Some(width));
         hub.spots.push(("create".into(), create.rect));
         if ready && create.clicked() {

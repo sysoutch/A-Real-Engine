@@ -10,8 +10,12 @@ use image::RgbaImage;
 use real_engine::app::App;
 use real_runtime::{AssetKind, Project};
 
+use crate::hub::widgets::{button, Weight};
+use crate::icons;
+use crate::library::fetch::Job;
 use crate::live::Live;
 use crate::logo;
+use crate::templates::starters::{self, Starter};
 use crate::templates::{self, Recipe};
 use crate::theme::{self, ACCENT, FAINT, GAPS, LINE, TEXT, WEAK};
 use crate::widgets;
@@ -19,6 +23,7 @@ use crate::workspace::Workspace;
 
 /// How long files are read before the next frame is drawn.
 const SLICE: Duration = Duration::from_millis(12);
+const GLANCE: Duration = Duration::from_millis(4);
 /// What a file costs besides its size.
 const EVERY_FILE: u64 = 20_000;
 /// Frames that are drawn behind the picture before it goes. The first one
@@ -29,6 +34,10 @@ const GOES: f32 = 0.22;
 /// How far the bar is when all files are read. The rest is the scene.
 const FILES: f32 = 0.9;
 const ALMOST: f32 = 0.96;
+/// How far it is when a starter was downloaded, which mostly takes longest.
+const DOWNLOAD: f32 = 0.6;
+/// Room for the button below the bar while something is downloaded.
+const CANCEL: egui::Vec2 = vec2(120.0, 34.0);
 
 /// Its width: a share of the window, and the least and most points.
 const PICTURE: f32 = 0.38;
@@ -42,6 +51,8 @@ const SOFT_BLUR: f32 = 2.2;
 const DIM: u8 = 70;
 
 enum Stage {
+    /// Downloads what the new project is made of.
+    Fetch(Box<Recipe>, &'static Starter, Job<()>),
     /// Makes the files of a new project first.
     Make(Box<Recipe>),
     Read,
@@ -64,6 +75,12 @@ pub struct Opening {
     pub made: bool,
     name: String,
     stage: Stage,
+    /// The share that the download took.
+    before: f32,
+    /// The user does not want to wait for the download.
+    pub is_cancelled: bool,
+    /// Where the button for that is.
+    pub cancel: Option<Rect>,
     /// From 0 to 1, and what the bar shows, which follows.
     share: f32,
     shown: f32,
@@ -76,6 +93,8 @@ pub struct Opening {
     /// Stays as it is, for pictures of it.
     pub held: bool,
 }
+
+const MAKING: &str = "Making the project";
 
 fn words(kind: AssetKind) -> &'static str {
     match kind {
@@ -107,18 +126,29 @@ impl Opening {
                 name.to_string_lossy().into_owned()
             }
         };
+        let download = recipe.and_then(|recipe| {
+            let starter = starters::of(recipe)?;
+            (!starter.is_here()).then_some((recipe, starter))
+        });
         Self {
             folder: folder.into(),
             made: recipe.is_some(),
             name,
-            stage: match recipe {
-                Some(recipe) => Stage::Make(Box::new(recipe.clone())),
-                None => Stage::Read,
+            stage: match (download, recipe) {
+                (Some((recipe, starter)), _) => {
+                    Stage::Fetch(Box::new(recipe.clone()), starter, starter.fetch())
+                }
+                (None, Some(recipe)) => Stage::Make(Box::new(recipe.clone())),
+                (None, None) => Stage::Read,
             },
+            before: if download.is_some() { DOWNLOAD } else { 0.0 },
+            is_cancelled: false,
+            cancel: None,
             share: 0.0,
             shown: 0.0,
             words: match recipe {
-                Some(_) => "Making the project",
+                Some(_) if download.is_some() => "Downloading the project",
+                Some(_) => MAKING,
                 None => "Opening the project",
             },
             file: String::new(),
@@ -182,6 +212,21 @@ impl Opening {
 
     fn step(&mut self, setup: fn(&mut App), quiet: bool) -> Result<Option<Box<Workspace>>, String> {
         match &mut self.stage {
+            Stage::Fetch(recipe, starter, job) => match job.result() {
+                Some(Err(problem)) => return Err(starters::in_words(&problem)),
+                Some(Ok(())) => {
+                    self.stage = Stage::Make(recipe.clone());
+                    self.share = self.before;
+                    self.words = MAKING;
+                    self.file.clear();
+                }
+                None => {
+                    let (have, all) = (job.have(), starter.bytes());
+                    self.share = have as f32 / all.max(1) as f32 * self.before;
+                    self.file = format!("{} of {}", starters::size(have), starters::size(all));
+                    std::thread::sleep(GLANCE);
+                }
+            },
             Stage::Make(recipe) => {
                 templates::create(&self.folder, recipe)?;
                 self.stage = Stage::Read;
@@ -217,6 +262,7 @@ impl Opening {
                         files.iter().map(|(.., size)| *size).sum::<u64>() as f32
                     };
                     self.share = sum(&files[..*next]) / sum(files) * FILES;
+                    self.share = self.before + (1.0 - self.before) * self.share;
                     match files.get(*next) {
                         Some((kind, name, _)) => {
                             self.words = words(*kind);
@@ -285,11 +331,24 @@ impl Opening {
                 // Nothing behind it can be clicked.
                 ui.allocate_rect(window, Sense::click_and_drag());
                 ui.set_opacity(clear);
-                self.draw(ui, window, hue);
+                let below = self.draw(ui, window, hue);
+                self.cancel = None;
+                if let Stage::Fetch(..) = self.stage {
+                    let place = Rect::from_min_size(below - vec2(CANCEL.x * 0.5, 0.0), CANCEL);
+                    let inside = egui::UiBuilder::new().max_rect(place);
+                    let clicked = ui.scope_builder(inside, |ui| {
+                        let width = Some(CANCEL.x);
+                        button(ui, icons::X, "Cancel", Weight::Secondary, true, width).clicked()
+                    });
+                    self.cancel = Some(place);
+                    let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
+                    self.is_cancelled = clicked.inner || escape;
+                }
             });
     }
 
-    fn draw(&mut self, ui: &egui::Ui, window: Rect, hue: u16) {
+    /// Returns the middle of what is free below it.
+    fn draw(&mut self, ui: &egui::Ui, window: Rect, hue: u16) -> egui::Pos2 {
         let painter = ui.painter();
         painter.rect_filled(window, 0.0, GAPS);
         if let (None, Some(picture)) = (&self.textures, &self.picture) {
@@ -314,7 +373,10 @@ impl Opening {
         }
 
         // The picture, the name and the bar are in the middle as one.
-        let words_high = 104.0;
+        let words_high = match self.stage {
+            Stage::Fetch(..) => 104.0 + CANCEL.y + 12.0,
+            _ => 104.0,
+        };
         let width = (window.width() * PICTURE)
             .clamp(PICTURE_LEAST, PICTURE_MOST)
             .min(window.width() - 48.0)
@@ -373,6 +435,7 @@ impl Opening {
             let at = pos2(track.right() - file.size().x, under.y);
             painter.galley(at, file, FAINT);
         }
+        pos2(card.center().x, under.y + 32.0)
     }
 }
 
