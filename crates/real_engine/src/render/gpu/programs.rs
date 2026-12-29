@@ -57,6 +57,27 @@ impl Renderer {
         }
     }
 
+    /// What a scene will show once all of it is there. Its materials arrive before its
+    /// water does, and programs without water would be made for nothing.
+    pub(super) fn expected(&self, world: &World) -> Features {
+        if !self.pipelines.reads_slowly() {
+            return Features::ALL;
+        }
+        let materials = world.resource::<Assets<Material>>();
+        let mut lights = world.try_query::<&BouncedLight>();
+        Features {
+            clouds: allowed(world).skybox.clouds > 0.0,
+            water: materials
+                .iter()
+                .any(|(_, material)| material.surface == Surface::Water),
+            bounce: lights
+                .as_mut()
+                .is_some_and(|all| all.iter(world).any(|light| light.strength > 0.0)),
+            // Only what is smooth gets the part for it.
+            mirrors: allowed(world).reflections,
+        }
+    }
+
     /// Building a program takes long enough to make a game stop for a
     /// moment, most of all in a browser. So the programs of all materials
     /// are built soon after the materials arrive, and not when something

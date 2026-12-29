@@ -198,7 +198,7 @@ impl Renderer {
             && views.iter().any(|view| view.sky)
             && self.keeps_light(&views, &look, &quality);
         let features = views.iter().map(|view| view.globals.features());
-        let features = features.fold(Features::NONE, Features::and);
+        let features = features.fold(self.expected(world_now), Features::and);
         self.pipelines.grow(&self.device, features);
         self.pipelines.set_light(&self.device, light);
         for view in &mut views {
