@@ -73,7 +73,12 @@ fn drawn(stats: &FrameStats) -> String {
         stats.prepare_ms,
         megabytes(stats.image_memory),
         megabytes(stats.mesh_memory)
-    )
+    ) + &match stats.missing {
+        0 => String::new(),
+        count => format!(
+            "{count} things are not in it yet, because their shaders are still made ready.\n"
+        ),
+    }
 }
 
 fn names<T: Copy>(all: &[T], name: impl Fn(T) -> &'static str) -> String {

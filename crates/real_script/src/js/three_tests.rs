@@ -35,6 +35,32 @@ fn run(text: &str, frames: usize) -> (App, Vec<String>) {
     (app, all)
 }
 
+/// A loading picture stays until nothing is left out any more.
+#[test]
+fn compile_async_waits_for_what_is_missing() {
+    let (mut app, _) = run(
+        r#"
+        import * as THREE from "three";
+        new THREE.WebGLRenderer().compileAsync(new THREE.Scene(), new THREE.Camera()).then(() => setTimeout(() => note("ready")));
+        "#,
+        1,
+    );
+    let mut said_with = |missing: u32| {
+        let mut all = Vec::new();
+        app.world.insert_resource(FrameStats {
+            missing,
+            ..FrameStats::default()
+        });
+        for _ in 0..8 {
+            app.tick(0.1);
+            all.extend(notes(&mut app));
+        }
+        all
+    };
+    assert!(said_with(2).is_empty());
+    assert_eq!(said_with(0), ["ready"]);
+}
+
 const CUBE: &str = r#"
     import * as THREE from "three";
     const scene = new THREE.Scene();

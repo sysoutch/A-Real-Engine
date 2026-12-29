@@ -209,6 +209,8 @@ The editor's console says so when a page uses something that has no effect here.
 - **Text of a page** is not shown, so HTML and CSS have nothing to appear on.
   Make menus and scores with the [interface of the engine](interface.md).
 - **Your own shaders** run with a few limits, see [above](#your-own-shaders).
+- **Shaders get ready by themselves.** In a browser, things show up a moment later the first time. `renderer.compileAsync(scene, camera)`
+  waits until nothing is missing any more: draw your loading picture over the scene until then, and keep rendering meanwhile.
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.

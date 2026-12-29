@@ -1391,6 +1391,10 @@ pub struct FrameStats {
     /// Objects and pieces of large meshes that were left out because they are
     /// behind something else.
     pub hidden: u32,
+    /// Objects that are left out for now, because the browser or the graphics
+    /// driver still gets their shaders ready. 0 once everything shows, which is
+    /// the moment to take a loading screen away.
+    pub missing: u32,
     /// Passes over the scene or the screen.
     pub passes: u32,
     /// Memory of the graphics card that images on models and sprites take, in

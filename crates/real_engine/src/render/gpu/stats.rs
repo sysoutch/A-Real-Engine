@@ -33,6 +33,9 @@ impl Renderer {
                 )
             {
                 let count = draw.instances.len() as u32;
+                if !self.is_ready(draw.pipeline) {
+                    stats.missing += count;
+                }
                 let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));
                 let triangles = mesh.map_or(2, |mesh| mesh.triangles(&draw.ranges));
                 stats.draws += times * draw.ranges.len().max(1) as u32;

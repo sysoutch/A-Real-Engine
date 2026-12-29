@@ -220,6 +220,8 @@ impl Renderer {
             // were about to be drawn are not.
             self.kept.forget();
             self.queue.submit([]);
+            let mut stats = world.get_resource_or_insert_with(FrameStats::default);
+            stats.missing = stats.missing.max(1);
             return;
         };
 

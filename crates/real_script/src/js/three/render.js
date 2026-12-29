@@ -20,6 +20,8 @@ const [FLAT, INSIDE_OUT, KEEPS_NORMALS] = [1, 2, 4];
 /** Pictures after which what is not shown any more is forgotten. */
 const FORGET_THINGS = 600;
 const FORGET_REST = 3600;
+// How many pictures it takes until what a page added is drawn and counted.
+const PICTURES_UNTIL_COUNTED = 3;
 
 colors.read = (name) => {
   const hex = Color.NAMES[name.toLowerCase()];
@@ -1349,7 +1351,19 @@ export class WebGLRenderer {
   async renderAsync(scene, camera) { this.render(scene, camera); }
   async init() { return this; }
   compile() {}
-  async compileAsync() {}
+  /** Done once nothing is left out of the picture any more because its shaders are not ready. The page goes on drawing meanwhile. */
+  compileAsync() {
+    const { requestAnimationFrame } = page.names;
+    return new Promise((done) => {
+      // What was added just now is only in the next picture, and counted after it.
+      let early = PICTURES_UNTIL_COUNTED;
+      const look = () => {
+        if (early-- > 0 || $engine.pull("missing", "", 0)[0]) requestAnimationFrame(look);
+        else done();
+      };
+      requestAnimationFrame(look);
+    });
+  }
   setAnimationLoop(run) {
     const { cancelAnimationFrame, requestAnimationFrame } = page.names;
     cancelAnimationFrame(this._loop);
