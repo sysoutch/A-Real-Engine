@@ -63,6 +63,18 @@ pub(super) struct Globals {
     pub(super) pixels: Vec4,
 }
 
+impl Globals {
+    /// What a picture with these settings needs. The shaders ask for the same.
+    pub(super) fn features(&self) -> Features {
+        Features {
+            clouds: self.sky_clouds.x > 0.0,
+            water: self.water.w > 0.5,
+            bounce: self.bounce_low.w > 0.0,
+            mirrors: self.shadows.w > 0.5,
+        }
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(super) struct MaterialUniform {

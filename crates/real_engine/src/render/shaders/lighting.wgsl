@@ -16,6 +16,9 @@ fn openness_at(pixel: vec2<f32>) -> f32 {
 
 // The bright net that waves throw on the ground below them.
 fn light_pattern(world: vec3<f32>) -> f32 {
+    if !HAS_WATER {
+        return 0.0;
+    }
     let below = globals.water.x - world.y;
     let area = globals.water_area;
     let inside = world.x > area.x && world.z > area.y && world.x < area.z && world.z < area.w;
@@ -36,6 +39,9 @@ fn light_pattern(world: vec3<f32>) -> f32 {
 // Where a place lies in the grid of bounced light, from 0 to 1, and how much that
 // counts there: it fades out at the border of the grid.
 fn bounce_place(world: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
+    if !HAS_BOUNCE {
+        return vec4<f32>(0.0);
+    }
     if globals.bounce_low.w <= 0.0 {
         return vec4<f32>(0.0);
     }

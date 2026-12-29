@@ -27,6 +27,9 @@ fn under_water(color: vec3<f32>, offset: vec3<f32>) -> vec3<f32> {
 // direction. Negative above them. Waves pass over the glass, so one picture
 // can be under water in its lower part and above it in the rest.
 fn lens_depth(direction: vec3<f32>) -> f32 {
+    if !HAS_WATER {
+        return -1.0;
+    }
     if globals.counts.w < 0.5 {
         return -1.0;
     }

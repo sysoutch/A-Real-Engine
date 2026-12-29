@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::aside::{Aside, Started};
+use super::features::Features;
 use super::gpu::{Instance, LineVertex, DEPTH};
 use super::own_shader::{Part, EXTRAS_WITH_BONES, EXTRA_PLACES};
 use super::packed::Packed;
@@ -36,6 +37,8 @@ pub(super) enum Own {
         /// A whole program, which passes other values from corners to pixels
         /// than those of the engine.
         whole: bool,
+        /// Says itself how rough it is, so it may mirror something.
+        shines: bool,
     },
 }
 
@@ -72,6 +75,8 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
+    /// Smooth enough to show mirror images. The part for them is large too.
+    pub shiny: bool,
     /// Drawn with the small programs that stand in for the usual ones: with the
     /// quality "Lowest", and for ground as other things mirror it.
     pub sketch: bool,
@@ -128,6 +133,8 @@ impl Look {
                     Surface::Lit | Surface::SnowIce | Surface::Toon
                 ),
             relief: material.surface == Surface::Ground,
+            shiny: material.mirrors()
+                || !material.unlit && matches!(own, Own::Shader { shines: true, .. }),
             sketch: false,
             picture: material.surface == Surface::Lit
                 && material.unlit
@@ -426,6 +433,18 @@ impl Pipeline {
         }
     }
 
+    /// Which of these its program can use. Only the lit ones are large enough for
+    /// it to matter, all others know everything.
+    fn features(self, all: Features) -> Features {
+        match self {
+            Self::Mesh(look) if look.view == ViewMode::Material => Features {
+                mirrors: all.mirrors && look.shiny,
+                ..all
+            },
+            _ => Features::ALL,
+        }
+    }
+
     /// Smaller programs that can stand in for this one, best first.
     fn simpler(self) -> &'static [&'static str] {
         match self {
@@ -521,6 +540,7 @@ struct Program {
     vertex: &'static str,
     fragment: Option<&'static str>,
     relief: bool,
+    features: Features,
     /// With WebGPU: the one pipeline that it is for, and its samples.
     exact: Option<(Key, u32)>,
 }
@@ -554,6 +574,11 @@ struct Later {
     open: Vec<(Program, Key, Option<&'static str>, bool)>,
     /// Pipelines that are not made yet, or not from their best program.
     wanted: Vec<Key>,
+    /// Made from their best program, before the scene got something that it does
+    /// not know. They are shown until the new one is there.
+    outgrown: Vec<Key>,
+    /// What the scenes had so far.
+    features: Features,
     /// Something that this picture needs is not there.
     missing: bool,
 }
@@ -836,6 +861,7 @@ impl Maker {
         module: &wgpu::ShaderModule,
         (pipeline, light): (Pipeline, bool),
         simpler: Option<&str>,
+        features: Features,
     ) -> wgpu::RenderPipeline {
         let vertex_attributes = wgpu::vertex_attr_array![
             0 => Float32x3, 1 => Snorm16x2, 2 => Float32x2, 9 => Unorm8x4
@@ -1010,7 +1036,8 @@ impl Maker {
             },
         })];
         let relief = matches!(pipeline, Pipeline::Mesh(look) if look.relief);
-        let constants = [("SHOWS_RELIEF", relief as u32 as f64)];
+        let mut constants = vec![("SHOWS_RELIEF", relief as u32 as f64)];
+        constants.extend(pipeline.features(features).constants());
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&format!("{pipeline:?}")),
             layout: Some(layout),
@@ -1201,6 +1228,8 @@ impl Pipelines {
             programs: HashMap::new(),
             open: Vec::new(),
             wanted: Vec::new(),
+            outgrown: Vec::new(),
+            features: Features::NONE,
             missing: false,
         });
     }
@@ -1320,7 +1349,7 @@ impl Pipelines {
                 [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
                     .map(|filter| device.push_error_scope(filter))
             });
-            let made = maker.build_from(&device, &module, key, None);
+            let made = maker.build_from(&device, &module, key, None, Features::ALL);
             let problem = guards.and_then(|[outer, inner]| {
                 // The last one that was pushed has to go first.
                 let (inner, outer) = (at_once(inner.pop()), at_once(outer.pop()));
@@ -1359,10 +1388,13 @@ impl Pipelines {
                 .map(|filter| device.push_error_scope(filter));
             let mut made = None;
             later.aside.take(started, || {
-                made = Some(
-                    self.maker
-                        .build_from(device, self.module(key.0), key, simpler),
-                );
+                made = Some(self.maker.build_from(
+                    device,
+                    self.module(key.0),
+                    key,
+                    simpler,
+                    program.features,
+                ));
             });
             let [outer, inner] = guards;
             // The last one that was pushed has to go first.
@@ -1426,7 +1458,8 @@ impl Pipelines {
             let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
             let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
             let started = later.aside.start(|| {
-                self.maker.build_from(device, module, *key, *simpler);
+                self.maker
+                    .build_from(device, module, *key, *simpler, program.features);
             });
             let _ = (at_once(wrong.pop()), at_once(internal.pop()));
             running += *large as usize;
@@ -1466,6 +1499,10 @@ impl Pipelines {
         let mut wants_more = false;
         let mut found = None;
         let mut finished = None;
+        let features = pipeline.features(later.features);
+        // What it has is better than anything simpler.
+        let outgrown = later.outgrown.contains(&key);
+        let simpler = if outgrown { &[] } else { simpler };
         for choice in std::iter::once(None).chain(simpler.iter().copied().map(Some)) {
             let parts = self.maker.parts(pipeline);
             let program = Program {
@@ -1473,9 +1510,10 @@ impl Pipelines {
                 vertex: parts.vertex,
                 fragment: choice.or(parts.fragment),
                 relief: matches!(pipeline, Pipeline::Mesh(look) if look.relief),
+                features,
                 exact: later.aside.is_exact().then_some((key, self.maker.samples)),
             };
-            let large = choice.is_none() && !simpler.is_empty() && !sketch;
+            let large = choice.is_none() && !pipeline.simpler().is_empty() && !sketch;
             match later.programs.get(&program) {
                 Some(Progress::Good(made)) => {
                     found = Some(choice);
@@ -1494,7 +1532,7 @@ impl Pipelines {
                 break;
             }
         }
-        let nothing_works = found.is_none() && !wants_more && pipeline.own().is_none();
+        let nothing_works = found.is_none() && !wants_more && !outgrown && pipeline.own().is_none();
         if nothing_works {
             // Lets the page tell what the driver said.
             found = Some(simpler.last().copied());
@@ -1502,14 +1540,60 @@ impl Pipelines {
         if let Some(choice) = found {
             let made = finished.unwrap_or_else(|| {
                 self.maker
-                    .build_from(device, self.module(pipeline), key, choice)
+                    .build_from(device, self.module(pipeline), key, choice, features)
             });
             self.made.insert(key, made);
+        }
+        if !wants_more {
+            later.outgrown.retain(|other| *other != key);
         }
         if wants_more && !later.wanted.contains(&key) {
             later.wanted.push(key);
         }
         self.later = Some(later);
+    }
+
+    /// Tells what the next picture shows. Programs that lack some of it go on being
+    /// used until better ones are there. Nothing is taken out again: a scene that
+    /// changes back and forth would never come to rest.
+    pub fn grow(&mut self, device: &wgpu::Device, needed: Features) {
+        let Some(later) = &mut self.later else {
+            return;
+        };
+        let before = later.features;
+        let now = before.and(needed);
+        if now == before {
+            return;
+        }
+        later.features = now;
+        let changes = |key: &Key| key.0.features(before) != key.0.features(now);
+        // Nobody needs those any more that have not begun.
+        let programs = &mut later.programs;
+        later.open.retain(|(program, key, ..)| {
+            let queued = matches!(programs.get(program), Some(Progress::Queued));
+            let outdated = queued && changes(key);
+            if outdated {
+                programs.remove(program);
+            }
+            !outdated
+        });
+        let mut again: Vec<Key> = later.wanted.iter().copied().filter(changes).collect();
+        for key in self.made.keys().filter(|key| changes(key)) {
+            if !later.wanted.contains(key) {
+                later.outgrown.push(*key);
+                again.push(*key);
+            }
+        }
+        for key in again {
+            self.choose(device, key);
+        }
+    }
+
+    /// Whether what mirrors other things gets programs of its own. Only WebGL,
+    /// where many pipelines share one, is so slow that it helps.
+    pub fn parts_shiny(&self) -> bool {
+        let later = self.later.as_ref();
+        later.is_some_and(|later| !later.aside.is_exact())
     }
 
     /// Like [`Self::prepare`], for something that no picture needs yet.
@@ -1588,6 +1672,7 @@ impl Pipelines {
         if let Some(later) = &mut self.later {
             // Those that are still needed are asked for again.
             later.wanted.clear();
+            later.outgrown.clear();
             let programs = &mut later.programs;
             let is_queued = |state: Option<&Progress>| matches!(state, Some(Progress::Queued));
             later.open.retain(|(program, ..)| {
@@ -1745,6 +1830,9 @@ impl Pipelines {
                 later.programs.retain(|program, _| !is_old(program.own));
                 later.open.retain(|(program, ..)| !is_old(program.own));
                 later.wanted.retain(|(pipeline, _)| !is_old(pipeline.own()));
+                later
+                    .outgrown
+                    .retain(|(pipeline, _)| !is_old(pipeline.own()));
             }
             self.modules
                 .insert(version, OwnModules::new(device, index, shader, twice));
@@ -1757,6 +1845,7 @@ impl Pipelines {
                 cuts: shader.whole.as_ref().is_some_and(|whole| whole.cuts),
                 extras: shader.whole.as_ref().map_or(0, |whole| whole.extras as u8),
                 whole: shader.whole.is_some(),
+                shines: shader.sets_roughness,
             },
         }
     }
@@ -1814,8 +1903,13 @@ impl Pipelines {
         simpler: Option<&str>,
     ) -> wgpu::RenderPipeline {
         let module = self.module(pipeline);
-        self.maker
-            .build_from(device, module, (pipeline, self.light), simpler)
+        self.maker.build_from(
+            device,
+            module,
+            (pipeline, self.light),
+            simpler,
+            Features::ALL,
+        )
     }
 }
 
@@ -1939,6 +2033,7 @@ mod tests {
             mirrored: false,
             skinned: false,
             relief: false,
+            shiny: true,
             sketch: false,
             picture: false,
             on_top: false,
@@ -1975,6 +2070,7 @@ mod tests {
             cuts: false,
             extras: 0,
             whole: true,
+            shines: false,
         };
         let whole = Pipeline::Mesh(Look { own, ..look });
         assert!(whole.simpler().is_empty(), "none of them fits");
@@ -1994,6 +2090,7 @@ mod tests {
                 cuts: false,
                 extras: 0,
                 whole: false,
+                shines: false,
             };
             Look::new(&material, own, false, false).outline()
         };

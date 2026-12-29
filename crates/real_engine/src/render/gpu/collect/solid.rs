@@ -198,6 +198,7 @@ impl Shared<'_> {
         )
         .sketched(&self.quality);
         look.relief &= self.has_relief;
+        look.shiny |= !gpu.pipelines.parts_shiny();
         let sent = gpu.meshes.get(&full);
         if look.surface == Surface::Melt && sent.is_none_or(|mesh| mesh.heat.is_none()) {
             // Its program reads the heat, and this mesh has none.

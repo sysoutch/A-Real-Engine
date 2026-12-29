@@ -434,6 +434,67 @@ fn shows_simple_programs_first(exact: bool) {
     assert_eq!(different.last(), Some(&false), "the best one never came");
 }
 
+/// Programs leave out what a scene does not have. Once it has it, the old ones are
+/// shown until better ones are there, and never simple ones.
+#[test]
+fn a_browser_learns_about_clouds_when_they_come() {
+    for exact in [false, true] {
+        let (Some(mut at_once), Some(mut aside)) = (renderer(false), renderer(false)) else {
+            return;
+        };
+        let Some(mut simple) = renderer(false) else {
+            return;
+        };
+        aside.act_like_browser(exact);
+        let mut app = world(Look::default());
+        app.world.spawn((
+            DirectionalLight::default(),
+            Transform::from_xyz(1.0, 2.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+        ));
+        let mirror = Material::lit(Vec4::ONE).metallic_roughness(1.0, 0.2);
+        square(&mut app, 3.0, mirror);
+        // Tilted, so that it mirrors the sky.
+        let mut all = app.world.query::<(&MeshRenderer, &mut Transform)>();
+        for (_, mut transform) in all.iter_mut(&mut app.world) {
+            transform.rotation = Quat::from_rotation_x(-0.6);
+        }
+        let middle = |image: &Image| pixel(image, SIZE / 2, SIZE / 2);
+        // The first one in a browser is a simple one.
+        let mut settle = |app: &mut App, simple_first: bool| {
+            let wanted = picture(&mut at_once, app);
+            let best = app.world.remove_resource::<Quality>();
+            app.world.insert_resource(Quality {
+                level: QualityLevel::Lowest,
+                auto_tune: false,
+                ..Default::default()
+            });
+            let simple = middle(&picture(&mut simple, app));
+            app.world.remove_resource::<Quality>();
+            if let Some(best) = best {
+                app.world.insert_resource(best);
+            }
+            let mut last = None;
+            let mut simple_ones = 0;
+            for _ in 0..30 {
+                let image = picture(&mut aside, app);
+                assert!(simple_first || !aside.is_waiting(), "a picture went away");
+                simple_ones += (!aside.is_waiting() && middle(&image) == simple) as u32;
+                last = Some(image);
+            }
+            assert_eq!(simple_ones > 0, simple_first, "{simple:?}");
+            assert!(last.is_some_and(|image| image.rgba == wanted.rgba));
+            middle(&wanted)
+        };
+        let clear = settle(&mut app, true);
+        app.world.resource_mut::<Environment>().skybox = Skybox {
+            clouds: 0.8,
+            cloud_speed: 0.0,
+            ..Skybox::default()
+        };
+        assert_ne!(clear, settle(&mut app, false), "no clouds to be seen");
+    }
+}
+
 #[test]
 fn a_browser_never_shows_a_shader_file_without_its_colors() {
     // All the color comes from the file, as for holograms.

@@ -197,6 +197,9 @@ impl Renderer {
         let light = mode == ViewMode::Material
             && views.iter().any(|view| view.sky)
             && self.keeps_light(&views, &look, &quality);
+        let features = views.iter().map(|view| view.globals.features());
+        let features = features.fold(Features::NONE, Features::and);
+        self.pipelines.grow(&self.device, features);
         self.pipelines.set_light(&self.device, light);
         for view in &mut views {
             view.globals.detail.w = light as u32 as f32;

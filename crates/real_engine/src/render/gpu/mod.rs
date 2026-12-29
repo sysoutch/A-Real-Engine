@@ -25,6 +25,7 @@ use crate::render::arrive::{bytes_of, Arrived, Arriving, Key, Order, Sorted, Wor
 use crate::render::blocks::Family;
 use crate::render::compress::{exact_memory_of, memory_of, suits, ImageCompression};
 use crate::render::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
+use crate::render::features::Features;
 use crate::render::filled::Filled;
 use crate::render::lamps::LampsUniform;
 use crate::render::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};

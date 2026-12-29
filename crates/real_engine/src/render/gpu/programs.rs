@@ -89,6 +89,7 @@ impl Renderer {
                 // Without this, WebGL2 spent 20 seconds on a program that it
                 // never uses.
                 look.relief &= has_relief;
+                look.shiny |= !self.pipelines.parts_shiny();
                 let all = [
                     Some(Pipeline::Mesh(look)),
                     look.shadow(),
@@ -316,6 +317,7 @@ impl Renderer {
                 let own = learn(&mut self.pipelines, &self.device, world, material);
                 let mut look = Look::new(material, own, false, false).sketched(quality);
                 look.relief &= has_relief;
+                look.shiny |= !self.pipelines.parts_shiny();
                 wanted.push((Pipeline::Mesh(look), true));
             }
             wanted.push((Pipeline::Sky, true));

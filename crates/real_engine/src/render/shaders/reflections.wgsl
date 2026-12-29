@@ -17,6 +17,9 @@ const MIRROR_ROUGHEST: f32 = 0.45;
 // Whether this step of the picture can show reflections. The first step draws
 // what the others read, and has only an image of one pixel in its place.
 fn mirrors() -> bool {
+    if !HAS_MIRRORS {
+        return false;
+    }
     return globals.shadows.w > 0.5 && textureDimensions(scene_color).x > 1u;
 }
 

@@ -162,3 +162,9 @@ struct Varyings {
     // The same place on the image as `uv`, but where `world` is.
     @location(5) spot: vec2<f32>,
 };
+
+// Set for each program: what the scene has none of is left out, see features.rs.
+override HAS_CLOUDS: bool = true;
+override HAS_WATER: bool = true;
+override HAS_BOUNCE: bool = true;
+override HAS_MIRRORS: bool = true;

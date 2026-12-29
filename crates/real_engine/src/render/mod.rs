@@ -8,6 +8,7 @@ mod bounce;
 mod compress;
 mod culling;
 mod decode;
+mod features;
 mod filled;
 mod gpu;
 pub(crate) mod joined;

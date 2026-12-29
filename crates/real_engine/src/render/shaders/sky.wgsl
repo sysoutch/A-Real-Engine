@@ -57,6 +57,9 @@ fn cloud_shape(p: vec2<f32>, blur: f32) -> f32 {
 // float in a flat layer that is looked into `looks` times on the way up.
 // Rough surfaces see them blurred.
 fn clouds(direction: vec3<f32>, looks: f32, roughness: f32) -> vec4<f32> {
+    if !HAS_CLOUDS {
+        return vec4<f32>(0.0);
+    }
     let cover = globals.sky_clouds.x;
     if cover <= 0.0 || direction.y <= 0.0 {
         return vec4<f32>(0.0);
