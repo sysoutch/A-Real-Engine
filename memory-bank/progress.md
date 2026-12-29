@@ -12,8 +12,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Release build: 6.5 and 6.6 s before (measured the day before), now 5.6, 5.7 and 5.8 s. That is about an eighth, less than the 20 to 28 percent of the small test: a part of the start is no JavaScript.
 - Garbage collection is not the cause: it took 5 ms in all of it. The time is spread over the interpreter, with no single place that stands out.
 - `installer/licenses.mjs` lists copies in `vendor` like other libraries.
-- Checked: all tests of `real_script` with Clang, one of them new for comparisons; Clippy, format, the picture of the match, the list of licenses. The build without Clang was made and
-  played, its tests were not run. Not checked: Linux, whether GitHub's Windows machines have Clang (they fall back if not), the installer, all other tests. Browsers do not use QuickJS.
+- Checked: all tests of `real_script` with Clang, one of them new for comparisons; Clippy, format, the picture of the match, the list of licenses. The same tests
+  without Clang, and the match played with it. On Linux only the copy itself was built. Not checked: the engine on Linux, whether GitHub's Windows machines have Clang (they fall back if not), the installer, all other tests. Browsers do not use QuickJS.
 
 ## 2026-12-29: Pages work on whole shapes outside JavaScript on computers
 
