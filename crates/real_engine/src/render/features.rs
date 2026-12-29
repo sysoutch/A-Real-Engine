@@ -1,6 +1,6 @@
-//! What a scene does not use is left out of its programs. A browser with WebGL
-//! translates every program anew, and most of that time went into clouds, water,
-//! mirror images and bounced light, also where there are none.
+//! What a scene does not use is left out of the programs of pages. A browser with
+//! WebGL translates every program anew, and most of that time went into clouds,
+//! water, mirror images and bounced light, also where there are none.
 
 /// Parts of the light that a program can do without.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

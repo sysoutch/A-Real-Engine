@@ -1,7 +1,7 @@
 //! The graphics card's programs. Each one is built when it is first needed.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -37,8 +37,6 @@ pub(super) enum Own {
         /// A whole program, which passes other values from corners to pixels
         /// than those of the engine.
         whole: bool,
-        /// Says itself how rough it is, so it may mirror something.
-        shines: bool,
     },
 }
 
@@ -75,8 +73,6 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
-    /// Smooth enough to show mirror images. The part for them is large too.
-    pub shiny: bool,
     /// Drawn with the small programs that stand in for the usual ones: with the
     /// quality "Lowest", and for ground as other things mirror it.
     pub sketch: bool,
@@ -133,8 +129,6 @@ impl Look {
                     Surface::Lit | Surface::SnowIce | Surface::Toon
                 ),
             relief: material.surface == Surface::Ground,
-            shiny: material.mirrors()
-                || !material.unlit && matches!(own, Own::Shader { shines: true, .. }),
             sketch: false,
             picture: material.surface == Surface::Lit
                 && material.unlit
@@ -433,14 +427,16 @@ impl Pipeline {
         }
     }
 
-    /// Which of these its program can use. Only the lit ones are large enough for
-    /// it to matter, all others know everything.
+    /// Which of these its program can use. Only those of pages leave something out:
+    /// a page has many, all of them made while the player waits. The engine's own
+    /// begin before the scene is there, and most would have to be made twice.
     fn features(self, all: Features) -> Features {
         match self {
-            Self::Mesh(look) if look.view == ViewMode::Material => Features {
-                mirrors: all.mirrors && look.shiny,
-                ..all
-            },
+            Self::Mesh(Look {
+                own: Own::Shader { whole: true, .. },
+                view: ViewMode::Material,
+                ..
+            }) => all,
             _ => Features::ALL,
         }
     }
@@ -574,9 +570,6 @@ struct Later {
     open: Vec<(Program, Key, Option<&'static str>, bool)>,
     /// Pipelines that are not made yet, or not from their best program.
     wanted: Vec<Key>,
-    /// Made from their best program, before the scene got something that it does
-    /// not know. They are shown until the new one is there.
-    outgrown: Vec<Key>,
     /// What the scenes had so far.
     features: Features,
     /// Something that this picture needs is not there.
@@ -1227,7 +1220,6 @@ impl Pipelines {
             programs: HashMap::new(),
             open: Vec::new(),
             wanted: Vec::new(),
-            outgrown: Vec::new(),
             features: Features::NONE,
             missing: false,
         });
@@ -1499,9 +1491,6 @@ impl Pipelines {
         let mut found = None;
         let mut finished = None;
         let features = pipeline.features(later.features);
-        // What it has is better than anything simpler.
-        let outgrown = later.outgrown.contains(&key);
-        let simpler = if outgrown { &[] } else { simpler };
         for choice in std::iter::once(None).chain(simpler.iter().copied().map(Some)) {
             let parts = self.maker.parts(pipeline);
             let program = Program {
@@ -1512,7 +1501,7 @@ impl Pipelines {
                 features,
                 exact: later.aside.is_exact().then_some((key, self.maker.samples)),
             };
-            let large = choice.is_none() && !pipeline.simpler().is_empty() && !sketch;
+            let large = choice.is_none() && !simpler.is_empty() && !sketch;
             match later.programs.get(&program) {
                 Some(Progress::Good(made)) => {
                     found = Some(choice);
@@ -1531,7 +1520,7 @@ impl Pipelines {
                 break;
             }
         }
-        let nothing_works = found.is_none() && !wants_more && !outgrown && pipeline.own().is_none();
+        let nothing_works = found.is_none() && !wants_more && pipeline.own().is_none();
         if nothing_works {
             // Lets the page tell what the driver said.
             found = Some(simpler.last().copied());
@@ -1542,9 +1531,6 @@ impl Pipelines {
                     .build_from(device, self.module(pipeline), key, choice, features)
             });
             self.made.insert(key, made);
-        }
-        if !wants_more {
-            later.outgrown.retain(|other| *other != key);
         }
         if wants_more && !later.wanted.contains(&key) {
             later.wanted.push(key);
@@ -1576,23 +1562,11 @@ impl Pipelines {
             }
             !outdated
         });
-        let mut again: Vec<Key> = later.wanted.iter().copied().filter(changes).collect();
-        for key in self.made.keys().filter(|key| changes(key)) {
-            if !later.wanted.contains(key) {
-                later.outgrown.push(*key);
-                again.push(*key);
-            }
-        }
+        let again = later.wanted.iter().chain(self.made.keys());
+        let again: HashSet<Key> = again.copied().filter(changes).collect();
         for key in again {
             self.choose(device, key);
         }
-    }
-
-    /// Whether what mirrors other things gets programs of its own. Only WebGL,
-    /// where many pipelines share one, is so slow that it helps.
-    pub fn parts_shiny(&self) -> bool {
-        let later = self.later.as_ref();
-        later.is_some_and(|later| !later.aside.is_exact())
     }
 
     /// Like [`Self::prepare`], for something that no picture needs yet.
@@ -1671,7 +1645,6 @@ impl Pipelines {
         if let Some(later) = &mut self.later {
             // Those that are still needed are asked for again.
             later.wanted.clear();
-            later.outgrown.clear();
             let programs = &mut later.programs;
             let is_queued = |state: Option<&Progress>| matches!(state, Some(Progress::Queued));
             later.open.retain(|(program, ..)| {
@@ -1829,9 +1802,6 @@ impl Pipelines {
                 later.programs.retain(|program, _| !is_old(program.own));
                 later.open.retain(|(program, ..)| !is_old(program.own));
                 later.wanted.retain(|(pipeline, _)| !is_old(pipeline.own()));
-                later
-                    .outgrown
-                    .retain(|(pipeline, _)| !is_old(pipeline.own()));
             }
             self.modules
                 .insert(version, OwnModules::new(device, index, shader, twice));
@@ -1844,7 +1814,6 @@ impl Pipelines {
                 cuts: shader.whole.as_ref().is_some_and(|whole| whole.cuts),
                 extras: shader.whole.as_ref().map_or(0, |whole| whole.extras as u8),
                 whole: shader.whole.is_some(),
-                shines: shader.sets_roughness,
             },
         }
     }
@@ -2032,7 +2001,6 @@ mod tests {
             mirrored: false,
             skinned: false,
             relief: false,
-            shiny: true,
             sketch: false,
             picture: false,
             on_top: false,
@@ -2069,7 +2037,6 @@ mod tests {
             cuts: false,
             extras: 0,
             whole: true,
-            shines: false,
         };
         let whole = Pipeline::Mesh(Look { own, ..look });
         assert!(whole.simpler().is_empty(), "none of them fits");
@@ -2089,7 +2056,6 @@ mod tests {
                 cuts: false,
                 extras: 0,
                 whole: false,
-                shines: false,
             };
             Look::new(&material, own, false, false).outline()
         };

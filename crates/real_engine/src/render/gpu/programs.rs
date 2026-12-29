@@ -58,7 +58,7 @@ impl Renderer {
     }
 
     /// What a scene will show once all of it is there. Its materials arrive before its
-    /// water does, and programs without water would be made for nothing.
+    /// water does, and the first programs without water would be made for nothing.
     pub(super) fn expected(&self, world: &World) -> Features {
         if !self.pipelines.reads_slowly() {
             return Features::ALL;
@@ -73,7 +73,6 @@ impl Renderer {
             bounce: lights
                 .as_mut()
                 .is_some_and(|all| all.iter(world).any(|light| light.strength > 0.0)),
-            // Only what is smooth gets the part for it.
             mirrors: allowed(world).reflections,
         }
     }
@@ -110,7 +109,6 @@ impl Renderer {
                 // Without this, WebGL2 spent 20 seconds on a program that it
                 // never uses.
                 look.relief &= has_relief;
-                look.shiny |= !self.pipelines.parts_shiny();
                 let all = [
                     Some(Pipeline::Mesh(look)),
                     look.shadow(),
@@ -338,7 +336,6 @@ impl Renderer {
                 let own = learn(&mut self.pipelines, &self.device, world, material);
                 let mut look = Look::new(material, own, false, false).sketched(quality);
                 look.relief &= has_relief;
-                look.shiny |= !self.pipelines.parts_shiny();
                 wanted.push((Pipeline::Mesh(look), true));
             }
             wanted.push((Pipeline::Sky, true));

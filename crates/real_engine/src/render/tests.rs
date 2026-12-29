@@ -434,64 +434,66 @@ fn shows_simple_programs_first(exact: bool) {
     assert_eq!(different.last(), Some(&false), "the best one never came");
 }
 
-/// Programs leave out what a scene does not have. Once it has it, the old ones are
-/// shown until better ones are there, and never simple ones.
+/// Programs of pages leave out what a scene does not have. Once it has it, the old
+/// ones are shown until better ones are there.
 #[test]
-fn a_browser_learns_about_clouds_when_they_come() {
+fn a_page_learns_about_clouds_when_they_come() {
+    // A mirror.
+    let code = "\
+struct GlueValues { slots: array<vec4<f32>, 1>, }
+fn page_corner() {}
+fn page_pixels() {
+    let light = page_light(
+        page_view_position(), page_view_normal(), vec4<f32>(1.0), 1.0, 0.2, vec3<f32>(0.0));
+    page_pixel = vec4<f32>(page_finish(light), 1.0);
+}
+";
     for exact in [false, true] {
         let (Some(mut at_once), Some(mut aside)) = (renderer(false), renderer(false)) else {
             return;
         };
-        let Some(mut simple) = renderer(false) else {
-            return;
-        };
         aside.act_like_browser(exact);
         let mut app = world(Look::default());
-        app.world.spawn((
-            DirectionalLight::default(),
-            Transform::from_xyz(1.0, 2.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
-        ));
-        let mirror = Material::lit(Vec4::ONE).metallic_roughness(1.0, 0.2);
+        let shader = Shader::whole(ShaderProgram {
+            code: code.into(),
+            ..ShaderProgram::default()
+        });
+        assert_eq!(shader.problem, None);
+        let shader = app.world.resource_mut::<Assets<Shader>>().add(shader);
+        let mirror = Material {
+            shader: Some(shader),
+            ..Material::lit(Vec4::ONE)
+        };
         square(&mut app, 3.0, mirror);
-        // Tilted, so that it mirrors the sky.
+        // Tilted, so that it shows the sky.
         let mut all = app.world.query::<(&MeshRenderer, &mut Transform)>();
         for (_, mut transform) in all.iter_mut(&mut app.world) {
             transform.rotation = Quat::from_rotation_x(-0.6);
         }
         let middle = |image: &Image| pixel(image, SIZE / 2, SIZE / 2);
-        // The first one in a browser is a simple one.
-        let mut settle = |app: &mut App, simple_first: bool| {
+        let empty = middle(&picture(&mut at_once, &mut world(Look::default())));
+        let mut settle = |app: &mut App, is_there: bool| {
             let wanted = picture(&mut at_once, app);
-            let best = app.world.remove_resource::<Quality>();
-            app.world.insert_resource(Quality {
-                level: QualityLevel::Lowest,
-                auto_tune: false,
-                ..Default::default()
-            });
-            let simple = middle(&picture(&mut simple, app));
-            app.world.remove_resource::<Quality>();
-            if let Some(best) = best {
-                app.world.insert_resource(best);
-            }
             let mut last = None;
-            let mut simple_ones = 0;
+            let mut changes = 0;
             for _ in 0..30 {
                 let image = picture(&mut aside, app);
-                assert!(simple_first || !aside.is_waiting(), "a picture went away");
-                simple_ones += (!aside.is_waiting() && middle(&image) == simple) as u32;
+                assert!(!is_there || middle(&image) != empty, "it went away");
+                changes += last.is_some_and(|last: Image| last.rgba != image.rgba) as u32;
                 last = Some(image);
             }
-            assert_eq!(simple_ones > 0, simple_first, "{simple:?}");
             assert!(last.is_some_and(|image| image.rgba == wanted.rgba));
-            middle(&wanted)
+            (middle(&wanted), changes)
         };
-        let clear = settle(&mut app, true);
+        let (clear, _) = settle(&mut app, false);
         app.world.resource_mut::<Environment>().skybox = Skybox {
             clouds: 0.8,
             cloud_speed: 0.0,
             ..Skybox::default()
         };
-        assert_ne!(clear, settle(&mut app, false), "no clouds to be seen");
+        let (cloudy, changes) = settle(&mut app, true);
+        assert_ne!(clear, cloudy, "no clouds to be seen");
+        assert!(changes > 0, "the old program knew the clouds already");
     }
 }
 
