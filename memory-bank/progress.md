@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-29: Bottlefield's map is a scene
+
+- In Bottlefield's repository (its task 3793): `tools/real-engine/build.mjs` writes the Yard as a scene, with a prefab for each part, and the game builds its
+  map from it. Boxes can be moved, turned, copied, resized and deleted, parts everything but resized, and the Sun turns the game's sun too.
+  What blocks the way turns in quarter turns. A changed scene stays when the project is built again (`BOTTLEFIELD_FRESH_MAP=1` gets the original back),
+  and players only meet others with the same map. The moving crane, the floor and the places where drinks start stay in the game's code.
+- Checked: walls, breakables and pickups are where they were, to a centimeter. A map changed in the editor, played there without a window, and in Chrome
+  with WebGPU and WebGL. Not checked: other maps, phones, a network match on a changed map, how bots find their way on one, turning the Sun.
+
 ## 2026-12-29: Bottlefield's menu chooses the mode
 
 - In Bottlefield's repository (its task 3791): the menu of the Yard has the mode (free-for-all or teams) and how many drinks play, by mouse and
