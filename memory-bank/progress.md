@@ -12,7 +12,10 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   the network: a guest gets the map of the host. In are the Recycling Yard, the Bottling Plant, the Back Bar, the Fridge and the Cellar.
 - Checked without a window: each of these maps has the same walls, pickups and hiding places from its scene as from the game. A match in the Plant, the Bar and an arena
   made in the editor, two players on that arena, the menu on low and on narrow screens, and that changed scenes stay when the project is built again.
-  Not checked: browsers (their player has to be built again), phones.
+- Found in Chrome and fixed (357): any removed object with a script emptied the page of the three.js script that still ran, so the small portrait filled
+  the screen. Now only what belongs to the script that goes is taken away. Played after that in Chrome: the Yard with WebGPU and WebGL, and the
+  Plant chosen in the menu with both. The Plant runs at only about 8 pictures a second with WebGL (WebGPU: over 100), which is still open.
+  Not checked: phones, the other three maps in browsers, two players in browsers.
 
 ## 2026-12-29: A whole new map for Bottlefield, and HTML of pages
 
