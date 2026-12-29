@@ -1,6 +1,7 @@
 //! The graphics card's programs. Each one is built when it is first needed.
 
 use std::borrow::Cow;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -654,11 +655,23 @@ struct OwnModules {
     index: u32,
     /// Its problem was told.
     told: bool,
-    picture: wgpu::ShaderModule,
-    depth: wgpu::ShaderModule,
-    /// The same two once more, for [`Later`].
-    again: Option<[wgpu::ShaderModule; 2]>,
+    shader: Shader,
+    picture: OwnPart,
+    depth: OwnPart,
+    /// [`Later`] wants programs of its own.
+    twice: bool,
     checked: Checked,
+}
+
+/// One of the two programs. Reading it takes long in browsers, and many things
+/// cast no shadow, so it is only made when something asks for it.
+#[derive(Default)]
+struct OwnPart {
+    module: OnceCell<wgpu::ShaderModule>,
+    /// The same once more, for [`Later`].
+    again: OnceCell<wgpu::ShaderModule>,
+    /// What was read for one of them, until the other one has it too.
+    read: RefCell<Option<wgpu::naga::Module>>,
 }
 
 /// How many versions of a shader file stay ready. The editor shows two worlds,
@@ -1327,7 +1340,7 @@ impl Pipelines {
             return;
         }
         let (device, maker) = (device.clone(), self.maker.clone());
-        let module = self.module(key.0).clone();
+        let module = self.module(&device, key.0).clone();
         let to = self.beside.done.0.clone();
         let started = std::thread::Builder::new().spawn(move || {
             let mut tell = Tell {
@@ -1381,7 +1394,7 @@ impl Pipelines {
             later.aside.take(started, || {
                 made = Some(self.maker.build_from(
                     device,
-                    self.module(key.0),
+                    self.module(device, key.0),
                     key,
                     simpler,
                     program.features,
@@ -1442,9 +1455,9 @@ impl Pipelines {
                 continue;
             }
             let module = self
-                .module_again(key.0)
+                .module_again(device, key.0)
                 .or(later.shader.as_ref().filter(|_| key.0.own().is_none()))
-                .unwrap_or_else(|| self.module(key.0));
+                .unwrap_or_else(|| self.module(device, key.0));
             // It is meant to go wrong.
             let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
             let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
@@ -1469,13 +1482,13 @@ impl Pipelines {
             .retain(|(program, ..)| !matches!(programs.get(program), Some(Progress::Refused)));
     }
 
-    fn module_again(&self, pipeline: Pipeline) -> Option<&wgpu::ShaderModule> {
+    fn module_again(
+        &self,
+        device: &wgpu::Device,
+        pipeline: Pipeline,
+    ) -> Option<&wgpu::ShaderModule> {
         let modules = self.modules.get(&pipeline.own()?)?;
-        let [picture, depth] = modules.again.as_ref()?;
-        Some(match pipeline {
-            Pipeline::OwnDepth { .. } => depth,
-            _ => picture,
-        })
+        modules.again(device, part_of(pipeline))
     }
 
     /// Makes a pipeline from the best program that is ready, and orders better
@@ -1528,7 +1541,7 @@ impl Pipelines {
         if let Some(choice) = found {
             let made = finished.unwrap_or_else(|| {
                 self.maker
-                    .build_from(device, self.module(pipeline), key, choice, features)
+                    .build_from(device, self.module(device, pipeline), key, choice, features)
             });
             self.made.insert(key, made);
         }
@@ -1796,13 +1809,13 @@ impl Pipelines {
             self.made.retain(|(pipeline, _), _| !is_old(pipeline));
             self.unsure.retain(|(pipeline, _), _| !is_old(pipeline));
             self.modules.retain(|version, _| !others.contains(version));
-            let twice = (self.later.as_ref()).is_some_and(|later| !later.aside.is_exact());
             if let Some(later) = &mut self.later {
                 let is_old = |own: Option<u64>| own.is_some_and(|own| others.contains(&own));
                 later.programs.retain(|program, _| !is_old(program.own));
                 later.open.retain(|(program, ..)| !is_old(program.own));
                 later.wanted.retain(|(pipeline, _)| !is_old(pipeline.own()));
             }
+            let twice = (self.later.as_ref()).is_some_and(|later| !later.aside.is_exact());
             self.modules
                 .insert(version, OwnModules::new(device, index, shader, twice));
         }
@@ -1831,15 +1844,11 @@ impl Pipelines {
     }
 
     /// The program that the parts of a pipeline are in.
-    fn module(&self, pipeline: Pipeline) -> &wgpu::ShaderModule {
+    fn module(&self, device: &wgpu::Device, pipeline: Pipeline) -> &wgpu::ShaderModule {
         let own = pipeline
             .own()
             .and_then(|version| self.modules.get(&version));
-        match (own, pipeline) {
-            (Some(own), Pipeline::OwnDepth { .. }) => &own.depth,
-            (Some(own), _) => &own.picture,
-            (None, _) => &self.shader,
-        }
+        own.map_or(&self.shader, |own| own.module(device, part_of(pipeline)))
     }
 
     /// Builds a program, or a smaller one that looks plainer if the driver
@@ -1870,7 +1879,7 @@ impl Pipelines {
         pipeline: Pipeline,
         simpler: Option<&str>,
     ) -> wgpu::RenderPipeline {
-        let module = self.module(pipeline);
+        let module = self.module(device, pipeline);
         self.maker.build_from(
             device,
             module,
@@ -1883,51 +1892,96 @@ impl Pipelines {
 
 impl OwnModules {
     fn new(device: &wgpu::Device, index: u32, shader: &Shader, twice: bool) -> Self {
-        // Only a browser's own WebGPU reads the text itself. For all others that
-        // is done here, once for all modules.
-        let own_reader = device.adapter_info().backend == wgpu::Backend::BrowserWebGpu;
-        let read = [Part::Picture, Part::Depth].map(|part| match own_reader {
-            true => None,
-            false => shader.module(part),
-        });
-        // Nobody else needs it, and it is large.
-        shader.take_read();
-        let source = |part| match &read[part as usize] {
-            Some(module) => wgpu::ShaderSource::Naga(Cow::Owned(module.clone())),
-            None => wgpu::ShaderSource::Wgsl(shader.program(part).0.into()),
+        let modules = Self {
+            index,
+            told: false,
+            shader: shader.clone(),
+            picture: OwnPart::default(),
+            depth: OwnPart::default(),
+            twice,
+            checked: Checked::default(),
         };
-        let make = |part| {
-            let (_, before) = shader.program(part);
+        if reads_itself(device) {
+            // Its answer comes later, and nothing can be made before that.
+            modules.ask_browser(device);
+        } else {
+            // It was checked when it was read.
+            *lock(&modules.checked) = Check::Good;
+        }
+        modules
+    }
+
+    fn part(&self, part: Part) -> &OwnPart {
+        match part {
+            Part::Picture => &self.picture,
+            Part::Depth => &self.depth,
+        }
+    }
+
+    fn module(&self, device: &wgpu::Device, part: Part) -> &wgpu::ShaderModule {
+        let kept = self.part(part);
+        let keep = self.twice && kept.again.get().is_none();
+        kept.module.get_or_init(|| self.make(device, part, keep))
+    }
+
+    fn again(&self, device: &wgpu::Device, part: Part) -> Option<&wgpu::ShaderModule> {
+        let kept = self.part(part);
+        let keep = kept.module.get().is_none();
+        let make = || self.make(device, part, keep);
+        self.twice.then(|| kept.again.get_or_init(make))
+    }
+
+    /// Hands a program over that is read here. `keep` holds on to what was read, for
+    /// the other one of its kind.
+    fn make(&self, device: &wgpu::Device, part: Part, keep: bool) -> wgpu::ShaderModule {
+        let known = self.part(part).read.take();
+        let source = match known.or_else(|| self.shader.module(part)) {
+            Some(read) => {
+                if keep {
+                    *self.part(part).read.borrow_mut() = Some(read.clone());
+                }
+                wgpu::ShaderSource::Naga(Cow::Owned(read))
+            }
+            None => wgpu::ShaderSource::Wgsl(self.shader.program(part).0.into()),
+        };
+        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("own shader"),
+            source,
+        });
+        let failed = scope.pop();
+        let (checked, shader) = (self.checked.clone(), self.shader.clone());
+        soon(async move {
+            if let Some(error) = failed.await {
+                let (_, before) = shader.program(part);
+                *lock(&checked) = Check::Bad(shader.problem_at(None, before, &error.to_string()));
+            }
+        });
+        module
+    }
+
+    /// Gives the text of both parts to a browser that reads it itself.
+    fn ask_browser(&self, device: &wgpu::Device) {
+        let [picture, depth] = [Part::Picture, Part::Depth].map(|part| {
+            let (text, before) = self.shader.program(part);
             let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("own shader"),
-                source: source(part),
+                source: wgpu::ShaderSource::Wgsl(text.into()),
             });
             let info = module.get_compilation_info();
-            (module, before, info, scope.pop())
-        };
-        let picture = make(Part::Picture);
-        let depth = make(Part::Depth);
-        let again = twice.then(|| {
-            [Part::Picture, Part::Depth].map(|part| {
-                let guard = device.push_error_scope(wgpu::ErrorFilter::Validation);
-                let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("own shader"),
-                    source: source(part),
-                });
-                drop(guard.pop());
-                module
-            })
+            let failed = scope.pop();
+            let _ = self.part(part).module.set(module);
+            (before, info, failed)
         });
-        let checked = Checked::default();
-        let (result, shader) = (checked.clone(), shader.clone());
-        let (picture, before, info, failed) = picture;
-        let (depth, depth_before, depth_info, depth_failed) = depth;
+        // Nobody else needs it, and it is large.
+        self.shader.take_read();
+        let (result, shader) = (self.checked.clone(), self.shader.clone());
         soon(async move {
             let mut problem = None;
             for (before, info, failed) in [
-                (before, info.await, failed.await),
-                (depth_before, depth_info.await, depth_failed.await),
+                (picture.0, picture.1.await, picture.2.await),
+                (depth.0, depth.1.await, depth.2.await),
             ] {
                 let mut messages = info.messages.into_iter();
                 let is_error = |m: &wgpu::CompilationMessage| {
@@ -1943,14 +1997,18 @@ impl OwnModules {
             }
             *lock(&result) = problem.map_or(Check::Good, Check::Bad);
         });
-        Self {
-            index,
-            told: false,
-            picture,
-            depth,
-            again,
-            checked,
-        }
+    }
+}
+
+/// Only a browser's own WebGPU reads the text itself. For all others that is done here.
+fn reads_itself(device: &wgpu::Device) -> bool {
+    device.adapter_info().backend == wgpu::Backend::BrowserWebGpu
+}
+
+fn part_of(pipeline: Pipeline) -> Part {
+    match pipeline {
+        Pipeline::OwnDepth { .. } => Part::Depth,
+        _ => Part::Picture,
     }
 }
 

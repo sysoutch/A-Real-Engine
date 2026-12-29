@@ -138,10 +138,14 @@ function waysOf(one, isUsual) {
 let programs = new Map();
 export function forgetPrograms() { programs = new Map(); }
 
+/** The picture in which a program was made that took long, as they do in browsers. */
+let busy = null;
+
 /** The program of a material, made when it is needed. `state` remembers what the
- * page made of it. Null if it cannot be shown. */
+ * page made of it. Null if it cannot be shown, and undefined if another picture has
+ * time for it. Several at once would make a game stand still. */
 export function programOf(state, material, ways) {
-  const { renderer, instanced, spread, tinted, cuts, fog, rough, metal, nextId } = ways;
+  const { renderer, instanced, spread, tinted, cuts, fog, rough, metal, nextId, round, waits } = ways;
   const { isShaderMaterial } = material;
   if (state.version !== material.version || !state.shader) {
     state.version = material.version;
@@ -186,12 +190,17 @@ export function programOf(state, material, ways) {
   const text = `${head}|${instanced}${spread}|${seen}|${shader.vertexShader}|${shader.fragmentShader}`;
   let program = programs.get(text);
   if (program === undefined) {
+    if (waits && busy === round) {
+      state.key = null;
+      return undefined;
+    }
     const [vertex, fragment] = [shader.vertexShader, shader.fragmentShader].map((part) => head + whole(part));
     const before = spread ? copiesInShader(tinted) : "";
     const pictures = state.images;
     const ways = pictures.map((name) => waysOf(uniforms[name], name === usual));
     const id = nextId();
     const made = command("program", { id, vertex: before + vertex, fragment, copies: instanced && !spread, pictures, ways });
+    if (made.slow) busy = round;
     if (made.problem) hint(`${material.name || material.type}: its shader cannot be shown, so it looks plain. ${made.problem}`);
     program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name) => name !== usual) };
     if (program) program.shape = program.extras.map(({ name, at }) => `${name}${at}`).join();

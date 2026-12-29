@@ -46,6 +46,10 @@ let records = new Map();
 let others = new Map();
 /** What the page drew since the last picture. */
 let drawn = null;
+/** Whether something of the last drawing has to wait for its shader. */
+let waiting = false;
+/** What was drawn last, while something waits. Pages may not draw it again. */
+let unfinished = null;
 /** What it wants to have in its render targets. */
 let shots = new Map();
 /** Each drawing sees one layer of the engine. The first is the screen. */
@@ -559,7 +563,8 @@ function isMaterialAsBefore(sent, m, object, program) {
   return same;
 }
 
-function materialOf(material, object) {
+/** `waits` says that it may come with a later picture. Then its entry is `late`. */
+function materialOf(material, object, waits) {
   const sent = stateOf(material, object);
   const written = hasProgram(material) && !object?.isPoints;
   if (object?.isPoints && material.isShaderMaterial) hint("points cannot have a shader of the page yet, so they get a plain color");
@@ -590,7 +595,12 @@ function materialOf(material, object) {
   let program = null;
   if (written) {
     if (!lit && !m.isMeshBasicMaterial && !m.isShaderMaterial) hint(`${m.type}: \`onBeforeCompile\` has no effect for this kind`);
-    else program = programOf(sent, m, { renderer: cutter, instanced, spread, tinted, cuts: (cuts?.length ?? 0) / 4, fog, rough, metal, nextId: () => ++ids });
+    else program = programOf(sent, m, { renderer: cutter, instanced, spread, tinted, cuts: (cuts?.length ?? 0) / 4, fog, rough, metal, nextId: () => ++ids, round, waits });
+  }
+  sent.entry.late = program === undefined;
+  if (sent.entry.late) {
+    waiting = true;
+    return sent.entry;
   }
   sent.entry.program = program;
   if (sent.was && isMaterialAsBefore(sent, m, object, program)) {
@@ -714,8 +724,8 @@ function isAsBefore(object, geometry, quick, view) {
   if (entry.gone || mesh.gone) return false;
   // Many share a material and a shape, which are looked at once.
   const sent = stateOf(material, object);
-  if (sent.seen !== round) materialOf(material, object);
-  if (sent.entry !== entry || entry.ways !== quick.ways) return false;
+  if (sent.seen !== round) materialOf(material, object, view.stays);
+  if (sent.entry !== entry || entry.late || entry.ways !== quick.ways) return false;
   if (geometry[SENT]?.seen !== round) shapeOf(geometry);
   if (geometry[SENT].stamp !== mesh.stamp) return false;
   mesh.used = round;
@@ -803,7 +813,13 @@ function showObject(object, view) {
     }
     const isLine = object.isLine || (object.isMesh && material.wireframe);
     const kind = isLine ? "lines" : object.isPoints ? "points" : "mesh";
-    const entry = isLine ? null : materialOf(material, object);
+    const entry = isLine ? null : materialOf(material, object, view.stays);
+    if (entry?.late) {
+      // It stays as it was, or comes with one of the next pictures.
+      record.quick = null;
+      if (part.was && moved) placeAt(part.id, matrixWorld);
+      return;
+    }
     // One shape of all copies, if the shader reads more of each than its place.
     const spread = kind === "mesh" && entry.program && hasOwnValues(object);
     const instanced = object.isInstancedMesh === true && !spread;
@@ -819,6 +835,8 @@ function showObject(object, view) {
         part.layers = SCREEN;
         record.changed = true;
       }
+      // Which drawings show it was not sent while it had to wait.
+      if (!part.was) record.changed = true;
       part.was = now;
       command("thing", {
         id: part.id, kind, mesh: mesh?.id, material: entry?.id, bones: bones ? bones.skeleton.bones.length : 0,
@@ -1206,6 +1224,10 @@ function drawScreen() {
 }
 
 function sync() {
+  // Some pages draw only when something changed.
+  drawn ??= unfinished;
+  unfinished = null;
+  waiting = false;
   if (!drawn && !shots.size) {
     if (last.get(SCREEN)?.scene) round++;
     return;
@@ -1215,7 +1237,9 @@ function sync() {
   const { renderer } = drawn ?? shots.values().next().value;
   cutter = renderer;
   drawShots();
+  const now = drawn;
   if (isNew) drawScreen();
+  if (waiting) unfinished = now;
 
   for (const known of allRecords()) {
     for (const record of known.values()) {
@@ -1227,7 +1251,7 @@ function sync() {
       record.changed = false;
       for (const part of record.parts) {
         const wanted = part.hidden ? 0 : now;
-        if (part.layers === wanted) continue;
+        if (!part.was || part.layers === wanted) continue;
         part.layers = wanted;
         flags.ids.push(part.id);
         flags.values.push(wanted);
@@ -1255,7 +1279,8 @@ page.leave = (owner, alone) => {
   forgetPrograms();
   fog = null;
   last = new Map();
-  drawn = boss = null;
+  drawn = boss = unfinished = null;
+  waiting = false;
   shown.canvas = null;
   command("leave");
 };
@@ -1365,7 +1390,7 @@ export class WebGLRenderer {
         const [missing, pictures] = $engine.pull("missing", "", 0);
         if (pictures === undefined) return ++looks > LOOKS_FOR_A_PICTURE;
         first ??= pictures;
-        return !missing && pictures >= first + PICTURES_UNTIL_COUNTED;
+        return !missing && !waiting && pictures >= first + PICTURES_UNTIL_COUNTED;
       };
       const look = () => (isReady() ? done() : requestAnimationFrame(look));
       requestAnimationFrame(look);

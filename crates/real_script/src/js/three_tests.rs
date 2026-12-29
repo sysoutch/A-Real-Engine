@@ -63,6 +63,54 @@ fn compile_async_waits_for_what_is_missing() {
     assert_eq!(said_with(0, true), ["ready"]);
 }
 
+/// Browsers read shaders slowly. Several new ones share their pictures out, also if the
+/// page draws only once.
+#[test]
+fn new_shaders_take_turns() {
+    let page = r##"
+        import * as THREE from "three";
+        const renderer = new THREE.WebGLRenderer();
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera();
+        const things = [1, 2, 3].map((number) => {
+            const material = new THREE.MeshStandardMaterial();
+            material.onBeforeCompile = (shader) => {
+                shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>", `gl_FragColor.r = ${number}.0;`);
+            };
+            material.customProgramCacheKey = () => String(number);
+            const thing = new THREE.Mesh(new THREE.BoxGeometry(), material);
+            scene.add(thing);
+            return thing;
+        });
+        renderer.render(scene, camera);
+        things[2].position.x = 5;
+    "##;
+    let shown = |like_browser: bool| {
+        let mut app = app(&[("scripts/page.js", page)]);
+        app.world.insert_resource(Assets::<Image>::default());
+        if like_browser {
+            app.world.insert_resource(super::three::LikeBrowser);
+        }
+        add(&mut app, "Page", "scripts/page.js");
+        let mut places = Vec::new();
+        for _ in 0..4 {
+            app.tick(0.1);
+            let mut things = app
+                .world
+                .query_filtered::<&FixedMatrix, With<MeshRenderer>>();
+            let mut now: Vec<f32> = things.iter(&app.world).map(|at| at.0.w_axis.x).collect();
+            now.sort_by(f32::total_cmp);
+            places.push(now);
+        }
+        places
+    };
+    assert_eq!(shown(false)[0].len(), 3, "elsewhere all come at once");
+    let shown = shown(true);
+    let counts: Vec<usize> = shown.iter().map(Vec::len).collect();
+    assert_eq!(counts, [1, 2, 3, 3]);
+    assert_eq!(shown[3], [0.0, 0.0, 0.0], "nobody drew it elsewhere");
+}
+
 /// Scripts of pages write HTML and then change what is in it.
 #[test]
 fn html_becomes_elements() {

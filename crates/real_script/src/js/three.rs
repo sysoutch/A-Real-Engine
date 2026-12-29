@@ -1138,7 +1138,22 @@ fn program(world: &mut World, fields: &Fields) -> Data {
         ("values", Data::List(values.collect())),
         ("slots", number(made.slots)),
         ("extras", Data::List(extras.collect())),
+        ("slow", reads_slowly(world).into()),
     ])
+}
+
+/// Makes [`program`] act as in a browser, for tests.
+#[cfg(test)]
+#[derive(Resource)]
+pub(super) struct LikeBrowser;
+
+/// Whether reading a shader takes so long that a picture has time for one only.
+fn reads_slowly(_world: &World) -> bool {
+    #[cfg(test)]
+    if _world.contains_resource::<LikeBrowser>() {
+        return true;
+    }
+    cfg!(target_arch = "wasm32")
 }
 
 /// Planes, four numbers for each.
