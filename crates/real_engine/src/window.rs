@@ -6,7 +6,7 @@ use bevy_ecs::prelude::Resource;
 use gilrs::{EventType, Gilrs};
 use glam::Vec2;
 #[cfg(target_arch = "wasm32")]
-use wasm_bindgen::{closure::Closure, JsCast, JsValue};
+use wasm_bindgen::JsCast;
 use web_time::Instant;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -279,10 +279,11 @@ impl BrowserScreen {
         };
         if let Ok(answer) = ask.call0(&page) {
             if let Ok(promise) = answer.dyn_into::<js_sys::Promise>() {
-                let refused = Closure::once_into_js(|_: JsValue| {
-                    log::warn!("the browser allows full screen only after a click or a key");
+                wasm_bindgen_futures::spawn_local(async {
+                    if wasm_bindgen_futures::JsFuture::from(promise).await.is_err() {
+                        log::warn!("the browser allows full screen only after a click or a key");
+                    }
                 });
-                let _ = promise.catch(refused.unchecked_ref());
             }
         }
     }
