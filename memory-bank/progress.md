@@ -3,6 +3,12 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Sprites of pages always look at the camera
+
+- 368: a sprite of a three.js page that stayed the same took the short way for unchanged objects, which did not turn it. From behind it was gone, such as the letters above
+  the zones of Bottlefield. The short way turns sprites now (`facing` in `three/render.js`).
+- Checked: the tests of the three.js layer with a new one, and Domination in Bottlefield. Not checked: browsers, other games.
+
 ## 2026-12-30: Bottlefield on the desktop runs faster
 
 - 360: a match on the desktop was slow because of JavaScript, not because of a limit, vertical sync or the graphics card. QuickJS does not compile it. The worst part:

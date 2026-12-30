@@ -1773,3 +1773,27 @@ fn materials_that_rested_still_change() {
     assert_ne!(steps[3].2, steps[4].2, "a color of a shader");
     assert_eq!((steps[4].3, steps[5].3), (2, 3), "what was hidden");
 }
+
+/// Sprites look at the camera in every picture, also when nothing but the camera moves.
+#[test]
+fn sprites_that_rest_still_face_the_camera() {
+    let page = r#"
+        import * as THREE from "three";
+        const [scene, camera, renderer] = [new THREE.Scene(), new THREE.PerspectiveCamera(), new THREE.WebGLRenderer()];
+        scene.add(new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false })));
+        camera.position.z = 5;
+        let n = 0;
+        renderer.setAnimationLoop(() => {
+          if (++n === 6) { camera.position.z = -5; camera.lookAt(0, 0, 0); }
+          renderer.render(scene, camera);
+        });
+    "#;
+    let front = |frames: usize| {
+        let (mut app, _) = run(page, frames);
+        let mut shown = app.world.query::<(&MeshRenderer, &GlobalTransform)>();
+        let (_, place) = shown.single(&app.world).expect("one sprite");
+        place.0.transform_vector3(Vec3::Z).z
+    };
+    assert!(front(5) > 0.9);
+    assert!(front(9) < -0.9, "seen from behind it has to turn");
+}

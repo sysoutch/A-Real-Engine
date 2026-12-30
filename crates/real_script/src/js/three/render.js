@@ -856,6 +856,17 @@ function mark(record, view) {
   }
 }
 
+/** Where a sprite is, turned to the camera of a drawing. */
+function facing(sprite, { camera }) {
+  const matrix = sprite._facing(camera, seenFrom);
+  if (sprite.material.sizeAttenuation === false && camera.isPerspectiveCamera) {
+    point.setFromMatrixPosition(matrix).applyMatrix4(camera.matrixWorldInverse);
+    const e = matrix.elements;
+    for (let i = 0; i < 12; i++) e[i] *= -point.z;
+  }
+  return matrix;
+}
+
 function showObject(object, view) {
   const { geometry } = object;
   if (!geometry?.attributes?.position) return;
@@ -864,7 +875,11 @@ function showObject(object, view) {
   const quick = record?.quick;
   if (quick && isAsBefore(object, geometry, quick, view)) {
     mark(record, view);
-    if (record.moves !== object._moves || !object.matrixWorldAutoUpdate) {
+    if (object.isSprite) {
+      // The camera moves, even if the sprite does not.
+      record.moves = object._moves;
+      placeAt(quick.id, facing(object, view));
+    } else if (record.moves !== object._moves || !object.matrixWorldAutoUpdate) {
       record.moves = object._moves;
       placeAt(quick.id, object.matrixWorld);
     }
@@ -890,12 +905,7 @@ function showObject(object, view) {
   let moved = record.moves !== object._moves || !object.matrixWorldAutoUpdate;
   record.moves = object._moves;
   if (object.isSprite) {
-    matrixWorld = object._facing(view.camera, seenFrom);
-    if (object.material.sizeAttenuation === false && view.camera.isPerspectiveCamera) {
-      point.setFromMatrixPosition(matrixWorld).applyMatrix4(view.camera.matrixWorldInverse);
-      const e = matrixWorld.elements;
-      for (let i = 0; i < 12; i++) e[i] *= -point.z;
-    }
+    matrixWorld = facing(object, view);
     moved = true;
   }
 
