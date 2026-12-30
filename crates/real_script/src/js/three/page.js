@@ -84,6 +84,68 @@ function namesOf(element) {
   return element._names;
 }
 
+// The animations of elements that are going on.
+const moving = new Set();
+
+/**
+ * What `element.animate()` answers. Elements are not shown, so nothing moves, but pages remove things or go on once an
+ * animation is over, and that comes at its time.
+ */
+class Animation extends Target {
+  constructor(target, options) {
+    super();
+    this._owner = $engine.owner();
+    const { duration = 0, delay = 0, endDelay = 0, iterations = 1 } = typeof options === "number" ? { duration: options } : options ?? {};
+    const lasts = Number(duration) || 0;
+    this.effect = { target };
+    this._lasts = this._left = delay + (lasts ? lasts * iterations : 0) + endDelay;
+    this._renew();
+    this.play();
+  }
+  _gone() { return now.time - this._from; }
+  _renew() {
+    this.finished = new Promise((done, failed) => Object.assign(this, { _done: done, _failed: failed }));
+    // Pages that do not wait for it need not hear of one that was called off.
+    this.finished.catch(() => {});
+  }
+  _stop(state) {
+    if (this._timer) names.clearTimeout(this._timer);
+    this._timer = 0;
+    this.playState = state;
+    moving.delete(this);
+  }
+  play() {
+    if (this.playState === "running") return;
+    if (this.playState === "finished" || this.playState === "idle") this._renew();
+    this.playState = "running";
+    this._from = now.time;
+    moving.add(this);
+    if (this._left !== Infinity) this._timer = names.setTimeout(() => this.finish(), this._left);
+  }
+  pause() {
+    if (this.playState !== "running") return;
+    this._left = Math.max(0, this._left - this._gone());
+    this._stop("paused");
+  }
+  finish() {
+    if (this.playState === "finished") return;
+    this._stop("finished");
+    this._left = this._lasts;
+    this._done(this);
+    this.dispatchEvent(new PageEvent("finish", { bubbles: false }));
+  }
+  cancel() {
+    if (this.playState === "idle" || this.playState === "finished") return this._stop("idle");
+    this._stop("idle");
+    this._left = this._lasts;
+    this._failed(new Error("the animation was called off"));
+    this.dispatchEvent(new PageEvent("cancel", { bubbles: false }));
+  }
+  reverse() { this.play(); }
+  updatePlaybackRate() {}
+  commitStyles() {}
+}
+
 class Element extends Target {
   constructor(name = "div") {
     super();
@@ -205,6 +267,8 @@ class Element extends Target {
     return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height };
   }
   getClientRects() { return [this.getBoundingClientRect()]; }
+  animate(steps, options) { return new Animation(this, options); }
+  getAnimations() { return [...moving].filter(({ effect }) => effect.target === this); }
   getRootNode() { return document; }
   focus() { document.activeElement = this; }
   blur() { document.activeElement = document.body; }
@@ -461,6 +525,7 @@ const document = Object.assign(new Document(), {
   hidden: false,
   visibilityState: "visible",
   readyState: "complete",
+  getAnimations: () => [...moving],
   title: "",
   cookie: "",
   fullscreenElement: null,
@@ -550,7 +615,7 @@ const names = {
   Audio: Sound,
   ImageData, Path2D, FontFace,
   createImageBitmap: (from, ...part) => Promise.resolve(bitmap(from, ...part.filter((one) => typeof one === "number"))),
-  Event: OwnEvent,
+  Event: OwnEvent, Animation,
   CustomEvent, KeyboardEvent, MouseEvent, PointerEvent, WheelEvent,
   EventTarget: Target, Node: Element, Element, Document,
   HTMLElement: Element,
@@ -839,6 +904,7 @@ export const page = {
       for (const [id, one] of list) if (one.owner === owner) list.delete(id);
     }
     for (const observer of observers) if (observer.owner === owner) observers.delete(observer);
+    for (const one of moving) if (one._owner === owner) moving.delete(one);
     jobs = jobs.filter((job) => job.owner !== owner);
     loads.splice(0, loads.length, ...loads.filter((load) => load.owner !== owner));
     const clean = (target) => {

@@ -255,6 +255,7 @@ The editor's console says so when a page uses something that has no effect here.
 
 - **Text of a page** is not shown, so HTML and CSS have nothing to appear on.
   Make menus and scores with the [interface of the engine](interface.md).
+  `element.animate(…)` moves nothing either, but its `onfinish` and `finished` come at their time.
 - **Your own shaders** run with a few limits, see [above](#your-own-shaders).
 - **Shaders get ready by themselves.** In a browser, things show up a moment later the first time. `renderer.compileAsync(scene, camera)`
   waits until nothing is missing any more: draw your loading picture over the scene until then, and keep rendering meanwhile.

@@ -3,6 +3,12 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Animations of elements in three.js pages end at their time
+
+- Pages may call `element.animate(…)`. Elements are not shown, so nothing moves, but `onfinish` and `finished` come when it is over (`Animation` in `three/page.js`), with `pause`, `cancel`,
+  `finish` and `getAnimations`. Before, the call failed: in Bottlefield that spoiled a picture whenever somebody was healed.
+- Checked: the tests of the three.js layer with a new one. Not checked: browsers.
+
 ## 2026-12-30: Water, light and fog of three.js pages as in three.js
 
 - 369: found with the new maps of Bottlefield, which came out differently than in Chrome.

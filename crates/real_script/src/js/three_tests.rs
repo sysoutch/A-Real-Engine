@@ -1095,6 +1095,23 @@ fn elements_are_found_until_they_are_removed() {
     assert_eq!(run(&page, 1).1, ["true", "false"]);
 }
 
+/// Nothing of it is seen, but pages go on once it is over.
+#[test]
+fn animations_of_elements_end_at_their_time() {
+    let page = r#"
+        const box = document.createElement("div");
+        const moves = [{ opacity: 0 }, { opacity: 1 }];
+        box.animate(moves, { duration: 50 }).onfinish = () => note("over");
+        box.animate(moves, 50).finished.then(() => (box.id = "promised"));
+        box.animate(moves, { duration: 20 }).cancel();
+        box.animate(moves, { duration: 10, iterations: Infinity });
+        note(`${box.getAnimations().length} ${document.getAnimations().length}`);
+        setTimeout(() => note(`${box.getAnimations().length} ${box.id}`), 250);
+    "#;
+    let page = format!("import * as THREE from \"three\";\n{page}");
+    assert_eq!(run(&page, 10).1, ["3 3", "over", "1 promised"]);
+}
+
 /// Objects of other scenes are looked at and removed again while a page runs.
 #[test]
 fn a_page_stays_when_other_scripts_go() {
