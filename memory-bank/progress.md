@@ -12,7 +12,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - All props together, triangles before and after: 45460 and 45512 in the finest version, 19685 and 20280 in the next, 16225 and 17670 in the coarsest. Some lose their coarsest version, such as the crate.
   Meshes of one color without seams come out the same, bit for bit.
 - Checked: tests of `real_engine` and `real_props` (a drum with different ribs in all versions, bands and signs on tubes and flat walls, seams, one color), clippy of both.
-  `cargo quick -p real_props versions_of_all_kinds -- --ignored --nocapture` prints all kinds. Not checked: pictures, the time that simplifying takes in a game, textured models from files.
+  `cargo quick -p real_props versions_of_all_kinds -- --ignored --nocapture` prints all kinds. In a picture of the kart starter in the editor, distant drums show their stripe.
+  Not checked: pictures from near and of other props, the time that simplifying takes in a game, textured models from files.
 
 ## 2026-12-30: Time of the day, seasons and weather
 
