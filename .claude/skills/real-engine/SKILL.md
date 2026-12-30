@@ -51,6 +51,9 @@ Change something, look at it, then go on.
 - `view_look` says when something stands between the camera and what it
   looks at, such as a tree, and from which `yaw` the view is free. Use that
   direction, or go closer with a smaller `distance`, before taking a picture.
+- `view_show` brings a tab to the front, and `room` lets it fill the editor or
+  the whole screen. With `interface` the scene view shows the game's interface,
+  which it does by itself in 2D.
 - `view_look` moves the scene view. Point it at what you are working on, so
   the user sees it too. `objects_select` does the same and selects.
 - `say` puts a short line into the editor's bar. Use it before a larger step,
@@ -824,6 +827,9 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   after the game, its files in a pack, and the licenses. It runs without the
   engine. With `target` `web` it writes a page for browsers instead, to upload to a
   website. All script languages run there. Only when the user asks for it.
+- A program with JavaScript or TypeScript that calculates much gets several times faster with
+  `fast_javascript: On` in `project_settings`, and about 40 MB larger. `Auto` does it only for
+  scripts that import `three`. Browsers always compile JavaScript, and **Play** in the editor never does.
 - New projects draw at most about 60 pictures a second (72 on a 144 Hz screen, so that each stays equally long), 15 while another window is in front, and
   get a cheaper picture by themselves on slow computers: `most_frames`,
   `most_frames_in_background` (0 is no limit) and `auto_quality` in `project_settings`.

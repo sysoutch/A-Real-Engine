@@ -239,6 +239,9 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-18 A card with the logo while the editor starts, and a loading screen while a project opens
 - [x] EDIT-19 Objects that start switched off: an eye in the hierarchy, the component `Off`
 - [x] EDIT-20 Game type Hybrid: every look and every camera in one project, changed while playing
+- [x] EDIT-23 The interface of a game shows in the Scene tab, and can be selected and moved there
+- [x] EDIT-24 Every tab can fill the window (Shift+F11, double-click) and the screen (F11), and a View menu
+- [x] SHIP-27 Games with three.js are exported with V8 (`real_player_fast`), with a choice for all others
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 8b. Assistants (LLM first)

@@ -22,6 +22,8 @@ pub struct Eye<'a> {
     pub transform: Mat4,
     /// Drawn in addition to the world's [`Lines`].
     pub lines: &'a [Line],
+    /// Drawn on top of the picture, in its pixels. Not the world's own [`Overlay`].
+    pub overlay: &'a [OverlayQuad],
     /// Also mirror what is not in the picture. It is kept for the next picture,
     /// so this is for views that go on, and not for single small ones.
     pub surroundings: bool,
@@ -212,7 +214,7 @@ impl Renderer {
         self.upload_bones(bones);
         let lines = self.upload_lines(world_now, eye);
         let overlay = match eye {
-            Some(_) => &[][..],
+            Some(eye) => eye.overlay,
             None => &world_now.resource::<Overlay>().0,
         };
         self.prepare_overlay(world_now, window, overlay);

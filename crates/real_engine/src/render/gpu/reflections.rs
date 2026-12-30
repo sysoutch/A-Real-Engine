@@ -302,6 +302,7 @@ impl Renderer {
                 camera,
                 transform,
                 lines: &[],
+                overlay: &[],
                 surroundings: false,
                 layers,
             },
@@ -339,6 +340,7 @@ impl Renderer {
                 camera,
                 transform,
                 lines: &[],
+                overlay: &[],
                 surroundings: false,
                 layers: Layers::FIRST,
             },
@@ -559,6 +561,7 @@ mod tests {
             },
             transform: place.matrix(),
             lines: &[],
+            overlay: &[],
             surroundings: false,
             layers: Layers::FIRST,
         };

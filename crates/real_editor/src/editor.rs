@@ -3,9 +3,10 @@
 use std::path::Path;
 
 use egui::Ui;
-use egui_dock::{DockArea, DockState, Node, NodeIndex};
+use egui_dock::{DockState, Node, NodeIndex};
 use real_engine::app::App;
 
+use crate::alone::Panels;
 use crate::hub::{Hub, Outcome};
 use crate::opening::Opening;
 use crate::templates::{self, Recipe};
@@ -18,7 +19,7 @@ pub struct Editor {
     /// No sound, and nothing remembered on this computer.
     quiet: bool,
     pub workspace: Option<Workspace>,
-    dock: DockState<Tab>,
+    panels: Panels,
     /// What the panels had room in, in the last frame.
     dock_size: Option<egui::Vec2>,
     /// What is shown while no project is open.
@@ -89,7 +90,7 @@ impl Editor {
             setup,
             quiet,
             workspace: None,
-            dock: layout(),
+            panels: Panels::new(layout()),
             dock_size: None,
             hub: Hub::new(quiet),
             opening: None,
@@ -175,7 +176,7 @@ impl Editor {
                 }
                 workspace.updates = self.hub.updates.clone();
                 self.workspace = Some(workspace);
-                self.dock = layout();
+                self.panels = Panels::new(layout());
                 self.dock_size = None;
                 self.hub.opened(folder, made);
                 self.show_kept_entry();
@@ -232,50 +233,44 @@ impl Editor {
             }
             return;
         };
+        workspace.room_frame(ui.ctx().current_pass_index() == 0);
         workspace.shortcuts(ui);
         let mut look = self.hub.look_of_logo;
         let bar = egui::Frame::new().fill(theme::BAR);
-        egui::Panel::top("bar")
-            .frame(bar)
-            .show_separator_line(false)
-            .show(ui, |ui| workspace.top_bar(ui, &mut look));
+        let has_bars = self.panels.has_bars(workspace);
+        if has_bars {
+            egui::Panel::top("bar")
+                .frame(bar)
+                .show_separator_line(false)
+                .show(ui, |ui| workspace.top_bar(ui, &mut look));
+        } else {
+            workspace.spots.clear();
+        }
         self.hub.set_logo(ui, look);
-        if workspace.prefab().is_some() {
+        if has_bars && workspace.prefab().is_some() {
             egui::Panel::top("prefab")
                 .frame(egui::Frame::new())
                 .show_separator_line(false)
                 .show(ui, |ui| workspace.prefab_bar(ui));
         }
-        egui::Panel::bottom("status")
-            .frame(bar)
-            .show_separator_line(false)
-            .show(ui, |ui| workspace.status_bar(ui));
-        if let Some(path) = workspace
-            .show
-            .take()
-            .and_then(|tab| self.dock.find_tab(&tab))
-        {
-            if let Err(error) = self.dock.set_active_tab(path) {
-                log::warn!("could not show a panel: {error:?}");
-            }
+        if has_bars {
+            egui::Panel::bottom("status")
+                .frame(bar)
+                .show_separator_line(false)
+                .show(ui, |ui| workspace.status_bar(ui));
         }
+        self.panels.follow(workspace);
         // Panels that are not in front do not ask for a picture.
         for view in &mut workspace.views {
             view.size = (0, 0);
         }
         egui::CentralPanel::no_frame().show(ui, |ui| {
-            let style = theme::dock(ui);
             let size = ui.available_size();
             if self.dock_size != Some(size) && size.min_elem() > 1.0 {
-                fit(&mut self.dock, self.dock_size, size);
+                fit(&mut self.panels.all, self.dock_size, size);
                 self.dock_size = Some(size);
             }
-            DockArea::new(&mut self.dock)
-                .style(style)
-                .show_close_buttons(false)
-                .show_leaf_close_all_buttons(false)
-                .show_leaf_collapse_buttons(false)
-                .show_inside(ui, workspace);
+            self.panels.show(ui, workspace, delta);
         });
         workspace.dialogs(ui.ctx());
         workspace.finish_frame(ui.ctx(), delta);

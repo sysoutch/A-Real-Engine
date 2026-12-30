@@ -297,6 +297,7 @@ impl Renderer {
             camera,
             transform,
             lines: &lines,
+            overlay: &[],
             surroundings: false,
             layers,
         };

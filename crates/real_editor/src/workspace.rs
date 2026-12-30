@@ -58,6 +58,21 @@ pub enum Tab {
     Console,
 }
 
+impl Tab {
+    pub const ALL: [Self; 10] = [
+        Self::Scene,
+        Self::Game,
+        Self::Nodes,
+        Self::Input,
+        Self::Hierarchy,
+        Self::Inspector,
+        Self::Assets,
+        Self::Library,
+        Self::Interface,
+        Self::Console,
+    ];
+}
+
 /// Something to do once unsaved changes are dealt with.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Next {
@@ -266,6 +281,8 @@ pub struct Workspace {
     pub view_rect: egui::Rect,
 
     pub assets: Vec<(AssetKind, String)>,
+    /// What JavaScript there is among them, once somebody asked.
+    pub javascript: Option<crate::export::JavaScript>,
     pub stamps: HashMap<String, Stamp>,
     looked: Instant,
     pub names: Names,
@@ -280,6 +297,8 @@ pub struct Workspace {
     pub local: bool,
     pub snap: Snap,
     pub grid: bool,
+    /// Whether the scene view shows the interface. `None` until the user chooses.
+    pub interface_shown: Option<bool>,
     /// Where figures can walk.
     pub walking: Walking,
     /// Whether models move while editing.
@@ -320,6 +339,8 @@ pub struct Workspace {
 
     pub dialog: Option<Dialog>,
     pub message: Option<(String, Instant)>,
+    /// A tab that has more room than its panel.
+    pub alone: crate::alone::Alone,
     /// Brings a panel to the front.
     pub show: Option<Tab>,
     /// Set once unsaved changes were dealt with.
@@ -410,6 +431,7 @@ impl Workspace {
             game_rect: egui::Rect::ZERO,
             view_rect: egui::Rect::ZERO,
             assets: Vec::new(),
+            javascript: None,
             stamps: HashMap::new(),
             looked: Instant::now(),
             names: Names::default(),
@@ -420,6 +442,7 @@ impl Workspace {
             local: false,
             snap: Snap::default(),
             grid: true,
+            interface_shown: None,
             walking: Walking::default(),
             animate: true,
             was_animated: false,
@@ -448,6 +471,7 @@ impl Workspace {
             input: Default::default(),
             dialog: None,
             message: None,
+            alone: Default::default(),
             show: None,
             leave: None,
             portrait_in: Some(PORTRAIT_AFTER),
@@ -679,6 +703,16 @@ impl Workspace {
     fn look_at_objects(&mut self, ids: &[Id]) {
         let mut around: Option<(Vec3, Vec3)> = None;
         for &id in ids {
+            if self.is_interface(id) {
+                if let Some((center, reach)) = self.element_in_world(id) {
+                    let (low, high) = (center - reach, center + reach);
+                    around = Some(match around {
+                        Some((min, max)) => (min.min(low), max.max(high)),
+                        None => (low, high),
+                    });
+                }
+                continue;
+            }
             let matrix = self.document.world_matrix(id);
             let live = match &self.play {
                 Some(play) => &play.live,

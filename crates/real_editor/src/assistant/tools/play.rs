@@ -4,6 +4,7 @@ use super::{
     counted, dialog_name, done, find, need, number, place_text, short, text, vector, whole, Answer,
     Context,
 };
+use crate::alone::Room;
 use crate::assistant::{sight, speed};
 use crate::assistant::{Outcome, View};
 use crate::console;
@@ -57,6 +58,38 @@ pub(super) fn view_look(context: &mut Context, arguments: &Value) -> Answer {
         let _ = write!(text, "\n{blocked}");
     }
     done(text)
+}
+
+pub(super) fn view_show(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.workspace()?;
+    let tab = match arguments.get("tab").and_then(Value::as_str) {
+        Some(name) => {
+            let mut all = Tab::ALL.into_iter();
+            let found = all.find(|tab| format!("{tab:?}").eq_ignore_ascii_case(name));
+            Some(found.ok_or_else(|| format!("There is no tab `{name}`."))?)
+        }
+        None => None,
+    };
+    let room = match arguments.get("room").and_then(Value::as_str) {
+        Some("panel") => Some(Room::Panel),
+        Some("window") => Some(Room::Window),
+        Some("screen") => Some(Room::Screen),
+        Some(other) => return Err(format!("`{other}` is not one of: panel, window, screen.")),
+        None => None,
+    };
+    if let Some(shown) = arguments.get("interface").and_then(Value::as_bool) {
+        workspace.interface_shown = Some(shown);
+    }
+    workspace.show = tab.or(workspace.show);
+    if let Some(room) = room {
+        workspace.give_room(room, tab);
+    }
+    let words = match workspace.alone.room {
+        Room::Panel => "All panels show.",
+        Room::Window => "It fills the window of the editor. The user leaves that with Shift+F11.",
+        Room::Screen => "It covers the whole screen. The user leaves that with F11.",
+    };
+    done(words.to_string())
 }
 
 pub(super) fn view_picture(context: &mut Context, arguments: &Value) -> Answer {

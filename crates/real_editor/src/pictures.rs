@@ -30,6 +30,7 @@ mod panels;
 mod paths;
 mod props;
 mod race;
+mod room;
 mod starters;
 mod textures;
 mod tiles;
@@ -524,6 +525,8 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
         "prefab small" => prefab_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "prefab large" => prefab_tour(&mut robot, folder, &PANEL_SIZES[2..]),
+        "room" => room::tour(&mut robot, folder),
+        "flat presets" => room::flat(&mut robot, folder),
         "parts" => parts_tour(&mut robot, folder),
         // With a folder that has the repository of the library.
         some if some.starts_with("library-camp ") => {

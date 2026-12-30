@@ -1168,6 +1168,7 @@ fn small_pictures_in_between_leave_the_surroundings_alone() {
             camera: Camera::perspective(),
             transform: Mat4::from_translation(Vec3::new(number as f32, 0.0, 9.0)),
             lines: &[],
+            overlay: &[],
             surroundings: true,
             layers: u32::MAX,
         };

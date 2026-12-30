@@ -1330,3 +1330,79 @@ fn objects_can_be_switched_off() {
     robot.wait(1);
     assert!(shown(&mut robot));
 }
+
+/// Flat scenes show the interface where players see it, and it is moved there too.
+#[test]
+fn interfaces_show_in_flat_scenes() {
+    let folder = Folder::new("interface-scene");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(true));
+    robot.wait(1);
+    robot.workspace().run(Action::Create("Button", None));
+    let button = robot.workspace().selection[0];
+    robot.workspace().selection.clear();
+    robot.workspace().show = Some(crate::workspace::Tab::Scene);
+    robot.wait(3);
+    assert!(!robot.workspace().interface_quads((800, 600)).is_empty());
+    let view = robot.workspace().view_rect;
+    let frame = robot.workspace().interface_frame(view).unwrap();
+    robot.click(frame.center());
+    assert_eq!(robot.workspace().selection, [button]);
+    robot.drag(frame.center(), frame.center() + vec2(40.0, 20.0));
+    let scale = frame.size().min_elem() / real_ui::UNITS;
+    let moved = robot.workspace().element(button).unwrap().position * scale;
+    assert!((moved - Vec2::new(40.0, 20.0)).length() < 2.0, "{moved}");
+
+    // Looking around takes it along, and the button in the toolbar hides it.
+    robot.workspace().run(Action::Focus);
+    robot.wait(2);
+    assert_ne!(robot.workspace().interface_frame(view).unwrap(), frame);
+    let toggle = robot.spot("interface").unwrap();
+    robot.click(toggle);
+    assert!(robot.workspace().interface_quads((800, 600)).is_empty());
+}
+
+#[test]
+fn a_tab_fills_the_window_and_the_screen() {
+    use crate::alone::Room;
+    use egui::{Key, Modifiers};
+    let folder = Folder::new("room");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(3);
+    let before = robot.workspace().view_rect;
+    let button = robot.spot("fill Scene").unwrap();
+    robot.click(button);
+    robot.wait(2);
+    let filled = robot.workspace().view_rect;
+    assert!(filled.width() > before.width() * 1.3);
+    robot.press(Key::F11, Modifiers::NONE);
+    assert_eq!(robot.workspace().alone.room, Room::Screen);
+    assert!(robot.workspace().view_rect.height() > filled.height());
+
+    // The game takes the whole screen over and gives it back.
+    robot.press(Key::P, Modifiers::COMMAND);
+    robot.wait(2);
+    let size = vec2(robot.size.0 as f32, robot.size.1 as f32);
+    assert_eq!(robot.workspace().game_rect.size(), size);
+    robot.press(Key::Escape, Modifiers::NONE);
+    assert_eq!(robot.workspace().alone.room, Room::Screen);
+    robot.press(Key::Escape, Modifiers::NONE);
+    assert_eq!(robot.workspace().alone.room, Room::Window);
+    robot.press(Key::F11, Modifiers::SHIFT);
+    assert_eq!(robot.workspace().alone.room, Room::Panel);
+    robot.workspace().stop();
+    robot.wait(3);
+    assert_eq!(robot.workspace().alone.room, Room::Panel);
+    assert_eq!(robot.workspace().view_rect, before);
+
+    let tab = robot.spot("tab Scene").unwrap();
+    robot.wait(60);
+    robot.point(tab);
+    for _ in 0..2 {
+        robot.button(true);
+        robot.button(false);
+    }
+    robot.wait(2);
+    assert_eq!(robot.workspace().alone.room, Room::Window);
+}

@@ -14,7 +14,7 @@ use real_engine::render::{Renderer, WindowSurface};
 use real_engine::{refresh_rate, set_cursor_lock, Comeback, Gamepads, Step};
 use winit::event::{DeviceEvent, ElementState, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Window, WindowAttributes};
+use winit::window::{Fullscreen, Window, WindowAttributes};
 #[cfg(not(target_os = "linux"))]
 use winit::{
     application::ApplicationHandler,
@@ -23,11 +23,13 @@ use winit::{
     window::WindowId,
 };
 
+use crate::alone::Room;
 use crate::assistant::{self, Assistant};
 use crate::editor::Editor;
 use crate::screen::{Images, Screen};
 use crate::splash::{self, Splash};
 use crate::theme::style;
+use crate::workspace::Tab;
 
 /// Frames that are drawn before the window shows: a picture is on the screen
 /// some time after it was drawn.
@@ -86,6 +88,8 @@ struct Shell {
     /// The color of the window's icon.
     hue: u16,
     locked: bool,
+    /// The window covers the whole screen.
+    full: bool,
     focused: bool,
     error: Option<String>,
     pacer: Pacer,
@@ -134,6 +138,7 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>, link: Option<&str>) -> R
         title: String::new(),
         hue: crate::logo::GOLD,
         locked: false,
+        full: false,
         focused: true,
         error: None,
         pacer: Pacer::default(),
@@ -512,6 +517,13 @@ impl Shell {
             }
             self.hue = hue;
         }
+        let room = self.editor.workspace.as_ref().map(|open| open.alone.room);
+        let full = room == Some(Room::Screen);
+        if full != self.full {
+            self.full = full;
+            let whole = full.then_some(Fullscreen::Borderless(None));
+            graphics.window.set_fullscreen(whole);
+        }
         let lock = self.focused
             && self
                 .editor
@@ -602,13 +614,18 @@ impl Shell {
                 }
             }
             WindowEvent::Moved(_) => self.look_at_display(),
+            // The panels do not hear keys while the game holds the mouse.
             WindowEvent::KeyboardInput { event, .. }
-                if self.locked
-                    && event.state == ElementState::Pressed
-                    && event.physical_key == PhysicalKey::Code(KeyCode::Escape) =>
+                if self.locked && event.state == ElementState::Pressed && !event.repeat =>
             {
-                if let Some(workspace) = &mut self.editor.workspace {
-                    workspace.game_focus = false;
+                match (event.physical_key, &mut self.editor.workspace) {
+                    (PhysicalKey::Code(KeyCode::Escape), Some(workspace)) => {
+                        workspace.game_focus = false;
+                    }
+                    (PhysicalKey::Code(KeyCode::F11), Some(workspace)) => {
+                        workspace.toggle_screen(Some(Tab::Game));
+                    }
+                    _ => {}
                 }
             }
             _ => {}

@@ -408,6 +408,7 @@ fn picture_of(
             camera,
             transform,
             lines: &[],
+            overlay: &[],
             surroundings: true,
             layers: Layers::FIRST,
         };

@@ -49,6 +49,7 @@ impl Workspace {
         self.gizmo.release();
         self.rename = None;
         self.game_focus = true;
+        self.room_starts();
         self.show = Some(Tab::Game);
         if let Err(problem) = self.invite() {
             log::error!("{problem}");
@@ -60,6 +61,7 @@ impl Workspace {
         self.company.close();
         if self.play.take().is_some() {
             self.game_focus = false;
+            self.room_ends();
             self.show = Some(Tab::Scene);
         }
     }
@@ -145,11 +147,10 @@ impl Workspace {
         self.live.app.update_transforms();
 
         let pixels = context.pixels_per_point();
-        let (width, height) = (self.game_rect.width(), self.game_rect.height());
+        let size = self.interface_size(pixels);
         let world = &mut self.shown().app.world;
         let mut state = world.resource_mut::<WindowState>();
-        state.width = (width * pixels).round() as u32;
-        state.height = (height * pixels).round() as u32;
+        (state.width, state.height) = size;
         state.scale_factor = pixels;
         if let Some(play) = &mut self.play {
             let world = &mut play.live.app.world;
@@ -285,6 +286,7 @@ impl Workspace {
             camera,
             transform,
             lines: &[],
+            overlay: &[],
             surroundings: false,
             layers: Layers::FIRST,
         };
@@ -323,10 +325,15 @@ impl Workspace {
         target: &wgpu::TextureView,
         size: (u32, u32),
     ) {
+        let interface = match view {
+            0 => self.interface_quads(size),
+            _ => Vec::new(),
+        };
         let eye = Eye {
             camera: self.camera.camera(),
             transform: self.camera.transform(),
             lines: &self.lines,
+            overlay: &interface,
             surroundings: true,
             layers: OnLayers::ALL | crate::walking::LAYER,
         };

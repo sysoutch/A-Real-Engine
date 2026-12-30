@@ -1,8 +1,13 @@
 # User interfaces
 
 Text, pictures, buttons and bars on the screen. They are objects in a scene like
-all others, made with **Create > Interface** and arranged in the **Game** tab:
-click to select, drag to move, hold Ctrl for steps of 10.
+all others, made with **Create > Interface** and arranged in the **Game** tab
+or in the **Scene** tab: click to select, drag to move, hold Ctrl for steps of 10.
+
+In a 2D scene, the Scene tab shows the interface in a frame: that is the screen of
+your players. In a 3D scene it lies over the view when you turn it on with the
+button **Show the interface of the game** above the scene.
+
 `games/coin_rush` has a score, menus, a choice of levels, settings, and a stick for
 fingers to look at.
 

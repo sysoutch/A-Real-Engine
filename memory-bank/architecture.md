@@ -275,9 +275,17 @@ Worlds: `real_editor::via` starts the program Via, reads its build folder
 writes files into `worlds/<name>`. `program.rs` finds, installs and runs it,
 `built.rs` reads, `make.rs` writes. Via is not part of the engine or of games.
 
+The editor's views: `interface_frame.rs` puts the interface into the Scene tab. It is
+laid out once a frame for the screen of the game, and its rectangles are scaled into a
+frame (`Eye::overlay`). `alone.rs` gives a tab the whole window or screen: a second
+`DockState` with the tabs of its panel shows instead of all panels, and `Shell` follows
+`Room::Screen` with a window over the whole screen.
+
 Exported games: `real_editor::export` copies `real_player.exe`, which lies next
 to the editor, under the game's name, and writes the project's files into a
-pack with the same name (`real_runtime::pack`). Started without a folder, the
+pack with the same name (`real_runtime::pack`). Games that use three.js get
+`real_player_fast.exe` instead, which runs JavaScript with V8 (`export/fast.rs`).
+The two are separate programs because one build has one kind of JavaScript. Started without a folder, the
 player opens `<its own name>.pack` next to itself. Nothing is compiled, so the
 user needs no Rust. The format of the pack is described at the top of
 `real_runtime/src/pack.rs`. Version 2 has contents and a list of files that point

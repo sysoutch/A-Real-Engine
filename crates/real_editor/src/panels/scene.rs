@@ -7,6 +7,7 @@ use crate::icons;
 use crate::inspector;
 use crate::library::{DraggedEntry, Place};
 use crate::overlay;
+use crate::parts::DraggedPart;
 use crate::theme::*;
 use crate::widgets::{self, Tool as Button};
 use crate::workspace::Workspace;
@@ -66,7 +67,11 @@ impl Workspace {
             });
             ui.min_rect().right()
         });
-        let row = row.with_min_x(used.inner + EDGE);
+        // Next to each other there is no room for all of them in a narrow view.
+        let row = match self.has_low_tools(view) {
+            true => row.translate(vec2(0.0, row.height() + 6.0)),
+            false => row.with_min_x(used.inner + EDGE),
+        };
         widgets::at_right(ui, "right tools", row, |ui| {
             ui.set_clip_rect(view);
             widgets::floating(ui, "snap", |ui| {
@@ -108,11 +113,26 @@ impl Workspace {
                         self.show_fake_3d(!shown);
                     }
                 }
+                if self.has_interface() {
+                    let shown = self.shows_interface();
+                    let hint = "Show the interface of the game";
+                    let button = Button::new(icons::LAYOUT, hint).on(shown).show(ui);
+                    self.spots.push(("interface".into(), button.rect));
+                    if button.clicked() {
+                        self.interface_shown = Some(!shown);
+                    }
+                }
                 let button = Button::new("", "Look at a flat world from the front");
                 let two_d = &mut self.camera.two_d;
                 *two_d ^= button.text("2D").on(*two_d).show(ui).clicked();
             });
         });
+    }
+
+    /// Whether the tools at the right are in a row of their own.
+    pub(crate) fn has_low_tools(&self, view: Rect) -> bool {
+        const NARROW: f32 = 480.0;
+        view.width() < NARROW
     }
 
     fn snap_menu(&mut self, ui: &mut Ui) {
@@ -156,16 +176,13 @@ impl Workspace {
         if self.grid && !(paints && !self.tilemaps().is_empty()) {
             self.lines = overlay::grid(&self.camera, &screen);
         }
-        // Interfaces are arranged in the game view.
+        // Interfaces have no handles: they are pulled at any place.
         let selection = self.selection.iter().copied();
         let selection: Vec<Id> = selection.filter(|&id| !self.is_interface(id)).collect();
+        let aspect = self.game_aspect();
         let live = match &mut self.play {
             Some(play) => &mut play.live,
             None => &mut self.live,
-        };
-        let aspect = match self.views[1].size {
-            (width, height) if width > 0 && height > 0 => width as f32 / height as f32,
-            _ => 16.0 / 9.0,
         };
         // The box around a level would be in the way of painting it.
         let boxed = match paints {
@@ -216,6 +233,14 @@ impl Workspace {
         let brushing = editing && self.brush_ground(ui, &response, &screen, navigating);
         let brushing =
             brushing || self.edit_path_points(ui, &response, &screen, &painter, navigating);
+        let frame = self.interface_frame(rect);
+        let brushing = brushing
+            || frame.is_some_and(|frame| {
+                let on_handle = |this: &Self, at| this.gizmo.is_over(&setup, &this.document, at);
+                editing
+                    && !navigating
+                    && self.interface_in_scene(ui, &response, frame, &screen, on_handle)
+            });
         if editing && !brushing {
             if response.drag_started_by(PointerButton::Primary) && !navigating {
                 if let Some(origin) = origin {
@@ -250,7 +275,7 @@ impl Workspace {
             }
         }
         if editing {
-            self.scene_menu(ui, &response, &screen);
+            self.scene_menu(ui, &response, &screen, frame);
         }
         if let (Some(asset), Some(at)) = (
             crate::widgets::dropped::<DraggedAsset>(&response),
@@ -270,11 +295,28 @@ impl Workspace {
                 self.start_adding(&entry.0, Place::At(place, onto));
             }
         }
+        if let (Some(part), Some(at), Some(frame)) = (
+            crate::widgets::dropped::<DraggedPart>(&response),
+            response.hover_pos().or(pointer),
+            frame,
+        ) {
+            if editing {
+                let on = self.on_frame(frame, rect);
+                let onto = self.element_at(on.place(at));
+                let at = self.dropped_at(frame, at);
+                self.drop_part(part.0, at, onto);
+            }
+        }
+        if let Some(frame) = frame {
+            self.draw_interface_frame(ui, frame, rect);
+        }
         if !self.camera.two_d {
             compass(&painter, rect, self.camera.transform());
         }
         self.scene_toolbar(ui, rect);
-        self.brush_panel(ui, rect, rect.top() + 8.0 + widgets::SMALLER + 6.0);
+        let row = widgets::SMALLER + 6.0;
+        let rows = if self.has_low_tools(rect) { 2.0 } else { 1.0 };
+        self.brush_panel(ui, rect, rect.top() + 2.0 + (row + 6.0) * rows);
         self.prefab_frame(ui, rect);
     }
 
@@ -298,13 +340,21 @@ impl Workspace {
 
     /// A click with the right button opens the menu of the object under the
     /// mouse. Pulling with it looks around instead.
-    fn scene_menu(&mut self, ui: &Ui, response: &egui::Response, screen: &crate::camera::Screen) {
+    fn scene_menu(
+        &mut self,
+        ui: &Ui,
+        response: &egui::Response,
+        screen: &crate::camera::Screen,
+        frame: Option<Rect>,
+    ) {
         let key = egui::Id::unique("object of the scene menu");
         if let (true, Some(at)) = (
             response.secondary_clicked(),
             response.interact_pointer_pos(),
         ) {
-            let under = self.picker.pick(&mut self.live, screen, at);
+            let on = frame.map(|frame| self.on_frame(frame, screen.rect));
+            let element = on.and_then(|on| self.element_before(&on, at, screen));
+            let under = element.or_else(|| self.picker.pick(&mut self.live, screen, at));
             if let Some(id) = under.filter(|id| !self.selection.contains(id)) {
                 self.select(id, false);
             }

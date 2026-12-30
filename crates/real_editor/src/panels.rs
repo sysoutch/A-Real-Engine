@@ -11,6 +11,7 @@ mod selected;
 use egui::{pos2, Color32, Key, KeyboardShortcut, Modifiers, PointerButton, Rect, Ui};
 use real_runtime::AssetKind;
 
+use crate::alone::Room;
 use crate::console;
 use crate::document::{Document, Id};
 use crate::gizmo::Tool;
@@ -55,6 +56,13 @@ impl egui_dock::TabViewer for Workspace {
                     self.nodes.wanted = Some(node);
                 }
             }
+        }
+    }
+
+    fn on_tab_button(&mut self, tab: &mut Tab, response: &egui::Response) {
+        self.spots.push((format!("tab {tab:?}"), response.rect));
+        if response.double_clicked() {
+            self.toggle_window(Some(*tab));
         }
     }
 
@@ -151,8 +159,17 @@ impl Workspace {
                 None => self.start(),
             }
         }
-        if self.play.is_some() && context.input(|input| input.key_pressed(Key::Escape)) {
+        let playing = self.play.is_some().then_some(Tab::Game);
+        if pressed(&KeyboardShortcut::new(Modifiers::SHIFT, Key::F11)) {
+            self.toggle_window(playing);
+        } else if pressed(&KeyboardShortcut::new(Modifiers::NONE, Key::F11)) {
+            self.toggle_screen(playing);
+        }
+        let escape = context.input(|input| input.key_pressed(Key::Escape));
+        if escape && self.play.is_some() && self.game_focus {
             self.game_focus = false;
+        } else if escape && self.alone.room == Room::Screen && !self.uses_escape(context) {
+            self.toggle_screen(None);
         }
         if context.text_edit_focused() || self.game_focus || self.rename.is_some() {
             return;
@@ -229,6 +246,16 @@ impl Workspace {
             }
         }
         self.run_all(actions);
+    }
+
+    /// Whether the key closes something else first.
+    fn uses_escape(&self, context: &egui::Context) -> bool {
+        context.text_edit_focused()
+            || self.rename.is_some()
+            || self.input.takes_keys()
+            || self.nodes.takes_keys()
+            || self.camera.two_d && self.tool == Tool::Shape
+            || egui::Popup::is_any_open(context)
     }
 
     fn show_view(&mut self, ui: &Ui, index: usize, rect: Rect) {

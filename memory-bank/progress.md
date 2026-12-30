@@ -3,6 +3,23 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: V8 in exports, the interface in the Scene tab, tabs in full screen
+
+- 374: games that use three.js are exported with `real_player_fast`, the player whose JavaScript is compiled by V8. The project settings (`fast_javascript`: Auto, On, Off) and the export window have the choice,
+  which shows only if a project has scripts in JavaScript or TypeScript. The installer and the packages for Linux bring the program, and `licenses.txt` the texts of V8 and its parts (`installer/v8_licenses.json`).
+  The player for Windows in the package for Linux comes from the build on Windows, as there is no V8 for MinGW.
+- 375: the Scene tab left out the interface, so a project that has nothing else showed an empty scene. Now it shows in a frame that is the players' screen (`interface_frame.rs`), in 2D and in scenes with
+  nothing else by itself, over 3D scenes with a button. Click, drag, right-click, F and dropping parts work there. Buttons from prefabs count as interface now: before, they got handles of the world.
+- 376: every tab can fill the window (Shift+F11, a double-click on the tab, or a button at the end of its row) and the whole screen (F11). The Game tab in full screen is only the game. A menu View has it all,
+  and assistants have the tool `view_show`. A key or click counts once even if egui lays the panels out twice in a frame.
+- The tools above a narrow scene stand in two rows. The last ones were cut off before.
+- The first picture of a scene could lack a few objects for a moment on slow processors: how long to wait for programs of the graphics card was decided anew with every one that was finished,
+  and the last few counted as something small that a game goes on without. Now it is decided once.
+- Checked: every way to give a tab room and to use the interface in the Scene tab, clicked through at 900x640, 1600x900 and 2560x1440 (`--shot <folder> room`), F11 in a real window on Windows, all tests of
+  the four touched crates, Clippy. The player with V8 was built with the flags of the installer (no other runtime libraries, no user name). Exported with it, Sky garden and Bottlefield start and show their picture.
+  On Linux it builds and starts under WSL.
+- Not checked: the whole installer and the packages for Linux with the new program, the changed build on GitHub, full screen of the editor on Linux, and more than one monitor.
+
 ## 2026-12-30: V8 for JavaScript on computers, as a choice when building
 
 - 360: `real_script` has the feature `v8`. `js/v8.rs` offers the same `Host` as `quickjs.rs` and `browser.rs`. V8 compiles scripts while they run. QuickJS stays what builds use without it.

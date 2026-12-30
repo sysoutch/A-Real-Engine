@@ -39,7 +39,7 @@ Makes a new project from one of the editor's presets (`kind` and `game`), or as 
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, how many pictures a second the game draws at most (`most_frames`, and `most_frames_in_background` while another window is in front; 0 is no limit), whether the picture gets cheaper by itself where a computer cannot keep up (`auto_quality`), the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), what the exported game shows before its first scene (`made_with`: `show`, `text`, `image` as an image of the project instead of the engine's logo, `background` as sRGB from 0 to 255, `seconds`), the lobby through which players find each other over the internet (`lobby`, the address of a server that runs real_lobby; empty is the computer of the host), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, how many pictures a second the game draws at most (`most_frames`, and `most_frames_in_background` while another window is in front; 0 is no limit), whether the picture gets cheaper by itself where a computer cannot keep up (`auto_quality`), the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), whether the exported program compiles JavaScript while it runs (`fast_javascript`: `Auto` only if scripts use three.js, `On` or `Off`; many times faster for much calculation, about 60 MB larger), what the exported game shows before its first scene (`made_with`: `show`, `text`, `image` as an image of the project instead of the engine's logo, `background` as sRGB from 0 to 255, `seconds`), the lobby through which players find each other over the internet (`lobby`, the address of a server that runs real_lobby; empty is the computer of the host), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
 
@@ -58,7 +58,7 @@ Lists the project's files that the engine uses: scenes, prefabs, materials, imag
 
 ## project_export
 
-Exports the project as a game that runs without the engine. For Windows, and for Linux from an editor that runs there: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website. C# scripts bring .NET along, and exporting them needs the .NET SDK. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+Exports the project as a game that runs without the engine. For Windows, and for Linux from an editor that runs there: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website. C# scripts bring .NET along, and exporting them needs the .NET SDK. JavaScript that uses three.js is compiled while the game runs, see `fast_javascript` in project_settings. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
 
 - `folder`, needed: The folder to write the game into. It is created if needed.
 - `target`: The system that the editor runs on if left out. One of: windows, linux, web.
@@ -666,9 +666,17 @@ Moves the camera of the scene view, which is the editor's own and not the game's
 - `target`: A point to look at: x, y, z.
 - `yaw`: Degrees. 0 looks along -Z, 90 along -X, 180 along +Z.
 
+## view_show
+
+Brings a tab of the editor to the front for the user, such as the Game tab before you play. `room` says how much space it gets: `panel` is its usual place beside the others, `window` fills the editor with it, and `screen` covers the whole screen. `interface` shows or hides the game's interface in the scene view. It shows by itself in 2D and in scenes that have nothing else.
+
+- `interface`
+- `room`: One of: panel, window, screen.
+- `tab`: One of: Scene, Game, Nodes, Input, Hierarchy, Inspector, Assets, Library, Interface, Console.
+
 ## view_picture
 
-Takes a picture and returns it. `scene` is the scene view with the editor's camera, `game` is what the game's camera shows with the interface, and `window` is the whole editor as the user sees it. Look at the result after every change that can be seen.
+Takes a picture and returns it. `scene` is the scene view with the editor's camera (with the interface if it shows there, see view_show), `game` is what the game's camera shows with the interface, and `window` is the whole editor as the user sees it. Look at the result after every change that can be seen.
 
 - `height`
 - `view`, needed: One of: scene, game, window.

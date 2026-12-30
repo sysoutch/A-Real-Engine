@@ -1,8 +1,8 @@
-//! Arranging user interfaces with the mouse in the game view.
+//! Arranging user interfaces with the mouse, in the game view and in the scene.
 
 use std::collections::HashMap;
 
-use egui::{pos2, vec2, Color32, PointerButton, Pos2, Rect, Response, Stroke, StrokeKind, Ui};
+use egui::{vec2, Color32, PointerButton, Pos2, Rect, Response, Stroke, StrokeKind, Ui};
 use real_engine::prelude::*;
 use real_scene::RawValue;
 use real_ui::{Area, UiElement, UiState};
@@ -25,9 +25,40 @@ pub fn is_interface(node: &Node) -> bool {
     node.components.keys().any(|name| name.starts_with("Ui"))
 }
 
+/// How the interface lies in a view.
+pub struct On {
+    /// The screen of the players, in points of the editor.
+    pub rect: Rect,
+    /// The view that it is in.
+    pub clip: Rect,
+    /// How many pixels of that screen are one point.
+    pub pixels: f32,
+}
+
+impl On {
+    /// A point of the view on the screen of the players, in pixels.
+    pub fn place(&self, at: Pos2) -> Vec2 {
+        Vec2::new(at.x - self.rect.min.x, at.y - self.rect.min.y) * self.pixels
+    }
+
+    pub fn shown(&self, area: &Area) -> Rect {
+        let (corner, size) = (area.min / self.pixels, area.size / self.pixels);
+        let corner = self.rect.min + vec2(corner.x, corner.y);
+        Rect::from_min_size(corner, vec2(size.x, size.y))
+    }
+}
+
 impl Workspace {
     pub fn is_interface(&self, id: Id) -> bool {
-        self.document.get(id).is_some_and(|node| is_interface(node))
+        let Some(node) = self.document.get(id) else {
+            return false;
+        };
+        // What a prefab is made of is only known in the world.
+        let is_made = || {
+            let entity = self.live.entity(id);
+            entity.is_some_and(|entity| self.live.app.world.get::<UiElement>(entity).is_some())
+        };
+        is_interface(node) || node.prefab.is_some() && is_made()
     }
 
     /// How an interface part is placed. `None` if that is damaged.
@@ -73,10 +104,10 @@ impl Workspace {
         parent.is_some_and(|parent| parent.components.contains_key("UiList"))
     }
 
-    /// Lets the user select and move elements in the game view.
-    pub fn edit_interface(&mut self, ui: &Ui, response: &Response, rect: Rect) {
-        let pixels = ui.pixels_per_point();
-        let place = |at: Pos2| Vec2::new(at.x - rect.min.x, at.y - rect.min.y) * pixels;
+    /// Lets the user select and move elements in the game view or in the scene.
+    pub fn edit_interface(&mut self, ui: &Ui, response: &Response, on: &On) {
+        let rect = on.rect;
+        let place = |at: Pos2| on.place(at);
         let (origin, pointer, add, control) = ui.input(|input| {
             (
                 input.pointer.press_origin(),
@@ -143,21 +174,18 @@ impl Workspace {
                 );
             }
         }
+    }
 
-        let painter = ui.painter_at(rect);
+    /// Lines around the elements that are selected.
+    pub fn outline_interface(&self, ui: &Ui, on: &On) {
+        let painter = ui.painter_at(on.clip);
         for (index, &id) in self.selection.iter().enumerate() {
             let Some(area) = self.element_area(id) else {
                 continue;
             };
-            let corner = area.min / pixels;
-            let size = area.size / pixels;
-            let outline = Rect::from_min_size(
-                pos2(rect.min.x + corner.x, rect.min.y + corner.y),
-                vec2(size.x, size.y),
-            );
             let main = index + 1 == self.selection.len();
             let line = Stroke::new(if main { 2.0 } else { 1.0 }, OUTLINE);
-            painter.rect_stroke(outline, 0.0, line, StrokeKind::Outside);
+            painter.rect_stroke(on.shown(&area), 0.0, line, StrokeKind::Outside);
         }
     }
 

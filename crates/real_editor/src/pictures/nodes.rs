@@ -22,7 +22,7 @@ impl Robot {
         self.wait(1);
     }
 
-    pub(super) fn press(&mut self, key: Key, modifiers: Modifiers) {
+    pub(crate) fn press(&mut self, key: Key, modifiers: Modifiers) {
         for pressed in [true, false] {
             let event = Event::Key {
                 key,

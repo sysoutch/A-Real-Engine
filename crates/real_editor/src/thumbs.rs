@@ -317,6 +317,7 @@ impl Workspace {
             camera,
             transform,
             lines: &[],
+            overlay: &[],
             surroundings: false,
             layers: Layers::FIRST,
         };

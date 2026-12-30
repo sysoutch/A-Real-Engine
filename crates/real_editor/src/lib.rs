@@ -11,6 +11,7 @@
 //! ```
 #![cfg(not(target_arch = "wasm32"))]
 
+mod alone;
 mod assistant;
 mod bars;
 mod built;
@@ -34,6 +35,7 @@ mod icons;
 mod input;
 mod inspector;
 mod interface;
+mod interface_frame;
 mod kinds;
 mod library;
 mod light;

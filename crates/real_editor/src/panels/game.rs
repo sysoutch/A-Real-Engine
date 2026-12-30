@@ -2,6 +2,7 @@
 
 use super::DraggedAsset;
 use crate::icons;
+use crate::interface::On;
 use crate::parts::DraggedPart;
 use crate::theme::*;
 use crate::widgets::{self, Tool as Button};
@@ -96,6 +97,11 @@ impl Workspace {
 
     pub(super) fn game_tab(&mut self, ui: &mut Ui) {
         self.game_toolbar(ui);
+        self.game_view(ui);
+    }
+
+    /// The picture of the game, in all the room that is left.
+    pub(crate) fn game_view(&mut self, ui: &mut Ui) {
         let rect = ui.available_rect_before_wrap();
         if rect.width() < 2.0 || rect.height() < 2.0 {
             return;
@@ -107,7 +113,8 @@ impl Workspace {
             if response.is_pointer_button_down_on() {
                 self.game_focus = true;
             }
-            if self.game_focus {
+            // On the whole screen there is nothing else that could have the keys.
+            if self.game_focus && self.alone.room != crate::alone::Room::Screen {
                 let line = egui::Stroke::new(2.0, GOOD);
                 ui.painter()
                     .rect_stroke(rect, 0.0, line, egui::StrokeKind::Inside);
@@ -128,7 +135,13 @@ impl Workspace {
                 let at = self.dropped_at(rect, at);
                 self.drop_part(part.0, at, onto);
             }
-            self.edit_interface(ui, &response, rect);
+            let on = On {
+                rect,
+                clip: rect,
+                pixels: ui.pixels_per_point(),
+            };
+            self.edit_interface(ui, &response, &on);
+            self.outline_interface(ui, &on);
         }
         let world = &mut self.shown().app.world;
         let cameras = world
@@ -137,11 +150,8 @@ impl Workspace {
             .count();
         // A prefab gets its camera from the scene. Only its interface shows here.
         let nothing = match self.prefab() {
-            Some(_) => {
-                let mut ids = self.document.ids().iter();
-                let interface = ids.any(|&id| self.is_interface(id));
-                (!interface).then_some("This prefab has no interface. See it in the Scene view.")
-            }
+            Some(_) => (!self.has_interface())
+                .then_some("This prefab has no interface. See it in the Scene view."),
             None => Some("The scene has no camera. Add one with Create > Camera."),
         };
         self.prefab_frame(ui, rect);

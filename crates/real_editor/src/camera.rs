@@ -164,6 +164,11 @@ impl EditorCamera {
         }
     }
 
+    /// How many meters the view is high in 2D.
+    pub fn camera_height(&self) -> f32 {
+        self.height
+    }
+
     /// Moves the camera with the mouse and keyboard. Returns whether it is
     /// being used, so that keys do not trigger shortcuts at the same time.
     pub fn navigate(&mut self, ui: &Ui, response: &Response) -> bool {

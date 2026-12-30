@@ -127,6 +127,18 @@ They bring their own cameras and script language, so there is nothing else to ch
 the platforms. Sky garden is written in JavaScript, and the others in Lua. The scene of Sky garden
 is almost empty in the editor, because its script makes the islands when the game starts.
 
+## More room for a tab
+
+| To | Do this |
+| --- | --- |
+| Fill the window with the Scene, the Game or any other tab | Double-click on the tab, or the arrows at the end of its row, or Shift+F11 |
+| Use the whole screen | The corners beside the arrows, or F11 |
+| Go back | The same again. Esc also leaves the full screen |
+
+The Game tab in full screen shows only the game, as your players will see it. While
+it plays, the first Esc gives you the mouse back and the second one leaves the full
+screen. The **View** menu has all of this too, and every tab.
+
 ## How often a game draws
 
 A game that draws as many pictures as the screen can show keeps the graphics card busy
@@ -195,6 +207,28 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
   **Project**, best a square one with 256 pixels or more. Without one, the game
   has the engine's gem.
 - Windows may warn about a program it does not know.
+
+### Fast JavaScript
+
+A game with scripts in JavaScript or TypeScript has one more choice in the window of the
+export, and under **Project**. With **Fast JavaScript**, the game compiles its scripts while
+it runs (*just-in-time compilation*), with V8, the JavaScript engine of Chrome.
+
+- Scripts that calculate much get several times faster. Small ones that move a few
+  things do not show a difference.
+- The program gets about 60 MB larger.
+- It is on by itself if a script imports [three.js](threejs.md), and off otherwise.
+- It is for games on computers. Browsers always compile JavaScript.
+- **Play** in the editor does without it, so an exported game can be faster than there.
+
+An editor that was built from source needs the player for it once, and again after changes to
+the engine. Without it, the game is exported as usual and the message says so. On Windows:
+
+```
+cargo build --release --config .cargo/v8.toml --features real_runtime/v8 --bin real_player_fast
+```
+
+On Linux, `installer/players.sh` makes it with the others. The first build downloads V8.
 
 ### The start screen
 

@@ -5,6 +5,7 @@ use std::time::Duration;
 use egui::{pos2, vec2, Align, Layout, Rect, Sense, Ui};
 use real_runtime::AssetKind;
 
+use crate::alone::Room;
 use crate::console;
 use crate::icons;
 use crate::panels::create_menu;
@@ -66,6 +67,9 @@ impl Workspace {
         let edit = menu(ui, "Edit");
         self.spots.push(("menu Edit".into(), edit.rect));
         egui::Popup::menu(&edit).show(|ui| self.edit_menu(ui, actions));
+        let view = menu(ui, "View");
+        self.spots.push(("menu View".into(), view.rect));
+        egui::Popup::menu(&view).show(|ui| self.view_menu(ui));
         ui.add_enabled_ui(self.play.is_none(), |ui| {
             let create = menu(ui, "Create");
             self.spots.push(("menu Create".into(), create.rect));
@@ -177,6 +181,40 @@ impl Workspace {
         }
         if item(icons::SELECTION_ALL, "Select all", "Ctrl+A", true) {
             actions.push(Action::SelectAll);
+        }
+    }
+
+    /// All tabs, and how much room they get.
+    fn view_menu(&mut self, ui: &mut Ui) {
+        ui.set_min_width(230.0);
+        for tab in Tab::ALL {
+            let (icon, color) = icons::of_tab(tab);
+            if entry(ui, icon, color, &format!("{tab:?}")) {
+                self.show = Some(tab);
+            }
+        }
+        ui.separator();
+        let (icon, name) = match self.alone.room {
+            Room::Panel => (icons::ARROWS_OUT, "Fill the window"),
+            _ => (icons::ARROWS_IN, "Show all panels"),
+        };
+        if entry_with(ui, icon, GRAY, name, "Shift+F11", true).clicked() {
+            self.toggle_window(None);
+        }
+        if entry_with(ui, icons::CORNERS_OUT, GRAY, "Full screen", "F11", true).clicked() {
+            self.toggle_screen(None);
+        }
+        if self.has_interface() {
+            ui.separator();
+            let shown = self.shows_interface();
+            let name = match shown {
+                true => "Hide the interface in the scene",
+                false => "Show the interface in the scene",
+            };
+            if entry(ui, icons::LAYOUT, PINK, name) {
+                self.interface_shown = Some(!shown);
+                self.show = Some(Tab::Scene);
+            }
         }
     }
 
