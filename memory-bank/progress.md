@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Full screen for every exported game
+
+- Taskitty 373. F11 and Alt+Enter turn between a window and the whole screen (`ScreenKeys` in `real_engine/src/window.rs`). The game hears F11 too: if it turns the screen itself, the engine leaves it alone. Alt+Enter stays
+  hidden from the game, so that no menu takes it for Enter.
+- `display.full_screen()` and `display.set_full_screen(on)` in all languages and as nodes. Settings of the project: `full_screen` (opens that way) and `full_screen_keys` (on).
+- Browsers: the whole page fills the screen instead of only the canvas, and the engine follows what the player and the page do (Esc, the first touch on phones). A refusal is noticed after a second. A script that asks
+  when a finger comes down is refused, so the engine asks again when it is lifted. A game that wants a window is not brought back by the next touch.
+- Pages of three.js know when the keys turned the screen (`document.fullscreenElement`).
+- In the editor, a playing script gives the Game tab the whole screen. F11 of the editor and a script that hears the same key do not undo each other.
+- Checked: the tests of `real_engine`, `real_script`, `real_runtime` and `real_editor` with new ones for each part, Clippy; a real window on Windows with F11, Alt+Enter, the function, the keys turned off, opening on the whole
+  screen, and a page that handles F11 itself; exported games in a Chrome with a window, as a computer and as a phone. Chrome without a window never grants full screen, and two early runs with one were refused as well.
+  That did not come back in five runs, but why is not known.
+- Not checked: Linux, Firefox, Safari, a real phone. Games on the website get it with their next build.
+
 ## 2026-12-30: What surrounds the scripts of three.js games takes less time
 
 - Profiled Bottlefield with 32 drinks by function, with the inspector of V8 on the thread of the game only (`--prof` samples all workers and chokes the start). The rules of the game have no single expensive part left:

@@ -56,6 +56,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `camera.mouse()`: Where the mouse is in a 2D world
 - `camera.pixels()`: How many pixels wide and high the picture is, as X and Y. For places such as `input.cursor`
 - `camera.ray([pixels])`: What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`
+- `display.full_screen()`: Whether the game fills the whole screen now. The player can change that too, with F11, Alt+Enter or in a browser with Escape
+- `display.set_full_screen(on)`: Shows the game on the whole screen, or in its window again, for example from a settings menu. Browsers allow it only right after a click or a key
 - `input.axis(negative, positive)`: -1, 0 or 1 from two keys
 - `input.cursor()`: The mouse position in pixels from the top left
 - `input.direction()`: Where the player wants to go, from WASD, the arrow keys or the left stick. X is right, Y is up, and the length is at most 1
@@ -318,6 +320,8 @@ camera.draw(name: string): void
 camera.mouse(): Vector | null
 camera.pixels(): Vector
 camera.ray(pixels?: Vector): { origin: Vector; direction: Vector } | null
+display.fullScreen(): boolean
+display.setFullScreen(on: boolean): void
 input.axis(negative: Key, positive: Key): number
 input.cursor(): Vector
 input.direction(): Vector
