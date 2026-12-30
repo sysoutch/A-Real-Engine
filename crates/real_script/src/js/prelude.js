@@ -359,7 +359,7 @@ function show(value) {
   }
 }
 
-const log = (level) => (...values) => void call(ops.log, [level, values.map(show).join("  ")]);
+const log = (level) => (...values) => void call(ops.log, [level, values.map(show).join("  "), sent(current?.entity)]);
 known.print = log("info");
 const begun = new Map(); // what console.time started
 const nothing = () => {};
@@ -419,7 +419,7 @@ let current = null;
 function fail(state, problem) {
   if (!state.failed) {
     state.failed = true;
-    call(ops.report, [state.file, describe(problem)]);
+    call(ops.report, [state.file, describe(problem), sent(state.entity)]);
   }
 }
 

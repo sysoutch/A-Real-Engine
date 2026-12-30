@@ -652,9 +652,22 @@ Finds out how light bounces off everything that stands still, so that rooms are 
 
 ## sky_set
 
-Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too.
+Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too. A time of the day that the scene has is taken away, see time_set.
 
 - `sky`, needed: One of: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy.
+
+## time_set
+
+Gives the scene a time of the day, a season and weather: the sun, the sky, the light, fog, rain and snow follow them. It is the component DayCycle on the scene's sun, which scripts can change too. Only what is given changes. New 3D scenes start with the user's local time.
+
+- `minutes`: How many minutes a whole day takes in the game. 0 stops the time.
+- `off`: Takes the time of the day away. The scene has its own sky again.
+- `real_time`: Takes the hour and the season from the clock of whoever plays.
+- `season`: One of: Spring, Summer, Autumn, Winter.
+- `season_days`: After how many days the next season begins. 0 keeps the season.
+- `time`: Morning, Day, Evening, Night, or an hour from 0 to 24.
+- `weather`: One of: Clear, Fair, Overcast, Rain, Storm, Snow, Fog.
+- `weather_hours`: After how many hours of the game another weather comes. 0 keeps the weather.
 
 ## view_look
 
@@ -725,7 +738,7 @@ Clicks in the running game with the left mouse button: on a part of its interfac
 
 ## console_read
 
-Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.
+Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print, with the object in brackets whose script wrote it.
 
 - `clear`: Empty the console afterwards.
 - `count`: 40 if left out.

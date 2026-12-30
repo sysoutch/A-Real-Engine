@@ -128,7 +128,7 @@ impl SkyPreset {
     }
 
     /// Sky, horizon and light from the sky, then what is in it.
-    fn parts(self) -> (Vec4, Vec4, f32, Skybox) {
+    pub(super) fn parts(self) -> (Vec4, Vec4, f32, Skybox) {
         let plain = Skybox::default();
         match self {
             Self::Clear => (srgb(0.10, 0.38, 0.86), srgb(0.72, 0.87, 0.97), 0.7, plain),
@@ -244,7 +244,7 @@ impl SkyPreset {
     }
 
     /// How high the sun stands in degrees, its color and its strength.
-    fn sun(self) -> (f32, Vec3, f32) {
+    pub(super) fn sun(self) -> (f32, Vec3, f32) {
         match self {
             Self::Clear | Self::Fair => (50.0, Vec3::new(1.0, 0.95, 0.86), 3.0),
             Self::Overcast => (60.0, Vec3::new(0.95, 0.97, 1.0), 0.9),

@@ -7,6 +7,7 @@ use crate::theme::*;
 use crate::widgets;
 use egui::{DragValue, Ui};
 use real_engine::prelude::*;
+use real_runtime::DayCycle;
 
 /// The sizes of the shadow picture that can be picked.
 const SHADOW_DETAILS: [u32; 3] = [1024, 2048, 4096];
@@ -95,19 +96,44 @@ fn skybox(ui: &mut Ui, sky: &mut Skybox, images: &[String]) {
     });
 }
 
-/// Answers with a ready-made sky if one was picked. It also changes the sun,
-/// which is an object of the scene.
+/// What was picked that also changes the sun, which is an object of the scene.
+#[derive(Debug, Default)]
+pub struct Picked {
+    /// A ready-made sky.
+    pub sky: Option<SkyPreset>,
+    /// Another time or weather, or none any more.
+    pub day: Option<Option<DayCycle>>,
+}
+
+/// The settings of a scene. `day` is its time of the day, if it has one.
 pub fn environment(
     ui: &mut Ui,
     environment: &mut Environment,
     images: &[String],
-) -> Option<SkyPreset> {
-    let mut picked = None;
+    day: Option<DayCycle>,
+    spots: &mut Vec<(String, egui::Rect)>,
+) -> Picked {
+    let mut picked = Picked::default();
+    part(ui, "Time and weather", icons::SUN_HORIZON, APRICOT, |ui| {
+        picked.day = time_and_weather(ui, day, spots);
+    });
+    let by_hand = day.is_none();
+    let explain = |ui: &mut Ui| {
+        if !by_hand {
+            let words = "The time of the day sets these. Turn it off above to change them.";
+            ui.label(egui::RichText::new(words).size(11.5).color(WEAK));
+            ui.add_space(4.0);
+        }
+    };
     part(ui, "Sky", icons::CLOUD_SUN, BLUE, |ui| {
-        grid(ui, "sky", |ui| picked = sky(ui, environment));
+        explain(ui);
+        grid(ui, "sky", |ui| picked.sky = sky(ui, environment, by_hand));
     });
     part(ui, "Clouds, stars and picture", icons::CLOUD, CYAN, |ui| {
-        skybox(ui, &mut environment.skybox, images);
+        explain(ui);
+        ui.add_enabled_ui(by_hand, |ui| {
+            skybox(ui, &mut environment.skybox, images);
+        });
     });
     part(ui, "Shadows", icons::SUN_DIM, YELLOW, |ui| {
         grid(ui, "shadows", |ui| shadows(ui, environment));
@@ -127,17 +153,178 @@ pub fn environment(
     picked
 }
 
-/// The colors of the sky, and a ready-made one if it was picked.
-fn sky(ui: &mut Ui, environment: &mut Environment) -> Option<SkyPreset> {
+fn icon_of_time(time: DayTime) -> (&'static str, egui::Color32) {
+    match time {
+        DayTime::Morning => (icons::SUN_HORIZON, PINK),
+        DayTime::Day => (icons::SUN, YELLOW),
+        DayTime::Evening => (icons::SUN_DIM, APRICOT),
+        DayTime::Night => (icons::MOON_STARS, BLUE),
+    }
+}
+
+/// Buttons for morning, day, evening and night. Says which hour was picked.
+pub fn day_times(
+    ui: &mut Ui,
+    day: Option<&DayCycle>,
+    spots: &mut Vec<(String, egui::Rect)>,
+) -> Option<f32> {
+    let season = day.map_or_else(|| DayCycle::now().season, |day| day.season);
+    let shown = day.map(|day| DayTime::of(day.hour, season));
+    let mut picked = None;
+    let gap = 4.0;
+    let width = ((ui.available_width() - gap * 3.0) / 4.0).max(30.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        for time in DayTime::ALL {
+            let (icon, color) = icon_of_time(time);
+            let button = widgets::Tool::new(icon, time.name()).color(color);
+            let button = button.wide(width).raised();
+            let response = ui
+                .vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    let response = button.on(shown == Some(time)).show(ui);
+                    let words = egui::RichText::new(time.name()).size(11.5).color(WEAK);
+                    let place = egui::vec2(width, 15.0);
+                    ui.add_sized(place, egui::Label::new(words).selectable(false));
+                    response
+                })
+                .inner;
+            spots.push((format!("time {}", time.name()), response.rect));
+            if response.clicked() {
+                picked = Some(time.hour(season));
+            }
+        }
+    });
+    ui.add_space(4.0);
+    picked
+}
+
+/// Answers if something changed: with the new settings, or with none if the scene is
+/// to have a sky of its own.
+fn time_and_weather(
+    ui: &mut Ui,
+    day: Option<DayCycle>,
+    spots: &mut Vec<(String, egui::Rect)>,
+) -> Option<Option<DayCycle>> {
+    if let Some(hour) = day_times(ui, day.as_ref(), spots) {
+        let day = day.unwrap_or_else(DayCycle::now);
+        return Some(Some(DayCycle {
+            hour,
+            real_time: false,
+            ..day
+        }));
+    }
+    let Some(old) = day else {
+        let words = "Pick a time. The sun, the sky and the light follow it.";
+        ui.label(egui::RichText::new(words).size(11.5).color(WEAK));
+        return None;
+    };
+    let mut new = old;
+    grid(ui, "day", |ui| {
+        let clock = format!(
+            "{:02}:{:02}",
+            new.hour as u32 % 24,
+            (new.hour.fract() * 60.0) as u32
+        );
+        name(ui, "Hour").on_hover_text("The time at the start of the game. A script can change it");
+        ui.add_enabled(
+            !new.real_time,
+            slider(&mut new.hour, 0.0..=24.0)
+                .custom_formatter(move |_, _| clock.clone())
+                .custom_parser(hour_of),
+        );
+        ui.end_row();
+        name(ui, "Season")
+            .on_hover_text("Summer has long days and a high sun, winter short days and a low one");
+        ui.add_enabled_ui(!new.real_time, |ui| {
+            widgets::combo("season")
+                .selected_text(format!("{:?}", new.season))
+                .show_ui(ui, |ui| {
+                    for season in Season::ALL {
+                        ui.selectable_value(&mut new.season, season, format!("{season:?}"));
+                    }
+                });
+        });
+        ui.end_row();
+        name(ui, "Weather").on_hover_text("Rain and snow fall around the camera, also below roofs");
+        let combo = widgets::combo("weather")
+            .selected_text(new.weather.name())
+            .show_ui(ui, |ui| {
+                for weather in Weather::ALL {
+                    ui.selectable_value(&mut new.weather, weather, weather.name());
+                }
+            });
+        spots.push(("weather".into(), combo.response.rect));
+        ui.end_row();
+        name(ui, "Clock of the player")
+            .on_hover_text("The game has the hour and the season that it is where it is played");
+        widgets::check(ui, &mut new.real_time);
+        ui.end_row();
+        if !new.real_time {
+            sliders(
+                ui,
+                [
+                    (
+                        "Minutes per day",
+                        "How long a whole day takes in the game. Zero stops the time",
+                        &mut new.minutes,
+                        0.0,
+                        60.0,
+                    ),
+                    (
+                        "Days per season",
+                        "Then the next season begins. Zero keeps the season",
+                        &mut new.season_days,
+                        0.0,
+                        30.0,
+                    ),
+                ],
+            );
+        }
+        sliders(ui, [(
+            "Hours per weather",
+            "After so many hours of the game, another weather comes that suits the season. Zero keeps the weather",
+            &mut new.weather_hours,
+            0.0,
+            48.0,
+        )]);
+    });
+    ui.add_space(4.0);
+    let off = widgets::Tool::new(
+        icons::X,
+        "The scene gets its own sky back, which you set below",
+    );
+    let off = off.text("Turn off").raised().show(ui);
+    spots.push(("time off".into(), off.rect));
+    if off.clicked() {
+        return Some(None);
+    }
+    (new != old).then_some(Some(new))
+}
+
+/// Reads "18:30", "18.5" and "18".
+fn hour_of(text: &str) -> Option<f64> {
+    match text.trim().split_once(':') {
+        Some((hours, minutes)) => {
+            Some(hours.trim().parse::<f64>().ok()? + minutes.trim().parse::<f64>().ok()? / 60.0)
+        }
+        None => text.trim().parse().ok(),
+    }
+}
+
+/// The colors of the sky, and a ready-made one if it was picked. They are only set
+/// `by_hand` without a time of the day.
+fn sky(ui: &mut Ui, environment: &mut Environment, by_hand: bool) -> Option<SkyPreset> {
     let mut picked = None;
     name(ui, "Sky preset").on_hover_text(
     "Sets the colors, clouds and light from the sky, and turns the sun of the scene to suit. Adjust it below",
 );
     let chosen = SkyPreset::ALL
         .into_iter()
-        .find(|sky| sky.is_in(environment));
+        .find(|sky| by_hand && sky.is_in(environment));
+    let words = if by_hand { "Custom" } else { "Time of the day" };
     widgets::combo("sky")
-        .selected_text(chosen.map_or("Custom", SkyPreset::name))
+        .selected_text(chosen.map_or(words, SkyPreset::name))
         .show_ui(ui, |ui| {
             for sky in SkyPreset::ALL {
                 if ui
@@ -149,12 +336,23 @@ fn sky(ui: &mut Ui, environment: &mut Environment) -> Option<SkyPreset> {
             }
         });
     ui.end_row();
-    vec4_color(ui, "Sky", &mut environment.sky);
-    vec4_color(ui, "Horizon and fog", &mut environment.horizon);
+    if by_hand {
+        vec4_color(ui, "Sky", &mut environment.sky);
+        vec4_color(ui, "Horizon and fog", &mut environment.horizon);
+        sliders(
+            ui,
+            [(
+                "Ambient light",
+                "Light from the sky that reaches everything, also in the shade",
+                &mut environment.ambient,
+                0.0,
+                3.0,
+            )],
+        );
+    }
     sliders(
     ui,
     [
-        ("Ambient light", "Light from the sky that reaches everything, also in the shade", &mut environment.ambient, 0.0, 3.0),
         ("Fog density", "How quickly things fade into the color of the horizon", &mut environment.fog_density, 0.0, 0.2),
         (
             "Volumetric light",

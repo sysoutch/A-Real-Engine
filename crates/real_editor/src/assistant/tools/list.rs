@@ -12,7 +12,9 @@ use super::project::{
     project_files, project_open, project_settings, project_setup, status, world_build,
 };
 use super::scenes::{object_get, scene_new, scene_objects, scene_open, scene_save};
-use super::surfaces::{environment_get, environment_set, material_get, material_set, sky_set};
+use super::surfaces::{
+    environment_get, environment_set, material_get, material_set, sky_set, time_set,
+};
 use super::Tool;
 use crate::assistant::{
     animation, building, cleaning, fake_scene, generate, input, interface, library, light, melting,
@@ -877,9 +879,24 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "sky_set",
-        about: "Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too.",
+        about: "Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too. A time of the day that the scene has is taken away, see time_set.",
         input: r#""properties": {"sky": {"enum": ["Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora", "Candy"]}}, "required": ["sky"]"#,
         run: sky_set,
+    },
+    Tool {
+        name: "time_set",
+        about: "Gives the scene a time of the day, a season and weather: the sun, the sky, the light, fog, rain and snow follow them. It is the component DayCycle on the scene's sun, which scripts can change too. Only what is given changes. New 3D scenes start with the user's local time.",
+        input: r#""properties": {
+            "time": {"description": "Morning, Day, Evening, Night, or an hour from 0 to 24.", "type": ["string", "number"]},
+            "season": {"enum": ["Spring", "Summer", "Autumn", "Winter"]},
+            "weather": {"enum": ["Clear", "Fair", "Overcast", "Rain", "Storm", "Snow", "Fog"]},
+            "minutes": {"type": "number", "description": "How many minutes a whole day takes in the game. 0 stops the time."},
+            "season_days": {"type": "number", "description": "After how many days the next season begins. 0 keeps the season."},
+            "weather_hours": {"type": "number", "description": "After how many hours of the game another weather comes. 0 keeps the weather."},
+            "real_time": {"type": "boolean", "description": "Takes the hour and the season from the clock of whoever plays."},
+            "off": {"type": "boolean", "description": "Takes the time of the day away. The scene has its own sky again."}
+        }"#,
+        run: time_set,
     },
     Tool {
         name: "view_look",
@@ -968,7 +985,7 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "console_read",
-        about: "Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.",
+        about: "Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print, with the object in brackets whose script wrote it.",
         input: r#""properties": {
             "count": {"type": "integer", "description": "40 if left out."},
             "level": {"enum": ["all", "warnings", "errors"]},

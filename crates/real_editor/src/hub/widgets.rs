@@ -357,12 +357,7 @@ pub fn menu_entry(
     let lift = hover(ui, &response);
     let painter = ui.painter();
     if here {
-        painter.rect_filled(rect, 6.0, CARD);
-        let bar = Rect::from_min_size(
-            rect.left_top() + vec2(0.0, 9.0),
-            vec2(3.0, rect.height() - 18.0),
-        );
-        painter.rect_filled(bar, 1.5, ACCENT);
+        painter.rect_filled(rect, 6.0, mix(CARD, ACCENT, 0.18));
     } else {
         painter.rect_filled(rect, 6.0, CARD.gamma_multiply(lift.max(0.001)));
     }

@@ -626,6 +626,38 @@ while the game runs with `sky.set("Sunset")`, or `Sky.Set("Sunset")` in C#.
 
 [![The same landscape under one sky after another](https://arealengine.com/clips/skies.webp "Skies change the light of the whole scene.")](https://arealengine.com/clips/skies.mp4)
 
+## Time of the day, seasons and weather
+
+A new 3D scene starts as light as it is outside your window: with the hour of your computer's
+clock, and the season of the month. Select nothing, and open **Time and weather** in the
+scene's settings to change it:
+
+- **Morning**, **Day**, **Evening** and **Night** switch between the four with one click. The
+  sun, its color, the sky, the clouds, the stars and the fog follow. At night, the
+  sun's light becomes that of the moon.
+- **Hour** sets the time exactly. Write it like `18:30`.
+- **Season**: summer has long days and a high sun, winter short days and a low one, and each
+  has its own tint. The seasons do not change the plants or the ground.
+- **Weather**: Clear, Fair, Overcast, Rain, Storm, Snow and Fog. Rain and snow fall around the
+  camera, also under a roof, and do not collect on the ground.
+- **Minutes per day** lets the time go on while the game runs, **Days per season** changes
+  the season, and **Hours per weather** brings other weather that suits it.
+- **Clock of the player** takes the hour and the season from the clock of whoever plays.
+- **Turn off** gives the scene a sky of its own again, as above. Scenes that you made
+  before have one, and 2D scenes too.
+
+These are the settings of the component `DayCycle` on the sun, so a script can read and
+change them too:
+
+```lua
+local sun = find("Sun")
+sun:set("DayCycle", { hour = 21, weather = "Rain" })
+if sun:get("DayCycle").hour > 20 then print("Good night") end
+```
+
+Weather changes softly while the game runs, over a few seconds. `sky.set` replaces the time of the day with a
+ready-made sky.
+
 ## Looks
 
 A look changes the finished picture and gives a scene its mood. Pick one under

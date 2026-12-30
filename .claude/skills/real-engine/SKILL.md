@@ -542,6 +542,13 @@ not in the world. They have no `position` of the world.
   Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy. Scripts use
   `sky.set("Night")`. The field `skybox` of the environment has the clouds,
   stars, northern lights and a panorama image.
+- `time_set` gives the scene a time of the day, a season and weather instead: Morning, Day,
+  Evening, Night or an hour, and Clear, Fair, Overcast, Rain, Storm, Snow or Fog. It is the
+  component `DayCycle` on the sun, with `hour`, `minutes` (how long a day takes, 0 stops the
+  time), `real_time` (the player's clock), `season`, `season_days`, `weather` and
+  `weather_hours`. Scripts read and change it: `sun:set("DayCycle", { weather = "Rain" })`.
+  It writes the sky, the fog and the sun every frame, so do not set those by hand as well.
+  `sky_set` and `sky.set` take it away. New 3D scenes start with the user's local time.
 - `environment_get` and `environment_set` are for the sky, fog, shadows,
   ambient occlusion, reflections and the look of the finished picture.
 - `ObjectShadow(casts: Nothing)` on an object and all inside of it takes its shadow away,
@@ -810,7 +817,8 @@ One player is the host and decides, the others join with a code. `docs/multiplay
 
 - `game_start` runs the game inside the editor. The scene cannot be changed
   while it runs.
-- `console_read` right after starting: script errors show there.
+- `console_read` right after starting: script errors show there, with the object they are from.
+  In the editor, the user clicks a message to select that object in the Hierarchy.
 - `game_click` clicks a button of the game's interface by its text, such as
   `Play`, or a point of the picture. Many games start with a menu.
 - `game_input` holds keys for a while (`w`, `a`, `s`, `d`, `space`, `left`,

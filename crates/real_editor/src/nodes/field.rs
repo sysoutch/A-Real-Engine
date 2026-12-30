@@ -7,7 +7,7 @@ use real_script::nodes::{Input, Kind, Names, Node, Socket, Usual};
 
 use super::{color_of, icon_of_kind};
 use crate::icons;
-use crate::inspector::readable;
+use crate::inspector::{name_axis, readable, AXES};
 use crate::theme::*;
 use crate::widgets;
 use crate::workspace::{file_label, Workspace};
@@ -370,9 +370,8 @@ pub fn show(
                         *part = now as f32;
                         changed = true;
                     }
-                    let color = [ERROR, GREEN, BLUE][index];
-                    let bar = place.shrink2(vec2(0.0, 1.0)).with_max_x(left + 2.5 * zoom);
-                    ui.painter().rect_filled(bar, 1.0, color);
+                    let (name, color) = AXES[index];
+                    name_axis(ui, place, name, color, zoom);
                 }
                 if changed {
                     value = Some(Input::Place(parts[0], parts[1], parts[2]));

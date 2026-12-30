@@ -15,8 +15,8 @@ use super::{engine, math};
 use crate::core::key_named;
 use crate::data::Data;
 use crate::{
-    is_nodes, new_resting, post, Field, Language, Letters, Offer, Offered, ScriptApi, ScriptEvent,
-    ScriptFiles, Scripts,
+    is_nodes, new_resting, post, speaks, Field, Language, Letters, Offer, Offered, ScriptApi,
+    ScriptEvent, ScriptFiles, Scripts,
 };
 
 /// How much one run of a script may do. Only endless loops get here, after a
@@ -472,12 +472,10 @@ impl Runtime {
                 let title = node
                     .and_then(|node| self.catalogue.define(&instance.program.graph, node).ok())
                     .map_or("a node".into(), |definition| definition.title.clone());
-                log::error!(
-                    "{}: {title} (node {}): {}",
-                    instance.file,
-                    failure.node,
-                    failure.text
-                );
+                let (file, node, text) = (&instance.file, failure.node, &failure.text);
+                speaks(Some(&Data::Entity(instance.object)), || {
+                    log::error!("{file}: {title} (node {node}): {text}");
+                });
                 instance.threads.clear();
                 instance.failed = Some(failure);
             }

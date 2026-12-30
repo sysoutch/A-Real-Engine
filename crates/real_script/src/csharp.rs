@@ -23,8 +23,8 @@ use real_engine::prelude::*;
 use crate::api::{Item, ScriptApi};
 use crate::data::Data;
 use crate::{
-    describe, is_csharp, new_resting, offer_from, post, Language, Letters, Offered, ScriptEvent,
-    ScriptFiles, Scripts,
+    describe, is_csharp, new_resting, offer_from, post, speaks, Language, Letters, Offered,
+    ScriptEvent, ScriptFiles, Scripts,
 };
 
 /// What C# is asked to do, in the order of `Host.Op`.
@@ -107,13 +107,12 @@ impl Lent<'_> {
             }
             (REPORT, _) => {
                 let (file, problem) = (text(0), text(1));
-                if problem.starts_with(file) {
-                    log::error!("{problem}");
-                } else {
-                    log::error!("{file}: {problem}");
-                }
+                speaks(data.get(2), || match problem.starts_with(file) {
+                    true => log::error!("{problem}"),
+                    false => log::error!("{file}: {problem}"),
+                });
             }
-            (LOG, _) => log::info!("{}", text(0)),
+            (LOG, _) => speaks(data.get(1), || log::info!("{}", text(0))),
             (SEND, [Data::Entity(target), Data::Text(name), Data::List(arguments)]) => {
                 post(self.world, Some(Language::CSharp), *target, name, arguments);
             }

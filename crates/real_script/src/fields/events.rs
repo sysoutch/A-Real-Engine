@@ -10,7 +10,7 @@ use super::{links, Call, Property};
 use crate::api::{Item, Kind, ScriptApi};
 use crate::data::Data;
 use crate::nodes::wanted_by;
-use crate::{post, ScriptEvent};
+use crate::{post, speaks, ScriptEvent};
 
 /// Something that happens to objects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,7 +119,10 @@ pub(crate) fn react(world: &mut World, events: &[ScriptEvent]) {
                 false => links::in_world(world, event.target, &call.object),
             };
             let Some(target) = target else {
-                log::warn!("`{}`: there is no object `{}`", event.name, call.object);
+                let (name, wanted) = (&event.name, &call.object);
+                speaks(Some(&Data::Entity(event.target)), || {
+                    log::warn!("`{name}`: there is no object `{wanted}`");
+                });
                 continue;
             };
             let arguments = match &call.value {
@@ -188,7 +191,9 @@ pub(crate) fn run_own(world: &mut World, target: Entity, name: &str, given: &[Da
         let takes = item.kind == Kind::Set || !item.parameters.is_empty();
         (item.run.clone(), takes)
     }) else {
-        log::error!("objects have no `{name}` that an event could call or set");
+        speaks(Some(&Data::Entity(target)), || {
+            log::error!("objects have no `{name}` that an event could call or set");
+        });
         return true;
     };
     let mut values = vec![Data::Entity(target)];
@@ -196,7 +201,9 @@ pub(crate) fn run_own(world: &mut World, target: Entity, name: &str, given: &[Da
         values.extend_from_slice(given);
     }
     if let Err(problem) = run(world, &values) {
-        log::error!("an event could not use `object.{name}`: {problem}");
+        speaks(Some(&Data::Entity(target)), || {
+            log::error!("an event could not use `object.{name}`: {problem}");
+        });
     }
     true
 }

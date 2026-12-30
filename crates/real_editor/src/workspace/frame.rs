@@ -172,6 +172,11 @@ impl Workspace {
                 (true, true) => play.live.tick(1.0 / 60.0),
                 (true, false) => Ok(()),
             };
+            let file = self
+                .opened
+                .last()
+                .map_or(&self.scene_name, |open| &open.name);
+            crate::console::find_objects(|entity| play.live.about(entity, file));
             if !was_turned {
                 wants_screen = play.live.app.world.resource::<WindowState>().fullscreen;
             }

@@ -185,7 +185,7 @@ local current
 local function fail(state, problem)
 	if not state.failed then
 		state.failed = true
-		host(ops.report, state.file, problem)
+		host(ops.report, state.file, problem, entity(state.id))
 	end
 end
 
@@ -599,7 +599,7 @@ function print(...)
 	for index = 1, select("#", ...) do
 		parts[index] = tostring((select(index, ...)))
 	end
-	host(ops.log, table.concat(parts, "  "))
+	host(ops.log, table.concat(parts, "  "), current and entity(current.id))
 end
 _G.vec = vec
 

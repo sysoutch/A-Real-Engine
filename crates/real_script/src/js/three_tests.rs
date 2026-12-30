@@ -3,27 +3,10 @@
 use real_engine::prelude::*;
 use real_engine::render::Renderer;
 
-use crate::tests::{add, app, notes, write};
-
-/// Shows what scripts complain about when a test fails.
-struct Said;
-
-impl log::Log for Said {
-    fn enabled(&self, _: &log::Metadata) -> bool {
-        true
-    }
-
-    fn log(&self, record: &log::Record) {
-        println!("{}: {}", record.level(), record.args());
-    }
-
-    fn flush(&self) {}
-}
+use crate::tests::{add, app, listen, notes, write};
 
 fn run(text: &str, frames: usize) -> (App, Vec<String>) {
-    if log::set_logger(&Said).is_ok() {
-        log::set_max_level(log::LevelFilter::Info);
-    }
+    listen();
     let mut app = app(&[("scripts/page.js", text)]);
     app.world.insert_resource(Assets::<Image>::default());
     add(&mut app, "Page", "scripts/page.js");
@@ -754,6 +737,45 @@ fn functions_called_while_drawing_know_the_camera_and_may_fail() {
 }
 
 #[test]
+fn a_scene_is_told_of_each_view_before_it_is_looked_at() {
+    // Bottlefield puts the copies of its pickups in place there.
+    let page = r#"
+        import * as THREE from "three";
+        const renderer = new THREE.WebGLRenderer();
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera();
+        const copies = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 4);
+        copies.visible = false;
+        copies.count = 0;
+        scene.add(copies);
+        const target = new THREE.WebGLRenderTarget(32, 16);
+        scene.onBeforeRender = (_, seen, eye, into) => {
+            note(["before", seen === scene, eye === camera, into === target].join());
+            copies.visible = true;
+            copies.count = 1;
+            copies.setMatrixAt(0, new THREE.Matrix4());
+        };
+        scene.onAfterRender = () => note("after");
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+    "#;
+    let (mut app, all) = run(page, 1);
+    assert_eq!(
+        all,
+        [
+            "before,true,true,true",
+            "after",
+            "before,true,true,false",
+            "after"
+        ]
+    );
+    let shown = app.world.query::<&MeshRenderer>().iter(&app.world).count();
+    assert_eq!(shown, 1);
+}
+
+#[test]
 fn what_a_page_shows_only_to_the_sun_is_a_shadow() {
     let page = r#"
         import * as THREE from "three";
@@ -1385,6 +1407,48 @@ const FOG_PAGE: &str = r#"
     scene.add(wall);
     renderer.setAnimationLoop(() => renderer.render(scene, camera));
 "#;
+
+/// A pass over the picture with a camera of its own, and then a lens that shows the picture so far.
+const LENS_PAGE: &str = r#"
+    import * as THREE from "three";
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xff0000);
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+    const over = (x, material) => {
+      const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1), material);
+      mesh.position.x = x;
+      scene.add(mesh);
+      return () => renderer.render(scene, camera);
+    };
+    const seen = new THREE.FramebufferTexture(innerWidth, innerHeight);
+    const pass = over(-0.5, new THREE.MeshBasicMaterial({ color: 0x00ff00 }));
+    const lens = over(0.5, new THREE.MeshBasicMaterial({ map: seen, color: 0xff00ff }));
+    renderer.setAnimationLoop(() => {
+      renderer.autoClear = true;
+      renderer.render(scene, camera);
+      renderer.autoClear = false;
+      pass();
+      renderer.copyFramebufferToTexture(seen);
+      lens();
+    });
+"#;
+
+#[test]
+fn a_lens_shows_the_picture_also_after_a_pass_over_it() {
+    let Some(picture) = picture_of(LENS_PAGE) else {
+        return;
+    };
+    let at = |x: usize| {
+        let pixel = &picture.rgba[(HIGH as usize / 2 * WIDE as usize + x) * 4..][..3];
+        [0, 1, 2].map(|c| pixel[c] > 128)
+    };
+    assert_eq!(at(WIDE as usize / 4), [false, true, false], "the pass");
+    assert_eq!(at(WIDE as usize * 3 / 4), [true, false, false], "the lens");
+}
 
 #[test]
 fn fog_grows_with_the_depth_like_in_three_js() {

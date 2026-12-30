@@ -35,9 +35,8 @@ impl Workspace {
         };
         let names = self.open_names();
         let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEIGHT), Sense::hover());
-        ui.painter().rect_filled(bar, 0.0, GROUND);
-        let edge = bar.with_min_y(bar.bottom() - 2.0);
-        ui.painter().rect_filled(edge, 0.0, ACCENT);
+        ui.painter()
+            .rect_filled(bar, 0.0, mix(GROUND, ACCENT, 0.22));
         let inner = bar.shrink2(vec2(10.0, 0.0));
 
         let right = egui::UiBuilder::new()

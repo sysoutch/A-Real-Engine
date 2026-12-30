@@ -125,6 +125,8 @@ pub struct Listed {
     pub selection: Option<Id>,
     /// The rows it drew last.
     pub rows: std::ops::Range<usize>,
+    /// A row that lights up for a moment, and since when. None until it was drawn.
+    pub ping: Option<(Id, Option<f64>)>,
 }
 
 /// Unsaved work, written regularly in case the editor crashes.
@@ -822,6 +824,10 @@ impl Workspace {
                 match start {
                     Ok(start) => {
                         self.replace_scene(name, &start);
+                        if from.is_none() && !self.project.settings.two_d {
+                            // As light as it is outside the window right now.
+                            self.document.set_day(Some(real_runtime::DayCycle::now()));
+                        }
                         self.save();
                     }
                     Err(error) => log::error!("{name}: {error}"),

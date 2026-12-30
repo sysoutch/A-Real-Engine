@@ -13,8 +13,8 @@ use real_engine::prelude::*;
 use crate::api::{Item, Kind, ScriptApi};
 use crate::data::{map, Data};
 use crate::{
-    describe, links, new_resting, offer_from, post, Language, Letters, Offered, ScriptEvent,
-    ScriptFiles, Scripts,
+    describe, links, new_resting, offer_from, post, speaks, Language, Letters, Offered,
+    ScriptEvent, ScriptFiles, Scripts,
 };
 
 /// How much all scripts together may do in one go. Only endless loops get here,
@@ -276,15 +276,14 @@ impl Runtime {
                     Some(reason) => stopped(reason),
                     None => shorten(problem),
                 };
-                if problem.starts_with(file) {
-                    log::error!("{problem}");
-                } else {
-                    log::error!("{file}: {problem}");
-                }
+                speaks(data.get(2), || match problem.starts_with(file) {
+                    true => log::error!("{problem}"),
+                    false => log::error!("{file}: {problem}"),
+                });
                 Data::Nil
             }
             _ => {
-                log::info!("{}", text(0));
+                speaks(data.get(1), || log::info!("{}", text(0)));
                 Data::Nil
             }
         })

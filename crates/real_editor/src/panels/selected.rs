@@ -146,6 +146,20 @@ impl Workspace {
         }
     }
 
+    /// Morning, day, evening and night, below the settings of the sun.
+    fn day_buttons(&mut self, ui: &mut Ui) {
+        let Some(day) = self.document.day() else {
+            return;
+        };
+        if let Some(hour) = inspector::day_times(ui, Some(&day), &mut self.spots) {
+            self.document.set_day(Some(real_runtime::DayCycle {
+                hour,
+                real_time: false,
+                ..day
+            }));
+        }
+    }
+
     fn sky_inspector(&mut self, ui: &mut Ui) {
         head(ui, (icons::FILM_SLATE, APRICOT), None, |ui| {
             ui.label(RichText::new(file_label(&self.scene_name)).font(medium(HEADING)));
@@ -154,11 +168,16 @@ impl Workspace {
             ui.add(egui::Label::new(words).truncate());
         });
         let mut environment = (*self.document.environment).clone();
-        let sky = inspector::environment(ui, &mut environment, &self.names.images);
+        let day = self.document.day();
+        let images = &self.names.images;
+        let picked = inspector::environment(ui, &mut environment, images, day, &mut self.spots);
         if environment != *self.document.environment {
             self.document.environment = Arc::new(environment);
         }
-        if let Some(sky) = sky {
+        if let Some(day) = picked.day {
+            self.document.set_day(day);
+        }
+        if let Some(sky) = picked.sky {
             self.document.set_sky(sky);
         }
     }
@@ -344,6 +363,7 @@ impl Workspace {
             "Prop" | "Figure" => self.made_links(ui, id),
             "Tilemap" => self.tilemap_links(ui, id),
             "BouncedLight" => self.light_links(ui),
+            "DayCycle" => self.day_buttons(ui),
             _ => {}
         }
     }

@@ -6,6 +6,7 @@ use super::math::{step_towards, write_number};
 use crate::component;
 use crate::core::world_matrix;
 use crate::data::{Args, Data};
+use crate::speaks;
 
 type Answer = Result<Vec<Data>, String>;
 
@@ -86,8 +87,9 @@ pub fn move_towards(world: &mut World, _: Entity, args: &[Data]) -> Answer {
     Ok(vec![])
 }
 
-pub fn print(world: &mut World, _: Entity, args: &[Data]) -> Answer {
-    log::info!("{}", write(world, args.first().unwrap_or(&Data::Nil)));
+pub fn print(world: &mut World, entity: Entity, args: &[Data]) -> Answer {
+    let text = write(world, args.first().unwrap_or(&Data::Nil));
+    speaks(Some(&Data::Entity(entity)), || log::info!("{text}"));
     Ok(vec![])
 }
 

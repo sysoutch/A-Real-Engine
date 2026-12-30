@@ -279,6 +279,23 @@ fn a_project_is_made_built_and_played() {
     assert!(evening.contains("sun of the scene was turned"), "{evening}");
     let sky = hands.ok("environment_get", json!({}));
     assert!(sky.contains("glow_strength: 0.6"), "{sky}");
+    let winter = json!({ "time": "night", "season": "Winter", "weather": "Snow", "minutes": 10 });
+    let night = hands.ok("time_set", winter);
+    assert!(
+        night.contains("Winter") && night.contains("Snow"),
+        "{night}"
+    );
+    let problem = hands.run("time_set", json!({ "time": "tea" }));
+    assert!(problem.unwrap_err().contains("an hour from 0 to 24"));
+    // A ready-made sky takes its place.
+    hands.ok("sky_set", json!({ "sky": "Fair" }));
+    let day = hands
+        .robot
+        .editor
+        .workspace
+        .as_ref()
+        .and_then(|open| open.document.day());
+    assert_eq!(day, None);
     let settings = hands.ok(
         "project_settings",
         json!({ "change": "(fix_mouse_jumps: false, most_frames: 30, platforms: [Desktop, Web])" }),

@@ -293,11 +293,11 @@ pub(super) fn console_read(_: &mut Context, arguments: &Value) -> Answer {
     };
     // Everything is read, so that the wanted kind is not pushed out by others.
     let libraries = arguments.get("libraries").and_then(Value::as_bool) == Some(true);
-    let all = console::recent(usize::MAX, libraries);
+    let all = console::recent_about(usize::MAX, libraries);
     let fitting: Vec<_> = all.iter().filter(|(level, ..)| *level <= least).collect();
     let from = fitting.len().saturating_sub(count);
     let mut text = String::new();
-    for (level, message, times) in &fitting[from..] {
+    for (level, message, times, object) in &fitting[from..] {
         let kind = match level {
             log::Level::Error => "error",
             log::Level::Warn => "warning",
@@ -306,6 +306,9 @@ pub(super) fn console_read(_: &mut Context, arguments: &Value) -> Answer {
         let _ = write!(text, "{kind}: {message}");
         if *times > 1 {
             let _ = write!(text, "  ({times} times)");
+        }
+        if let Some(object) = object {
+            let _ = write!(text, "  [{object}]");
         }
         text += "\n";
     }

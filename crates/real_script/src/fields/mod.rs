@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 pub use self::events::{engine_functions, EngineFunction, Events, MOMENTS};
 pub(crate) use self::events::{react, run_own};
 use crate::data::{map, Data};
-use crate::{Language, ScriptFiles};
+use crate::{speaks, Language, ScriptFiles};
 
 /// The value of a field that a script offers in the editor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -69,7 +69,9 @@ impl Property {
                 let found = links::in_world(world, owner, link);
                 if found.is_none() {
                     let name = world.get::<Name>(owner).map_or("", |name| name.as_str());
-                    log::warn!("`{field}` of `{name}`: there is no object `{link}`");
+                    speaks(Some(&Data::Entity(owner)), || {
+                        log::warn!("`{field}` of `{name}`: there is no object `{link}`");
+                    });
                 }
                 found.into()
             }

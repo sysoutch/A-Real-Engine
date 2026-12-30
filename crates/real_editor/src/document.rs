@@ -6,12 +6,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use real_engine::prelude::*;
-use real_runtime::MaterialFile;
+use real_runtime::{DayCycle, MaterialFile};
 use real_scene::{Off, RawValue, Scene, SceneEntity, OFF, VERSION};
 use real_terrain::Volume;
 
 /// Stays the same through undo and redo, unlike an `Entity`.
 pub type Id = u64;
+
+/// The component with the time of the day.
+const DAY: &str = "DayCycle";
 
 fn new_id() -> Id {
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -181,15 +184,56 @@ impl Document {
         }
     }
 
-    /// Gives the scene a ready-made sky, and its first sun the light and the
+    /// The first object with this component, or at least one that can have it.
+    fn first_with(&self, component: &str) -> Option<Id> {
+        self.ids().iter().copied().find(|id| {
+            self.get(*id)
+                .is_some_and(|node| node.components.contains_key(component))
+        })
+    }
+
+    /// The time of the day and the weather, if the scene has them.
+    pub fn day(&self) -> Option<DayCycle> {
+        let node = self.get(self.first_with(DAY)?)?;
+        node.components.get(DAY)?.into_rust().ok()
+    }
+
+    /// Gives the scene a time of the day and weather, or takes them away. They belong to
+    /// its sun, which it gets if it has none.
+    pub fn set_day(&mut self, day: Option<DayCycle>) {
+        let Some(day) = day else {
+            while let Some(id) = self.first_with(DAY) {
+                self.edit(id, |node| drop(node.components.remove(DAY)));
+            }
+            return;
+        };
+        let sun = self
+            .first_with(DAY)
+            .or_else(|| self.first_with("DirectionalLight"));
+        let sun = sun.unwrap_or_else(|| {
+            let mut node = Node {
+                name: "Sun".into(),
+                ..Node::default()
+            };
+            if let Ok(light) = RawValue::from_rust(&DirectionalLight::default()) {
+                node.components.insert("DirectionalLight".into(), light);
+            }
+            node.set_transform(&Transform::default());
+            self.add(node)
+        });
+        if let Ok(text) = RawValue::from_rust(&day) {
+            self.edit(sun, |node| {
+                node.components.insert(DAY.into(), text);
+            });
+        }
+    }
+
+    /// Gives the scene a ready-made sky instead of a time of the day, and its first sun the light and the
     /// height that belong to it. Says whether there is a sun.
     pub fn set_sky(&mut self, sky: SkyPreset) -> bool {
         sky.change(Arc::make_mut(&mut self.environment));
-        let sun = self.ids().iter().copied().find(|id| {
-            self.get(*id)
-                .is_some_and(|node| node.components.contains_key("DirectionalLight"))
-        });
-        let Some(sun) = sun else {
+        self.set_day(None);
+        let Some(sun) = self.first_with("DirectionalLight") else {
             return false;
         };
         self.edit(sun, |node| {

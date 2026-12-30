@@ -50,12 +50,16 @@ impl egui_dock::TabViewer for Workspace {
             Tab::Assets => self.assets_tab(ui),
             Tab::Library => self.library_tab(ui),
             Tab::Interface => self.parts_tab(ui),
-            Tab::Console => {
-                if let Some((file, node)) = console::ui(ui, &mut self.spots) {
+            Tab::Console => match console::ui(ui, &mut self.spots) {
+                Some(console::Wanted::Node(file, node)) => {
                     self.open_nodes(&file);
                     self.nodes.wanted = Some(node);
                 }
-            }
+                Some(console::Wanted::Object { text, about, look }) => {
+                    self.find_object_of(&text, about, look);
+                }
+                None => {}
+            },
         }
     }
 

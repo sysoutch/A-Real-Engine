@@ -1,6 +1,34 @@
+use std::cell::RefCell;
 use std::sync::Mutex;
 
 use super::*;
+
+thread_local! {
+    /// What was logged by this test, and by which object.
+    static SAID: RefCell<Vec<(Option<Entity>, String)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Shows what scripts complain about when a test fails.
+struct Said;
+
+impl log::Log for Said {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        println!("{}: {}", record.level(), record.args());
+        SAID.with_borrow_mut(|said| said.push((speaker(), record.args().to_string())));
+    }
+
+    fn flush(&self) {}
+}
+
+pub(crate) fn listen() {
+    if log::set_logger(&Said).is_ok() {
+        log::set_max_level(log::LevelFilter::Info);
+    }
+}
 
 /// What scripts report through `note(…)`.
 #[derive(Resource, Default)]
@@ -91,6 +119,47 @@ fn scripts_move_objects_and_talk_to_each_other() {
     }
     assert_eq!(notes(&mut app), ["waited", "after a"]);
     assert_eq!(x(&app, a), 4.0);
+}
+
+#[test]
+fn messages_know_the_object_that_they_are_from() {
+    if !has_dotnet() {
+        return;
+    }
+    listen();
+    let mut app = app(&[
+        ("scripts/a.lua", "local A = {}\nfunction A:start() print('lua') end\nfunction A:update() error('oh') end\nreturn A"),
+        ("scripts/b.js", "export default class extends Script { start() { print('js'); console.warn('careful'); } update() { throw new Error('oh'); } }"),
+        ("scripts/C.cs", "using RealEngine;\npublic class C : Script { public override void Start() => Print(\"c#\"); public override void Update(float delta) => throw new System.Exception(\"oh\"); }"),
+    ]);
+    let files = ["scripts/a.lua", "scripts/b.js", "scripts/C.cs"];
+    let objects = files.map(|file| add(&mut app, "Speaker", file));
+    // C# is compiled beside the game.
+    for _ in 0..600 {
+        app.tick(0.1);
+        let said =
+            SAID.with_borrow(|said| said.iter().filter(|(_, text)| text.contains("oh")).count());
+        if said == files.len() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let said = SAID.take();
+    let by = |object: Entity| -> Vec<&str> {
+        let own = said.iter().filter(|(speaker, _)| *speaker == Some(object));
+        own.map(|(_, text)| text.lines().next().unwrap_or(""))
+            .collect()
+    };
+    let [lua, js, cs] = objects.map(by);
+    assert!(
+        lua[0] == "lua" && lua[1].contains("oh") && lua.len() == 2,
+        "{lua:?}"
+    );
+    assert!(
+        js[..2] == ["js", "careful"] && js[2].contains("oh"),
+        "{js:?}"
+    );
+    assert!(cs[0] == "c#" && cs[1].contains("oh"), "{cs:?}");
 }
 
 #[test]

@@ -331,6 +331,16 @@ function tellObject(object, name, geometry, view) {
   }
 }
 
+/** The same function of a whole scene, for each of its views. Pages choose there what this camera shows. */
+function tellScene(scene, name, renderer, camera, target = null) {
+  if (!hasOwnHook(scene, name)) return;
+  try {
+    scene[name](renderer, scene, camera, target);
+  } catch (problem) {
+    hint(`\`${name}\` of a scene failed: ${problem?.message ?? problem}`);
+  }
+}
+
 /** The few things of WebGL itself that pages use beside three.js. */
 function contextOf(renderer) {
   const [READ_FRAMEBUFFER, DRAW_FRAMEBUFFER, FRAMEBUFFER] = [0x8ca8, 0x8ca9, 0x8d40];
@@ -1394,11 +1404,13 @@ function drawScreen() {
       view.scene = scene;
       view.over = scene.overrideMaterial;
       fog = scene.fog ?? null;
+      tellScene(scene, "onBeforeRender", renderer, camera);
       walk(scene, camera, (object) => use(object, view, lights), view);
     }
     view.scene = scenes[0];
     if (shadows && layer === SCREEN) scenes.forEach((scene) => showCasters(scene, view, lights));
     sendScene(view, lightsOf(lights, view));
+    for (const scene of scenes) tellScene(scene, "onAfterRender", renderer, camera);
   };
   draw(scenes, camera, SCREEN, 1);
   overlays.forEach(({ scene, camera }, i) => {
@@ -1598,10 +1610,12 @@ export class WebGLRenderer {
     if (target.isWebGLCubeRenderTarget) return hint("surroundings that are drawn into a cube are not shown. Smooth things mirror the sky of the engine");
     camera.updateWorldMatrix(true, false);
     const objects = [];
+    tellScene(scene, "onBeforeRender", this, camera, target);
     walk(scene, camera, (object) => {
       if (object.isLOD && object.autoUpdate) object.update(camera);
       objects.push(object);
     });
+    tellScene(scene, "onAfterRender", this, camera, target);
     const known = shots.get(target);
     if (known && !known.sent && !wipes) {
       known.objects.push(...objects);
@@ -1751,7 +1765,8 @@ export class WebGLRenderer {
     if (from?.isTexture) [texture, from] = [from, texture];
     const shown = this._target ? null : drawn;
     if (!shown) return;
-    if (shown.overlays.some((one) => !one.quads)) return hint("`copyFramebufferToTexture` only knows scenes that were drawn on the screen with one camera");
+    // Such as a pass over the whole screen. Without it, the image is still the picture, and not black or an old one.
+    if (shown.overlays.some((one) => !one.quads)) hint("`copyFramebufferToTexture` leaves out what was drawn over the picture with another camera");
     const { width, height } = texture.image;
     texture._target ??= copyOf(texture);
     const target = texture._target;

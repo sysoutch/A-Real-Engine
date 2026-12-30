@@ -36,6 +36,9 @@ public sealed partial class Host
     /// <summary>The world that lends itself to scripts at the moment, on this thread only.</summary>
     [ThreadStatic] static Host current;
 
+    /// <summary>The script that runs at the moment. Its object is named with what it prints.</summary>
+    State running;
+
     readonly Dictionary<string, int>[] items = [[], [], [], []];
     readonly Dictionary<ulong, List<State>> byObject = [];
     readonly Dictionary<string, Type> types = [];
@@ -134,6 +137,7 @@ public sealed partial class Host
             if (state.Self == null || state.Failed || resting.Contains(state.Entity.Id))
                 continue;
             var self = state.Self;
+            running = state;
             try
             {
                 switch (stage)
@@ -156,6 +160,7 @@ public sealed partial class Host
                 Fail(state, problem);
             }
         }
+        running = null;
     }
 
     // ------------------------------------------------------------ to the engine
@@ -179,7 +184,7 @@ public sealed partial class Host
 
     internal static Data Function(string name, params ReadOnlySpan<Data> values) => Call(Kinds.Function, name, values);
 
-    internal static void Log(string text) => Current.Ask(LogOp, out _, text);
+    internal static void Log(string text) => Current.Ask(LogOp, out _, text, Current.running?.Entity);
 
     // ----------------------------------------------------------------- problems
 
@@ -212,11 +217,13 @@ public sealed partial class Host
         if (state.Failed)
             return;
         state.Failed = true;
-        Ask(ReportOp, out _, state.File, Describe(problem));
+        Ask(ReportOp, out _, state.File, Describe(problem), state.Entity);
     }
 
     void Guard(State state, Action run)
     {
+        var before = running;
+        running = state;
         try
         {
             run();
@@ -225,6 +232,7 @@ public sealed partial class Host
         {
             Fail(state, problem);
         }
+        running = before;
     }
 
     // ------------------------------------------------------- scripts of objects

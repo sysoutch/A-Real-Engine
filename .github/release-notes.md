@@ -11,7 +11,12 @@
 - The realistic room is a starter project for games in first person
 - Cars of the kart starter come back on land after they drove into water
 
+**Day, night and weather**
+- New 3D scenes start as light as it is outside your window. Switch between morning, day, evening and night with one click
+- Seasons, rain, storms, snow and fog. Time can go on by itself while a game runs, or follow the clock of whoever plays
+
 **The editor**
+- Click a message in the Console to select the object it is from. The Hierarchy scrolls there and lights it up
 - Flying through the scene is smooth, and the camera speeds up and slows down softly
 - The editor goes on answering while a file window is open, while it exports, and at the first start after an update
 - "Set up for this project" also repairs the setup for an assistant when a project comes from another computer

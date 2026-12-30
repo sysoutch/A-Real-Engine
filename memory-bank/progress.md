@@ -3,6 +3,33 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Time of the day, seasons and weather
+
+- Taskitty 378. Component `DayCycle` on the sun (`real_runtime/src/day.rs`): hour, minutes per day, the player's clock, season, days per season, weather, hours per weather. The colors for every
+  hour, season and weather are in `real_engine/src/render/day.rs`, the clock of the computer in `clock.rs` (Windows, Linux, browsers).
+- New 3D scenes start with the hour and season of the user's clock. Projects from presets, old scenes and 2D scenes keep their own sky.
+- "Time and weather" in the scene's settings: Morning, Day, Evening, Night with one click, and all the rest. Tool `time_set` for assistants. `sky.set` and a ready-made sky take the time away.
+- It writes the environment, the sun's rotation and light only when they change, and never the document of the editor. Rain and snow are one emitter that follows the camera, also indoors.
+- Checked: tests of the colors, the clock and the component, pictures of a new scene, all four times, all weathers and seasons, a game with time running, three window widths. Not checked: browsers, Linux, a phone.
+
+## 2026-12-30: A message in the Console leads to its object
+
+- Taskitty 335. Everything that scripts, events and node scripts print or do wrong carries its object (`real_script/src/speaker.rs`). A click selects it, and the Hierarchy scrolls there and lights it up.
+  Arrow keys, Ctrl+C, Escape, a menu to copy. `console_read` names the object too.
+- Checked: tests of `real_script`, and clicked and walked through with keys in windows of 900, 1600 and 2560 (`--shot <folder> console`).
+
+## 2026-12-30: Three.js: a scene hears of each view, and lenses show the picture
+
+- Taskitty 382 and 383. `scene.onBeforeRender` and `onAfterRender` are called before and after each view, as three.js does. Bottlefield fills its instances there, so its pickups and stations were missing.
+  `copyFramebufferToTexture` also works after another camera has drawn over the picture, which the sniper scope does.
+- Checked: a new test, and Bottlefield on several maps: pickups and stations show, the scope shows its picture. It costs no time (3.3 ms a step instead of 3.2 with V8).
+
+## 2026-12-30: No colored lines at the edge of a box
+
+- The owner does not want them, nor other parts of that science fiction look (cut corners, neon headings). The chosen entry of the hub is filled, axis fields are tinted and have their letter, tiles of
+  assets are tinted in the color of their kind, and the bar of an open prefab is tinted as a whole. The engine's website had none. Bottlefield's HUD in the engine lost the line of its
+  weapon box; Bottlefield's own website stays as it is.
+
 ## 2026-12-30: The start screen shows the logo in gold, in 3D, in pixel art or in ASCII
 
 - Taskitty 377. `made_with.logo` in the settings of a project: `Image` (the default, also for old projects), `ThreeD`, `PixelArt` or `Ascii`. In the Inspector it is part of "Start picture", beside the images of the project.

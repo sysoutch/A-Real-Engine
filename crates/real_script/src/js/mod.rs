@@ -50,8 +50,8 @@ use self::three::{Numbers, Shown};
 use crate::api::{Item, Kind, ScriptApi};
 use crate::data::{map, Data};
 use crate::{
-    describe, links, new_resting, offer_from, post, Language, Letters, Offered, ScriptEvent,
-    ScriptFiles, Scripts,
+    describe, links, new_resting, offer_from, post, speaks, Language, Letters, Offered,
+    ScriptEvent, ScriptFiles, Scripts,
 };
 
 pub(crate) use self::types::{camel_case, type_of};
@@ -187,16 +187,16 @@ fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
     let pointer = LENT.replace(null_mut());
     if pointer.is_null() {
         // Showing something needs no world, so promises can do it too.
-        if let (LOG, [Data::Text(level), Data::Text(text)]) = (op, data) {
-            show(level, text);
+        if let (LOG, [Data::Text(level), Data::Text(text), more @ ..]) = (op, data) {
+            speaks(more.first(), || show(level, text));
             return Ok(Data::Nil);
         }
-        if let (REPORT, [Data::Text(file), Data::Text(problem)]) = (op, data) {
+        if let (REPORT, [Data::Text(file), Data::Text(problem), more @ ..]) = (op, data) {
             let placed = problem.contains(".js:") || problem.contains(".ts:");
-            match placed {
+            speaks(more.first(), || match placed {
                 true => log::error!("{problem}"),
                 false => log::error!("{file}: {problem}"),
-            }
+            });
             return Ok(Data::Nil);
         }
         // The files that a worker is made of.
@@ -316,12 +316,12 @@ impl Lent<'_> {
                     let rest = problem.strip_prefix(name);
                     rest.is_some_and(|rest| rest.starts_with(':'))
                 });
-                match placed {
+                speaks(data.get(2), || match placed {
                     true => log::error!("{problem}"),
                     false => log::error!("{file}: {problem}"),
-                }
+                });
             }
-            (LOG, _) => show(text(0), text(1)),
+            (LOG, _) => speaks(data.get(2), || show(text(0), text(1))),
             (LINK, [Data::Entity(owner), Data::Text(link)]) => {
                 return Ok(links::in_world(self.world, *owner, link).into());
             }

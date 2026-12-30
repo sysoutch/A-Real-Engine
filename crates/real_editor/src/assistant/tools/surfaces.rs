@@ -4,7 +4,7 @@ use super::{done, need, short, text, Answer, Context};
 use crate::assistant::ron_text::{merge, unknown};
 use crate::workspace::{file_label, Workspace};
 use real_engine::prelude::*;
-use real_runtime::{MaterialFile, BUILTIN_MATERIALS, MATERIAL_END};
+use real_runtime::{DayCycle, MaterialFile, BUILTIN_MATERIALS, MATERIAL_END};
 use serde_json::Value;
 use std::fmt::Write;
 use std::sync::Arc;
@@ -288,6 +288,66 @@ pub(super) fn sky_set(context: &mut Context, arguments: &Value) -> Answer {
         } else {
             "The scene has no object with a DirectionalLight, so there is no sunlight."
         }
+    ))
+}
+
+pub(super) fn time_set(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.in_scene()?;
+    if arguments["off"].as_bool() == Some(true) {
+        workspace.document.set_day(None);
+        return done("The scene has no time of the day any more, and shows its own sky.");
+    }
+    let mut day = workspace.document.day().unwrap_or_else(DayCycle::now);
+    if let Some(name) = arguments["season"].as_str() {
+        let season = Season::ALL
+            .into_iter()
+            .find(|season| format!("{season:?}").eq_ignore_ascii_case(name));
+        day.season = season.ok_or("The seasons are Spring, Summer, Autumn and Winter.")?;
+    }
+    if let Some(name) = arguments["weather"].as_str() {
+        let mut all = Weather::ALL.into_iter();
+        let weather = all.find(|weather| weather.name().eq_ignore_ascii_case(name));
+        day.weather = weather.ok_or_else(|| {
+            let names = Weather::ALL.map(Weather::name).join(", ");
+            format!("There is no weather {name}. There are: {names}.")
+        })?;
+    }
+    let time = &arguments["time"];
+    if !time.is_null() {
+        let named = time.as_str().and_then(|name| {
+            let mut all = DayTime::ALL.into_iter();
+            all.find(|time| time.name().eq_ignore_ascii_case(name))
+        });
+        let hour = time.as_f64().or_else(|| time.as_str()?.parse().ok());
+        day.hour = match (named, hour) {
+            (Some(time), _) => time.hour(day.season),
+            (None, Some(hour)) if (0.0..=24.0).contains(&hour) => hour as f32,
+            _ => {
+                return Err(
+                    "`time` is Morning, Day, Evening, Night or an hour from 0 to 24.".into(),
+                )
+            }
+        };
+        day.real_time = false;
+    }
+    for (name, field) in [
+        ("minutes", &mut day.minutes),
+        ("season_days", &mut day.season_days),
+        ("weather_hours", &mut day.weather_hours),
+    ] {
+        if let Some(value) = arguments[name].as_f64() {
+            *field = value.max(0.0) as f32;
+        }
+    }
+    if let Some(on) = arguments["real_time"].as_bool() {
+        day.real_time = on;
+    }
+    workspace.document.set_day(Some(day));
+    done(format!(
+        "It is {:.2} o'clock in {:?}, with the weather {}.",
+        day.hour,
+        day.season,
+        day.weather.name()
     ))
 }
 

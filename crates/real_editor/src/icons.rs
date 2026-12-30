@@ -103,6 +103,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "Transform" => (ARROWS_OUT_CARDINAL, APRICOT),
         "Camera" => (VIDEO_CAMERA, BLUE),
         "DirectionalLight" => (SUN, YELLOW),
+        "DayCycle" => (SUN_HORIZON, APRICOT),
         "PointLight" | "SpotCone" | "Light2d" => (LIGHTBULB, YELLOW),
         "BouncedLight" => (LIGHTBULB_FILAMENT, APRICOT),
         "Shadow2d" | "ObjectShadow" => (MOON, GRAY),

@@ -4,6 +4,8 @@
 mod by_mouse;
 mod clean;
 mod company;
+mod console;
+mod day;
 mod docs;
 mod fake_3d;
 mod fake_scene;
@@ -525,6 +527,8 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
         "prefab small" => prefab_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "prefab large" => prefab_tour(&mut robot, folder, &PANEL_SIZES[2..]),
+        "console" => console::tour(&mut robot, folder),
+        "day" => day::tour(&mut robot, folder),
         "room" => room::tour(&mut robot, folder),
         "flat presets" => room::flat(&mut robot, folder),
         "parts" => parts_tour(&mut robot, folder),

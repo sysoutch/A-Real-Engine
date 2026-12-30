@@ -66,6 +66,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
 - [x] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
+- [x] REND-52 Time of the day, seasons and weather (`DayCycle`), new 3D scenes start with the time of the user
 - [x] REND-11 Frustum culling and transparent sorting
 - [x] REND-12 Tilemaps: layers, edges by neighbors, tiles that move, lamps and shadows, one-way planks, scripts that break walls, see `docs/2d.md` (Taskitty 199)
 - [x] REND-13 2D lights and shadows: lamps, sun and surroundings, soft shadows, normal maps, in stylized and pixel art
@@ -210,7 +211,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] DEMO-7 Car maker and Ship maker: the player drives and sails, or watches the round. On the website after the next build of the games
 - [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, also its menus and effects, three levels (`games/glyph_mine`). In `website/play` and on the first page, online with the next deploy
 - [x] DEMO-9 Hybrid: one course in every look, and every coin shows the next (`games/hybrid`)
-- [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
+- [~] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**
 
@@ -228,6 +229,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] Presets in JavaScript, TypeScript and C# too (Taskitty 243). Next: a start in Rust (244)
 - [x] Presets with worlds of their own in 2D and 3D, pictures of 2D presets from 3D models (Taskitty 252)
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
+- [x] EDIT-25 A click on a message in the Console selects its object and shows it in the Hierarchy
 - [~] EDIT-10 Tilemap, particle and animation editors (tilemaps done)
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders

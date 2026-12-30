@@ -350,6 +350,11 @@ A mistake is shown in the console with the file and line. That script then rests
 on that object until the file is fixed, and everything else goes on. Endless
 loops are stopped. Scripts cannot reach files or programs on the computer.
 
+Click a message to find what it is about: the object is selected, and the Hierarchy scrolls to
+it and lights it up for a moment. That also works for what a script prints, and after the game has
+stopped, as long as the object is part of the scene. The arrow keys go through the
+messages, `Ctrl+C` copies one, and `Esc` lets go of it.
+
 ![The console names the script, the line and what went wrong](https://arealengine.com/img/docs/mistake.webp "A mistake in the console, with its file and line.")
 
 ## Adding functions from Rust

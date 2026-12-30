@@ -604,9 +604,8 @@ fn frame(ui: &Ui, response: &Response, rect: Rect, chosen: bool, color: Color32)
         sw: 0,
         se: 0,
     };
-    painter.rect_filled(picture, corners, INPUT);
-    let strip = picture.with_min_y(picture.bottom() - 2.0);
-    painter.rect_filled(strip, 0.0, color.gamma_multiply(0.85));
+    // The color of its kind, as a hint of it on the whole ground.
+    painter.rect_filled(picture, corners, mix(INPUT, color, 0.14));
     if chosen {
         let line = Stroke::new(1.5, ACCENT);
         painter.rect_stroke(rect, 6.0, line, StrokeKind::Outside);

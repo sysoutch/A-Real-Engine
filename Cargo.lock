@@ -4161,6 +4161,7 @@ dependencies = [
  "gltf",
  "image",
  "js-sys",
+ "libc",
  "log",
  "png",
  "pollster",

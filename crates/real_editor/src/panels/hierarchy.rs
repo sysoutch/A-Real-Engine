@@ -1,14 +1,17 @@
 //! The list of all objects, and its menus.
 
 use super::{create_menu, DraggedNodes};
+use crate::alone::Room;
+use crate::console::{self, About};
 use crate::document::Id;
 use crate::icons;
 use crate::theme::*;
 use crate::widgets::{self, Tool as Button};
-use crate::workspace::{file_label, Action, Workspace};
+use crate::workspace::{file_label, Action, Tab, Workspace};
 use egui::containers::menu::{MenuConfig, SubMenuButton};
 use egui::{pos2, vec2, Align2, Color32, Key, Rect, RichText, Sense, Ui};
 use real_runtime::AssetKind;
+use real_script::Scripts;
 use std::collections::HashMap;
 
 impl Workspace {
@@ -47,7 +50,15 @@ impl Workspace {
         ui.spacing_mut().item_spacing.y = 0.0;
 
         let newest = self.selection.last().copied();
-        let reveal = newest.filter(|_| newest != self.listed.selection);
+        let now = ui.input(|input| input.time);
+        let pinged = match &mut self.listed.ping {
+            Some((id, since @ None)) => {
+                *since = Some(now);
+                Some(*id)
+            }
+            _ => None,
+        };
+        let reveal = pinged.or(newest.filter(|_| newest != self.listed.selection));
         self.listed.selection = newest;
         if let Some(id) = reveal {
             self.open_down_to(id);
@@ -94,6 +105,39 @@ impl Workspace {
         });
         if let (Some((ids, parent, before)), None) = (drop, &self.play) {
             self.document.reparent(&ids, parent, before);
+        }
+    }
+
+    /// Selects the object that a message in the console is about, and shows where it is.
+    pub(super) fn find_object_of(&mut self, text: &str, about: Option<About>, look: bool) {
+        let open = self.open_name();
+        let named = about.filter(|about| about.file == open);
+        let named = named.and_then(|about| about.id);
+        // Such as a mistake that was found before the script ran.
+        let uses = |id: &Id| {
+            let file = console::script_of(text)?;
+            let scripts = self.document.get(*id)?.components.get("Scripts")?;
+            let scripts = scripts.clone().into_rust::<Scripts>().ok()?;
+            scripts
+                .0
+                .iter()
+                .any(|script| script.file == file)
+                .then_some(())
+        };
+        let ids = || self.document.ids().iter().copied();
+        let found = named.or_else(|| ids().find(|id| uses(id).is_some()));
+        let Some(id) = found.filter(|id| self.document.get(*id).is_some()) else {
+            return;
+        };
+        self.select(id, false);
+        // What is searched for there may hide it.
+        self.filter.clear();
+        self.listed.ping = Some((id, None));
+        if self.alone.room == Room::Panel {
+            self.show = Some(Tab::Hierarchy);
+        }
+        if look {
+            self.run(Action::Focus);
         }
     }
 
@@ -157,6 +201,21 @@ impl Workspace {
             painter.rect_filled(rect, 0.0, SELECTED);
         } else if response.hovered() {
             painter.rect_filled(rect, 0.0, CARD_HOVER);
+        }
+
+        if let Some((_, Some(since))) = self.listed.ping.filter(|ping| ping.0 == id) {
+            let age = (ui.input(|input| input.time) - since) as f32 / PING;
+            if age < 1.0 {
+                // Twice bright, and weaker towards the end.
+                let light = (age * std::f32::consts::TAU).cos() * 0.5 + 0.5;
+                let color = WARN.gamma_multiply(light * (1.0 - age * 0.5));
+                painter.rect_filled(rect, 3.0, color.gamma_multiply(0.45));
+                let line = egui::Stroke::new(2.0, color);
+                painter.rect_stroke(rect, 3.0, line, egui::StrokeKind::Inside);
+                ui.ctx().request_repaint();
+            } else {
+                self.listed.ping = None;
+            }
         }
 
         let arrow = Rect::from_min_size(pos2(left, rect.top()), vec2(14.0, height));
@@ -464,6 +523,9 @@ impl Workspace {
 
 /// How high a row of the hierarchy is.
 const ROW: f32 = 26.0;
+
+/// How many seconds a row lights up that was looked for.
+const PING: f32 = 1.4;
 
 /// How wide the eye at the end of a row is.
 const EYE: f32 = 28.0;

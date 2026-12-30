@@ -341,6 +341,14 @@ fn game(api: &mut ScriptApi) {
             let names = SkyPreset::ALL.map(SkyPreset::name).join(", ");
             format!("there is no sky {name}, only {names}")
         })?;
+        // A time of the day would paint over it at once.
+        let mut suns = world.query_filtered::<Entity, With<DirectionalLight>>();
+        let suns: Vec<Entity> = suns.iter(world).collect();
+        world.resource_scope(|world, registry: Mut<Registry>| {
+            for sun in suns {
+                registry.remove(world, sun, "DayCycle");
+            }
+        });
         sky.apply(world);
         Ok(())
     })

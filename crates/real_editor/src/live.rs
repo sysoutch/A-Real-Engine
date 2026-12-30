@@ -14,6 +14,7 @@ use real_script::ScriptFiles;
 use real_terrain::Volume;
 use real_ui::{Created, Font, UiElement};
 
+use crate::console::About;
 use crate::document::{Document, Id, Node};
 
 /// The document entity that a world entity shows.
@@ -118,6 +119,19 @@ impl Live {
         }
     }
 
+    /// The object that a message in the console is about, in the scene or prefab `file`.
+    pub fn about(&self, entity: Entity, file: &str) -> Option<About> {
+        let name = |entity| Some(self.app.world.get::<Name>(entity)?.as_str().to_string());
+        let id = self.id_of(entity);
+        let shown = id.and_then(|id| self.shown.get(id));
+        let name = shown.map(|node| node.name.clone()).or(name(entity));
+        Some(About {
+            name: name.filter(|name| !name.is_empty())?,
+            id,
+            file: file.into(),
+        })
+    }
+
     /// Makes entities that use this prefab appear again, after it changed.
     /// Also those that only have it inside of theirs.
     pub fn forget_prefab(&mut self, name: &str) {
@@ -203,7 +217,9 @@ impl Live {
                     }
                     // Without the override, the prefab's own value must come back.
                     let lost = |name: &String| !new.components.contains_key(name);
-                    if old.prefab != new.prefab
+                    // It turned the sun and gave it another light, which come back too.
+                    if lost(&"DayCycle".to_string()) && old.components.contains_key("DayCycle")
+                        || old.prefab != new.prefab
                         || (new.prefab.is_some() && old.components.keys().any(lost))
                     {
                         rebuild.push(id);
@@ -300,6 +316,7 @@ impl Live {
             self.sort(document);
         }
         self.shown = document.clone();
+        real_runtime::show_day(&mut self.app.world);
     }
 
     /// Puts children and interface elements in the order of the document.

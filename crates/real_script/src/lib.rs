@@ -32,6 +32,7 @@ mod lua;
 pub mod nodes;
 mod saves;
 mod shading;
+mod speaker;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -50,6 +51,8 @@ pub use crate::fields::{
 use crate::fields::{offer_from, Offered};
 pub use crate::js::{signatures, type_definitions, uses_three, without_types, PageFonts};
 pub use crate::saves::Saves;
+pub use crate::speaker::speaker;
+use crate::speaker::speaks;
 
 /// What a script offers in the inspector and to events.
 pub fn offer(world: &mut World, file: &str) -> Result<Offer, String> {

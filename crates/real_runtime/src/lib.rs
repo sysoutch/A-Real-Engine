@@ -5,6 +5,7 @@ mod actions;
 mod animation;
 pub mod bounce;
 mod components;
+mod day;
 mod fake_3d;
 pub mod footsteps;
 mod images;
@@ -36,6 +37,7 @@ mod ui_parts;
 mod vehicles;
 
 pub use actions::{use_actions, HearsActions, TouchControl};
+pub use day::{show_day, DayCycle};
 pub use fake_3d::{refresh_fake_3d, Fake3d, FakePicture};
 pub use footsteps::{Footsteps, StepGround};
 pub use images::use_image_settings;
@@ -102,6 +104,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(limbs::plugin)
         .add_plugin(moves::plugin)
         .add_plugin(parallax::plugin)
+        .add_plugin(day::plugin)
         .add_plugin(fake_3d::plugin)
         .add_plugin(pictures::plugin)
         .add_plugin(shadows::plugin);
@@ -111,10 +114,15 @@ pub fn plugin(app: &mut App) {
 
 /// How much of the particles a computer has to draw.
 pub(crate) fn share(world: &World) -> f32 {
-    match world.get_resource::<Quality>().map(|quality| quality.level) {
-        Some(QualityLevel::Lowest) => 0.35,
-        Some(QualityLevel::Low) => 0.5,
-        Some(QualityLevel::Medium) => 0.75,
+    let quality = world.get_resource::<Quality>();
+    quality.map_or(1.0, |quality| share_of(quality.level))
+}
+
+fn share_of(level: QualityLevel) -> f32 {
+    match level {
+        QualityLevel::Lowest => 0.35,
+        QualityLevel::Low => 0.5,
+        QualityLevel::Medium => 0.75,
         _ => 1.0,
     }
 }

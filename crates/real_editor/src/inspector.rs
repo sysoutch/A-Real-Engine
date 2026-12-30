@@ -4,7 +4,7 @@ mod environment;
 mod material;
 mod pick;
 
-pub use environment::environment;
+pub use environment::{day_times, environment};
 pub use material::{material, texture_field};
 pub use pick::{pick_font, ICON_BUTTON};
 use pick::{pick_icon, pick_name};
@@ -509,8 +509,26 @@ pub const AXES: [(&str, Color32); 4] = [
     ("W", GRAY),
 ];
 
-/// One of `count` numbers that share a row, with the color of its axis at the
-/// left.
+/// Room that a field needs beside its digits for the letter of its axis.
+const ROOM_FOR_AXIS: f32 = 58.0;
+
+/// Shows which axis a field is about: a veil in its color, and its letter where
+/// there is room for it.
+pub fn name_axis(ui: &Ui, rect: egui::Rect, name: &str, color: Color32, zoom: f32) {
+    let painter = ui.painter();
+    painter.rect_filled(rect, CORNER, color.gamma_multiply(0.16));
+    if rect.width() >= ROOM_FOR_AXIS * zoom {
+        painter.text(
+            rect.left_center() + egui::vec2(5.0, 0.0) * zoom,
+            egui::Align2::LEFT_CENTER,
+            name,
+            egui::FontId::proportional(10.0 * zoom),
+            color,
+        );
+    }
+}
+
+/// One of `count` numbers that share a row, with the color of its axis.
 pub fn axis_field(ui: &mut Ui, index: usize, count: usize, field: DragValue) -> bool {
     let gap = ui.spacing().item_spacing.x;
     let left = count.saturating_sub(index).max(1) as f32;
@@ -528,14 +546,7 @@ pub fn axis_field(ui: &mut Ui, index: usize, count: usize, field: DragValue) -> 
             ui.add_sized([width, height], field)
         })
         .inner;
-    let bar = response.rect.with_max_x(response.rect.left() + 3.0);
-    let corners = egui::CornerRadius {
-        nw: CORNER as u8,
-        sw: CORNER as u8,
-        ne: 0,
-        se: 0,
-    };
-    ui.painter().rect_filled(bar, corners, color);
+    name_axis(ui, response.rect, name, color, 1.0);
     let changed = response.changed();
     response.on_hover_text(name);
     changed

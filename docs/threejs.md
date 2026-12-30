@@ -147,8 +147,8 @@ in the shader like any other attribute.
 
 `renderer.copyFramebufferToTexture(texture)` puts what is on the screen into a
 `FramebufferTexture`, for example for a lens or for glass that bends what is behind it.
-It draws the scenes once more for that, so use it for one or two things at a time. It
-only knows scenes that one camera drew on the screen.
+It draws the scenes once more for that, so use it for one or two things at a time. What
+another camera drew over them, such as a pass over the whole screen, is left out.
 
 Water and glass with a `ShaderMaterial` have a faster way. A page can copy the picture so far
 into a render target with WebGL's `blitFramebuffer`, in the `onBeforeRender` of a transparent mesh,
