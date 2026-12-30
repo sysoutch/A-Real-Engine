@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: V8 for JavaScript on computers, as a choice when building
+
+- 360: `real_script` has the feature `v8`. `js/v8.rs` offers the same `Host` as `quickjs.rs` and `browser.rs`. V8 compiles scripts while they run. QuickJS stays what builds use without it.
+- Measured in a window, Yard, 32 drinks, without turbo, one after the other with the same game: 10.5 pictures a second with QuickJS, 65 to 81 with V8 in seven of eight measurements. The second
+  start of the new program had 36: the likely reason is the driver, which still prepared shaders. The very first start took longer than the script waited.
+- The player grows from 55 to 97 MB. It is not in the installer, the editor or the players for exported games yet: whether it should be is the owner's decision.
+- Stops as with QuickJS: calls that take too long (a thread of its own looks every 50 ms), too deep calls, more than 1 GB of objects.
+- V8 overwrites the limit of the stack that new isolates get, so `v8.rs` calls `v8::Isolate::SetStackLimit` before every call.
+- The finished V8 needs the runtime of C as part of the program. The installer's builds have that already. Others need `--config .cargo/v8.toml`.
+- Before it is given away: the licenses of V8 and ICU in `installer/licenses.mjs`, and the player for Windows in the Linux package stays with QuickJS, as there is no V8 for MinGW.
+- Checked: all tests of `real_script` with V8 and Clippy. The exported Bottlefield starts without errors. Pictures of Yard, High Street,
+  Yacht and Checkout, and a match of two players over a lobby on this computer. The tests of JavaScript with QuickJS still pass. Not checked: Linux, a build with the static runtime of C as the
+  installer's, the editor with V8, the other maps, a weak computer.
+
 ## 2026-12-30: Matches of Bottlefield with 32 drinks, and full screen for three.js pages
 
 - 360: things of a page that stay the same are compared in Rust (`Still` in `js/maths.rs`). Before, a fifth of the time went into that.
