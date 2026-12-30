@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: The games in browsers with the shaders of 0.7.0, and Glyph Mine at full speed again
+
+- 370: all website games, the race, the showcase of shaders, Sky garden and the player for browsers are built again. The games lie in the website's folder, not uploaded.
+- Found and fixed: `prepare_image` asked for the limits of the graphics card and for the time with every letter, sprite and particle of every picture. Browsers take long to
+  answer both. Glyph Mine had 40 to 49 pictures a second with WebGPU and now has 144. The renderer remembers `largest_image`, and asks for the time only when an image changed.
+- With WebGL, the full look of water and rock comes 8 to 16 seconds after the start. Until then a simpler shader shows them.
+- Checked: each of them in Chrome at the size of a phone, with WebGPU and WebGL. Bottlefield's Yacht in Chrome with both, whose sea looks as on the desktop. The render tests.
+  Not checked: a real phone, other browsers.
+
 ## 2026-12-30: Animations of elements in three.js pages end at their time
 
 - Pages may call `element.animate(…)`. Elements are not shown, so nothing moves, but `onfinish` and `finished` come when it is over (`Animation` in `three/page.js`), with `pause`, `cancel`,
