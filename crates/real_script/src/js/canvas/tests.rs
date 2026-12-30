@@ -149,3 +149,53 @@ fn blurred_shares_are_like_blurred_colors() {
         }
     }
 }
+
+/// A picture drawn much smaller looks as if all of its pixels were mixed each time, also
+/// after somebody drew into it.
+#[test]
+fn small_pictures_come_from_halves() {
+    const WIDE: u32 = 128;
+    let mut studio = Studio::default();
+    studio.sheets.insert(1, Sheet::new(WIDE, WIDE));
+    let turned = Affine2::from_scale_angle_translation(Vec2::splat(0.27), 0.5, Vec2::splat(8.0));
+    let mut head = [0.0; HEAD];
+    (head[3], head[22], head[23]) = (1.0, 4.0, 1.0);
+    head[4..10].copy_from_slice(&turned.to_cols_array());
+    let head = Head::read(&head).unwrap();
+    let wide = WIDE as f32;
+    let about = [
+        1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, wide, wide,
+    ];
+    for shift in [0, 90] {
+        let sheet = studio.sheets.get_mut(&1).unwrap();
+        for (i, pixel) in Rc::make_mut(&mut sheet.rgba)
+            .chunks_exact_mut(4)
+            .enumerate()
+        {
+            let (x, y) = (i as u32 % WIDE, i as u32 / WIDE);
+            pixel.copy_from_slice(&[(x + shift) as u8, (y * 2) as u8, (x / 16 * 20) as u8, 255]);
+        }
+        let all = Brush::Picture {
+            back: turned.inverse(),
+            rgba: sheet.rgba.clone(),
+            width: WIDE as i32,
+            part: Area::of(WIDE, WIDE),
+            repeats: [Beyond::Edge; 2],
+            smooth: true,
+            samples: [4, 4],
+        };
+        let brush = Brush::read(&mut studio, &head, &about).unwrap();
+        assert!(matches!(
+            &brush,
+            Brush::Picture {
+                width: 32,
+                samples: [1, 1],
+                ..
+            }
+        ));
+        for (x, y) in [(9, 12), (20, 22), (14, 30), (3, 35)] {
+            let (one, other) = (Vec4::from(brush.at(x, y)), Vec4::from(all.at(x, y)));
+            assert!((one - other).abs().max_element() < 0.03, "{one} {other}");
+        }
+    }
+}

@@ -417,7 +417,7 @@ function imageOf(texture, isColor) {
   });
   sent.disposed = false;
   const nearest = texture.magFilter === NearestFilter;
-  const key = `${nearest}${isColor}`;
+  const key = (nearest ? 2 : 0) + (isColor ? 1 : 0);
   let known = sent.variants.get(key);
   if (!known || known.gone) {
     known = keep("images", () => sent.disposed);
@@ -533,19 +533,18 @@ const TRAITS = [
 ];
 const MAPS = ["normalMap", "emissiveMap", "aoMap", "roughnessMap", "metalnessMap"];
 
-/** Whether these are what they were. Notes them at the start of the list. */
-function hasSame(was, material) {
-  if (maths !== undefined) return maths.noted(was, 0, material, TRAITS);
+/** Whether these parts of something are what the list has of them from `at` on. Notes them there. */
+const noted = maths?.noted ?? ((was, at, one, names) => {
   let same = true;
-  for (let i = 0; i < TRAITS.length; i++) {
-    const value = material[TRAITS[i]];
-    if (was[i] !== value) {
-      was[i] = value;
+  for (let i = 0; i < names.length; i++) {
+    const value = one[names[i]];
+    if (was[at + i] !== value) {
+      was[at + i] = value;
       same = false;
     }
   }
   return same;
-}
+});
 
 /** Whether a material is what it was in the last picture. Most are, and to describe
  * one anew takes much longer. */
@@ -553,7 +552,7 @@ function isMaterialAsBefore(sent, m, object, program) {
   if (m.alphaMap || (m.isShaderMaterial && !program)) return false;
   const was = (sent.traits ??= []);
   let at = TRAITS.length;
-  let same = hasSame(was, m);
+  let same = noted(was, 0, m, TRAITS);
   const note = (value) => {
     if (was[at] !== value) {
       was[at] = value;
@@ -605,9 +604,9 @@ const RGB = ["r", "g", "b"];
 const PLACE = [0, 1, 3, 4, 6, 7];
 const LOOKS = ["flipY", "colorSpace", "magFilter", "isFramebufferTexture"];
 
-/** Remembers how a material is, so that the engine can tell at once that it stayed so. Only on computers. */
+/** Remembers how a material is, so that it can be told at once that it stayed so. */
 function noteWhole(sent, m, program, spread, written) {
-  if (maths === undefined || m.alphaMap || (m.isShaderMaterial && !program) || cutsOf(m)) return;
+  if (m.alphaMap || (m.isShaderMaterial && !program) || cutsOf(m)) return;
   const map = m.map ?? m.matcap;
   const images = [[map, true]];
   for (const name of MAPS) images.push([m[name], name === "emissiveMap"]);
@@ -629,22 +628,22 @@ function isWhole(sent, m) {
   const { was, program, laid, images, pictures } = sent.whole;
   if (cutter.clippingPlanes.length || (cutter.localClippingEnabled && m.clippingPlanes?.length)) return false;
   if (sent.whole.fog !== (program ? fog : null)) return false;
-  let same = maths.noted(was, 0, m, ALL);
+  let same = noted(was, 0, m, ALL);
   let at = ALL.length;
-  if (m.color) same = maths.noted(was, at, m.color, RGB) && same;
+  if (m.color) same = noted(was, at, m.color, RGB) && same;
   at += 3;
-  if (m.emissive) same = maths.noted(was, at, m.emissive, RGB) && same;
+  if (m.emissive) same = noted(was, at, m.emissive, RGB) && same;
   at += 3;
-  if (m.normalMap && m.normalScale) same = maths.noted(was, at, m.normalScale, ["x"]) && same;
+  if (m.normalMap && m.normalScale) same = noted(was, at, m.normalScale, ["x"]) && same;
   at += 1;
   if (laid) {
     if (laid.matrixAutoUpdate) laid.updateMatrix();
-    same = maths.noted(was, at, laid.matrix.elements, PLACE) && same;
+    same = noted(was, at, laid.matrix.elements, PLACE) && same;
     at += PLACE.length;
   }
   for (let i = 0; i < images.length; i++) {
     const { texture, isColor, id } = images[i];
-    same = maths.noted(was, at, texture, LOOKS) && same;
+    same = noted(was, at, texture, LOOKS) && same;
     at += LOOKS.length;
     if (imageOf(texture, isColor) !== id) same = false;
   }

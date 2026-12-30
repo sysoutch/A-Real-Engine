@@ -219,23 +219,37 @@ export const picturesFor = ({ uniforms, program }) => program.pictures
 const SIZES = { 2: 2, 3: 3, 4: 4 };
 
 /** Writes one value from a vector on. Each begins a new one. */
-function write(all, slot, kind, one) {
+function write(all, slot, { size, isMatrix }, one) {
   const at = slot * 4;
   if (one === null || one === undefined) return;
   if (typeof one === "number" || typeof one === "boolean") {
     all[at] = Number(one);
     return;
   }
-  const size = SIZES[kind.at(-1)] ?? 1;
-  if (kind.startsWith("mat")) {
+  if (isMatrix) {
     const from = one.elements ?? one;
     for (let column = 0; column < size; column++) {
       for (let row = 0; row < size; row++) all[at + column * 4 + row] = from[column * size + row];
     }
     return;
   }
-  const parts = one.isColor ? [one.r, one.g, one.b] : one.x !== undefined ? [one.x, one.y, one.z, one.w] : one;
-  for (let i = 0; i < size; i++) all[at + i] = parts[i] ?? 0;
+  if (one.isColor || one.x !== undefined) {
+    const { isColor } = one;
+    all[at] = isColor ? one.r : one.x;
+    if (size > 1) all[at + 1] = (isColor ? one.g : one.y) ?? 0;
+    if (size > 2) all[at + 2] = (isColor ? one.b : one.z) ?? 0;
+    if (size > 3) all[at + 3] = (isColor ? 0 : one.w) ?? 0;
+    return;
+  }
+  for (let i = 0; i < size; i++) all[at + i] = one[i] ?? 0;
+}
+
+/** How each kind of value lies in the list. */
+const shapes = new Map();
+function shapeOfKind(kind) {
+  let shape = shapes.get(kind);
+  if (!shape) shapes.set(kind, (shape = { size: SIZES[kind.at(-1)] ?? 1, isMatrix: kind.startsWith("mat") }));
+  return shape;
 }
 
 /** All values of a program, or null if they are what they were. */
@@ -245,21 +259,23 @@ export function numbersOf(state) {
   // Two lists take turns, so that nothing has to be thrown away.
   const all = state.spare?.length === size ? state.spare.fill(0) : new Float32Array(size);
   if (isFilled(all, program, uniforms)) return differs(state, all);
-  for (const { name, kind, count, slot } of program.values) {
+  const { values } = program;
+  for (let k = 0; k < values.length; k++) {
+    const { name, kind, count, slot } = values[k];
+    const shape = shapeOfKind(kind);
     const given = uniforms[name]?.value;
     if (count === 1 && !Array.isArray(given?.[0])) {
       const first = Array.isArray(given) && typeof given[0] === "object" ? given[0] : given;
-      write(all, slot, kind, first);
+      write(all, slot, shape, first);
       continue;
     }
     if (!given) continue;
-    const size = SIZES[kind.at(-1)] ?? 1;
-    const isMatrix = kind.startsWith("mat");
+    const { size, isMatrix } = shape;
     const numbers = isMatrix ? size * size : size;
     const single = typeof given[0] === "number" || typeof given[0] === "boolean";
     for (let i = 0; i < count; i++) {
       const one = !single ? given[i] : numbers === 1 ? given[i] : given.slice(i * numbers, (i + 1) * numbers);
-      write(all, slot + i * (isMatrix ? size : 1), kind, one);
+      write(all, slot + i * (isMatrix ? size : 1), shape, one);
     }
   }
   return differs(state, all);

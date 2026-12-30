@@ -26,6 +26,8 @@ enum Way<'a> {
     Stretched {
         columns: Vec<(usize, usize, f32)>,
     },
+    /// A picture that is turned.
+    Turned,
     /// Every pixel for itself.
     Any,
 }
@@ -66,7 +68,7 @@ impl Brush {
             } => {
                 let (across, down) = (back.matrix2.x_axis, back.matrix2.y_axis);
                 if across.y != 0.0 || down.x != 0.0 {
-                    return None;
+                    return smooth.then_some(Way::Turned);
                 }
                 let middle = back.translation + if *smooth { 0.0 } else { 0.5 };
                 let by = middle.floor().as_ivec2();
@@ -148,6 +150,39 @@ impl Rows<'_> {
                             .lerp(color_of(&row[*next..*next + 4]), *across)
                     };
                     *to = (mix(above).lerp(mix(below), down) / 255.0).to_array();
+                }
+            }
+            Way::Turned => {
+                let Brush::Picture {
+                    back,
+                    rgba,
+                    width,
+                    part,
+                    ..
+                } = self.brush
+                else {
+                    return;
+                };
+                let middle = Vec2::new(0.5, y as f32 + 0.5);
+                let (start, step) = (back.transform_point2(middle), back.matrix2.x_axis);
+                let inside = (part.left..part.right - 1, part.top..part.bottom - 1);
+                for (x, to) in (left..).zip(to) {
+                    let place = start + step * x as f32;
+                    let at = place - 0.5;
+                    let corner = at.floor();
+                    let (column, row) = (corner.x as i32, corner.y as i32);
+                    if !inside.0.contains(&column) || !inside.1.contains(&row) {
+                        *to = self.brush.pixel(place);
+                        continue;
+                    }
+                    let share = at - corner;
+                    let above = (row * width + column) as usize * 4;
+                    let mix = |from: usize| {
+                        let two = &rgba[from..from + 8];
+                        color_of(&two[..4]).lerp(color_of(&two[4..]), share.x)
+                    };
+                    let color = mix(above).lerp(mix(above + *width as usize * 4), share.y);
+                    *to = (color / 255.0).to_array();
                 }
             }
             Way::Any => {

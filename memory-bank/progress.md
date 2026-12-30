@@ -3,6 +3,19 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Crowded matches of Bottlefield take less time
+
+- Measured with 32 drinks at 1280x720: the Fridge is not slower than other maps by itself. A picture costs about 15 ms of the processor on all of them (the game 6 to 7, its HUD 3 to 4, handing over the scene 3 to 4,
+  drawing 4), and the graphics card waits.
+- Canvas: a picture that is drawn much smaller than it is comes from halves of it that are made once and kept (`canvas/smaller.rs`), as with mipmaps, and turned pictures have a loop of their own (`Way::Turned`).
+  Bottlefield's small map does both in every drawing.
+- three.js layer: with V8 and in browsers, a material that stayed the same is now recognized at once, which only QuickJS had. Values of shaders are written without throwaway lists.
+- Measured with the shipping player, old and new in turn, matches with the same start and fixed steps (they drift apart later, so runs differ by about 1 ms): 13.8 to 12.8 ms a picture on average over the Yard and
+  the Fridge, and the slowest twentieth from 26 to 21 ms. Single free matches differ by more than that and prove nothing.
+- Checked: the tests of `real_script` with QuickJS and those of three.js with V8, Clippy, the eleven pages of `three_pages` before (QuickJS) and after (V8): only a few pixels on thin lines differ. A match looks the same.
+- Not checked: the browser builds, which get the same changes with the next build, and a comparison with three.js in Chrome.
+- Not done: the 6 to 7 ms of the game's own scripts, and short stops when something is shown for the first time (up to about 0.1 s).
+
 ## 2026-12-30: V8 in exports, the interface in the Scene tab, tabs in full screen
 
 - 374: games that use three.js are exported with `real_player_fast`, the player whose JavaScript is compiled by V8. The project settings (`fast_javascript`: Auto, On, Off) and the export window have the choice,

@@ -12,6 +12,9 @@ use real_engine::prelude::*;
 use zeno::{Bounds, Cap, Command, Fill, Join, Mask, Point, Stroke};
 
 mod rows;
+mod smaller;
+
+use smaller::WORTH_HALVING;
 
 use super::letters::{self, Words};
 use super::three::Numbers;
@@ -181,6 +184,7 @@ impl Sheet {
 pub(super) struct Studio {
     sheets: HashMap<u32, Sheet>,
     words: HashMap<u32, Rc<Words>>,
+    smaller: smaller::Kept,
     next: u32,
 }
 
@@ -233,6 +237,7 @@ pub(super) fn command(data: &[Data]) -> Result<Data, String> {
         }),
         "drop" => with_studio(|studio| {
             studio.sheets.remove(&whole(0));
+            studio.smaller.forget(whole(0));
         }),
         "save" => with_studio(|studio| {
             if let Some(sheet) = studio.sheets.get_mut(&whole(0)) {
@@ -922,7 +927,7 @@ fn shade_at(shades: &[Color], at: f32) -> Color {
 }
 
 impl Brush {
-    fn read(studio: &Studio, head: &Head, n: &[f32]) -> Option<Self> {
+    fn read(studio: &mut Studio, head: &Head, n: &[f32]) -> Option<Self> {
         let back = back_from(head.matrix);
         Some(match head.brush {
             1 if n.len() >= 4 => {
@@ -958,25 +963,44 @@ impl Brush {
                 shades: shades(&n[3..]),
             },
             4 if n.len() >= 13 => {
-                let sheet = studio.sheets.get(&(n[0] as u32))?;
+                let id = n[0] as u32;
+                let sheet = studio.sheets.get(&id)?;
                 let own = Affine2::from_cols_slice(&n[3..9]);
-                let back = back_from(head.matrix * own)?;
+                let mut back = back_from(head.matrix * own)?;
                 let part = Area {
                     left: n[9].floor() as i32,
                     top: n[10].floor() as i32,
                     right: n[11].ceil() as i32,
                     bottom: n[12].ceil() as i32,
                 };
-                let steps = [back.matrix2.x_axis, back.matrix2.y_axis];
+                let whole = Area::of(sheet.width, sheet.height);
+                let mut part = part.within(whole)?;
+                let (mut rgba, mut width) = (sheet.rgba.clone(), sheet.width);
+                let steps = |back: &Affine2| [back.matrix2.x_axis, back.matrix2.y_axis];
+                let step = steps(&back).map(Vec2::length);
+                let halved = match head.smooth && part == whole {
+                    true => smaller::halved(step[0].min(step[1]), (sheet.width, sheet.height)),
+                    false => 0,
+                };
+                if halved > 0 {
+                    rgba = studio.smaller.of(id, sheet, halved);
+                    width >>= halved;
+                    part = Area::of(width, sheet.height >> halved);
+                    back = Affine2::from_scale(Vec2::splat(0.5f32.powi(halved as i32))) * back;
+                }
+                // What is left between two halves is smooth enough with one look at it.
+                let samples = |step: Vec2| match halved > 0 && step.length() < WORTH_HALVING {
+                    true => 1,
+                    false => (step.length() - 0.01).ceil().clamp(1.0, MOST_SAMPLES) as u32,
+                };
                 Self::Picture {
                     back,
-                    rgba: sheet.rgba.clone(),
-                    width: sheet.width as i32,
-                    part: part.within(Area::of(sheet.width, sheet.height))?,
+                    rgba,
+                    width: width as i32,
+                    part,
                     repeats: [n[1], n[2]].map(Beyond::read),
                     smooth: head.smooth,
-                    samples: steps
-                        .map(|step| (step.length() - 0.01).ceil().clamp(1.0, MOST_SAMPLES) as u32),
+                    samples: steps(&back).map(samples),
                 }
             }
             0 if n.len() >= 4 => Self::Plain(color_at(n)),
