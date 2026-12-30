@@ -230,3 +230,110 @@ fn meshes_are_used_again() {
     let shown = app.world.query::<&MeshRenderer>().iter(&app.world).count();
     assert_eq!(shown, 1);
 }
+
+/// How much of the surface has each color, without how light it is.
+fn shares(mesh: &Mesh, indices: &[u32]) -> std::collections::BTreeMap<[u8; 3], f32> {
+    let mut shares = std::collections::BTreeMap::new();
+    let mut whole = 0.0;
+    for three in indices.chunks_exact(3) {
+        let three = [0, 1, 2].map(|at| mesh.vertices[three[at] as usize]);
+        let [a, b, c] = three.map(|one| Vec3::from(one.position));
+        let area = (b - a).cross(c - a).length();
+        let color = three
+            .iter()
+            .map(|one| Vec3::from([0, 1, 2].map(|part| one.color[part] as f32)))
+            .sum::<Vec3>();
+        let color = (color / color.max_element().max(1.0) * 4.0).round();
+        *shares
+            .entry(color.to_array().map(|part| part as u8))
+            .or_insert(0.0) += area;
+        whole += area;
+    }
+    shares.values_mut().for_each(|share| *share /= whole);
+    shares
+}
+
+/// The stripe of a drum is there from near and far: in the simple shape, and in the
+/// versions that the renderer makes of the fine one.
+#[test]
+fn a_drum_keeps_its_stripe_from_afar() {
+    let drum = Prop::of(PropKind::Drum);
+    // Stripe or not, without how light it is: the paint is blue, and the stripe is not.
+    let stripe = |mesh: &Mesh, indices: &[u32]| -> f32 {
+        let shares = shares(mesh, indices).into_iter();
+        let striped = shares.filter(|(color, _)| color[0] >= color[2]);
+        striped.map(|(_, share)| share).sum()
+    };
+    for (bands, parts) in [(2, 1), (0, 1), (4, 1), (2, 0)] {
+        let pieces = build::pieces(&Prop {
+            bands,
+            parts,
+            ..drum
+        });
+        let paint = shape::Skin::Paint as usize;
+        let (full, plain) = (&pieces[0].meshes[paint], &pieces[0].plain[paint]);
+        let own = stripe(full, &full.indices);
+        assert_eq!(own > 0.05, parts > 0, "{own}");
+        let steps = real_engine::render::simpler_versions(full);
+        assert!(steps.len() > 1, "{bands} ribs");
+        for (indices, _) in &steps {
+            let now = stripe(full, indices);
+            assert!((now - own).abs() <= own * 0.1, "{bands} ribs: {own} {now}");
+        }
+        let now = stripe(plain, &plain.indices);
+        assert!((now - own).abs() < 0.06, "{bands} ribs, plain: {own} {now}");
+        assert!(plain.indices.len() * 4 < full.indices.len());
+        assert!(steps[1].0.len() * 8 < full.indices.len());
+    }
+}
+
+/// Prints the triangles of all kinds in every version, and how many percent of their
+/// surface have another color than up close.
+/// `cargo quick -p real_props versions_of_all_kinds -- --ignored --nocapture`
+#[test]
+#[ignore = "only prints"]
+fn versions_of_all_kinds() {
+    for kind in PropKind::ALL {
+        let prop = Prop::of(kind);
+        for piece in build::pieces(&prop) {
+            for (skin, (full, plain)) in piece.meshes.iter().zip(&piece.plain).enumerate() {
+                if full.indices.is_empty() {
+                    continue;
+                }
+                let own = shares(full, &full.indices);
+                let off = |mesh: &Mesh, indices: &[u32]| {
+                    let other = shares(mesh, indices);
+                    let keys = own.keys().chain(other.keys());
+                    let keys: std::collections::BTreeSet<_> = keys.collect();
+                    let share = |of: &std::collections::BTreeMap<[u8; 3], f32>, key| {
+                        of.get(key).copied().unwrap_or(0.0)
+                    };
+                    let sum: f32 = keys
+                        .into_iter()
+                        .map(|key| (share(&own, key) - share(&other, key)).abs())
+                        .sum();
+                    sum * 50.0
+                };
+                let steps: Vec<String> = real_engine::render::simpler_versions(full)
+                    .iter()
+                    .map(|(indices, error)| {
+                        format!(
+                            "{} ({:.0}%, {error:.4})",
+                            indices.len() / 3,
+                            off(full, indices)
+                        )
+                    })
+                    .collect();
+                println!(
+                    "{kind:?} {} {:?} | {} | {} | {} ({:.0}%)",
+                    piece.name,
+                    shape::ALL[skin],
+                    full.indices.len() / 3,
+                    steps.join(", "),
+                    plain.indices.len() / 3,
+                    off(plain, &plain.indices),
+                );
+            }
+        }
+    }
+}

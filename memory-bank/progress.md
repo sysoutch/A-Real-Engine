@@ -3,6 +3,17 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Painted bands stay from afar
+
+- Taskitty 330. The drum of the kart starter lost its stripe from about 23 meters on. That is where a prop shows its own simple shape, and there the wall between the ribs was not
+  recognized as wall, so it was never painted. Same triangles as before, now with the stripe (`real_props/src/metal.rs`). It also shows in the low-poly look, where it was missing too.
+- The simpler versions that the renderer makes (`render/steps.rs`) kept the drum's stripe already, but on flat surfaces painted edges could slide away without counting as an error. Edges between colors, also
+  where they blend, and seams of textures now count like an open rim. Different materials are different meshes, whose rims were held before.
+- All props together, triangles before and after: 45460 and 45512 in the finest version, 19685 and 20280 in the next, 16225 and 17670 in the coarsest. Some lose their coarsest version, such as the crate.
+  Meshes of one color without seams come out the same, bit for bit.
+- Checked: tests of `real_engine` and `real_props` (a drum with different ribs in all versions, bands and signs on tubes and flat walls, seams, one color), clippy of both.
+  `cargo quick -p real_props versions_of_all_kinds -- --ignored --nocapture` prints all kinds. Not checked: pictures, the time that simplifying takes in a game, textured models from files.
+
 ## 2026-12-30: Time of the day, seasons and weather
 
 - Taskitty 378. Component `DayCycle` on the sun (`real_runtime/src/day.rs`): hour, minutes per day, the player's clock, season, days per season, weather, hours per weather. The colors for every

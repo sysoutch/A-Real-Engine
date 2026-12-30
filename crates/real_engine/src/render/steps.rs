@@ -5,12 +5,16 @@
 //!
 //! The points that are left are points of the full mesh. So all versions share
 //! them, and pictures and bones stay right.
+//!
+//! Edges between two colors, or between two parts of a texture, are held like the
+//! open rim of a sheet: moving them costs as much as moving the surface. So a
+//! painted band stays until it is about a pixel wide.
 
 use std::collections::HashMap;
 
-use glam::{DMat3, DVec3, Vec3};
+use glam::{DMat3, DVec3, Vec2, Vec3, Vec4};
 
-use super::Mesh;
+use super::{Mesh, Vertex};
 
 /// How many of the triangles each step keeps, at most. Every step in use is a
 /// draw call of its own, so there are few.
@@ -25,6 +29,19 @@ const PIXELS: f32 = 0.75;
 const LARGEST_ERROR: f64 = 0.04;
 /// How much a turned light or another color counts, next to a moved surface.
 const LIGHT: f64 = 0.02;
+
+/// From this difference on, two colors that meet make an edge that is seen. As a
+/// part of the way from black to white, as bright as the eye sees it. What light
+/// and shade do to a color is mostly less.
+const EDGE: f32 = 0.12;
+/// The same where one color blends into the other within a triangle.
+const BLEND: f32 = 0.3;
+/// Two places in a texture further apart than this are a seam.
+const SEAM: f32 = 1e-3;
+/// How much an open rim or an edge between colors counts, next to the surface around it.
+const HOLD: f64 = 4.0;
+/// The same for a seam of a texture, which is seen less.
+const SEAM_HOLD: f64 = 1.0;
 
 /// Points closer than this part of the size of the mesh are at the same place.
 /// The two sides of a seam often differ by a rounding.
@@ -92,6 +109,53 @@ fn near(position: [f32; 3], size: f32) -> [i32; 3] {
     position.map(|part| (part / (size * SAME_PLACE)).round() as i32)
 }
 
+/// What is painted on a point: its color as the eye sees it, and its place in a texture.
+#[derive(Clone, Copy)]
+struct Paint {
+    color: Vec4,
+    uv: Vec2,
+}
+
+impl Paint {
+    fn of(vertex: &Vertex) -> Self {
+        let [red, green, blue, alpha] = vertex.color.map(|part| part as f32 / 255.0);
+        let seen = Vec3::new(red, green, blue).powf(1.0 / 2.2);
+        Self {
+            color: seen.extend(alpha),
+            uv: vertex.uv.into(),
+        }
+    }
+
+    /// How much the edge counts where these two meet at one place. A texture repeats, so
+    /// whole numbers between two places in it are no seam.
+    fn edge(&self, other: &Self) -> f64 {
+        let apart = self.uv - other.uv;
+        if (self.color - other.color).abs().max_element() > EDGE {
+            HOLD
+        } else if (apart - apart.round()).abs().max_element() > SEAM {
+            SEAM_HOLD
+        } else {
+            0.0
+        }
+    }
+}
+
+/// The way across a triangle from one color to another, if they differ enough for
+/// an edge between them.
+fn blend(corners: [DVec3; 3], colors: [Vec4; 3], normal: DVec3) -> Option<DVec3> {
+    let far = |pair: (usize, usize)| (colors[pair.0] - colors[pair.1]).abs().max_element();
+    let pairs = [(0, 1), (1, 2), (2, 0)].into_iter();
+    let most = pairs.max_by(|a, b| far(*a).total_cmp(&far(*b)))?;
+    if far(most) < BLEND {
+        return None;
+    }
+    let way = colors[most.1] - colors[most.0];
+    let [one, two, three] = colors.map(|color| color.dot(way) as f64);
+    let [a, b, c] = corners;
+    let slope = (c - b) * one + (a - c) * two + (b - a) * three;
+    normal.cross(slope).try_normalize()
+}
+
 /// The mesh while it gets simpler.
 struct Work {
     /// The light of each point: which way it faces, and its color.
@@ -146,7 +210,8 @@ impl Work {
                 .collect(),
         };
         work.drop_flat_triangles();
-        work.add_planes();
+        let paints: Vec<Paint> = mesh.vertices.iter().map(Paint::of).collect();
+        work.add_planes(&paints);
         work
     }
 
@@ -163,38 +228,59 @@ impl Work {
         self.triangles = triangles;
     }
 
-    fn add_planes(&mut self) {
-        // How many triangles go along an edge each way.
-        let mut sides: HashMap<(u32, u32), u32> = HashMap::new();
+    fn add_planes(&mut self, paints: &[Paint]) {
+        // The points of the triangle that goes along an edge each way.
+        let mut sides: HashMap<(u32, u32), [u32; 2]> = HashMap::new();
         for triangle in &self.triangles {
-            let [a, b, c] = self.at(triangle);
-            for side in [(a, b), (b, c), (c, a)] {
-                *sides.entry(side).or_default() += 1;
+            let at = self.at(triangle);
+            for (from, to) in [(0, 1), (1, 2), (2, 0)] {
+                sides.insert((at[from], at[to]), [triangle[from], triangle[to]]);
             }
         }
-        // Where the open rim points at each place, and how long it is there.
+        // Where a rim or a painted edge points at each place, and how long it is there.
         let mut corners: HashMap<u32, (DVec3, f64)> = HashMap::new();
         for triangle in &self.triangles {
             let at = self.at(triangle);
-            let [a, b, c] = at.map(|place| self.places[place as usize]);
+            let spots = at.map(|place| self.places[place as usize]);
+            let [a, b, c] = spots;
             let across = (b - a).cross(c - a);
             let normal = across.normalize_or_zero();
             let plane = Planes::plane(normal, a, across.length());
             for place in at {
                 self.planes[place as usize].add(&plane);
             }
-            // An open rim is held by planes that stand on it.
+            // Where two colors blend, no corner may slide from one to the other.
+            let colors = triangle.map(|point| paints[point as usize].color);
+            if let Some(way) = blend(spots, colors, normal) {
+                for (place, spot) in at.into_iter().zip(spots) {
+                    let plane = Planes::plane(way, spot, across.length() * HOLD);
+                    self.planes[place as usize].add(&plane);
+                }
+            }
+            // An open rim or a painted edge is held by planes that stand on it.
             for (from, to) in [(0, 1), (1, 2), (2, 0)] {
+                let own = [triangle[from], triangle[to]].map(|point| paints[point as usize]);
                 let (from, to) = (at[from], at[to]);
-                if sides.contains_key(&(to, from)) {
+                let hold = match sides.get(&(to, from)) {
+                    None => HOLD,
+                    Some(&[end, start]) => {
+                        let beyond = [start, end].map(|point| paints[point as usize]);
+                        own[0].edge(&beyond[0]).max(own[1].edge(&beyond[1]))
+                    }
+                };
+                if hold == 0.0 {
                     continue;
                 }
                 let start = self.places[from as usize];
                 let side = self.places[to as usize] - start;
                 let upright = side.cross(normal).normalize_or_zero();
-                let plane = Planes::plane(upright, start, side.length_squared() * 4.0);
+                let plane = Planes::plane(upright, start, side.length_squared() * hold);
                 self.planes[from as usize].add(&plane);
                 self.planes[to as usize].add(&plane);
+                // The end of a seam stays anyway, see `moves`.
+                if hold < HOLD {
+                    continue;
+                }
                 let along = side.normalize_or_zero();
                 for (place, out) in [(from, -along), (to, along)] {
                     let corner = corners.entry(place).or_default();
@@ -434,20 +520,29 @@ impl Simplifier {
     }
 }
 
+/// All steps at once.
+fn steps(mesh: &Mesh) -> Vec<Step> {
+    let Some(mut simplifier) = Simplifier::new(mesh) else {
+        return Vec::new();
+    };
+    loop {
+        if let Some(steps) = simplifier.go_on() {
+            return steps;
+        }
+    }
+}
+
+/// The simpler versions of a mesh that the renderer makes by itself for when it is small
+/// on the screen, from fine to coarse: other triangles of the same points, and how far the
+/// surface moved. For tools and tests, games never need it.
+pub fn simpler_versions(mesh: &Mesh) -> Vec<(Vec<u32>, f32)> {
+    let steps = steps(mesh).into_iter();
+    steps.map(|step| (step.indices, step.error)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn steps(mesh: &Mesh) -> Vec<Step> {
-        let Some(mut simplifier) = Simplifier::new(mesh) else {
-            return Vec::new();
-        };
-        loop {
-            if let Some(steps) = simplifier.go_on() {
-                return steps;
-            }
-        }
-    }
 
     /// How many sides of triangles have no neighbor, by place.
     fn open_sides(mesh: &Mesh, indices: &[u32]) -> usize {
@@ -507,7 +602,7 @@ mod tests {
     fn needles() -> Mesh {
         let mut mesh = Mesh::plane(1.0, 1);
         (mesh.vertices, mesh.indices) = (Vec::new(), Vec::new());
-        let point = |place: Vec3| super::super::Vertex {
+        let point = |place: Vec3| Vertex {
             position: place.into(),
             normal: [0.0, 1.0, 0.0],
             ..Mesh::plane(1.0, 1).vertices[0]
@@ -548,6 +643,155 @@ mod tests {
                 let lost = 1.05 - reach(&step.indices, needle);
                 assert!(lost <= step.error * 2.0 + 1e-3, "{lost} {}", step.error);
             }
+        }
+    }
+
+    const BLUE: [u8; 4] = [5, 43, 92, 255];
+    const WHITE: [u8; 4] = [189, 173, 140, 255];
+
+    /// A wall of small squares, 2 by 2 meters or rolled up into a tube. `is_white` gets the
+    /// middle of a square, or of a point if colors blend.
+    fn painted(rolled: bool, blended: bool, is_white: impl Fn(Vec3) -> bool) -> Mesh {
+        const SQUARES: u32 = 40;
+        let mut mesh = Mesh::default();
+        let flat = |x: u32, y: u32| Vec3::new(x as f32, y as f32, 0.0) / 20.0 - Vec3::ONE;
+        let color = |at: Vec3| if is_white(at) { WHITE } else { BLUE };
+        let mut known = HashMap::new();
+        for (x, y) in (0..SQUARES).flat_map(|x| (0..SQUARES).map(move |y| (x, y))) {
+            let middle = flat(x, y) + Vec3::new(0.025, 0.025, 0.0);
+            let points = [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)].map(|(x, y)| {
+                let x = if rolled { x % SQUARES } else { x };
+                let at = flat(x, y);
+                let color = if blended { color(at) } else { color(middle) };
+                *known.entry((x, y, color)).or_insert_with(|| {
+                    let (sin, cos) = (at.x * std::f32::consts::PI).sin_cos();
+                    let (place, normal) = match rolled {
+                        true => (Vec3::new(sin, at.y * 3.0, cos), Vec3::new(sin, 0.0, cos)),
+                        false => (at, Vec3::Z),
+                    };
+                    let mut vertex = Vertex::new(place, normal, Vec2::ZERO);
+                    vertex.color = color;
+                    mesh.vertices.push(vertex);
+                    mesh.vertices.len() as u32 - 1
+                })
+            });
+            let [a, b, c, d] = points;
+            mesh.indices.extend([a, b, c, a, c, d]);
+        }
+        mesh
+    }
+
+    /// How much of the surface is white.
+    fn white(mesh: &Mesh, indices: &[u32]) -> f32 {
+        let (mut white, mut whole) = (0.0, 0.0);
+        for corners in indices.chunks_exact(3) {
+            let corners = [0, 1, 2].map(|at| mesh.vertices[corners[at] as usize]);
+            let [a, b, c] = corners.map(|corner| Vec3::from(corner.position));
+            let area = (b - a).cross(c - a).length();
+            let part = corners.iter().filter(|corner| corner.color == WHITE);
+            white += area * part.count() as f32 / 3.0;
+            whole += area;
+        }
+        white / whole
+    }
+
+    /// The simple versions keep about as much white, and are not much larger than without.
+    fn stays_painted(mesh: &Mesh, most: usize) -> Vec<Step> {
+        let steps = steps(mesh);
+        assert!(!steps.is_empty());
+        let before = white(mesh, &mesh.indices);
+        for step in &steps {
+            let now = white(mesh, &step.indices);
+            assert!((now - before).abs() < before * 0.12, "{before} {now}");
+        }
+        let last = steps[steps.len() - 1].indices.len() / 3;
+        assert!(last <= most, "{last} triangles");
+        steps
+    }
+
+    /// The part of a flat wall that has another color than before.
+    fn repainted(wall: &Mesh, indices: &[u32]) -> f32 {
+        let corners = |three: &[u32]| [0, 1, 2].map(|at| wall.vertices[three[at] as usize]);
+        let place = |corner: Vertex| Vec3::from(corner.position).truncate();
+        let covers = |three: &&[u32], at: Vec2| {
+            let [a, b, c] = corners(three).map(place);
+            [(a, b), (b, c), (c, a)]
+                .into_iter()
+                .all(|(from, to)| (to - from).perp_dot(at - from) >= -1e-5)
+        };
+        let wrong = wall.indices.chunks_exact(3).filter(|three| {
+            let at = corners(three).map(place).iter().sum::<Vec2>() / 3.0;
+            let now = indices.chunks_exact(3).find(|three| covers(three, at));
+            now.is_none_or(|now| corners(now)[0].color != corners(three)[0].color)
+        });
+        wrong.count() as f32 * 3.0 / wall.indices.len() as f32
+    }
+
+    #[test]
+    fn a_band_around_a_tube_stays() {
+        let band = |at: Vec3| at.y.abs() < 0.12;
+        stays_painted(&painted(true, false, band), 400);
+        stays_painted(&painted(true, true, band), 400);
+    }
+
+    /// Its edge moves by no more than about what a step says.
+    fn stays_in_place(wall: &Mesh, around: f32, step: &Step) {
+        const WALL: f32 = 4.0;
+        let wrong = repainted(wall, &step.indices);
+        assert!(wrong * WALL <= around * step.error * 1.5 + 1e-3, "{wrong}");
+    }
+
+    #[test]
+    fn a_sign_on_a_flat_wall_stays() {
+        // Round, so no edge of it is straight.
+        let sign = |at: Vec3| at.truncate().length() < 0.5;
+        let wall = painted(false, false, sign);
+        for step in stays_painted(&wall, 200) {
+            stays_in_place(&wall, 3.5, &step);
+        }
+        stays_painted(&painted(false, true, sign), 200);
+        // Straight edges need few triangles and do not move at all.
+        let square = |at: Vec3| at.abs().max_element() < 0.3 || at.x > 0.62;
+        let wall = painted(false, false, square);
+        for step in stays_painted(&wall, 120) {
+            assert!(step.error < 1e-3);
+            stays_in_place(&wall, 4.4, &step);
+        }
+    }
+
+    #[test]
+    fn a_seam_in_a_picture_stays_where_it_is() {
+        // Two parts of a wall show two parts of a picture. Where they meet is no edge of
+        // the shape.
+        let mut wall = painted(false, false, |at| at.truncate().length() < 0.5);
+        let colors: Vec<_> = wall.vertices.iter().map(|vertex| vertex.color).collect();
+        for vertex in &mut wall.vertices {
+            if vertex.color == WHITE {
+                vertex.uv = [0.5, 0.5];
+            }
+            vertex.color = BLUE;
+        }
+        let steps = steps(&wall);
+        for (vertex, color) in wall.vertices.iter_mut().zip(colors) {
+            vertex.color = color;
+        }
+        assert!(!steps.is_empty());
+        for step in &steps {
+            stays_in_place(&wall, 3.5, step);
+        }
+    }
+
+    /// Without paint nothing is held, so these are the versions from before there was any.
+    #[test]
+    fn one_color_makes_no_difference() {
+        for (mesh, known) in [
+            (Mesh::icosphere(1.0, 5), [7166, 2250, 714]),
+            (painted(true, false, |_| false), [1118, 351, 111]),
+            (painted(false, true, |_| true), [1120, 352, 111]),
+        ] {
+            let steps = steps(&mesh);
+            let counts: Vec<_> = steps.iter().map(|step| step.indices.len() / 3).collect();
+            assert_eq!(counts, known);
         }
     }
 

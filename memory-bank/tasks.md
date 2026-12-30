@@ -88,7 +88,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
   - [x] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
   - [x] REND-27 Grass and bushes thin out with distance instead of ending
-  - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
+  - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Edges between colors and seams of textures stay. Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [x] REND-31 Settings for each part of the picture, antialiasing among them
   - [x] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
