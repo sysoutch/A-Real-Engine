@@ -1,18 +1,20 @@
 //! Runs JavaScript and TypeScript. `prelude.js` holds the part that is written
 //! in JavaScript, and `parse.rs` takes out types and imports before. What runs
-//! the code is the only part that differs: the browser itself, or QuickJS on
-//! computers. Both offer the same `Host`.
+//! the code is the only part that differs: the browser itself, or on computers
+//! QuickJS, or V8 with the feature `v8`. All offer the same `Host`.
 
 mod canvas;
 mod glsl;
 mod letters;
 mod lex;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "v8")))]
 mod maths;
 mod parse;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "v8")))]
 mod shapes;
 mod sounds;
+#[cfg(not(target_arch = "wasm32"))]
+mod stack;
 #[cfg(test)]
 mod tests;
 mod three;
@@ -26,8 +28,11 @@ mod worker;
 #[cfg(target_arch = "wasm32")]
 #[path = "browser.rs"]
 mod host;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "v8")))]
 #[path = "quickjs.rs"]
+mod host;
+#[cfg(all(not(target_arch = "wasm32"), feature = "v8"))]
+#[path = "v8.rs"]
 mod host;
 
 use std::cell::{Cell, RefCell};

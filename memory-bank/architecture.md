@@ -111,6 +111,7 @@ draws and handles the mouse, `palette.rs` is the list, `tidy.rs` puts nodes in o
 
 JavaScript: `js/prelude.js` holds everything that scripts see and runs on every
 platform. Only `Host` differs: `browser.rs` lets the browser run the code,
+`v8.rs` has V8 for computers, with the feature `v8` of `real_script` (it uses neither `maths.rs` nor `shapes.rs`, as browsers).
 `quickjs.rs` has QuickJS for computers (built from `vendor/rquickjs-sys`), and `shapes.rs` does there what pages do with
 all points of a shape. `maths.rs` does the same for matrices, whole trees of objects and comparing materials. The world is lent like to C#. `js/parse.rs`
 reads the whole language once, takes out types and turns `import` and `export`

@@ -13,6 +13,7 @@ Conversations with Claude do not come along. What it needs to know is in
 | What | Needed for |
 | --- | --- |
 | Visual Studio Build Tools with "Desktop development with C++" | Building anything in Rust on Windows |
+| V8, optional | Compiles JavaScript as Chrome does: `cargo build --release --config .cargo/v8.toml --features real_script/v8 --bin real_player`. The first build downloads about 40 MB from the releases of `denoland/rusty_v8` on GitHub |
 | LLVM (`winget install LLVM.LLVM`), optional | On Windows, `vendor/rquickjs-sys` then builds QuickJS with Clang: scripts in JavaScript and TypeScript are faster on computers. Without it, everything works |
 | Rust from rustup.rs (1.100.1 was used) | Everything |
 | Git | Saving versions |

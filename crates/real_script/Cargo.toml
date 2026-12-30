@@ -5,6 +5,11 @@ edition.workspace = true
 license.workspace = true
 description = "Game scripts for Real Engine"
 
+[features]
+# Runs JavaScript with V8, which compiles it while it runs, instead of QuickJS.
+# The build then downloads V8 from the releases of its Rust library.
+v8 = ["dep:v8"]
+
 [dependencies]
 bevy_ecs.workspace = true
 # Text and shapes in the canvases of pages. Interfaces use the same.
@@ -36,6 +41,7 @@ wasm-bindgen.workspace = true
 # The sound that pages calculate. In browsers, the browser does it.
 real_audio.workspace = true
 rquickjs.workspace = true
+v8 = { workspace = true, optional = true }
 
 [dev-dependencies]
 pollster.workspace = true

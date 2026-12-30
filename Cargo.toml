@@ -99,6 +99,8 @@ str0m = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }
 # WebSockets, for the way to a lobby.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-native-roots", "url"] }
 urlencoding = "2.1"
+# Compiles JavaScript while it runs, as Chrome does. Only with the feature `v8` of real_script.
+v8 = "158.1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Document", "DomRect", "Element", "Event", "EventTarget", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "MediaQueryList", "MouseEvent", "PointerEvent", "Window"] }

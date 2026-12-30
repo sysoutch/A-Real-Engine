@@ -14,6 +14,7 @@ use rquickjs::{
     qjs, Array, Context, Ctx, Error, Function, Object, Persistent, Runtime, TypedArray, Value,
 };
 
+use super::stack::{room_to_call, MIN_STACK};
 use super::three::Numbers;
 use super::{answer, halves, whole, Tag, LENT};
 use crate::data::Data;
@@ -22,11 +23,6 @@ use crate::data::Data;
 /// that is busy with other things should not stop a script that did little.
 const MIN_QUESTIONS: u32 = 20;
 const MAX_MEMORY: usize = 512 << 20;
-/// How deep functions may call each other, in bytes. Browsers allow about as
-/// much as the higher one. The lower one also fits where little is left: the
-/// first thread of a program on Windows only has 1 MB.
-const MIN_STACK: usize = 256 << 10;
-const MAX_STACK: usize = 2 << 20;
 
 /// Each promise that ends with a mistake interrupts the others.
 const MAX_FAILED_JOBS: u32 = 10;
@@ -317,45 +313,6 @@ fn describe(ctx: &Ctx, problem: Error, watch: &Watch) -> String {
         Some(text) => text,
         None => format!("{problem:?}"),
     }
-}
-
-/// How much of the stack a script may use from here on. The engine needs the
-/// rest for what scripts ask of it.
-fn room_to_call() -> usize {
-    (stack_left() / 2).clamp(MIN_STACK, MAX_STACK)
-}
-
-#[cfg(windows)]
-fn stack_left() -> usize {
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetCurrentThreadStackLimits(low: *mut usize, high: *mut usize);
-    }
-    let (mut low, mut high) = (0, 0);
-    // Safety: it only writes two numbers.
-    unsafe { GetCurrentThreadStackLimits(&mut low, &mut high) };
-    (&raw const low as usize).saturating_sub(low)
-}
-
-#[cfg(target_os = "linux")]
-fn stack_left() -> usize {
-    let here = 0_u8;
-    let (mut low, mut size) = (null_mut(), 0);
-    // Safety: the attributes are made, read and given back here.
-    unsafe {
-        let mut about = std::mem::zeroed::<libc::pthread_attr_t>();
-        if libc::pthread_getattr_np(libc::pthread_self(), &mut about) != 0 {
-            return 0;
-        }
-        libc::pthread_attr_getstack(&about, &mut low, &mut size);
-        libc::pthread_attr_destroy(&mut about);
-    }
-    (&raw const here as usize).saturating_sub(low as usize)
-}
-
-#[cfg(not(any(windows, target_os = "linux")))]
-fn stack_left() -> usize {
-    0
 }
 
 impl Host {

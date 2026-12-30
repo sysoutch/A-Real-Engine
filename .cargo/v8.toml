@@ -1,0 +1,8 @@
+# Builds with V8 for JavaScript, on Windows with the tools of Visual Studio:
+#   cargo build --config .cargo/v8.toml --features real_script/v8 --bin real_player
+#
+# The finished V8 asks for the runtime of C that becomes part of a program, and
+# these builds use the one that Windows has. There can only be one. Builds with
+# `-C target-feature=+crt-static`, as those of the installer, must not use this.
+[env]
+LINK = "/NODEFAULTLIB:libcmt.lib /NODEFAULTLIB:libucrt.lib /NODEFAULTLIB:libvcruntime.lib"

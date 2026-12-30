@@ -1826,7 +1826,13 @@ fn shapes_change_alike_in_both_ways() {
     for what in ["move", "flat", "normals", "flat normals", "weld"] {
         wanted.extend([format!("{what} true"), format!("{what} true")]);
     }
-    wanted.extend(["noticed".to_string(), "end".to_string()]);
+    // V8 changes all lists itself, and as in browsers, it does not mind a wrong number.
+    let wrong = if cfg!(feature = "v8") {
+        "missed"
+    } else {
+        "noticed"
+    };
+    wanted.extend([wrong.to_string(), "end".to_string()]);
     assert_eq!(notes, wanted);
 }
 
