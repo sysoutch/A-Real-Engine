@@ -1391,6 +1391,9 @@ impl Pipelines {
             return false;
         };
         let begun = web_time::Instant::now();
+        // Decided once: at the start of a scene much is missing, and all of it is waited for,
+        // also the last few.
+        let mut deadline = None;
         loop {
             let asked = std::mem::take(&mut self.beside.asked);
             let open = |key: &Key| !self.made.contains_key(key);
@@ -1402,7 +1405,8 @@ impl Pipelines {
                 self.make_beside(device, *key);
             }
             self.beside.asked = asked;
-            let (until, goes_on) = self.beside.deadline(begun, until);
+            let (until, goes_on) =
+                *deadline.get_or_insert_with(|| self.beside.deadline(begun, until));
             let left = until.saturating_duration_since(web_time::Instant::now());
             match self.beside.done.1.recv_timeout(left) {
                 Ok(result) => self.take_over(result),
