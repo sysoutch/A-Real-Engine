@@ -144,6 +144,17 @@ impl Renderer {
                 true => self.to_warm.insert(0, pipeline),
                 false => self.pipelines.warm(&self.device, pipeline),
             }
+            // Where threads make them, all of those that are free get one.
+            while self.pipelines.makes_beside() {
+                let Some(pipeline) = self.to_warm.pop() else {
+                    break;
+                };
+                if self.pipelines.has_to_wait(pipeline) {
+                    self.to_warm.push(pipeline);
+                    break;
+                }
+                self.pipelines.warm(&self.device, pipeline);
+            }
         } else if let Some((pipeline, light)) = self.unseen_to_warm.pop() {
             match self.pipelines.has_to_wait(pipeline) {
                 true => self.unseen_to_warm.insert(0, (pipeline, light)),

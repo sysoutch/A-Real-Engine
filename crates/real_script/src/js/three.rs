@@ -1839,7 +1839,9 @@ pub(super) fn pull(world: &World, kind: &str, name: &str, part: usize) -> Result
     if kind == "missing" {
         // Nothing before the first picture.
         let stats = world.get_resource::<FrameStats>();
-        let stats = stats.map_or_else(Vec::new, |stats| vec![stats.missing, stats.pictures]);
+        let stats = stats.map_or_else(Vec::new, |stats| {
+            vec![stats.missing, stats.pictures, stats.preparing]
+        });
         return Ok(Numbers::Whole(stats));
     }
     let meshes = world.resource::<Assets<Mesh>>();

@@ -1375,6 +1375,20 @@ impl Pipelines {
         self.made.contains_key(&self.key(pipeline))
     }
 
+    /// Whether threads make new programs while pictures go on.
+    pub fn makes_beside(&self) -> bool {
+        self.beside.until.is_some()
+    }
+
+    /// Whether threads are at work on programs of materials.
+    pub fn is_making_own(&mut self) -> bool {
+        self.take_finished();
+        let running = &self.beside.running;
+        running
+            .iter()
+            .any(|((pipeline, _), _)| pipeline.own().is_some())
+    }
+
     /// Whether threads are still at work. Until they are done, this cannot go away.
     pub fn is_making(&mut self) -> bool {
         self.take_finished();

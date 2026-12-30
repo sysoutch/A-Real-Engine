@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Shaders of three.js pages are prepared while loading
+
+- Cause of the short stops in Bottlefield's matches, measured: nearly all were shaders seen for the first time, such as a drink's first bullet hole. Translating one takes 10 to 14 ms, reading it 7 to 9 and
+  building its program for the graphics card 5 to 19, often for two at once.
+- `renderer.compile` did nothing. Now it makes the shaders of all things of a scene, also hidden ones, without showing them: at once where the engine listens, else in the next pictures, a few milliseconds each. `compileAsync` does
+  it too and also waits for the programs of the graphics card (`FrameStats::preparing`). Programs that no picture needs yet are made on all free threads instead of one per picture.
+- Bottlefield (its own repository) uses the warm-up of the game again in builds with V8: all drinks of the match through their first holes, killstreaks, and what mode and drinks bring along.
+- Measured with 32 drinks, the same match before and after: the slowest hundredth of the pictures from 46 to 51 down to 26 to 30 ms on the Fridge and the Yard, the slowest one from 91 to 114 down to 56 to 64 ms.
+  No shader is made during that match any more, before it were 15 to 20. Loading takes 4.4 to 5.1 s instead of 2.3 to 2.5 s.
+- `ShaderMaterial` without one of its shaders gets the usual one, as in three.js.
+- Checked: the tests of `real_script` and `real_engine`, those of three.js with V8, Clippy, the eleven pages of `three_pages` (as before except pixels on edges), a match alone and one of two players over the network in pictures.
+- Not checked: browsers, which get `compile` with the next build (one new shader per picture there), and loading on slower computers. `three_play` only draws for pictures, so a page that waits for `compileAsync` needs
+  many of them there.
+
 ## 2026-12-30: Crowded matches of Bottlefield take less time
 
 - Measured with 32 drinks at 1280x720: the Fridge is not slower than other maps by itself. A picture costs about 15 ms of the processor on all of them (the game 6 to 7, its HUD 3 to 4, handing over the scene 3 to 4,

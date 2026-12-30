@@ -24,6 +24,8 @@ const FORGET_REST = 3600;
 const PICTURES_UNTIL_COUNTED = 3;
 // How often to look for a first picture. Games that nobody sees never have one.
 const LOOKS_FOR_A_PICTURE = 120;
+// How many milliseconds a picture spends at most on what `compile` left for it. Then the next one goes on.
+const TIME_TO_PREPARE = 12;
 
 colors.read = (name) => {
   const hex = Color.NAMES[name.toLowerCase()];
@@ -1377,22 +1379,69 @@ function drawScreen() {
   Object.assign(renderer.info.render, { ...info, frame: round });
 }
 
+/** What `compile` was given and could not do: things with one of their materials, and what they are lit by.
+ * Pages often call it where the engine does not listen, such as after an `await`. Then the next pictures do it. */
+let asked = [];
+
+/** Gets the shaders of all things below this one ready, as if they were drawn. As in three.js also of hidden ones: they
+ * are often what shows up later. Returns their materials. */
+function ask(renderer, root, scene) {
+  const materials = new Set();
+  root.traverse((object) => {
+    if (!object.material) return;
+    for (const material of [object.material].flat()) {
+      if (!material) continue;
+      materials.add(material);
+      if (object.isMesh) asked.push({ renderer, material, object, fog: scene.fog ?? null });
+    }
+  });
+  return materials;
+}
+
+function isHeard() {
+  try {
+    $engine.pull("missing", "", 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function prepareAsked(longest) {
+  if (!asked.length) return;
+  const before = [cutter, fog, waiting];
+  const begun = Date.now();
+  let at = 0;
+  for (; at < asked.length && Date.now() - begun < longest; at++) {
+    const one = asked[at];
+    cutter = one.renderer;
+    fog = one.fog;
+    // Pages change a material and ask again before the next picture.
+    stateOf(one.material, one.object).seen = null;
+    // In browsers a picture has time for one new shader.
+    if (materialOf(one.material, one.object, true).late) break;
+  }
+  asked = asked.slice(at);
+  [cutter, fog, waiting] = before;
+}
+
 function sync() {
   // Some pages draw only when something changed.
   drawn ??= unfinished;
   unfinished = null;
   waiting = false;
-  if (!drawn && !shots.size) {
+  if (!drawn && !shots.size && !asked.length) {
     if (last.get(SCREEN)?.scene) round++;
     return;
   }
   round++;
   const isNew = drawn !== null;
-  const { renderer } = drawn ?? shots.values().next().value;
+  const { renderer } = drawn ?? shots.values().next().value ?? asked[0];
   cutter = renderer;
   drawShots();
   const now = drawn;
   if (isNew) drawScreen();
+  prepareAsked(TIME_TO_PREPARE);
   if (waiting) unfinished = now;
 
   for (const known of allRecords()) {
@@ -1430,6 +1479,7 @@ page.leave = (owner, alone) => {
   records = new Map();
   others = new Map();
   shots = new Map();
+  asked = [];
   layers = new Map();
   kept = { meshes: new Set(), images: new Set(), materials: new Set() };
   forgetPrograms();
@@ -1538,19 +1588,26 @@ export class WebGLRenderer {
   }
   async renderAsync(scene, camera) { this.render(scene, camera); }
   async init() { return this; }
-  compile() {}
-  /** Done once nothing is left out of the picture any more because its shaders are not ready. The page goes on drawing meanwhile. */
-  compileAsync() {
+  compile(scene, camera, target) {
+    const materials = ask(this, scene, target ?? scene);
+    // At once if possible: pages change or throw away what they show here right after it.
+    if (isHeard()) prepareAsked(Infinity);
+    return materials;
+  }
+  /** Done once everything asked for is ready, and nothing is left out of the picture any more because its shaders are
+   * not. The page goes on drawing meanwhile. */
+  compileAsync(scene, camera, target) {
+    if (scene) this.compile(scene, camera, target);
     const { requestAnimationFrame } = page.names;
     return new Promise((done) => {
       // What was added just now is only in the next picture, and counted after it.
       // This runs several times between two pictures after a long load, so the pictures themselves are counted.
       let first = null, looks = 0;
       const isReady = () => {
-        const [missing, pictures] = $engine.pull("missing", "", 0);
+        const [missing, pictures, preparing] = $engine.pull("missing", "", 0);
         if (pictures === undefined) return ++looks > LOOKS_FOR_A_PICTURE;
         first ??= pictures;
-        return !missing && !waiting && pictures >= first + PICTURES_UNTIL_COUNTED;
+        return !missing && !preparing && !waiting && !asked.length && pictures >= first + PICTURES_UNTIL_COUNTED;
       };
       const look = () => (isReady() ? done() : requestAnimationFrame(look));
       requestAnimationFrame(look);

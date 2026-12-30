@@ -35,6 +35,33 @@ fn run(text: &str, frames: usize) -> (App, Vec<String>) {
     (app, all)
 }
 
+/// Whatever a page wants ready before it shows it is sent to the engine, and does not show.
+#[test]
+fn compile_prepares_without_showing() {
+    let (mut app, said) = run(
+        r#"
+        import * as THREE from "three";
+        const renderer = new THREE.WebGLRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+        const thing = (more) => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.ShaderMaterial(more));
+        // Hidden things too, as in three.js.
+        const hidden = thing({ side: THREE.DoubleSide });
+        hidden.visible = false;
+        scene.add(thing({}), hidden);
+        requestAnimationFrame(() => {
+            note(`${renderer.compile(scene, camera).size}`);
+            hidden.material.defines.DENTED = 1;
+            hidden.material.needsUpdate = true;
+            renderer.compile(scene, camera);
+        });
+        "#,
+        3,
+    );
+    assert_eq!(said, ["2"]);
+    assert_eq!(app.world.resource::<Assets<Shader>>().count(), 3);
+    let mut shown = app.world.query::<&MeshRenderer>();
+    assert_eq!(shown.iter(&app.world).count(), 0);
+}
+
 /// A loading picture stays until nothing is left out any more.
 #[test]
 fn compile_async_waits_for_what_is_missing() {

@@ -23,6 +23,7 @@ impl Renderer {
         let mut stats = FrameStats {
             hidden: self.hidden.found,
             missing: self.arriving.as_ref().map_or(0, Arriving::count) as u32 + self.lacks as u32,
+            preparing: self.to_warm.len() as u32 + self.pipelines.is_making_own() as u32,
             ..extra
         };
         for view in views {

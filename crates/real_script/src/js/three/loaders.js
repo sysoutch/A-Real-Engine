@@ -230,11 +230,15 @@ export class PMREMGenerator {
 
 // -------------------------------------------------------------------- shaders
 
+// What pages leave out, as in three.js.
+const USUAL_VERTEX = "void main() {\n  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n}";
+const USUAL_FRAGMENT = "void main() {\n  gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);\n}";
+
 export class ShaderMaterial extends Material {
   constructor(values) {
     super();
     Object.assign(this, {
-      type: "ShaderMaterial", defines: {}, uniforms: {}, vertexShader: "", fragmentShader: "", extensions: {},
+      type: "ShaderMaterial", defines: {}, uniforms: {}, vertexShader: USUAL_VERTEX, fragmentShader: USUAL_FRAGMENT, extensions: {},
       lights: false, clipping: false, linewidth: 1, glslVersion: null, uniformsNeedUpdate: false, flatShading: false,
     });
     if (values) this.setValues(values);

@@ -1400,6 +1400,9 @@ pub struct FrameStats {
     /// way to the graphics card. 0 once everything shows, which is the moment
     /// to take a loading screen away.
     pub missing: u32,
+    /// Programs of materials that nothing in the picture needs yet, and that still have
+    /// to be made. With them ready, nothing stops the game when they are first seen.
+    pub preparing: u32,
     /// How many pictures of the screen were drawn so far, without those that cameras
     /// draw onto images. Scripts can run several times
     /// between two of them, for example after a long load.
