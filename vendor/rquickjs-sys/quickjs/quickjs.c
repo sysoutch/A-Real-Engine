@@ -7450,6 +7450,23 @@ void JS_FreeValue(JSContext *ctx, JSValue v)
     JS_FreeValueRT(ctx->rt, v);
 }
 
+/* Most values are numbers, for which there is nothing to do. From here on that is found out without a call. */
+#if defined(_MSC_VER) && !defined(__clang__)
+#define js_always_inline static __forceinline
+#else
+#define js_always_inline static inline __attribute__((always_inline))
+#endif
+js_always_inline void js_free_value_inline(JSRuntime *rt, JSValue v)
+{
+    if (JS_VALUE_HAS_REF_COUNT(v)) {
+        void *p = JS_VALUE_GET_PTR(v);
+        if (unlikely(--JS_REF_COUNT(p) <= 0))
+            js_free_value_rt(rt, v);
+    }
+}
+#define JS_FreeValueRT(rt, v) js_free_value_inline(rt, v)
+#define JS_FreeValue(ctx, v) js_free_value_inline((ctx)->rt, v)
+
 /* garbage collection */
 
 static void add_gc_object(JSRuntime *rt, JSGCObjectHeader *h,
@@ -17574,6 +17591,42 @@ static bool js_get_fast_array(JSContext *ctx, JSValue obj,
         }
     }
     return false;
+}
+
+/* Reads the first numbers of an ordinary list at once. False if it is something else, has fewer, or not only numbers. */
+bool JS_ReadNumbers(JSContext *ctx, JSValueConst list, double *to, uint32_t wanted)
+{
+    JSValue *values;
+    uint32_t count, i;
+    if (!js_get_fast_array(ctx, unsafe_unconst(list), &values, &count) || count < wanted)
+        return false;
+    for (i = 0; i < wanted; i++) {
+        int tag = JS_VALUE_GET_TAG(values[i]);
+        if (tag == JS_TAG_INT)
+            to[i] = JS_VALUE_GET_INT(values[i]);
+        else if (JS_TAG_IS_FLOAT64(tag))
+            to[i] = JS_VALUE_GET_FLOAT64(values[i]);
+        else
+            return false;
+    }
+    return true;
+}
+
+/* Writes the first numbers of an ordinary list that has numbers there. Changes nothing if it answers with false. */
+bool JS_WriteNumbers(JSContext *ctx, JSValueConst list, const double *from, uint32_t wanted)
+{
+    JSValue *values;
+    uint32_t count, i;
+    if (!js_get_fast_array(ctx, unsafe_unconst(list), &values, &count) || count < wanted)
+        return false;
+    for (i = 0; i < wanted; i++) {
+        int tag = JS_VALUE_GET_TAG(values[i]);
+        if (tag != JS_TAG_INT && !JS_TAG_IS_FLOAT64(tag))
+            return false;
+    }
+    for (i = 0; i < wanted; i++)
+        values[i] = js_float64(from[i]);
+    return true;
 }
 
 static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)

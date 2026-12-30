@@ -163,6 +163,10 @@ fn main() {
         }
     }
 
+    if clang.is_some() {
+        with_profile(&mut builder);
+    }
+
     for file in source_files.iter().chain(header_files.iter()) {
         fs::copy(src_dir.join(file), out_dir.join(file))
             .expect("Unable to copy source; try 'git submodule update --init'");
@@ -194,6 +198,30 @@ fn main() {
         .unwrap_or(false);
     if !has_atomic64 && target_os == "linux" {
         println!("cargo:rustc-link-lib=atomic");
+    }
+}
+
+/// How often each part of QuickJS runs in a game, recorded by `quickjs/profile.md`.
+/// Clang puts what runs all the time together, and guesses the ways through it better.
+fn with_profile(builder: &mut cc::Build) {
+    println!("cargo:rerun-if-env-changed=QUICKJS_RECORD");
+    println!("cargo:rerun-if-changed=quickjs/games.profdata");
+    // Without the folder in the names of functions, as that is another one for everybody.
+    let names = ["/clang:-mllvm", "/clang:-static-func-full-module-prefix=false"];
+    if let Ok(folder) = env::var("QUICKJS_RECORD") {
+        builder.flags(names);
+        builder.flag(format!("/clang:-fprofile-generate={folder}"));
+        // The part of Clang that writes the file in the end.
+        let libraries = env::var("QUICKJS_RECORD_LIBRARIES").expect("the folder of clang_rt.profile-x86_64.lib");
+        println!("cargo:rustc-link-search=native={libraries}");
+        println!("cargo:rustc-link-lib=static=clang_rt.profile-x86_64");
+        return;
+    }
+    let profile = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("quickjs/games.profdata");
+    let flag = format!("/clang:-fprofile-use={}", profile.display());
+    // Another version of Clang may not be able to read it.
+    if profile.exists() && builder.is_flag_supported(&flag).unwrap_or(false) {
+        builder.flags(names).flag(flag);
     }
 }
 
