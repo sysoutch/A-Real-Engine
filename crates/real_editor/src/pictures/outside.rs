@@ -31,6 +31,18 @@ pub(super) fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-1-choice.png"))?;
 
+    // With JavaScript, there is one more choice, and three.js turns it on.
+    let page = "import * as THREE from \"three\";\n";
+    let page_file = "scripts/page.js";
+    robot.workspace().project.write(page_file, page)?;
+    robot.workspace().refresh();
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("export-1-javascript.png"))?;
+    robot.workspace().set_fast_javascript(false);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("export-1-javascript-off.png"))?;
+    robot.workspace().set_fast_javascript(true);
+
     let web = folder.join("exported page");
     let result = robot.workspace().export_to(Target::Web, &web);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));

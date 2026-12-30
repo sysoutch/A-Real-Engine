@@ -121,6 +121,8 @@ windows() {
         fail "$program needs a library that Windows does not have."
     fi
     mkdir -p dist/windows_player
+    # There is no finished V8 for this compiler, so the one with fast JavaScript is
+    # only in the downloaded editor, from the build on Windows.
     # The names of its symbols contain the user's folder, and nobody needs them.
     x86_64-w64-mingw32-strip -o dist/windows_player/real_player.exe "$program"
     check dist/windows_player/real_player.exe
@@ -133,6 +135,12 @@ linux() {
     mkdir -p dist/linux_player
     cp "target/players/$here/release/real_player" dist/linux_player/
     check dist/linux_player/real_player
+    # The larger one that compiles JavaScript, with V8. On its own, because a build
+    # has one kind of JavaScript for all its programs. V8 comes without debug names.
+    programs="-p real_runtime --bin real_player_fast --features real_runtime/v8"
+    build "$here"
+    cp "target/players/$here/release/real_player_fast" dist/linux_player/
+    check dist/linux_player/real_player_fast
 }
 
 editor() {

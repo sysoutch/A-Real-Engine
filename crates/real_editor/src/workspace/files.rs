@@ -53,6 +53,9 @@ impl Workspace {
             if let Some(stamp) = stamp {
                 self.stamps.insert(name.clone(), stamp);
             }
+            if kind == AssetKind::Script {
+                self.javascript = None;
+            }
             // What is open here counts, not its file.
             if kind == AssetKind::Terrain && self.document.grounds.contains_key(&name) {
                 self.renew_thumbs();

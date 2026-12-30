@@ -335,3 +335,16 @@ fn presets_in_javascript_are_those_in_typescript_without_the_types() {
     let all = std::fs::read_dir(format!("{folder}/javascript")).unwrap();
     assert_eq!(all.count(), names.len());
 }
+
+#[test]
+fn scripts_that_import_three_are_found() {
+    let uses = super::uses_three;
+    assert!(uses("import * as THREE from 'three';"));
+    assert!(uses("let three=3;import{Mesh}from\"three\";"));
+    assert!(uses("import { A } from \"three/addons/a.js\";"));
+    assert!(uses(
+        "import * as T from 'https://cdn.example.com/three@0.170/build/three.module.js';"
+    ));
+    assert!(!uses("print('one two three');"));
+    assert!(!uses("import { a } from './three_things.js';"));
+}

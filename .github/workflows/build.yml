@@ -203,7 +203,7 @@ jobs:
         run: |
           tar xzf linux.tar.gz
           mkdir -p dist/windows_player
-          cp target/windows/real_player.exe dist/windows_player/
+          cp target/windows/real_player.exe target/windows/real_player_fast.exe dist/windows_player/
           installer/linux.sh --pack
       - name: Export a game with it
         run: |

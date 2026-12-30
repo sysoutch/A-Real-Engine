@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $target = Join-Path $root 'target\installer'
 $files = Join-Path $target 'release'
-$programs = 'real_editor.exe', 'real_player.exe', 'real_mcp.exe'
+$programs = 'real_editor.exe', 'real_player.exe', 'real_player_fast.exe', 'real_mcp.exe'
 
 $version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 
@@ -37,6 +37,10 @@ try {
         try {
             cargo build --release -p real_editor -p real_runtime -p real_mcp --target-dir $target
             if ($LASTEXITCODE) { throw 'the build failed' }
+            # The larger player that compiles JavaScript, with V8. On its own, because a
+            # build has one kind of JavaScript for all its programs.
+            cargo build --release -p real_runtime --bin real_player_fast --features real_runtime/v8 --target-dir $target
+            if ($LASTEXITCODE) { throw 'the build of the player with V8 failed' }
         } finally { Remove-Item Env:RUSTFLAGS, Env:CC_SHELL_ESCAPED_FLAGS, Env:CFLAGS_x86_64_pc_windows_msvc }
         if ($OnlyPrograms) { return }
         # The player for browsers. It checks for the user name itself.

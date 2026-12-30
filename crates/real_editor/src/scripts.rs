@@ -501,6 +501,9 @@ impl Workspace {
             .filter(|name| is_code(name) && !known(name))
             .cloned()
             .collect();
+        if !gone.is_empty() {
+            self.javascript = None;
+        }
         for name in gone {
             self.stamps.remove(&name);
             let play = self.play.as_mut().map(|play| &mut play.live);

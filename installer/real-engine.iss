@@ -62,6 +62,8 @@ Name: "desktopicon"; Description: "Put an icon on the desktop"; Flags: unchecked
 [Files]
 Source: "{#Files}\real_editor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Files}\real_player.exe"; DestDir: "{app}"; Flags: ignoreversion
+; The same with V8, for games with much JavaScript. Only tests of updates leave it out, build.ps1 looks for it.
+Source: "{#Files}\real_player_fast.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Files}\real_mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The player that games exported for browsers get a copy of.
 Source: "{#WebPlayer}\game.js"; DestDir: "{app}\web_player"; Flags: ignoreversion
@@ -263,6 +265,7 @@ begin
   { Without an update, Setup itself asks to close an open editor. }
   SetAside(ExpandConstant('{app}\real_mcp.exe'));
   SetAside(ExpandConstant('{app}\real_player.exe'));
+  SetAside(ExpandConstant('{app}\real_player_fast.exe'));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

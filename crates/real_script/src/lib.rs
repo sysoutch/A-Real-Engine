@@ -48,7 +48,7 @@ pub use crate::fields::{
     engine_functions, links, Call, EngineFunction, Events, Field, Offer, Property, MOMENTS,
 };
 use crate::fields::{offer_from, Offered};
-pub use crate::js::{signatures, type_definitions, without_types, PageFonts};
+pub use crate::js::{signatures, type_definitions, uses_three, without_types, PageFonts};
 pub use crate::saves::Saves;
 
 /// What a script offers in the inspector and to events.

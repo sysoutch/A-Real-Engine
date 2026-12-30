@@ -127,7 +127,14 @@ impl Workspace {
                 Dialog::CleanUp(cleaning) => crate::clean::show(ui, self, cleaning),
                 Dialog::Tileset(window) => window.show(ui, self),
                 Dialog::Export => {
-                    let (open, target) = crate::export::choose(ui);
+                    let javascript = self.javascript();
+                    let was = javascript.is_fast(self.project.settings.fast_javascript);
+                    let mut fast = was;
+                    let choice = javascript.any.then_some(&mut fast);
+                    let (open, target) = crate::export::choose(ui, choice);
+                    if fast != was {
+                        self.set_fast_javascript(fast);
+                    }
                     export = target;
                     open
                 }

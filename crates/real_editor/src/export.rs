@@ -6,6 +6,8 @@
 //! (see `real_runtime::pack`). For browsers there is a second player, and a
 //! page that loads it and the pack.
 
+mod fast;
+
 use std::hash::{Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -24,6 +26,7 @@ use crate::library::{self, CREDITS_FILE};
 use crate::theme::*;
 use crate::widgets;
 use crate::workspace::{Chosen, Dialog, Workspace};
+pub use fast::JavaScript;
 
 /// The license texts of the libraries in the programs. The installer puts it
 /// next to the editor.
@@ -86,6 +89,11 @@ const ENGINE_ICON: &str = "The program has the engine's icon and description, be
 const UNSAVED: &str =
     "The open scene has unsaved changes, which are not in the game. Save and export again.";
 
+/// What the choice in the window and in the settings says.
+pub const FAST_JAVASCRIPT: &str = "Compiles scripts while the game runs, with V8, the JavaScript \
+    engine of Chrome. Worth it for three.js and for much calculation. The program gets about \
+    60 MB larger. Browsers always do it.";
+
 /// What a game is made for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
@@ -146,6 +154,8 @@ pub struct Export {
     pub written: Vec<(String, u64)>,
     /// How many of the project's files are in the pack.
     pub packed: usize,
+    /// Whether its program compiles JavaScript while it runs.
+    pub fast: bool,
     /// What the user should know before giving the game away.
     pub notes: Vec<String>,
 }
@@ -180,6 +190,9 @@ impl Export {
                 "The whole folder is the game. Upload it to a website, where index.html shows it.\n"
             }
         };
+        if self.fast {
+            text += "It compiles JavaScript while it runs (fast_javascript in project_settings).\n";
+        }
         for note in &self.notes {
             text += &format!("Note: {note}\n");
         }
@@ -515,6 +528,7 @@ pub fn export_web(
         program: PAGE.into(),
         written,
         packed: files.len(),
+        fast: false,
         notes,
     })
 }
@@ -543,22 +557,21 @@ fn export_program(project: &Project, target: Target, folder: &Path) -> Result<Ex
         });
     }
     let program = format!("real_player{}", target.program_end());
-    if target != Target::HERE {
-        let player = player_folder(WINDOWS_PLAYER).join(program);
-        if !player.is_file() {
-            return Err(format!(
-                "The player for Windows is missing: {} does not exist. \
-                 Make it with `installer/players.sh windows`.",
-                player.display()
-            ));
-        }
-        return export_with(project, target, folder, &player, &beside_editor(LICENSES));
+    let licenses = beside_editor(LICENSES);
+    let packed = match target {
+        _ if target != Target::HERE => Some(player_folder(WINDOWS_PLAYER).join(&program)),
+        Target::Linux => Some(player_folder(LINUX_PLAYER).join(&program)),
+        _ => None,
+    };
+    if let Some(player) = packed.filter(|player| player.is_file()) {
+        return export_choosing(project, target, folder, &player, &licenses);
     }
-    if target == Target::Linux {
-        let player = player_folder(LINUX_PLAYER).join(&program);
-        if player.is_file() {
-            return export_with(project, target, folder, &player, &beside_editor(LICENSES));
-        }
+    if target != Target::HERE {
+        return Err(format!(
+            "The player for Windows is missing: {} does not exist. \
+             Make it with `installer/players.sh windows`.",
+            player_folder(WINDOWS_PLAYER).join(&program).display()
+        ));
     }
     let player = beside_editor(&program);
     if !player.is_file() {
@@ -568,12 +581,35 @@ fn export_program(project: &Project, target: Target, folder: &Path) -> Result<Ex
             player.display()
         ));
     }
-    let mut export = export_with(project, target, folder, &player, &beside_editor(LICENSES))?;
+    let mut export = export_choosing(project, target, folder, &player, &licenses)?;
     if cfg!(debug_assertions) {
         export.notes.push(DEBUG_PLAYER.into());
     }
     if target == Target::Linux {
         export.notes.push(NAMES_FOLDERS.into());
+    }
+    Ok(export)
+}
+
+/// Exports with the given player, or with the one next to it that compiles
+/// JavaScript, if the game is to have that.
+fn export_choosing(
+    project: &Project,
+    target: Target,
+    folder: &Path,
+    player: &Path,
+    licenses: &Path,
+) -> Result<Export, String> {
+    if !fast::is_wanted(project) {
+        return export_with(project, target, folder, player, licenses);
+    }
+    let fast = fast::beside(player);
+    let found = fast.is_file();
+    let player = if found { &*fast } else { player };
+    let mut export = export_with(project, target, folder, player, licenses)?;
+    export.fast = found;
+    if !found {
+        export.notes.push(fast::NO_FAST_PLAYER.into());
     }
     Ok(export)
 }
@@ -686,6 +722,7 @@ pub fn export_with(
         program,
         written,
         packed: files.len(),
+        fast: false,
         notes,
     })
 }
@@ -808,7 +845,7 @@ impl Drop for Exporting {
 }
 
 /// What a file of an exported game is, in a few words.
-fn about(name: &str, packed: usize) -> (&'static str, String) {
+fn about(name: &str, packed: usize, fast: bool) -> (&'static str, String) {
     if name == LICENSES {
         (icons::SCROLL, "the licenses of the libraries".into())
     } else if name == COMPILED_FOLDER {
@@ -824,13 +861,17 @@ fn about(name: &str, packed: usize) -> (&'static str, String) {
     } else if name == PAGE_MANIFEST {
         (icons::CODE, "for the home screen of a phone".into())
     } else {
-        (icons::GAME_CONTROLLER, "starts the game".into())
+        let what = match fast {
+            true => "starts the game, with fast JavaScript",
+            false => "starts the game",
+        };
+        (icons::GAME_CONTROLLER, what.into())
     }
 }
 
-/// Asks what to export for. Returns whether to keep the dialog open, and the
-/// answer.
-pub fn choose(ui: &mut Ui) -> (bool, Option<Target>) {
+/// Asks what to export for. `fast` is whether scripts are compiled, for games
+/// with JavaScript. Returns whether to keep the dialog open, and the answer.
+pub fn choose(ui: &mut Ui, fast: Option<&mut bool>) -> (bool, Option<Target>) {
     ui.set_width(DIALOG_WIDTH);
     widgets::title(ui, icons::EXPORT, CYAN, "Export the game");
     ui.weak("Makes a game that others can play without the engine.");
@@ -862,6 +903,20 @@ pub fn choose(ui: &mut Ui) -> (bool, Option<Target>) {
         }
         ui.add_space(8.0);
     }
+    if let Some(fast) = fast {
+        ui.add_space(4.0);
+        ui.horizontal_top(|ui| {
+            widgets::check(ui, fast);
+            ui.vertical(|ui| {
+                let name = egui::Label::new("Fast JavaScript").sense(egui::Sense::click());
+                if ui.add(name).clicked() {
+                    *fast = !*fast;
+                }
+                ui.add(egui::Label::new(RichText::new(FAST_JAVASCRIPT).weak()).wrap());
+            });
+        });
+        ui.add_space(6.0);
+    }
     ui.add_space(6.0);
     let cancelled = widgets::secondary(ui, "", "Cancel").clicked();
     (!cancelled && chosen.is_none(), chosen)
@@ -892,7 +947,7 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
         .spacing([14.0, 6.0])
         .show(ui, |ui| {
             for (name, size) in &export.written {
-                let (icon, what) = about(name, export.packed);
+                let (icon, what) = about(name, export.packed, export.fast);
                 ui.label(widgets::label(icon, BLUE, name));
                 ui.weak(what);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1040,6 +1095,39 @@ mod tests {
         )
         .unwrap();
         assert_eq!(export.notes, [NO_LICENSES]);
+    }
+
+    #[test]
+    fn games_with_three_js_get_the_player_that_compiles() {
+        let folder = Folder::new("fast");
+        let (player, licenses) = stand_ins(&folder.0);
+        let mut project = Project::create(&folder.0.join("project"), Default::default()).unwrap();
+        let scene = "(version: 1, entities: [])";
+        project.write("scenes/main.scene.ron", scene).unwrap();
+        let to = folder.0.join("game");
+        let program = |project: &Project| {
+            let export = export_choosing(project, Target::HERE, &to, &player, &licenses).unwrap();
+            let warned = export.notes.iter().any(|note| note == fast::NO_FAST_PLAYER);
+            (
+                std::fs::read(export.program()).unwrap(),
+                export.fast,
+                warned,
+            )
+        };
+        let (usual, compiles) = (b"the player".to_vec(), b"with V8".to_vec());
+        let script = "export default class Box extends Script {}";
+        project.write("scripts/box.ts", script).unwrap();
+        assert_eq!(program(&project), (usual.clone(), false, false));
+        let page = "import * as THREE from 'three';";
+        project.write("scripts/page.js", page).unwrap();
+        assert_eq!(program(&project), (usual.clone(), false, true));
+        std::fs::write(fast::beside(&player), &compiles).unwrap();
+        assert_eq!(program(&project), (compiles.clone(), true, false));
+        project.settings.fast_javascript = real_runtime::FastJavaScript::Off;
+        assert_eq!(program(&project), (usual, false, false));
+        std::fs::remove_file(folder.0.join("project/scripts/page.js")).unwrap();
+        project.settings.fast_javascript = real_runtime::FastJavaScript::On;
+        assert_eq!(program(&project), (compiles, true, false));
     }
 
     #[test]

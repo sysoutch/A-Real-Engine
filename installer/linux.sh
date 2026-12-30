@@ -30,13 +30,14 @@ mkdir -p "$work/$name" dist/installer
 to=$work/$name
 
 for file in linux_editor/real_editor linux_editor/real_mcp linux_player/real_player \
+    linux_player/real_player_fast \
     windows_player/real_player.exe web_player/game.js web_player/game_bg.wasm \
     web_player/csharp/dotnet.native.wasm web_player/csharp/libraries/System.Private.CoreLib.dll; do
     [ -f "dist/$file" ] || fail "dist/$file is missing. installer/players.sh makes the players."
 done
 cp dist/linux_editor/real_editor dist/linux_editor/real_mcp "$to/"
 cp -r dist/linux_player dist/windows_player dist/web_player "$to/"
-chmod 755 "$to/real_editor" "$to/real_mcp" "$to/linux_player/real_player"
+chmod 755 "$to/real_editor" "$to/real_mcp" "$to/linux_player/real_player" "$to/linux_player/real_player_fast"
 
 # What only builds for tests may have: another place to get updates from.
 if grep -rqaF REAL_TEST_ "$to"; then

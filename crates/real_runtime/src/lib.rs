@@ -23,6 +23,7 @@ mod parallax;
 mod parts;
 mod pictures;
 mod plants;
+mod program;
 mod project;
 mod props;
 mod script;
@@ -52,11 +53,12 @@ pub use pack::{
 };
 pub use parts::{only_in_models, parts_of_models};
 pub use pictures::{refresh_pictures, CameraPicture, OnLayers};
+pub use program::play_program;
 pub use project::{
-    add_files, normal_map_of, open, pack_file, read_materials, AssetKind, Platform, Project,
-    ProjectSettings, CSHARP_END, INPUT_END, JAVASCRIPT_END, MATERIAL_END, NODES_END, PREFAB_END,
-    SCENE_END, SCRIPT_END, SHADER_END, SPRITE_END, TERRAIN_END, TEXTURE_END, TILEMAP_END,
-    TILESET_END, TYPESCRIPT_END,
+    add_files, normal_map_of, open, pack_file, read_materials, AssetKind, FastJavaScript, Platform,
+    Project, ProjectSettings, CSHARP_END, INPUT_END, JAVASCRIPT_END, MATERIAL_END, NODES_END,
+    PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END, SPRITE_END, TERRAIN_END, TEXTURE_END,
+    TILEMAP_END, TILESET_END, TYPESCRIPT_END,
 };
 pub use shadows::{Casts, ObjectShadow};
 pub use terrain::BUILTIN_TERRAIN;

@@ -138,6 +138,19 @@ impl Workspace {
                 "The exported game gets a smaller and then a simpler picture by itself where a computer or phone cannot keep up. A script can change it with quality.auto.",
             );
             ui.end_row();
+            let javascript = self.javascript();
+            if javascript.any {
+                inspector::name(ui, "Fast JavaScript");
+                let mut fast = javascript.is_fast(settings.fast_javascript);
+                let check = widgets::check(ui, &mut fast);
+                if check
+                    .on_hover_text(crate::export::FAST_JAVASCRIPT)
+                    .changed()
+                {
+                    settings.fast_javascript = javascript.wish(fast);
+                }
+                ui.end_row();
+            }
             inspector::name(ui, "Fix mouse jumps");
             widgets::check(ui, &mut settings.fix_mouse_jumps).on_hover_text(
                 "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",

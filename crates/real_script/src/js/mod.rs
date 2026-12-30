@@ -112,6 +112,23 @@ const LINK: i32 = -9;
 const WIRES: i32 = -10;
 const SOUNDS: i32 = -11;
 
+/// Whether a script imports three.js.
+pub fn uses_three(code: &str) -> bool {
+    code.match_indices("three").any(|(at, _)| {
+        let before = &code[..at];
+        let Some(start) = before.rfind(['"', '\'']) else {
+            return false;
+        };
+        let quote = &code[start..start + 1];
+        let words = before[..start].trim_end();
+        let Some(length) = code[start + 1..].find(quote) else {
+            return false;
+        };
+        let wanted = &code[start + 1..start + 1 + length];
+        (words.ends_with("from") || words.ends_with("import")) && three::find(wanted, "").is_some()
+    })
+}
+
 /// What JavaScript is told once, before any script runs: the functions of the
 /// engine, and the numbers of the internal ones.
 fn introduction(items: &[Item]) -> [Data; 2] {

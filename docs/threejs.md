@@ -309,8 +309,12 @@ Every mesh is one object, as in three.js. A few thousand are fine. For grass,
 stones and trees use `InstancedMesh`, or join them with `mergeGeometries`. Share
 materials and shapes between meshes, which the engine then draws together.
 
-On a computer, a small JavaScript engine without a compiler of its own runs the
-scripts. Long calculations in every frame take longer there than in a browser. What three.js
+Exported games that use three.js compile their JavaScript while they run, as browsers
+do, with V8. That is several times faster for long calculations. The program gets larger,
+and the [project settings](projects.md) can turn it off.
+
+The Game tab of the editor runs scripts without that compiler. Long calculations in every
+frame take longer there than in the exported game. What three.js
 does with whole shapes is quick there too: `applyMatrix4`, `computeVertexNormals`,
 `computeBoundingBox`, `computeBoundingSphere`, `toNonIndexed` and `mergeVertices`.
 Prefer them to loops of your own over all points.

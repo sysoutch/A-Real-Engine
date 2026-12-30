@@ -10,6 +10,16 @@ default-run = "real_player"
 name = "real_player"
 path = "src/main.rs"
 
+# With V8, for exported games with much JavaScript. Built apart from the other,
+# because a build has one kind of JavaScript for all its programs.
+[[bin]]
+name = "real_player_fast"
+path = "src/bin/real_player_fast.rs"
+required-features = ["v8"]
+
+[features]
+v8 = ["real_script/v8"]
+
 [dependencies]
 bevy_ecs.workspace = true
 flate2.workspace = true

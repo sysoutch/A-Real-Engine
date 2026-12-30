@@ -69,6 +69,17 @@ pub enum Platform {
     Mobile,
 }
 
+/// Whether an exported program compiles JavaScript while it runs, which makes
+/// it larger.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FastJavaScript {
+    /// Only if scripts use three.js.
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProjectSettings {
@@ -104,6 +115,10 @@ pub struct ProjectSettings {
     /// up. Off in projects from before this could be chosen.
     #[serde(default)]
     pub auto_quality: bool,
+    /// Whether the exported program compiles JavaScript while it runs. Browsers
+    /// always do.
+    #[serde(default)]
+    pub fast_javascript: FastJavaScript,
     /// What the exported game shows before its first scene.
     pub made_with: MadeWith,
     /// What the game is made for. Projects from before this was asked are for
@@ -145,6 +160,7 @@ impl Default for ProjectSettings {
             most_frames: 60,
             most_frames_in_background: 15,
             auto_quality: true,
+            fast_javascript: FastJavaScript::Auto,
             made_with: MadeWith::default(),
             platforms: vec![Platform::Desktop],
             input: String::new(),

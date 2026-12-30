@@ -44,7 +44,7 @@ const packages = new Map();
 const used = new Set();
 for (const platform of platforms) {
   const metadata = JSON.parse(
-    execFileSync("cargo", ["metadata", "--format-version", "1", "--filter-platform", platform], {
+    execFileSync("cargo", ["metadata", "--format-version", "1", "--filter-platform", platform, "--features", "real_runtime/v8"], {
       cwd: root,
       encoding: "utf8",
       maxBuffer: 1 << 28,
@@ -66,6 +66,12 @@ for (const platform of platforms) {
     }
   }
 }
+
+// V8 is in the player for fast JavaScript, as a finished library. The crate that
+// brings it leaves out the licenses of V8 and of what V8 is made of. They were
+// taken from the credits of a Chromium, which contains the same parts. Look at
+// `third_party` in the crate for new ones before changing its version here.
+const V8 = "158.1.0";
 
 const isText = /^(licen[sc]e|copying|unlicense|notice|copyright|authors)/i;
 const libraries = [...used]
@@ -119,6 +125,13 @@ for (const library of libraries) {
     texts.get(text).push(label);
   }
   if (!found) without.push(library);
+}
+if (libraries.some((one) => one.name === "v8" && one.version !== V8)) {
+  problems.push("V8 has another version than the one whose parts are in installer/v8_licenses.json");
+}
+for (const part of JSON.parse(readFileSync(join(root, "installer/v8_licenses.json"), "utf8"))) {
+  if (!texts.has(part.text)) texts.set(part.text, []);
+  texts.get(part.text).push(...part.for.map((name) => (name === "V8" ? name : `${name} (in V8)`)));
 }
 if (problems.length) {
   console.error(`The licenses were not written:\n  ${problems.join("\n  ")}`);
@@ -175,6 +188,10 @@ contributors, https://www.rust-lang.org. Both texts are below.
 
 The fonts of the editor, Ubuntu, Hack and Noto Emoji, come with the library
 epaint_default_fonts. Their licenses are below, under its name.
+
+The player for games with fast JavaScript contains V8, the JavaScript engine of
+the Chromium project, https://v8.dev, and what that is made of, such as ICU. It is
+under the BSD license. Its texts are below, marked with "in V8".
 
 The icons in games and in the editor are from Phosphor,
 https://phosphoricons.com:
