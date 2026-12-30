@@ -82,6 +82,7 @@ export class Layers {
 // -------------------------------------------------------------------- objects
 
 let objects = 0;
+const follow = $engine.maths?.follow;
 const place = new Vector3();
 const turn = new Quaternion();
 const size = new Vector3();
@@ -291,6 +292,10 @@ export class Object3D extends EventDispatcher {
     return this._own !== e[0] + e[5] + e[12];
   }
   updateMatrixWorld(force) {
+    if (follow !== undefined) {
+      follow(this, Boolean(force), usualFollow, usualUpdate);
+      return;
+    }
     if (this.matrixAutoUpdate) this.updateMatrix();
     if (this.matrixWorldNeedsUpdate || force) {
       if (this.matrixWorldAutoUpdate) {
@@ -343,6 +348,8 @@ export class Object3D extends EventDispatcher {
   }
 }
 Object3D.prototype.isObject3D = true;
+/** What all objects do unless a page or a kind of object has its own way. On computers the engine does it. */
+const { updateMatrixWorld: usualFollow, updateMatrix: usualUpdate } = Object3D.prototype;
 Object3D.DEFAULT_UP = new Vector3(0, 1, 0);
 
 export class Group extends Object3D {
@@ -1027,6 +1034,26 @@ function rayOf(raycaster, matrix) {
   return ray;
 }
 
+/** The first corners of the triangles that a ray meets, or `false` if each has to be looked at here. */
+function trianglesOn({ origin: o, direction: d }, position, index, total, start, end, side) {
+  const points = position._points;
+  if (!points || !Number.isFinite(end)) return false;
+  const back = side === BackSide ? -1 : side === FrontSide ? 1 : 0;
+  return $engine.shapes("ray", [points, index?.array ?? null], [position.count, total, start, end, back, o.x, o.y, o.z, d.x, d.y, d.z]);
+}
+
+/** Whether a ray passes a ball that is moved by a matrix. Most do, so this makes no object. */
+function passes({ origin: o, direction: d }, { center: c, radius }, { elements: e }) {
+  if (radius < 0) return true;
+  const w = 1 / (e[3] * c.x + e[7] * c.y + e[11] * c.z + e[15]);
+  const x = (e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12]) * w - o.x;
+  const y = (e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13]) * w - o.y;
+  const z = (e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14]) * w - o.z;
+  const along = Math.max(0, x * d.x + y * d.y + z * d.z);
+  const large = Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]);
+  return (x - d.x * along) ** 2 + (y - d.y * along) ** 2 + (z - d.z * along) ** 2 > large * radius * radius;
+}
+
 export class Mesh extends Object3D {
   constructor(geometry = new BufferGeometry(), material = new MeshBasicMaterial()) {
     super();
@@ -1050,10 +1077,9 @@ export class Mesh extends Object3D {
     const position = geometry.attributes.position;
     if (!material || !position) return;
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-    const around = geometry.boundingSphere.clone();
+    const { center, radius } = geometry.boundingSphere;
     // Bones can move it out of where it was made.
-    if (this.isSkinnedMesh) around.radius *= 3;
-    if (!raycaster.ray.intersectsSphere(around.applyMatrix4(matrix))) return;
+    if (passes(raycaster.ray, { center, radius: this.isSkinnedMesh ? radius * 3 : radius }, matrix)) return;
     const ray = rayOf(raycaster, matrix);
     const { index, groups, drawRange } = geometry;
     const total = index ? index.count : position.count;
@@ -1065,7 +1091,10 @@ export class Mesh extends Object3D {
       if (!own) continue;
       const start = Math.max(part.start, drawRange.start);
       const end = Math.min(total, part.start + part.count, drawRange.start + drawRange.count);
-      for (let i = start; i + 2 < end; i += 3) {
+      const met = this.isSkinnedMesh ? false : trianglesOn(ray, position, index, total, start, end, own.side);
+      const many = met ? met.length : Math.ceil((end - start - 2) / 3);
+      for (let n = 0; n < many; n++) {
+        const i = met ? met[n] : start + n * 3;
         const at = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
         corner(this, at[0], a);
         corner(this, at[1], b);

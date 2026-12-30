@@ -549,6 +549,9 @@ export class Matrix3 {
 }
 Matrix3.prototype.isMatrix3 = true;
 
+/** The same in the engine, on computers. It says no to what is not a plain list of numbers. */
+const native = $engine.maths;
+
 export class Matrix4 {
   constructor(...numbers) {
     this.elements = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -565,7 +568,10 @@ export class Matrix4 {
   }
   identity() { return this.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); }
   clone() { return new this.constructor().copy(this); }
-  copy(m) { return this.fromArray(m.elements); }
+  copy(m) {
+    if (native !== undefined && native.copy(this.elements, m.elements)) return this;
+    return this.fromArray(m.elements);
+  }
   copyPosition(m) { return this.setPosition(m.elements[12], m.elements[13], m.elements[14]); }
   setFromMatrix3(m) {
     const e = m.elements;
@@ -610,6 +616,7 @@ export class Matrix4 {
     const x = a.elements;
     const y = b.elements;
     const t = this.elements;
+    if (native !== undefined && native.multiply(t, x, y)) return this;
     const x0 = x[0], x1 = x[1], x2 = x[2], x3 = x[3], x4 = x[4], x5 = x[5], x6 = x[6], x7 = x[7];
     const x8 = x[8], x9 = x[9], x10 = x[10], x11 = x[11], x12 = x[12], x13 = x[13], x14 = x[14], x15 = x[15];
     for (let at = 0; at < 16; at += 4) {
@@ -643,6 +650,7 @@ export class Matrix4 {
   }
   invert() {
     const e = this.elements;
+    if (native !== undefined && native.invert(e)) return this;
     const a = e[0] * e[5] - e[1] * e[4], b = e[0] * e[6] - e[2] * e[4], c = e[0] * e[7] - e[3] * e[4];
     const d = e[1] * e[6] - e[2] * e[5], f = e[1] * e[7] - e[3] * e[5], g = e[2] * e[7] - e[3] * e[6];
     const h = e[8] * e[13] - e[9] * e[12], i = e[8] * e[14] - e[10] * e[12], j = e[8] * e[15] - e[11] * e[12];

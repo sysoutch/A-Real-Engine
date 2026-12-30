@@ -7,6 +7,8 @@ mod canvas;
 mod glsl;
 mod letters;
 mod lex;
+#[cfg(not(target_arch = "wasm32"))]
+mod maths;
 mod parse;
 #[cfg(not(target_arch = "wasm32"))]
 mod shapes;

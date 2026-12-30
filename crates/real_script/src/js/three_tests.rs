@@ -1652,3 +1652,124 @@ fn shapes_change_alike_in_both_ways() {
     wanted.extend(["noticed".to_string(), "end".to_string()]);
     assert_eq!(notes, wanted);
 }
+
+/// Matrices, the places of objects, what a camera sees and rays, calculated by the engine and by JavaScript.
+/// Lists with 32 bits are always left to JavaScript.
+#[test]
+fn places_and_rays_are_alike_in_both_ways() {
+    let (_, notes) = run(
+        r#"
+        import * as THREE from "three";
+        const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-4);
+        const some = (n) => new THREE.Matrix4().makeRotationY(n).scale(new THREE.Vector3(1, n, -2)).setPosition(n, 5, 6);
+        const slow = (m) => { const other = m.clone(); other.elements = Float32Array.from(m.elements); return other; };
+        const [a, b] = [some(0.7), some(2)];
+        note(`multiply ${near(a.clone().multiply(b).elements, [...slow(a).multiply(slow(b)).elements])}`);
+        note(`invert ${near(a.clone().invert().elements, [...slow(a).invert().elements])}`);
+        note(`flat ${new THREE.Matrix4().makeScale(1, 0, 1).invert().elements.every((v) => v === 0)}`);
+        note(`copy ${near([...slow(a).copy(b).elements], b.elements)}`);
+
+        // Each has something of its own, and each has a child.
+        const kinds = {
+          usual: () => {},
+          still: (o) => { o.matrixAutoUpdate = false; o.matrix.setPosition(9, 9, 9); o.matrixWorldNeedsUpdate = true; },
+          set: (o) => { o.matrixWorldAutoUpdate = false; o.matrixWorld.setPosition(1, 2, 3); },
+          single: (o) => { o.matrix.elements = new Float32Array(16); },
+          own: (o) => { o.updateMatrixWorld = function (force) { THREE.Object3D.prototype.updateMatrixWorld.call(this, force); note("own way"); }; },
+        };
+        for (const [name, change] of Object.entries(kinds)) {
+          const [top, object, child] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+          for (const [i, one] of [top, object, child].entries()) { one.position.set(i, 2, 3); one.rotation.set(0.1, i, 0.3); one.scale.set(1, 2, 1 + i); }
+          top.add(object); object.add(child);
+          change(object);
+          top.updateMatrixWorld(true);
+          const own = name === "still" ? new THREE.Matrix4().setPosition(9, 9, 9) : new THREE.Matrix4().compose(object.position, object.quaternion, object.scale);
+          const world = name === "set" ? new THREE.Matrix4().setPosition(1, 2, 3) : top.matrixWorld.clone().multiply(own);
+          const last = world.clone().multiply(new THREE.Matrix4().compose(child.position, child.quaternion, child.scale));
+          note(`${name} ${near([...object.matrixWorld.elements], world.elements) && near([...child.matrixWorld.elements], last.elements)}`);
+        }
+
+        const shapes = [new THREE.TorusGeometry(2, 0.5, 7, 9), new THREE.TorusGeometry(2, 0.5, 7, 9).toNonIndexed()];
+        for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) for (const quick of shapes) {
+          const other = quick.clone();
+          other.setAttribute("position", new THREE.BufferAttribute(new Float64Array(quick.attributes.position.array), 3));
+          const hits = [quick, other].map((shape) => {
+            const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ side }));
+            mesh.position.set(1, 0, 0); mesh.scale.set(1, 1.5, 1); mesh.updateMatrixWorld();
+            const all = [];
+            for (let i = 0; i < 40; i++) {
+              const ray = new THREE.Raycaster(new THREE.Vector3(Math.sin(i) * 5, Math.cos(i * 3) * 4, 6), new THREE.Vector3(-Math.sin(i) * 0.5, Math.cos(i) * 0.3, -1).normalize());
+              for (const hit of ray.intersectObject(mesh)) all.push(hit.distance, hit.faceIndex);
+            }
+            return all;
+          });
+          note(`rays ${hits[0].length > 10 && near(...hits)}`);
+        }
+        "#,
+        2,
+    );
+    let mut wanted = Vec::from(
+        [
+            "multiply", "invert", "flat", "copy", "usual", "still", "set", "single",
+        ]
+        .map(|what| format!("{what} true")),
+    );
+    wanted.extend(["own way".to_string(), "own true".to_string()]);
+    wanted.extend(vec!["rays true".to_string(); 6]);
+    assert_eq!(notes, wanted);
+}
+
+/// A material that stayed the same is not described anew, but nothing that a page changes later is missed.
+#[test]
+fn materials_that_rested_still_change() {
+    let page = r#"
+        import * as THREE from "three";
+        const [scene, camera, renderer] = [new THREE.Scene(), new THREE.PerspectiveCamera(), new THREE.WebGLRenderer()];
+        const plain = new THREE.MeshStandardMaterial({ color: 0xff0000, roughness: 0.5 });
+        const own = new THREE.ShaderMaterial({
+          uniforms: { strength: { value: 0.25 }, tint: { value: new THREE.Color(1, 0, 0) }, turn: { value: new THREE.Matrix3() } },
+          vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+          fragmentShader: "uniform float strength; uniform vec3 tint; uniform mat3 turn; void main() { gl_FragColor = vec4(turn * tint * strength, 1.0); }",
+        });
+        for (const material of [plain, own]) { const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material); mesh.position.z = -5; scene.add(mesh); }
+        const hidden = new THREE.Group(); hidden.visible = false; hidden.add(new THREE.Mesh(new THREE.SphereGeometry(), new THREE.MeshBasicMaterial())); scene.add(hidden);
+        const changes = {
+          6: () => plain.color.set(0x00ff00), 9: () => { plain.roughness = 0.75; }, 12: () => { own.uniforms.strength.value = 0.5; },
+          15: () => own.uniforms.tint.value.set(0, 1, 0), 18: () => { hidden.visible = true; },
+        };
+        let n = 0;
+        renderer.setAnimationLoop(() => { changes[++n]?.(); renderer.render(scene, camera); });
+    "#;
+    let look = |frames: usize| {
+        let (mut app, _) = run(page, frames);
+        let mut shown = app.world.query::<&MeshRenderer>();
+        let shown: Vec<_> = shown.iter(&app.world).map(|shown| shown.material).collect();
+        let materials = app.world.resource::<Assets<Material>>();
+        let all: Vec<Material> = shown
+            .iter()
+            .filter_map(|handle| materials.get(*handle).cloned())
+            .collect();
+        let plain = all
+            .iter()
+            .find(|one| one.shader.is_none() && one.surface == Surface::Lit);
+        let plain = plain.expect("the usual material");
+        let own = all
+            .iter()
+            .find(|one| one.shader.is_some())
+            .expect("its own shader");
+        (
+            plain.color,
+            plain.params.y,
+            format!("{:?}", own.numbers),
+            all.len(),
+        )
+    };
+    let steps = [5, 8, 11, 14, 17, 20].map(look);
+    assert!(steps[0].0.x > 0.9 && steps[0].0.y < 0.1);
+    assert!(steps[1].0.x < 0.1 && steps[1].0.y > 0.9, "{:?}", steps[1].0);
+    assert!((steps[1].1 - 0.5).abs() < 0.01 && (steps[2].1 - 0.75).abs() < 0.01);
+    assert_eq!(steps[0].2, steps[2].2);
+    assert_ne!(steps[2].2, steps[3].2, "a number of a shader");
+    assert_ne!(steps[3].2, steps[4].2, "a color of a shader");
+    assert_eq!((steps[4].3, steps[5].3), (2, 3), "what was hidden");
+}

@@ -9,10 +9,10 @@ import {
 import { copiesAsShape, hasOwnValues } from "./copies.js";
 import { WebGLRenderTarget } from "./loaders.js";
 import { edges, PlaneGeometry } from "./shapes.js";
-import { extrasOf, forgetPrograms, hasProgram, numbersOf, picturesFor, programOf, spread } from "./programs.js";
+import { extrasOf, forgetPrograms, hasProgram, numbersOf, picturesFor, programOf, refreshFog, spread } from "./programs.js";
 import { Canvas, colors, hint, page, shown } from "./page.js";
 
-const { command, pour, vec } = $engine;
+const { command, maths, pour, vec } = $engine;
 const { window } = page.names;
 const [MESH, IMAGE, PLACES, INSTANCES, LINES, POINTS, BONES, VISIBLE, SHEET, NUMBERS] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const [FLAT, INSIDE_OUT, KEEPS_NORMALS] = [1, 2, 4];
@@ -70,6 +70,12 @@ function* allRecords() {
 }
 
 const SENT = Symbol("sent");
+/** What is known about something of the page, if there is something. */
+function knownOf(object) {
+  const known = object[SENT];
+  return known?.world === world ? known : undefined;
+}
+
 /** What is known about something of the page. Copies of it start anew. */
 function sentOf(object, make) {
   const known = object[SENT];
@@ -118,7 +124,7 @@ const USED = ["position", "normal", "uv", "color", "skinIndex", "skinWeight"];
 
 /** Whether a shape is still what it was when it was looked at last. */
 function shapeOf(geometry) {
-  const sent = sentOf(geometry, () => {
+  const sent = knownOf(geometry) ?? sentOf(geometry, () => {
     geometry.addEventListener?.("dispose", () => { if (geometry[SENT]) geometry[SENT].disposed = true; });
     return { stamp: 0, seen: -1, was: [], variants: new Map(), disposed: false, more: new Set() };
   });
@@ -127,27 +133,20 @@ function shapeOf(geometry) {
   sent.disposed = false;
   const { attributes, index, drawRange } = geometry;
   const { was } = sent;
-  let at = 0;
-  let same = true;
-  const note = (value) => {
-    if (was[at] !== value) {
-      was[at] = value;
-      same = false;
+  const version = index?.version, { start, count } = drawRange, { instanceCount } = geometry;
+  let same = was[0] === index && was[1] === version && was[2] === start && was[3] === count && was[4] === instanceCount;
+  if (!same) [was[0], was[1], was[2], was[3], was[4]] = [index, version, start, count, instanceCount];
+  let at = 5;
+  for (const names of sent.more.size ? [USED, sent.more] : [USED]) {
+    for (const name of names) {
+      const attribute = attributes[name], version = attribute?.version;
+      if (was[at] !== attribute || was[at + 1] !== version) {
+        was[at] = attribute;
+        was[at + 1] = version;
+        same = false;
+      }
+      at += 2;
     }
-    at++;
-  };
-  note(index);
-  note(index?.version);
-  note(drawRange.start);
-  note(drawRange.count);
-  note(geometry.instanceCount);
-  for (const name of USED) {
-    note(attributes[name]);
-    note(attributes[name]?.version);
-  }
-  for (const name of sent.more) {
-    note(attributes[name]);
-    note(attributes[name]?.version);
   }
   if (!same) sent.stamp++;
   return sent;
@@ -392,7 +391,7 @@ function imageOf(texture, isColor, glows = false) {
   if (texture._target) return targetOf(texture._target);
   const { image } = texture;
   if (!image) return undefined;
-  const sent = sentOf(texture, () => {
+  const sent = knownOf(texture) ?? sentOf(texture, () => {
     texture.addEventListener?.("dispose", () => { if (texture[SENT]) texture[SENT].disposed = true; });
     return { variants: new Map(), disposed: false };
   });
@@ -471,6 +470,7 @@ function maskedOf(sent, map, mask, glows) {
 function cutsOf(material) {
   if (!cutter) return undefined;
   const own = cutter.localClippingEnabled ? material.clippingPlanes ?? [] : [];
+  if (!cutter.clippingPlanes.length && !own.length) return undefined;
   const planes = [...cutter.clippingPlanes, ...own];
   if (!planes.length) return undefined;
   if (material.clipIntersection && own.length > 1) hint("`clipIntersection` has no effect: each plane cuts by itself");
@@ -478,14 +478,14 @@ function cutsOf(material) {
   return planes.slice(0, MOST_CUTS).flatMap(({ normal, constant }) => [normal.x, normal.y, normal.z, constant]);
 }
 
-const newState = () => ({ entry: null, seen: -1, was: "", disposed: false, others: null });
+const newState = () => ({ entry: null, seen: -1, was: "", disposed: false, others: null, whole: null });
 
 const isLit = (m) => m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial;
 
 /** What the renderer has of a material, for one object. Copies of one thing have
  * a shader of their own, and shadows only fall on what wants them. */
 function stateOf(material, object) {
-  const sent = sentOf(material, () => {
+  const sent = knownOf(material) ?? sentOf(material, () => {
     material.addEventListener?.("dispose", () => {
       const known = material[SENT];
       if (!known) return;
@@ -514,13 +514,27 @@ const TRAITS = [
 ];
 const MAPS = ["normalMap", "emissiveMap", "aoMap", "roughnessMap", "metalnessMap"];
 
+/** Whether these are what they were. Notes them at the start of the list. */
+function hasSame(was, material) {
+  if (maths !== undefined) return maths.noted(was, 0, material, TRAITS);
+  let same = true;
+  for (let i = 0; i < TRAITS.length; i++) {
+    const value = material[TRAITS[i]];
+    if (was[i] !== value) {
+      was[i] = value;
+      same = false;
+    }
+  }
+  return same;
+}
+
 /** Whether a material is what it was in the last picture. Most are, and to describe
  * one anew takes much longer. */
 function isMaterialAsBefore(sent, m, object, program) {
   if (m.alphaMap || (m.isShaderMaterial && !program)) return false;
   const was = (sent.traits ??= []);
-  let at = 0;
-  let same = true;
+  let at = TRAITS.length;
+  let same = hasSame(was, m);
   const note = (value) => {
     if (was[at] !== value) {
       was[at] = value;
@@ -531,7 +545,6 @@ function isMaterialAsBefore(sent, m, object, program) {
   note(program);
   note(object?.customDepthMaterial);
   note(neverShaded(m, object));
-  for (let i = 0; i < TRAITS.length; i++) note(m[TRAITS[i]]);
   for (const color of [m.color, m.emissive]) {
     note(color?.r);
     note(color?.g);
@@ -540,7 +553,10 @@ function isMaterialAsBefore(sent, m, object, program) {
   note(m.normalScale?.x);
   const map = m.map ?? m.matcap;
   note(imageOf(map, true, m.blending === AdditiveBlending));
-  for (let i = 0; i < MAPS.length; i++) note(imageOf(m[MAPS[i]], MAPS[i] === "emissiveMap"));
+  for (let i = 0; i < MAPS.length; i++) {
+    const own = m[MAPS[i]];
+    note(own ? imageOf(own, MAPS[i] === "emissiveMap") : undefined);
+  }
   const laid = map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap;
   if (laid) {
     if (laid.matrixAutoUpdate) laid.updateMatrix();
@@ -558,6 +574,67 @@ function isMaterialAsBefore(sent, m, object, program) {
   note(at);
   if (sent.surface?.entry.gone) return false;
   if (sent.surface) sent.surface.entry.used = round;
+  return same;
+}
+
+/** Everything else that a page can change in a material without a new version of it. */
+const ALL = [
+  ...TRAITS, ...MAPS, "color", "emissive", "normalScale", "map", "matcap", "alphaMap", "onBeforeCompile", "version", "uniforms", "fog",
+];
+const RGB = ["r", "g", "b"];
+const PLACE = [0, 1, 3, 4, 6, 7];
+const LOOKS = ["flipY", "colorSpace", "magFilter", "isFramebufferTexture"];
+
+/** Remembers how a material is, so that the engine can tell at once that it stayed so. Only on computers. */
+function noteWhole(sent, m, program, spread, written) {
+  if (maths === undefined || m.alphaMap || (m.isShaderMaterial && !program) || cutsOf(m)) return;
+  const map = m.map ?? m.matcap;
+  const images = [[map, true, m.blending === AdditiveBlending]];
+  for (const name of MAPS) images.push([m[name], name === "emissiveMap", false]);
+  const pictures = program ? picturesFor(sent) : [];
+  for (const [, texture] of pictures) images.push([texture, texture.colorSpace !== NoColorSpace, false]);
+  const shown = images.filter(([texture]) => texture);
+  sent.whole = {
+    was: new Array(ALL.length + 7 + PLACE.length + shown.length * LOOKS.length).fill(undefined),
+    program, spread, written, fog: program ? fog : null,
+    laid: map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap,
+    pictures: program ? program.pictures.map((name) => ({ name, value: sent.uniforms[name]?.value })) : [],
+    images: shown.map(([texture, isColor, glows]) => ({ texture, isColor, glows, id: imageOf(texture, isColor, glows) })),
+  };
+  isWhole(sent, m);
+}
+
+/** Whether a material is in all as it was noted. */
+function isWhole(sent, m) {
+  const { was, program, laid, images, pictures } = sent.whole;
+  if (cutter.clippingPlanes.length || (cutter.localClippingEnabled && m.clippingPlanes?.length)) return false;
+  if (sent.whole.fog !== (program ? fog : null)) return false;
+  let same = maths.noted(was, 0, m, ALL);
+  let at = ALL.length;
+  if (m.color) same = maths.noted(was, at, m.color, RGB) && same;
+  at += 3;
+  if (m.emissive) same = maths.noted(was, at, m.emissive, RGB) && same;
+  at += 3;
+  if (m.normalMap && m.normalScale) same = maths.noted(was, at, m.normalScale, ["x"]) && same;
+  at += 1;
+  if (laid) {
+    if (laid.matrixAutoUpdate) laid.updateMatrix();
+    same = maths.noted(was, at, laid.matrix.elements, PLACE) && same;
+    at += PLACE.length;
+  }
+  for (let i = 0; i < images.length; i++) {
+    const { texture, isColor, glows, id } = images[i];
+    same = maths.noted(was, at, texture, LOOKS) && same;
+    at += LOOKS.length;
+    if (imageOf(texture, isColor, glows) !== id) same = false;
+  }
+  for (let i = 0; i < pictures.length; i++) {
+    if (sent.uniforms[pictures[i].name]?.value !== pictures[i].value) same = false;
+  }
+  if (sent.surface) {
+    if (sent.surface.entry.gone) return false;
+    sent.surface.entry.used = round;
+  }
   return same;
 }
 
@@ -579,6 +656,16 @@ function materialOf(material, object, waits) {
   }
   sent.seen = round;
   const m = material;
+  if (sent.whole) {
+    if (sent.whole.spread === spread && sent.whole.written === written && isWhole(sent, m)) {
+      if (sent.whole.program) {
+        if (fog && m.isShaderMaterial && m.fog) refreshFog(sent.uniforms, fog);
+        sendNumbers(sent, sent.whole.program);
+      }
+      return sent.entry;
+    }
+    sent.whole = null;
+  }
   // Whatever decides which mesh it needs, and whether it is shown at all.
   sent.entry.ways = (m.flatShading ? 1 : 0) | (m.vertexColors ? 2 : 0) | (m.wireframe ? 4 : 0) | (m.visible === false ? 8 : 0) | (m.side << 4);
   const lit = isLit(m);
@@ -603,6 +690,7 @@ function materialOf(material, object, waits) {
   sent.entry.program = program;
   if (sent.was && isMaterialAsBefore(sent, m, object, program)) {
     sendNumbers(sent, program);
+    noteWhole(sent, m, program, spread, written);
     return sent.entry;
   }
   let color = m.isShaderMaterial ? colorOfShader(m) : m.isMeshNormalMaterial ? new Color(1, 1, 1) : m.color ?? new Color(1, 1, 1);
@@ -681,7 +769,8 @@ function sendNumbers(sent, program) {
 const seenFrom = new Matrix4();
 const turned = new Matrix4();
 const point = new Vector3();
-const places = { ids: [], matrices: [] };
+/** Where things are that moved, as lists with room for more. */
+const places = { count: 0, ids: new Uint32Array(256), matrices: new Float32Array(256 * 16) };
 const flags = { ids: [], values: [] };
 
 /** Bones of a character, with where each began. */
@@ -730,9 +819,17 @@ function isAsBefore(object, geometry, quick, view) {
   return true;
 }
 
-function placeAt(id, { elements: e }) {
-  places.ids.push(id);
-  places.matrices.push(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15]);
+function placeAt(id, { elements }) {
+  const at = places.count++;
+  if (at === places.ids.length) {
+    const { ids, matrices } = places;
+    places.ids = new Uint32Array(at * 2);
+    places.ids.set(ids);
+    places.matrices = new Float32Array(at * 32);
+    places.matrices.set(matrices);
+  }
+  places.ids[at] = id;
+  places.matrices.set(elements, at * 16);
 }
 
 /** Things can look different in one drawing: made of one material, or turned to
@@ -1097,6 +1194,12 @@ function nearPlaneOf({ projectionMatrix, matrixWorldInverse, coordinateSystem })
 /** Calls `see` with everything in a scene that this camera shows. */
 function walk(scene, camera, see) {
   const seen = camera.layers.mask;
+  // On computers the engine looks for them.
+  const all = maths !== undefined && maths.seen(scene, seen);
+  if (all) {
+    for (let i = 0; i < all.length; i++) see(all[i]);
+    return;
+  }
   const look = (object) => {
     if (object.visible === false) return;
     if (object.layers.mask & seen) see(object);
@@ -1256,9 +1359,10 @@ function sync() {
       }
     }
   }
-  if (places.ids.length) pour(PLACES, [Uint32Array.from(places.ids), Float32Array.from(places.matrices)]);
+  if (places.count) pour(PLACES, [places.ids.subarray(0, places.count), places.matrices.subarray(0, places.count * 16)]);
+  places.count = 0;
   if (flags.ids.length) pour(VISIBLE, [Uint32Array.from(flags.ids), Uint32Array.from(flags.values)]);
-  for (const list of [places.ids, places.matrices, flags.ids, flags.values]) list.length = 0;
+  flags.ids.length = flags.values.length = 0;
   renderer.info.memory.geometries = kept.meshes.size;
   renderer.info.memory.textures = kept.images.size;
   if (round % 120 === 0) sweep();

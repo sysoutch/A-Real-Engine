@@ -13,11 +13,11 @@
 //
 // `lists` has `pour(op, lists)` and `pull(kind, name, part)`, which pass typed
 // lists, for three.js. On computers also `shapes(what, lists, numbers)`, which
-// changes many points at once, see `shapes.rs`.
+// changes many points at once, see `shapes.rs`, and `maths`, see `maths.rs`.
 (function (compile, read, place, call, items, ops, lists) {
 "use strict";
 
-const [pour, pull, shapes] = lists;
+const [pour, pull, shapes, maths] = lists;
 
 const KIND = { problem: 0, vector: 4, entity: 5, list: 6, map: 7 };
 /** Lists inside lists that can be handed to the engine. */
@@ -621,6 +621,8 @@ const engine = {
   pour: (op, lists) => received(pour(op, lists)),
   /** Numbers, or `false` for what JavaScript has to do itself, as always in browsers. */
   shapes: shapes ?? (() => false),
+  /** Matrices and the places of all objects, or nothing in browsers. */
+  maths,
   pull(kind, name, part) {
     const answer = pull(kind, name, part);
     return Array.isArray(answer) ? received(answer) : answer;

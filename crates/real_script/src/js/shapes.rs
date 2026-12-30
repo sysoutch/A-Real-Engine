@@ -148,6 +148,9 @@ unsafe fn run(
     let Some(first) = lists.first() else {
         return Ok(None);
     };
+    if what == "ray" {
+        return Ok(unsafe { ray(lists, count, more) });
+    }
     if what == "pick" {
         return Ok(unsafe { pick(lists, count, more) }.map(|()| Vec::new()));
     }
@@ -246,6 +249,66 @@ unsafe fn run(
         }
     }
     Ok(Some(Vec::new()))
+}
+
+/// Finds triangles that a ray meets. `lists` are the points and the order, `more`
+/// how many corners there are, from which one to which it looks, whose back does
+/// not count (1), whose front does not (-1), or neither (0), where the ray begins
+/// and where it goes. Answers with the first corner of each.
+///
+/// This is `intersectTriangle` of `three/math.js`.
+///
+/// Safety: no JavaScript may run meanwhile.
+unsafe fn ray(lists: &[Value], count: usize, more: &[f64]) -> Option<Vec<f64>> {
+    let ([points, order], [corners, start, end, side, ox, oy, oz, dx, dy, dz]) = (lists, more)
+    else {
+        return None;
+    };
+    let (points, order) = unsafe {
+        (
+            Memory::points(points, count)?,
+            Order::of(order, *corners as usize)?,
+        )
+    };
+    let mut found = Vec::new();
+    for first in (*start as usize..(end.min(*corners) as usize).saturating_sub(2)).step_by(3) {
+        let at = [0, 1, 2].map(|corner| unsafe { order.at(first + corner) });
+        // JavaScript would calculate with `undefined` there.
+        if at.iter().any(|at| *at >= count) {
+            return None;
+        }
+        let [mut a, b, mut c] = at.map(|at| unsafe { points.point(at) });
+        if *side < 0.0 {
+            std::mem::swap(&mut a, &mut c);
+        }
+        let [e1x, e1y, e1z] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let [e2x, e2y, e2z] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let (px, py, pz) = (
+            dy * e2z - dz * e2y,
+            dz * e2x - dx * e2z,
+            dx * e2y - dy * e2x,
+        );
+        let all = e1x * px + e1y * py + e1z * pz;
+        if (if *side == 0.0 { all.abs() } else { all }) < 1e-12 {
+            continue;
+        }
+        let (sx, sy, sz) = (ox - a[0], oy - a[1], oz - a[2]);
+        let u = (sx * px + sy * py + sz * pz) / all;
+        if !(0.0..=1.0).contains(&u) {
+            continue;
+        }
+        let (qx, qy, qz) = (
+            sy * e1z - sz * e1y,
+            sz * e1x - sx * e1z,
+            sx * e1y - sy * e1x,
+        );
+        let v = (dx * qx + dy * qy + dz * qz) / all;
+        if v < 0.0 || u + v > 1.0 || (e2x * qx + e2y * qy + e2z * qz) / all < 0.0 {
+            continue;
+        }
+        found.push(first as f64);
+    }
+    Some(found)
 }
 
 /// Puts what belongs to each point into a list with room for more. `lists` are

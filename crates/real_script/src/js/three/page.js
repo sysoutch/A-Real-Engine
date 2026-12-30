@@ -74,6 +74,16 @@ const styles = () => new Proxy({
   removeProperty(name) { delete this[name]; },
 }, { get: (all, name) => all[name] ?? "" });
 
+/** The classes of an element. Pages ask for them all the time, and they rarely change. */
+function namesOf(element) {
+  const { className } = element;
+  if (element._namesFrom !== className) {
+    element._namesFrom = className;
+    element._names = className.split(/\s+/).filter(Boolean);
+  }
+  return element._names;
+}
+
 class Element extends Target {
   constructor(name = "div") {
     super();
@@ -136,13 +146,13 @@ class Element extends Target {
     }
   }
   get classList() {
-    const names = () => this.className.split(/\s+/).filter(Boolean);
+    const names = () => [...namesOf(this)];
     const set = (all) => void (this.className = [...new Set(all)].join(" "));
     return {
       add: (...more) => set([...names(), ...more]),
       remove: (...less) => set(names().filter((name) => !less.includes(name))),
-      contains: (name) => names().includes(name),
-      toggle: (name, on = !names().includes(name)) => {
+      contains: (name) => namesOf(this).includes(name),
+      toggle: (name, on = !namesOf(this).includes(name)) => {
         set(on ? [...names(), name] : names().filter((other) => other !== name));
         return on;
       },
@@ -266,7 +276,7 @@ function fitting(wanted) {
   const parts = String(wanted).split(",").map((part) => part.trim().split(/\s+/).at(-1));
   return (one) => parts.some((part) => {
     if (part[0] === "#") return one.id === part.slice(1);
-    if (part[0] === ".") return one.classList.contains(part.slice(1));
+    if (part[0] === ".") return namesOf(one).includes(part.slice(1));
     return one.tagName === part.toUpperCase();
   });
 }

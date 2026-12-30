@@ -6,7 +6,7 @@ import { copiesInShader } from "./copies.js";
 import { LIT, OWNABLE, PLAIN, ShaderChunk } from "./chunks.js";
 import { hint } from "./page.js";
 
-const { command } = $engine;
+const { command, maths } = $engine;
 
 // What is known about an image. Also in `three.rs`.
 const [FLIPPED, IS_DATA, USUAL, SHARP, FROM_SCREEN, PLACE_BITS] = [1, 2, 4, 8, 16, 5];
@@ -93,7 +93,7 @@ function refresh(uniforms, m, rough, metal) {
   uniforms.metalness.value = metal;
 }
 
-function refreshFog(uniforms, fog) {
+export function refreshFog(uniforms, fog) {
   const now = { fogColor: fog.color, fogNear: fog.near, fogFar: fog.far, fogDensity: fog.density };
   for (const name in now) if (uniforms[name] && now[name] !== undefined) uniforms[name].value = now[name];
 }
@@ -242,6 +242,7 @@ export function numbersOf(state) {
   const size = program.slots * 4;
   // Two lists take turns, so that nothing has to be thrown away.
   const all = state.spare?.length === size ? state.spare.fill(0) : new Float32Array(size);
+  if (isFilled(all, program, uniforms)) return differs(state, all);
   for (const { name, kind, count, slot } of program.values) {
     const given = uniforms[name]?.value;
     if (count === 1 && !Array.isArray(given?.[0])) {
@@ -259,10 +260,29 @@ export function numbersOf(state) {
       write(all, slot + i * (isMatrix ? size : 1), kind, one);
     }
   }
+  return differs(state, all);
+}
+
+/** On computers the engine writes the values, unless some of them are lists of several. */
+function isFilled(all, program, uniforms) {
+  if (maths === undefined || program.places === null) return false;
+  if (program.places === undefined) {
+    const { values } = program;
+    program.places = values.some(({ count }) => count !== 1) ? null
+      : { names: values.map(({ name }) => name), all: values.flatMap(({ kind, slot }) => [slot * 4, SIZES[kind.at(-1)] ?? 1, kind.startsWith("mat") ? 1 : 0]) };
+    if (!program.places) return false;
+  }
+  return maths.fill(all, uniforms, program.places.names, program.places.all);
+}
+
+/** Keeps these numbers. Answers with null if they are the same as before. */
+function differs(state, all) {
   const { numbers } = state;
+  const size = all.length;
   state.spare = numbers;
   state.numbers = all;
   if (numbers?.length !== size) return all;
+  if (maths !== undefined) return maths.same(all, numbers) ? null : all;
   for (let i = 0; i < size; i++) if (all[i] !== numbers[i]) return all;
   return null;
 }
