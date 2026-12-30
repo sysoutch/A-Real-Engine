@@ -13,6 +13,7 @@ This is [rquickjs-sys](https://crates.io/crates/rquickjs-sys) 0.15.0 by Mees Del
 - `quickjs/quickjs.c`: from `js_free_value_inline` on, giving back a value that is only a number costs no call.
 - `quickjs/games.profdata` and `with_profile` in `build.rs`: Clang on Windows builds QuickJS by what runs most in games.
   `quickjs/profile.md` says how to record that. Another Clang that cannot read the file does without it.
+- `quickjs/quickjs.c` with `QUICKJS_SAMPLER`: notes which functions run, see `quickjs/profile.md`. Off by default.
 - `build.rs`: on Windows it takes `clang-cl.exe` if it finds one: on the `PATH`, in `Program Files/LLVM`, or the one of
   Visual Studio. Without one, or with `CC` or
   `QUICKJS_WITHOUT_CLANG` set, everything is as in the original.

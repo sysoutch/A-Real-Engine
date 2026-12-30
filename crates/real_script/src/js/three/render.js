@@ -98,6 +98,7 @@ function sweep() {
     for (const [object, record] of known) {
       if (round - record.seen < FORGET_THINGS) continue;
       forgetParts(record);
+      if (known === records) object._quick = null;
       known.delete(object);
     }
   }
@@ -826,7 +827,7 @@ const shadesOf = (object, view) => (view.onlyShadows ? ONLY_SHADOW : object.cast
 function isAsBefore(object, geometry, quick, view) {
   const { material } = object;
   if (quick.material !== material || quick.geometry !== geometry || view.over) return false;
-  if (quick.order !== object.renderOrder || quick.culled !== object.frustumCulled) return false;
+  if (quick.renderOrder !== object.renderOrder || quick.frustumCulled !== object.frustumCulled) return false;
   if (quick.shades !== shadesOf(object, view)) return false;
   const { entry, mesh } = quick;
   if (entry.gone || mesh.gone) return false;
@@ -991,8 +992,13 @@ function showObject(object, view) {
     view.info.triangles += triangles;
     const simple = kind === "mesh" && !group && !bones && !object.isInstancedMesh && !view.over;
     const plain = simple && !hasOwnHook(object, "onBeforeRender") && !hasOwnHook(object, "onAfterRender");
-    record.quick = plain ? { id: part.id, geometry, material, entry, mesh, ways: entry.ways, shades: casts, order: object.renderOrder, culled: object.frustumCulled, triangles } : null;
+    record.quick = plain ? {
+      id: part.id, geometry, material, entry, mesh, ways: entry.ways, shades: casts, renderOrder: object.renderOrder, frustumCulled: object.frustumCulled, triangles,
+      // For the engine, see `Still` in `maths.rs`.
+      receiveShadow: object.receiveShadow, shadowed: view.shadows, look: stateOf(material, object), shape: geometry[SENT], record,
+    } : null;
   });
+  if (known === records && object.isMesh) object._quick = record.quick;
   if (hasOwnHook(object, "onAfterRender")) {
     tellObject(object, "onAfterRender", geometry, view);
   }
@@ -1222,11 +1228,28 @@ function nearPlaneOf({ projectionMatrix, matrixWorldInverse, coordinateSystem })
 
 // ------------------------------------------------------------------- picture
 
-/** Calls `see` with everything in a scene that this camera shows. */
-function walk(scene, camera, see) {
+/** What the engine has to know to show those that stayed as they were. */
+function stillFor(view) {
+  if (view.over || !view.stays) return undefined;
+  const ask = (object) => isAsBefore(object, object.geometry, object._quick, view);
+  return { ask, round, layer: view.layer, shadows: view.shadows };
+}
+
+/** Notes what the engine found of them. */
+function noteStill({ ids, places, calls, triangles }, view) {
+  if (ids.length) pour(PLACES, [ids, places]);
+  view.info.calls += calls;
+  view.info.triangles += triangles;
+}
+
+/** Calls `see` with everything in a scene that this camera shows. With a `view`, the engine already shows there what
+ * stayed as it was. */
+function walk(scene, camera, see, view) {
   const seen = camera.layers.mask;
   // On computers the engine looks for them.
-  const all = maths !== undefined && maths.seen(scene, seen);
+  const still = maths !== undefined && view ? stillFor(view) : undefined;
+  const all = maths !== undefined && maths.seen(scene, seen, still ?? null);
+  if (still) noteStill(all ? still : { ...still, calls: 0, triangles: 0 }, view);
   if (all) {
     for (let i = 0; i < all.length; i++) see(all[i]);
     return;
@@ -1340,7 +1363,7 @@ function drawScreen() {
       view.scene = scene;
       view.over = scene.overrideMaterial;
       fog = scene.fog ?? null;
-      walk(scene, camera, (object) => use(object, view, lights));
+      walk(scene, camera, (object) => use(object, view, lights), view);
     }
     view.scene = scenes[0];
     if (shadows && layer === SCREEN) scenes.forEach((scene) => showCasters(scene, view, lights));
@@ -1404,6 +1427,7 @@ page.leave = (owner, alone) => {
   // Nobody has drawn yet while a page still loads.
   if (boss ? owner !== boss : !alone) return;
   world++;
+  for (const object of records.keys()) object._quick = null;
   records = new Map();
   others = new Map();
   shots = new Map();

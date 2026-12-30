@@ -163,6 +163,11 @@ fn main() {
         }
     }
 
+    println!("cargo:rerun-if-env-changed=QUICKJS_SAMPLER");
+    if env::var_os("QUICKJS_SAMPLER").is_some() {
+        builder.define("QUICKJS_SAMPLER", None);
+    }
+
     if clang.is_some() {
         with_profile(&mut builder);
     }

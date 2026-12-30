@@ -1957,3 +1957,78 @@ fn sprites_that_rest_still_face_the_camera() {
     assert!(front(5) > 0.9);
     assert!(front(9) < -0.9, "seen from behind it has to turn");
 }
+
+/// Whatever stays the same is only looked at by the engine. Each of these changes has to reach it all the same.
+#[test]
+fn things_that_rested_still_change() {
+    let page = r#"
+        import * as THREE from "three";
+        const [scene, camera, renderer] = [new THREE.Scene(), new THREE.PerspectiveCamera(), new THREE.WebGLRenderer()];
+        renderer.shadowMap.enabled = true;
+        const group = new THREE.Group(), near = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+        const other = new THREE.Mesh(near.geometry, near.material);
+        near.castShadow = near.receiveShadow = other.receiveShadow = true;
+        group.add(near);
+        scene.add(group, other);
+        const changes = [
+          () => { group.position.x = 3; },
+          () => { near.material.color.set(0x00ff00); },
+          () => { near.material = new THREE.MeshBasicMaterial({ color: 0x0000ff }); },
+          () => { near.geometry = new THREE.SphereGeometry(); },
+          () => { near.geometry.setIndex([0, 1, 2]); },
+          () => { near.castShadow = false; },
+          () => { other.receiveShadow = false; },
+          () => { near.renderOrder = 5; },
+          () => { near.frustumCulled = false; },
+          () => { group.visible = false; },
+          () => { group.visible = true; },
+          () => { near.layers.set(3); },
+          () => { group.remove(near); scene.add(near); near.layers.set(0); },
+          () => { near.matrixAutoUpdate = false; near.matrix.makeTranslation(0, 7, 0); near.matrixWorldNeedsUpdate = true; },
+          () => { renderer.shadowMap.enabled = false; near.castShadow = true; near.material = other.material; },
+        ];
+        let n = 0;
+        renderer.setAnimationLoop(() => {
+          if (++n % 4 === 0) changes[n / 4 - 1]?.();
+          renderer.render(scene, camera);
+          const { calls, triangles } = renderer.info.render;
+          note(`${calls} ${triangles}`);
+        });
+    "#;
+    const CHANGES: usize = 15;
+    let mut app = app(&[("scripts/page.js", page)]);
+    app.world.insert_resource(Assets::<Image>::default());
+    add(&mut app, "Page", "scripts/page.js");
+    let mut was = Vec::new();
+    for frame in 1..=CHANGES * 4 + 3 {
+        app.tick(0.1);
+        let world = &mut app.world;
+        let mut query = world.query::<(
+            &MeshRenderer,
+            &FixedMatrix,
+            Option<&Layers>,
+            Option<&DrawOrder>,
+            (Has<NoShadow>, Has<AlwaysDrawn>),
+        )>();
+        let (meshes, materials) = (
+            world.resource::<Assets<Mesh>>(),
+            world.resource::<Assets<Material>>(),
+        );
+        let now: Vec<String> = query
+            .iter(world)
+            .map(|(shown, place, layers, order, flags)| {
+                let corners = meshes.get(shown.mesh).map(|mesh| mesh.indices.len());
+                let material = materials.get(shown.material);
+                format!(
+                    "{corners:?} {material:?} {:?} {layers:?} {order:?} {flags:?}",
+                    place.0
+                )
+            })
+            .collect();
+        // Everything rests for three pictures, and then something changes.
+        if frame > 2 {
+            assert_eq!(now != was, frame % 4 == 0, "picture {frame}: {now:#?}");
+        }
+        was = now;
+    }
+}

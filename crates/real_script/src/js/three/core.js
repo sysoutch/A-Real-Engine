@@ -125,6 +125,8 @@ export class Object3D extends EventDispatcher {
     this._made = [NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     /** Counts how often its place in the world was made anew. */
     this._moves = 0;
+    // How it is shown, as long as it stays the same, see `three/render.js`.
+    this._quick = null;
   }
   onBeforeRender() {}
   onAfterRender() {}

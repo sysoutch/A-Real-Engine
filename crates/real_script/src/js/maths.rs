@@ -370,10 +370,15 @@ names! {
     auto "matrixAutoUpdate", world_auto "matrixWorldAutoUpdate", needed "matrixWorldNeedsUpdate",
     update "updateMatrix", follow "updateMatrixWorld", position "position", quaternion "quaternion", scale "scale",
     made "_made", own "_own", moves "_moves", matrix "matrix", world "matrixWorld", elements "elements",
-    parent "parent", children "children", multiply "multiplyMatrices", copy "copy",
+    id "id", parent "parent", children "children", multiply "multiplyMatrices", copy "copy",
     visible "visible", layers "layers", mask "mask",
     is_mesh "isMesh", is_light "isLight", is_sky "isSky", is_line "isLine", is_points "isPoints",
     is_sprite "isSprite", is_lod "isLOD",
+    quick "_quick", geometry "geometry", material "material", order "renderOrder", culled "frustumCulled",
+    casts "castShadow", receives "receiveShadow", depth "customDepthMaterial", shades "shades", shadowed "shadowed",
+    look "look", shape "shape", entry "entry", mesh "mesh", record "record", triangles "triangles",
+    seen "seen", stamp "stamp", gone "gone", late "late", ways "ways", used "used",
+    stayed "stayed", base "base",
     x "x", y "y", z "z", turn_x "_x", turn_y "_y", turn_z "_z", turn_w "_w",
 }
 
@@ -571,7 +576,128 @@ impl Tree {
     }
 }
 
+/// How things are drawn in this picture, to find those that stayed as they were.
+struct Still<'a> {
+    round: f64,
+    layer: i32,
+    shadows: bool,
+    /// `isAsBefore` of `three/render.js`, for the first with a material or a shape in this picture.
+    ask: JSValue,
+    /// Numbers and places of those that only moved.
+    ids: &'a mut Vec<u32>,
+    places: &'a mut Vec<f32>,
+    calls: u32,
+    triangles: f64,
+}
+
+/// Safety: `ctx` runs right now, and all values belong to it.
+impl Still<'_> {
+    /// What `showObject` of `three/render.js` does for something that is as it was in the last picture, and at most
+    /// somewhere else. Says no if there is more to do, and has done nothing then.
+    unsafe fn show(&mut self, tree: &Look, object: JSValue) -> Step<bool> {
+        let (ctx, n) = (tree.0, &tree.1);
+        unsafe {
+            let quick = tree.get(object, n.quick)?;
+            if !qjs::JS_IsObject(quick.1) {
+                return Ok(false);
+            }
+            for name in [n.material, n.geometry, n.order, n.culled, n.receives] {
+                let (now, was) = (tree.get(object, name)?, tree.get(quick.1, name)?);
+                if !qjs::JS_IsStrictEqual(ctx, now.1, was.1) {
+                    return Ok(false);
+                }
+            }
+            let shades = tree.get(quick.1, n.shades)?;
+            if !qjs::JS_IsBool(shades.1)
+                || qjs::JS_VALUE_GET_BOOL(shades.1) != (self.shadows && tree.is(object, n.casts)?)
+                || tree.is(quick.1, n.shadowed)? != self.shadows
+                || tree.is(object, n.depth)?
+            {
+                return Ok(false);
+            }
+            if !self.is_usual(tree, quick.1)? {
+                let is_usual = Held(
+                    ctx,
+                    qjs::JS_Call(ctx, self.ask, qjs::JS_UNDEFINED, 1, [object].as_mut_ptr()),
+                );
+                if qjs::JS_IsException(is_usual.1) {
+                    return Err(Thrown);
+                }
+                if qjs::JS_ToBool(ctx, is_usual.1) <= 0 {
+                    return Ok(false);
+                }
+            }
+
+            let record = tree.get(quick.1, n.record)?;
+            let moves = tree.get(object, n.moves)?;
+            let moved = number(tree.get(record.1, n.moves)?.1) != number(moves.1);
+            if moved || !tree.is(object, n.world_auto)? {
+                let world = tree.get(object, n.world)?;
+                let world = tree.get(world.1, n.elements)?;
+                let id = number(tree.get(quick.1, n.id)?.1);
+                let (Some(world), Some(id)) = (read::<16>(ctx, world.1), id) else {
+                    return Ok(false);
+                };
+                self.ids.push(id as u32);
+                self.places.extend(world.map(|number| number as f32));
+                self.set(tree, record.1, n.moves, number(moves.1).unwrap_or(0.0))?;
+            }
+            self.set(tree, record.1, n.seen, self.round)?;
+            let mut base = 0;
+            if number(tree.get(record.1, n.stayed)?.1) == Some(self.round) {
+                base = number(tree.get(record.1, n.base)?.1).unwrap_or(0.0) as i64 as i32;
+            } else {
+                self.set(tree, record.1, n.stayed, self.round)?;
+            }
+            self.set(tree, record.1, n.base, f64::from(base | self.layer))?;
+            self.calls += 1;
+            self.triangles += number(tree.get(quick.1, n.triangles)?.1).unwrap_or(0.0);
+        }
+        Ok(true)
+    }
+
+    /// Whether its material and its shape were looked at in this picture, and are what they were.
+    unsafe fn is_usual(&self, tree: &Look, quick: JSValue) -> Step<bool> {
+        let (ctx, n) = (tree.0, &tree.1);
+        unsafe {
+            let (look, shape) = (tree.get(quick, n.look)?, tree.get(quick, n.shape)?);
+            for part in [&look, &shape] {
+                if number(tree.get(part.1, n.seen)?.1) != Some(self.round) {
+                    return Ok(false);
+                }
+            }
+            let (entry, mesh) = (tree.get(quick, n.entry)?, tree.get(quick, n.mesh)?);
+            if !qjs::JS_IsStrictEqual(ctx, tree.get(look.1, n.entry)?.1, entry.1)
+                || tree.is(entry.1, n.gone)?
+                || tree.is(entry.1, n.late)?
+                || tree.is(mesh.1, n.gone)?
+            {
+                return Ok(false);
+            }
+            for (one, other, name) in [(&entry, quick, n.ways), (&shape, mesh.1, n.stamp)] {
+                if number(tree.get(one.1, name)?.1) != number(tree.get(other, name)?.1) {
+                    return Ok(false);
+                }
+            }
+            self.set(tree, mesh.1, n.used, self.round)?;
+        }
+        Ok(true)
+    }
+
+    unsafe fn set(&self, tree: &Look, object: JSValue, name: JSAtom, value: f64) -> Step<()> {
+        let value = match value == f64::from(value as i32) {
+            true => qjs::JS_MKVAL(qjs::JS_TAG_INT, value as i32),
+            false => qjs::JS_NewFloat64(value),
+        };
+        match unsafe { qjs::JS_SetProperty(tree.0, object, name, value) } < 0 {
+            true => Err(Thrown),
+            false => Ok(()),
+        }
+    }
+}
+
 /// Goes through a scene for a camera, as `walk` of `three/render.js` does, and notes what there is to see or gives light.
+/// Those that `still` can show are left out.
 /// Says no if something decides only on the way what is below it.
 unsafe fn seen(
     tree: &Look,
@@ -579,6 +705,7 @@ unsafe fn seen(
     mask: i32,
     deep: u32,
     all: &mut Vec<Held>,
+    still: &mut Option<Still>,
 ) -> Step<bool> {
     let (ctx, n) = (tree.0, &tree.1);
     unsafe {
@@ -602,6 +729,13 @@ unsafe fn seen(
                 n.is_sky,
             ] {
                 if tree.is(object, kind)? {
+                    if kind == n.is_mesh {
+                        if let Some(still) = still {
+                            if still.show(tree, object)? {
+                                break;
+                            }
+                        }
+                    }
                     all.push(Held(ctx, qjs::JS_DupValue(ctx, object)));
                     break;
                 }
@@ -614,7 +748,7 @@ unsafe fn seen(
         }
         for index in 0..count as u32 {
             let child = Held(ctx, qjs::JS_GetPropertyUint32(ctx, children.1, index));
-            if !seen(tree, child.1, mask, deep + 1, all)? {
+            if !seen(tree, child.1, mask, deep + 1, all, still)? {
                 return Ok(false);
             }
         }
@@ -660,28 +794,64 @@ pub(super) fn maths<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
         unsafe { tree.follow(object.as_raw(), force, 0) }
             .map_err(|Thrown| rquickjs::Error::Exception)
     };
-    let look =
-        move |ctx: Ctx<'js>, scene: Object<'js>, mask: f64| -> rquickjs::Result<Value<'js>> {
-            let look = Look(ctx.as_raw().as_ptr(), names);
-            let mut found = Vec::new();
-            // Safety: all of them belong to this context, and what is found is held.
-            let is_whole =
-                unsafe { seen(&look, scene.as_raw(), mask as i64 as i32, 0, &mut found) };
-            if !is_whole.map_err(|Thrown| rquickjs::Error::Exception)? {
-                return Ok(Value::new_bool(ctx, false));
-            }
-            let list = Array::new(ctx)?;
-            for (index, object) in found.into_iter().enumerate() {
-                // Safety: the list takes a value of its own.
-                let object = unsafe {
-                    let ctx = list.ctx().clone();
-                    let raw = qjs::JS_DupValue(ctx.as_raw().as_ptr(), object.1);
-                    Value::from_raw(ctx, raw)
-                };
-                list.set(index, object)?;
-            }
-            Ok(list.into_value())
+    let look = move |ctx: Ctx<'js>,
+                     scene: Object<'js>,
+                     mask: f64,
+                     how: Value<'js>|
+          -> rquickjs::Result<Value<'js>> {
+        let look = Look(ctx.as_raw().as_ptr(), names);
+        let how = how.into_object();
+        let (mut found, mut ids, mut places) = (Vec::new(), Vec::new(), Vec::new());
+        let ask = how.as_ref().map(|how| how.get::<_, Function>("ask"));
+        let ask = ask.transpose()?;
+        let mut still = match (&how, &ask) {
+            (Some(how), Some(ask)) => Some(Still {
+                round: how.get("round")?,
+                layer: how.get::<_, f64>("layer")? as i64 as i32,
+                shadows: how.get("shadows")?,
+                ask: ask.as_raw(),
+                ids: &mut ids,
+                places: &mut places,
+                calls: 0,
+                triangles: 0.0,
+            }),
+            _ => None,
         };
+        // Safety: all of them belong to this context, and what is found is held.
+        let is_whole = unsafe {
+            seen(
+                &look,
+                scene.as_raw(),
+                mask as i64 as i32,
+                0,
+                &mut found,
+                &mut still,
+            )
+        };
+        let is_whole = is_whole.map_err(|Thrown| rquickjs::Error::Exception)?;
+        let counted = still.map(|still| (still.calls, still.triangles));
+        if let (Some(how), Some((calls, triangles))) = (&how, counted) {
+            // Also of a walk that JavaScript begins anew, as their places are noted as sent.
+            how.set("ids", TypedArray::new(ctx.clone(), ids)?)?;
+            how.set("places", TypedArray::new(ctx.clone(), places)?)?;
+            how.set("calls", calls)?;
+            how.set("triangles", triangles)?;
+        }
+        if !is_whole {
+            return Ok(Value::new_bool(ctx, false));
+        }
+        let list = Array::new(ctx)?;
+        for (index, object) in found.into_iter().enumerate() {
+            // Safety: the list takes a value of its own.
+            let object = unsafe {
+                let ctx = list.ctx().clone();
+                let raw = qjs::JS_DupValue(ctx.as_raw().as_ptr(), object.1);
+                Value::from_raw(ctx, raw)
+            };
+            list.set(index, object)?;
+        }
+        Ok(list.into_value())
+    };
     all.set("seen", Function::new(ctx.clone(), look)?)?;
     all.set("follow", Function::new(ctx.clone(), follow)?)?;
     Ok(all)

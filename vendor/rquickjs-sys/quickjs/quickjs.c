@@ -8914,10 +8914,64 @@ static void JS_ThrowInterrupted(JSContext *ctx)
     JS_SetUncatchableError(ctx, ctx->rt->current_exception);
 }
 
+/* Changed for A Real Engine: notes which functions run, see profile.md. */
+#ifdef QUICKJS_SAMPLER
+#define SAMPLE_COUNTER 100
+#define SAMPLE_NS 500000
+#define SAMPLE_LINE 16384
+static FILE *samples;
+static int samples_state; /* 0: not asked yet, 1: on, 2: off */
+
+static no_inline void take_sample(JSContext *ctx)
+{
+    /* Workers have threads of their own. */
+    static _Thread_local uint64_t last;
+    static _Thread_local char line[SAMPLE_LINE];
+    uint64_t now = js__hrtime_ns(), passed = last ? now - last : 0;
+    int size;
+    if (last && passed < SAMPLE_NS)
+        return;
+    size = snprintf(line, sizeof(line), "%p %u", (void *)ctx->rt, (unsigned)(passed / 1000));
+    for (JSStackFrame *sf = ctx->rt->current_stack_frame; sf && size < SAMPLE_LINE - 300; sf = sf->prev_frame) {
+        JSObject *p;
+        const char *name;
+        if (JS_VALUE_GET_TAG(sf->cur_func) != JS_TAG_OBJECT)
+            continue;
+        p = JS_VALUE_GET_OBJ(sf->cur_func);
+        name = get_func_name(ctx, sf->cur_func);
+        size += snprintf(line + size, 100, ";%.90s", name && *name ? name : "?");
+        JS_FreeCString(ctx, name);
+        if (js_class_has_bytecode(p->class_id)) {
+            JSFunctionBytecode *b = p->u.func.function_bytecode;
+            int col, at = find_line_num(ctx, b, 0, &col);
+            const char *file = b->filename ? JS_AtomToCString(ctx, b->filename) : NULL;
+            size += snprintf(line + size, 150, "@%.130s:%d", file ? file : "?", at);
+            JS_FreeCString(ctx, file);
+        }
+    }
+    line[size] = '\n';
+    line[size + 1] = 0;
+    fputs(line, samples);
+    /* Without the time that this took. */
+    last = js__hrtime_ns();
+}
+#endif
+
 static no_inline __exception int __js_poll_interrupts(JSContext *ctx)
 {
     JSRuntime *rt = ctx->rt;
     ctx->interrupt_counter = JS_INTERRUPT_COUNTER_INIT;
+#ifdef QUICKJS_SAMPLER
+    if (!samples_state) {
+        const char *name = getenv("QUICKJS_SAMPLES");
+        samples = name ? fopen(name, "w") : NULL;
+        samples_state = samples ? 1 : 2;
+    }
+    if (samples_state == 1) {
+        ctx->interrupt_counter = SAMPLE_COUNTER;
+        take_sample(ctx);
+    }
+#endif
     if (rt->interrupt_handler) {
         if (rt->interrupt_handler(ctx, rt->interrupt_opaque)) {
             JS_ThrowInterrupted(ctx);
