@@ -22,6 +22,7 @@
 - Pixel-perfect 2D: pixel art is enlarged by whole numbers and moves without flicker
 - Roads can have red and white curbs that follow the bends
 - Pages for three.js make their own sound, and can wait until everything shows before a match begins
+- Pages for three.js that hold the mouse give it back with Escape on computers too, so that their pause menus open
 
 **Fixed**
 - Bounced light also shows while a game plays in the editor

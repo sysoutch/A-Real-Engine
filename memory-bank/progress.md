@@ -3,6 +3,12 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Escape gives the mouse back in games made with three.js
+
+- Taskitty 379. A page that holds the mouse (pointer lock) usually pauses when it is gone. Browsers take it away with Escape, and a window on a computer did not, so Escape did nothing in a match of Bottlefield. Now
+  `page.js` gives it back, and does not pass that key on, as in Chrome.
+- Checked: the tests of `real_script` with a new one, Clippy for that crate. Bottlefield's own notes say how it was played.
+
 ## 2026-12-30: Full screen for every exported game
 
 - Taskitty 373. F11 and Alt+Enter turn between a window and the whole screen (`ScreenKeys` in `real_engine/src/window.rs`). The game hears F11 too: if it turns the screen itself, the engine leaves it alone. Alt+Enter stays

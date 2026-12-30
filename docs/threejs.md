@@ -71,7 +71,8 @@ its vectors.
 - **Order**: `renderOrder` and `depthTest: false`
 - **Light**: ambient, hemisphere, directional, point and spot lights, and shadows
 - **Movement**: `AnimationMixer`, clips, characters with bones, and curves
-- **Clicks and touches**: `Raycaster`, and events for mouse, fingers and keys
+- **Clicks and touches**: `Raycaster`, and events for mouse, fingers and keys. A page
+  that holds the mouse gives it back with Escape, as in browsers
 - **Add-ons**: `GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils`,
   `RoundedBoxGeometry`, `RoomEnvironment`, `Sky`, `Octree`, `Capsule`, the
   controls Orbit, Map, Fly, FirstPerson, PointerLock and Drag, and

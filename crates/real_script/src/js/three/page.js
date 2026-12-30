@@ -895,7 +895,9 @@ export const page = {
     const input = $engine.command("input");
     for (const code of input.down) {
       held.add(code);
-      press("keydown", code);
+      // Browsers give the mouse back with Escape and tell the page only that. In a window on a computer nobody else does it.
+      if (code === "Escape" && document.pointerLockElement) document.exitPointerLock();
+      else press("keydown", code);
     }
     for (const code of input.up) {
       held.delete(code);

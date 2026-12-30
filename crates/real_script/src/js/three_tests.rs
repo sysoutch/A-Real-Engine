@@ -312,6 +312,45 @@ fn pages_know_when_the_player_turns_the_whole_screen() {
     assert!(!app.world.resource::<WindowState>().fullscreen);
 }
 
+/// The player gets the mouse back with Escape, which browsers do by themselves and tell the page as a lock that is gone.
+#[test]
+fn escape_gives_the_mouse_back() {
+    let (mut app, _) = run(
+        r#"
+        import * as THREE from "three";
+        document.addEventListener("pointerlockchange", () => note(`${!!document.pointerLockElement}`));
+        window.addEventListener("keydown", ({ code }) => {
+          note(code);
+          if (code === "KeyL") document.body.requestPointerLock();
+        });
+        "#,
+        2,
+    );
+    let press = |app: &mut App, key: KeyCode| {
+        app.world.resource_mut::<Input>().set_key(key, true);
+        app.tick(0.1);
+        let mut window = app.world.resource_mut::<WindowState>();
+        window.cursor_held = window.cursor_locked;
+        app.world.resource_mut::<Input>().set_key(key, false);
+        app.tick(0.1);
+        (
+            app.world.resource::<WindowState>().cursor_locked,
+            notes(app),
+        )
+    };
+    let locks = (true, vec!["KeyL".to_string(), "true".to_string()]);
+    assert_eq!(press(&mut app, KeyCode::KeyL), locks);
+    assert_eq!(
+        press(&mut app, KeyCode::Escape),
+        (false, vec!["false".into()])
+    );
+    // Without the mouse it is a key like others.
+    assert_eq!(
+        press(&mut app, KeyCode::Escape),
+        (false, vec!["Escape".into()])
+    );
+}
+
 #[test]
 fn a_page_begins_anew_when_a_file_changes() {
     // What a page imports knows the window too, also without three.js in it.
