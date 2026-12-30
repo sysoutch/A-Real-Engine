@@ -4,17 +4,22 @@
 //! The first scene is loaded meanwhile, so most of this time would pass anyway.
 //! Any key, click or touch ends it early.
 
+pub mod ascii;
+pub mod gem;
+mod logo;
+
 use std::path::Path;
 
 use real_engine::input::Input;
 use real_engine::prelude::*;
 use real_scene::{Keep, Loading, SaveStore, Scenes};
 use real_script::Saves;
-use real_ui::{UiBar, UiElement, UiList, UiPanel, UiText, MEDIUM};
+use real_ui::{UiBar, UiElement, UiList, UiPanel, UiText, MEDIUM, MONOSPACE};
 use serde::{Deserialize, Serialize};
 
 use crate::pack::Files;
 use crate::project::{add_all, Project};
+pub use logo::Logo;
 
 /// The gem, with 256 pixels to each side. `tools/share.py` of A-Real-Engine-Website writes it.
 pub const LOGO: &[u8] = include_bytes!("logo.png");
@@ -27,8 +32,6 @@ pub const LONGEST: f32 = 10.0;
 
 /// All sizes are in units, of which the shorter side of the screen has 720.
 pub const TEXT: f32 = 26.0;
-pub const GEM: f32 = 150.0;
-pub const NAME: Vec2 = Vec2::new(300.0, 300.0 * 72.0 / 462.0);
 /// The longest side of an image of the developer.
 pub const IMAGE: f32 = 320.0;
 pub const GAP: f32 = 22.0;
@@ -59,6 +62,8 @@ pub struct MadeWith {
     pub show: bool,
     /// Small, above the picture. It can be empty.
     pub text: String,
+    /// Which version of the engine's gem and name is shown.
+    pub logo: Logo,
     /// An image of the project instead of the engine's gem and name.
     pub image: String,
     /// Behind it, in sRGB from 0 to 255.
@@ -72,6 +77,7 @@ impl Default for MadeWith {
         Self {
             show: true,
             text: "Made with".into(),
+            logo: Logo::default(),
             image: String::new(),
             background: [20, 22, 28],
             seconds: 2.0,
@@ -83,11 +89,16 @@ impl MadeWith {
     /// The colors of the small text and of the name, which can be read on the
     /// background.
     pub fn colors(&self) -> ([u8; 3], [u8; 3]) {
-        let [r, g, b] = self.background.map(f32::from);
-        match 0.299 * r + 0.587 * g + 0.114 * b > 140.0 {
+        match self.is_light() {
             true => ON_LIGHT,
             false => ON_DARK,
         }
+    }
+
+    /// Whether what is on the background has to be dark.
+    pub fn is_light(&self) -> bool {
+        let [r, g, b] = self.background.map(f32::from);
+        0.299 * r + 0.587 * g + 0.114 * b > 140.0
     }
 }
 
@@ -103,6 +114,8 @@ struct Opening {
     content: Entity,
     glow: Entity,
     bar: Entity,
+    /// The engine's logo, unless there is an image of the developer.
+    logo: Option<logo::Shown>,
 }
 
 /// A game in a folder as players see it, with what it shows at the start.
@@ -110,6 +123,15 @@ pub fn play(folder: &Path) -> Result<App, String> {
     let project = Project::load(folder)?;
     let mut app = App::new();
     start(&mut app, project.files())?;
+    Ok(app)
+}
+
+/// The same with another start screen than the project's, to look at one.
+pub fn play_with(folder: &Path, look: &MadeWith) -> Result<App, String> {
+    let project = Project::load(folder)?;
+    let mut app = App::new();
+    let settings = add_all(&mut app, project.files(), true)?;
+    show(&mut app, look, settings.main_scene)?;
     Ok(app)
 }
 
@@ -135,8 +157,12 @@ pub fn play_beside(folder: &Path, player: &str, scene: &str, text: Vec<u8>) -> R
 /// The same from the files of a project.
 pub fn start(app: &mut App, files: Files) -> Result<(), String> {
     let settings = add_all(app, files, true)?;
-    let (world, scene) = (&mut app.world, settings.main_scene);
-    if !settings.made_with.show {
+    show(app, &settings.made_with, settings.main_scene)
+}
+
+fn show(app: &mut App, look: &MadeWith, scene: String) -> Result<(), String> {
+    let world = &mut app.world;
+    if !look.show {
         real_scene::change(world, &scene).map_err(|error| error.to_string())?;
         return Ok(());
     }
@@ -144,7 +170,7 @@ pub fn start(app: &mut App, files: Files) -> Result<(), String> {
         return Err(format!("there is no scene {scene}"));
     }
     world.resource_mut::<Loading>().hurry(&scene);
-    open(world, &settings.made_with, scene);
+    open(world, look, scene);
     app.add_systems(Stage::Update, go_on);
     Ok(())
 }
@@ -195,24 +221,15 @@ fn open(world: &mut World, look: &MadeWith, scene: String) {
     if own.is_none() && !look.image.is_empty() {
         log::error!("{}: the image for the start is not there", look.image);
     }
-    let pictures = match own {
-        Some(image) => {
-            let size = known
-                .get(image)
-                .map(|image| fitted(image.width, image.height));
-            vec![(image, size.unwrap_or(Vec2::splat(IMAGE)))]
-        }
-        None => {
-            let mut images = world.resource_mut::<Assets<Image>>();
-            let gem = Image::from_bytes(LOGO).expect("it is a picture");
-            vec![
-                (images.add(gem), Vec2::splat(GEM)),
-                (images.add(wordmark()), NAME),
-            ]
-        }
+    let own_size = own.and_then(|image| known.get(image));
+    let own_size = own_size.map(|image| fitted(image.width, image.height));
+    // The small text goes with the letters below it.
+    let font = match own.is_none() && look.logo == Logo::Ascii {
+        true => MONOSPACE,
+        false => MEDIUM,
     };
-    let font = world.resource::<Assets<real_ui::Font>>().find(MEDIUM);
-    let (text_color, name_color) = look.colors();
+    let font = world.resource::<Assets<real_ui::Font>>().find(font);
+    let (text_color, _) = look.colors();
     let screen = world
         .spawn((
             UiElement {
@@ -260,32 +277,32 @@ fn open(world: &mut World, look: &MadeWith, scene: String) {
             ChildOf(screen),
         ))
         .id();
-    let ordered = |order: i32, size: Vec2| UiElement {
-        order,
-        size,
-        ..UiElement::default()
-    };
     if !look.text.is_empty() {
         let text = UiText {
             color: linear(text_color),
             font,
             ..UiText::new(look.text.clone(), TEXT)
         };
-        world.spawn((ordered(0, Vec2::ZERO), text, ChildOf(content)));
+        world.spawn((UiElement::default(), text, ChildOf(content)));
     }
-    for (order, (image, size)) in (1..).zip(pictures) {
-        let picture = UiPanel {
-            // Only the engine's name is white and takes any color.
-            color: match (own, order) {
-                (None, 2) => linear(name_color),
-                _ => Vec4::ONE,
-            },
-            image: Some(image),
-            corner: 0.0,
-            ..UiPanel::default()
-        };
-        world.spawn((ordered(order, size), picture, ChildOf(content)));
-    }
+    let logo = match own {
+        Some(image) => {
+            let element = UiElement {
+                order: 1,
+                size: own_size.unwrap_or(Vec2::splat(IMAGE)),
+                ..UiElement::default()
+            };
+            let picture = UiPanel {
+                color: Vec4::ONE,
+                image: Some(image),
+                corner: 0.0,
+                ..UiPanel::default()
+            };
+            world.spawn((element, picture, ChildOf(content)));
+            None
+        }
+        None => Some(logo::Shown::new(world, look, content, 1)),
+    };
     // Only seen if the first scene takes longer than all of this.
     let bar = world
         .spawn((
@@ -318,6 +335,7 @@ fn open(world: &mut World, look: &MadeWith, scene: String) {
         content,
         glow,
         bar,
+        logo,
     });
 }
 
@@ -344,6 +362,9 @@ fn go_on(world: &mut World) {
         return;
     };
     let step = world.resource::<Time>().real_delta.min(LONGEST_STEP);
+    if let Some(logo) = &mut opening.logo {
+        logo.go_on(world, step);
+    }
     if let Some(leaving) = &mut opening.leaving {
         *leaving += step;
         let words = 1.0 - smooth(*leaving / WORDS_LEAVE);
@@ -444,6 +465,30 @@ mod tests {
         }
         assert!(has_hero(&mut app));
         assert!(texts(&mut app).is_empty(), "it is gone");
+    }
+
+    #[test]
+    fn the_logo_turns_in_3d_and_in_letters() {
+        for logo in ["ThreeD", "Ascii"] {
+            let settings = format!(r#"(main_scene: "a.scene.ron", made_with: (logo: {logo}))"#);
+            let mut app = game(&settings);
+            let seen = |app: &mut App| {
+                let opening = app.world.resource::<Opening>();
+                let gem = opening.logo.as_ref().unwrap().gem;
+                if let Some(text) = app.world.get::<UiText>(gem) {
+                    return text.text.clone().into_bytes();
+                }
+                let image = app.world.get::<UiPanel>(gem).unwrap().image.unwrap();
+                let images = app.world.resource::<Assets<Image>>();
+                images.get(image).unwrap().rgba.clone()
+            };
+            app.tick(1.0 / 30.0);
+            let first = seen(&mut app);
+            for _ in 0..40 {
+                app.tick(1.0 / 30.0);
+            }
+            assert!(first != seen(&mut app), "{logo} stands still");
+        }
     }
 
     #[test]

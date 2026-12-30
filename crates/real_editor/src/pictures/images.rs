@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use egui::Pos2;
+use real_runtime::made_with::Logo;
 use real_runtime::AssetKind;
 
 use super::{copy_folder, Robot};
@@ -112,6 +113,30 @@ pub(super) fn start_screen(robot: &mut Robot, folder: &Path) -> Result<(), Strin
         robot.point(Pos2::new(width as f32 * 0.5, 4.0));
         robot.wait(20);
         robot.save_picture(&folder.join(format!("{width}-start.png")))?;
+        // The versions of the engine's logo, chosen with the mouse.
+        for logo in Logo::ALL {
+            let combo = robot.spot("start picture")?;
+            robot.click(combo);
+            robot.wait(10);
+            if logo == Logo::ThreeD {
+                robot.save_picture(&folder.join(format!("{width}-start-menu.png")))?;
+            }
+            let entry = robot.spot(&format!("start logo {logo:?}"))?;
+            robot.click(entry);
+            robot.point(Pos2::new(width as f32 * 0.5, 4.0));
+            robot.wait(20);
+            if robot.workspace().project.settings.made_with.logo != logo {
+                return Err(format!("the logo {logo:?} was not chosen"));
+            }
+            robot.save_picture(&folder.join(format!("{width}-start-{logo:?}.png")))?;
+            // It plays under the mouse.
+            let picture = robot.spot("start preview")?;
+            robot.point(picture);
+            robot.wait(12);
+            robot.save_picture(&folder.join(format!("{width}-start-{logo:?}-plays.png")))?;
+            robot.point(Pos2::new(width as f32 * 0.5, 4.0));
+            robot.wait(10);
+        }
         let look = &mut robot.workspace().project.settings.made_with;
         look.background = [236, 232, 220];
         robot.wait(10);
@@ -126,6 +151,9 @@ pub(super) fn start_screen(robot: &mut Robot, folder: &Path) -> Result<(), Strin
         robot.wait(10);
         robot.save_picture(&folder.join(format!("{width}-start-off.png")))?;
         let settings = real_runtime::Project::load(&project)?.settings;
+        if settings.made_with.logo != Logo::Ascii {
+            return Err("the version of the logo was not saved".into());
+        }
         if settings.made_with.show || settings.made_with.text != "A game by" {
             return Err("the start screen was not saved".into());
         }

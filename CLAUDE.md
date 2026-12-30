@@ -125,7 +125,7 @@ cargo fmt --check
   `cargo run --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.
   The editor's Interface tab: `cargo run --bin real_editor -- --shot <folder> parts`.
-- The start screen of exported games ("Made with"): `cargo run --example made_with -- <folder> [project]`, and its settings: `cargo run --bin real_editor -- --shot <folder> start`.
+- The start screen of exported games ("Made with"): `cargo run --example made_with -- <folder> [project] [logo]`, and its settings: `cargo run --bin real_editor -- --shot <folder> start`.
 - The card while the editor starts and the loading screen of projects: `cargo run --bin real_editor -- --shot <folder> opening`.
 - A copy of a scene, made with the mouse: `cargo run --bin real_editor -- --shot <folder> copy`.
 - The sprites of the Platformer: `python crates/real_demos/tools/platformer_pictures.py`.

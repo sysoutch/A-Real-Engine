@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: The start screen shows the logo in 3D, as an image or in ASCII
+
+- Taskitty 377. `made_with.logo` in the settings of a project: `ThreeD`, `Image` (as before, and what old projects keep) or `Ascii`. In the Inspector it is part of "Start picture", beside the images of the project.
+- 3D (`made_with/gem.rs`): the cut gem of the logo as a solid. Light is followed through it, with refraction, reflection inside and a color that gets deeper on the way. It is drawn on the processor into a picture, so it looks the
+  same in 2D games, in browsers and in the editor and needs nothing of the scene that loads behind it. It takes a third of the time at most, and fewer pixels on slow computers.
+- ASCII (`made_with/ascii.rs`): the same gem as real text, a color for each side and lines along its edges. The letters appear bit by bit, and the name is typed.
+- The small picture in the settings moves while the mouse is over it.
+- `cargo run --example made_with -- <folder> [project] [logo]` makes pictures of all versions on dark and light backgrounds in four sizes.
+
 ## 2026-12-30: Games have a version and a publisher
 
 - Taskitty 380. `version` and `publisher` in the settings of a project, in the Inspector and for the assistant. The exported program for Windows names them in its properties (`dress.rs`). Before, every game was 1.0.0.0
