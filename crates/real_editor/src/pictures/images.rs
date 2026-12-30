@@ -118,7 +118,7 @@ pub(super) fn start_screen(robot: &mut Robot, folder: &Path) -> Result<(), Strin
             let combo = robot.spot("start picture")?;
             robot.click(combo);
             robot.wait(10);
-            if logo == Logo::ThreeD {
+            if logo == Logo::ALL[0] {
                 robot.save_picture(&folder.join(format!("{width}-start-menu.png")))?;
             }
             let entry = robot.spot(&format!("start logo {logo:?}"))?;
@@ -151,7 +151,7 @@ pub(super) fn start_screen(robot: &mut Robot, folder: &Path) -> Result<(), Strin
         robot.wait(10);
         robot.save_picture(&folder.join(format!("{width}-start-off.png")))?;
         let settings = real_runtime::Project::load(&project)?.settings;
-        if settings.made_with.logo != Logo::Ascii {
+        if settings.made_with.logo != Logo::ALL[Logo::ALL.len() - 1] {
             return Err("the version of the logo was not saved".into());
         }
         if settings.made_with.show || settings.made_with.text != "A game by" {

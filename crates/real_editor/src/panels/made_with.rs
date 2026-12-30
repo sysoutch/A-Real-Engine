@@ -8,7 +8,7 @@ use egui::{
     pos2, vec2, Align2, Color32, FontId, Galley, Rect, Sense, TextureHandle, TextureOptions, Ui,
 };
 use real_engine::prelude::Vec2;
-use real_runtime::made_with::{self, ascii, gem::Gem, Logo, MadeWith};
+use real_runtime::made_with::{self, ascii, pixels, Logo, MadeWith};
 use real_runtime::{AssetKind, Project};
 
 use crate::inspector;
@@ -21,7 +21,7 @@ const WIDE: f32 = 16.0 / 9.0;
 /// Seconds between two pictures of what moves.
 const STEP: f32 = 1.0 / 20.0;
 /// The moment that is seen while the mouse is elsewhere, in seconds after the start.
-const STILL: f32 = 1.6;
+const STILL: f32 = 1.75;
 /// So many units of the screen are seen from top to bottom. A game has 720, but there is nothing
 /// near the edges, and the logo would be tiny.
 const UNITS: f32 = 520.0;
@@ -78,7 +78,7 @@ pub(super) fn settings(
         })
         .response
         .on_hover_text(
-            "The logo of A Real Engine in 3D, as an image or in ASCII, or an image of your project, such as the logo of your studio.",
+            "The logo of A Real Engine in gold, in 3D, in pixel art or in ASCII, or an image of your project, such as the logo of your studio.",
         );
     spots.push(("start picture".into(), combo.rect));
     ui.end_row();
@@ -133,31 +133,68 @@ fn wordmark() -> Option<image::RgbaImage> {
     ))
 }
 
-/// The gem in 3D as it is after some seconds.
-fn gem_in_3d(ui: &Ui, seconds: f32, wide: f32) -> TextureHandle {
+/// What is seen of a picture that is only made larger or smaller here. Large pixels stay sharp.
+fn sampled(picture: &real_engine::prelude::Image) -> (egui::ColorImage, TextureOptions) {
+    let size = [picture.width as usize, picture.height as usize];
+    let options = match picture.nearest {
+        true => TextureOptions {
+            magnification: egui::TextureFilter::Nearest,
+            ..TextureOptions::LINEAR
+        },
+        false => TextureOptions::LINEAR,
+    };
+    let picture = egui::ColorImage::from_rgba_unmultiplied(size, &picture.rgba);
+    (picture, options)
+}
+
+/// The gem of a version of the logo as it is after some seconds.
+fn gem(ui: &Ui, logo: Logo, seconds: f32, wide: f32) -> TextureHandle {
     let side = (wide * ui.ctx().pixels_per_point()).round();
     let side = side.clamp(16.0, 512.0) as u32;
+    let drawn = (logo, seconds, side);
     let id = egui::Id::unique("start screen gem");
-    let known = ui.data(|data| data.get_temp::<((f32, u32), TextureHandle)>(id));
-    if let Some((_, texture)) = known
-        .as_ref()
-        .filter(|(drawn, _)| *drawn == (seconds, side))
-    {
+    let known = ui.data(|data| data.get_temp::<((Logo, f32, u32), TextureHandle)>(id));
+    if let Some((_, texture)) = known.as_ref().filter(|known| known.0 == drawn) {
         return texture.clone();
     }
-    let gem = Gem::new(Logo::ThreeD.turned(seconds)).picture(side);
-    let size = [gem.width as usize, gem.height as usize];
-    let gem = egui::ColorImage::from_rgba_unmultiplied(size, &gem.rgba);
+    let (picture, options) = sampled(&logo.gem(seconds, side));
     let texture = match known {
         Some((_, mut texture)) => {
-            texture.set(gem, TextureOptions::LINEAR);
+            texture.set(picture, options);
             texture
         }
-        None => ui
-            .ctx()
-            .load_texture("gem in 3d", gem, TextureOptions::LINEAR),
+        None => ui.ctx().load_texture("gem", picture, options),
     };
-    ui.data_mut(|data| data.insert_temp(id, ((seconds, side), texture.clone())));
+    ui.data_mut(|data| data.insert_temp(id, (drawn, texture.clone())));
+    texture
+}
+
+/// The small text in pixel art, unless it is written in a font.
+fn pixel_text(ui: &Ui, look: &MadeWith) -> Option<TextureHandle> {
+    let id = egui::Id::unique("start screen small text");
+    let wanted = (look.logo, look.text.clone(), look.is_light());
+    type Known = ((Logo, String, bool), Option<TextureHandle>);
+    let known = ui.data(|data| data.get_temp::<Known>(id));
+    if let Some((_, texture)) = known.filter(|known| known.0 == wanted) {
+        return texture;
+    }
+    let texture = look.pixel_text().map(|text| {
+        let (picture, options) = sampled(&text);
+        ui.ctx().load_texture("pixel text", picture, options)
+    });
+    ui.data_mut(|data| data.insert_temp(id, (wanted, texture.clone())));
+    texture
+}
+
+/// The name in pixel art.
+fn pixel_name(ui: &Ui, color: [u8; 3]) -> TextureHandle {
+    let id = egui::Id::unique(("start screen name", color));
+    if let Some(known) = ui.data(|data| data.get_temp::<TextureHandle>(id)) {
+        return known;
+    }
+    let (picture, options) = sampled(&pixels::name(color));
+    let texture = ui.ctx().load_texture("pixel name", picture, options);
+    ui.data_mut(|data| data.insert_temp(id, texture.clone()));
     texture
 }
 
@@ -192,21 +229,19 @@ enum Part {
 /// The engine's logo, from top to bottom.
 fn logo(ui: &Ui, look: &MadeWith, seconds: f32, scale: f32) -> [Part; 2] {
     let (_, name_color) = look.colors();
-    let [r, g, b] = name_color;
-    // Only the engine's name is white and takes any color.
     let [gem_wide, name_wide] = look.logo.sizes().map(|size| size.x * scale);
-    let name = || {
-        let name = texture(ui, "wordmark", name_wide, wordmark);
-        Part::Picture(name, Color32::from_rgb(r, g, b))
-    };
     match look.logo {
-        Logo::ThreeD => {
-            let gem = gem_in_3d(ui, seconds, gem_wide);
-            [Part::Picture(Some(gem), Color32::WHITE), name()]
-        }
-        Logo::Image => {
-            let gem = texture(ui, "gem", gem_wide, || Some(crate::hub::logo_picture(256)));
-            [Part::Picture(gem, Color32::WHITE), name()]
+        Logo::ThreeD | Logo::Image | Logo::PixelArt => {
+            let gem = gem(ui, look.logo, seconds, gem_wide);
+            let name = if look.logo == Logo::PixelArt {
+                Part::Picture(Some(pixel_name(ui, name_color)), Color32::WHITE)
+            } else {
+                // This one is white and takes any color.
+                let [r, g, b] = name_color;
+                let name = texture(ui, "wordmark", name_wide, wordmark);
+                Part::Picture(name, Color32::from_rgb(r, g, b))
+            };
+            [Part::Picture(Some(gem), Color32::WHITE), name]
         }
         Logo::Ascii => {
             let there = ascii::there(seconds);
@@ -275,30 +310,42 @@ fn preview(ui: &mut Ui, look: &MadeWith, project: &Project) -> Rect {
         });
         vec![(Part::Picture(picture, Color32::WHITE), size)]
     } else {
-        let moves = look.logo != Logo::Image;
-        let seconds = moment(ui, moves && response.hovered());
+        let seconds = moment(ui, response.hovered());
         let parts = logo(ui, look, seconds, scale).into_iter();
         parts.zip(look.logo.sizes()).collect()
     };
     let ([r, g, b], _) = look.colors();
-    let font = match !own && look.logo == Logo::Ascii {
+    let font = match !own && look.logo.is_old_school() {
         true => FontId::monospace(made_with::TEXT * scale),
         false => FontId::proportional(made_with::TEXT * scale),
     };
     let text = painter.layout_no_wrap(look.text.clone(), font, Color32::from_rgb(r, g, b));
+    // In pixel art it is a picture as well.
+    let drawn = match own {
+        true => None,
+        false => pixel_text(ui, look),
+    };
+    let text_size = drawn.as_ref().map_or(text.size(), |drawn| {
+        let size = drawn.resolution_vec2();
+        size * made_with::pixels::small_pixel(size.x as u32) * scale
+    });
     let gap = made_with::GAP * scale;
     let mut height: f32 = parts.iter().map(|(_, size)| size.y * scale).sum();
     height += gap * (parts.len() - 1) as f32;
     let has_text = !look.text.is_empty();
     if has_text {
-        height += text.size().y + gap;
+        height += text_size.y + gap;
     }
     let mut top = area.center().y - height * 0.5;
     if has_text {
-        let size = text.size();
-        let corner = Align2::CENTER_TOP.anchor_size(pos2(area.center().x, top), size);
-        painter.galley(corner.min, text, WEAK);
-        top += size.y + gap;
+        let place = Align2::CENTER_TOP.anchor_size(pos2(area.center().x, top), text_size);
+        match drawn {
+            Some(drawn) => {
+                painter.image(drawn.id(), place, whole, Color32::WHITE);
+            }
+            None => painter.galley(place.min, text, WEAK),
+        }
+        top += text_size.y + gap;
     }
     for (part, size) in parts {
         let size = vec2(size.x, size.y) * scale;

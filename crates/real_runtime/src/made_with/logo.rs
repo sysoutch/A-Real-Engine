@@ -1,26 +1,29 @@
-//! The engine's logo in its versions: a gem in 3D that turns, an image, or letters.
+//! The engine's logo in its versions: gold, a clear gem in 3D, pixel art, or letters.
 
 use real_engine::prelude::*;
 use real_ui::{Anchor, Font, UiElement, UiPanel, UiText, MONOSPACE};
 use serde::{Deserialize, Serialize};
 use web_time::Instant;
 
-use super::gem::Gem;
-use super::{ascii, linear, wordmark, MadeWith, LOGO};
+use super::gem::{Finish, Gem};
+use super::{ascii, linear, pixels, wordmark, MadeWith};
 
 /// Which version of the logo is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Logo {
-    /// A cut gem that turns in the light.
+    /// A clear cut gem that turns in the light.
     ThreeD,
+    /// Polished gold that stands still, with a gleam that runs over it.
     #[default]
     Image,
     /// Made of letters, and it turns as well.
     Ascii,
+    /// A few large pixels in a few colors. It turns too.
+    PixelArt,
 }
 
 /// The gem and the name, in units.
-const GEM: f32 = 150.0;
+const GEM: f32 = 180.0;
 const GEM_3D: f32 = 200.0;
 const NAME: Vec2 = Vec2::new(300.0, 300.0 * 72.0 / 462.0);
 
@@ -29,12 +32,14 @@ const SPEED: f32 = 0.55;
 /// It begins with a swing of so many radians, which ends that fast.
 const SWING: f32 = 1.5;
 const SWING_ENDS: f32 = 2.4;
-/// The side of the gem that is seen when it stands still.
+/// The side of the gem that is seen when it stands still, and the one of the logo.
 const START: f32 = 0.42;
+const LOGO_TURN: f32 = std::f32::consts::FRAC_PI_4;
 
 /// Seconds between two pictures of the gem. In letters it goes in steps, as on an old screen.
 const STEP: f32 = 1.0 / 30.0;
 const STEP_ASCII: f32 = 1.0 / 14.0;
+const STEP_PIXELS: f32 = 1.0 / 12.0;
 
 /// The most pixels to each side of the gem.
 const MOST_PIXELS: f32 = 480.0;
@@ -47,14 +52,15 @@ const FEWER: f32 = 0.8;
 const FEWEST: f32 = 0.5;
 
 impl Logo {
-    pub const ALL: [Self; 3] = [Self::ThreeD, Self::Image, Self::Ascii];
+    pub const ALL: [Self; 4] = [Self::Image, Self::ThreeD, Self::PixelArt, Self::Ascii];
 
     /// As the editor calls it.
     pub fn label(self) -> &'static str {
         match self {
             Self::ThreeD => "Logo in 3D",
-            Self::Image => "Logo as image",
+            Self::Image => "Golden logo",
             Self::Ascii => "Logo in ASCII",
+            Self::PixelArt => "Logo in pixel art",
         }
     }
 
@@ -64,12 +70,33 @@ impl Logo {
             Self::ThreeD => [Vec2::splat(GEM_3D), NAME],
             Self::Image => [Vec2::splat(GEM), NAME],
             Self::Ascii => [ascii::gem_size(), ascii::name_size()],
+            Self::PixelArt => {
+                [pixels::gem_size(), pixels::name_size()].map(|size| size * pixels::PIXEL)
+            }
         }
     }
 
     /// How far the gem has turned after some seconds, in radians.
     pub fn turned(self, seconds: f32) -> f32 {
-        START + SPEED * seconds - SWING * (-SWING_ENDS * seconds).exp()
+        match self {
+            Self::Image => LOGO_TURN,
+            _ => START + SPEED * seconds - SWING * (-SWING_ENDS * seconds).exp(),
+        }
+    }
+
+    /// The gem after some seconds, with so many pixels to each side. In letters it is a text instead.
+    pub fn gem(self, seconds: f32, side: u32) -> Image {
+        let turn = self.turned(seconds);
+        match self {
+            Self::PixelArt => pixels::gem(turn, seconds),
+            Self::ThreeD => Gem::new(turn).picture(side, Finish::Glass, seconds),
+            _ => Gem::new(turn).picture(side, Finish::Metal, seconds),
+        }
+    }
+
+    /// Whether the small text above it has the letters of an old screen.
+    pub fn is_old_school(self) -> bool {
+        matches!(self, Self::Ascii | Self::PixelArt)
     }
 }
 
@@ -78,12 +105,14 @@ pub(super) struct Shown {
     logo: Logo,
     pub(super) gem: Entity,
     name: Entity,
-    /// The picture of the gem in 3D.
+    /// The small text in pixel art, with its size in pixels.
+    small: Option<(Entity, Vec2)>,
+    /// The picture of the gem, unless it is made of letters.
     picture: Option<Handle<Image>>,
     /// Seconds since it is there, and when it is drawn again.
     seconds: f32,
     next: f32,
-    /// Which part of the pixels a gem in 3D has.
+    /// Which part of the pixels it has.
     detail: f32,
 }
 
@@ -121,14 +150,15 @@ impl Shown {
             })
         } else {
             let mut images = world.resource_mut::<Assets<Image>>();
-            let gem = images.add(match logo {
-                Logo::ThreeD => Image::empty(false),
-                _ => Image::from_bytes(LOGO).expect("it is a picture"),
-            });
-            picture = (logo == Logo::ThreeD).then_some(gem);
-            let name = images.add(wordmark());
-            // Only the name is white and takes any color.
-            [(0, gem, Vec4::ONE), (1, name, linear(name_color))].map(|(number, image, color)| {
+            let gem = images.add(Image::empty(logo == Logo::PixelArt));
+            picture = Some(gem);
+            // The name in letters of the font is white and takes any color.
+            let (name, color) = match logo {
+                Logo::PixelArt => (pixels::name(name_color), Vec4::ONE),
+                _ => (wordmark(), linear(name_color)),
+            };
+            let name = images.add(name);
+            [(0, gem, Vec4::ONE), (1, name, color)].map(|(number, image, color)| {
                 let panel = UiPanel {
                     color,
                     image: Some(image),
@@ -138,10 +168,26 @@ impl Shown {
                 world.spawn((element(number), panel, ChildOf(content))).id()
             })
         };
+        // The text above it, or it would be the only thing that is not made of pixels.
+        let small = look.pixel_text().map(|text| {
+            let size = Vec2::new(text.width as f32, text.height as f32);
+            let panel = UiPanel {
+                color: Vec4::ONE,
+                image: Some(world.resource_mut::<Assets<Image>>().add(text)),
+                corner: 0.0,
+                ..UiPanel::default()
+            };
+            let element = UiElement {
+                order: order - 1,
+                ..UiElement::default()
+            };
+            (world.spawn((element, panel, ChildOf(content))).id(), size)
+        });
         let mut shown = Self {
             logo,
             gem,
             name,
+            small,
             picture,
             seconds: 0.0,
             next: 0.0,
@@ -154,13 +200,15 @@ impl Shown {
     /// Turns the gem and types the letters.
     pub(super) fn go_on(&mut self, world: &mut World, step: f32) {
         self.seconds += step;
-        if self.logo == Logo::Image || self.seconds < self.next {
+        if self.logo == Logo::PixelArt {
+            self.fit_pixels(world);
+        }
+        if self.seconds < self.next {
             return;
         }
-        let turn = self.logo.turned(self.seconds);
         if self.logo == Logo::Ascii {
             let there = ascii::there(self.seconds);
-            let gem = ascii::gem(turn, there);
+            let gem = ascii::gem(self.logo.turned(self.seconds), there);
             if let Some(mut text) = world.get_mut::<UiText>(self.gem) {
                 (text.text, text.colors) = (gem.text, gem.colors);
             }
@@ -173,16 +221,44 @@ impl Shown {
         let Some(picture) = self.picture else {
             return;
         };
+        if self.logo == Logo::PixelArt {
+            let gem = self.logo.gem(self.seconds, 0);
+            world.resource_mut::<Assets<Image>>().set(picture, gem);
+            self.next = self.seconds + STEP_PIXELS;
+            return;
+        }
         let started = Instant::now();
         let window = world.resource::<WindowState>();
-        let pixels = window.width.min(window.height) as f32 / real_ui::UNITS * GEM_3D;
+        let pixels =
+            window.width.min(window.height) as f32 / real_ui::UNITS * self.logo.sizes()[0].x;
         let side = (pixels.clamp(32.0, MOST_PIXELS) * self.detail).round() as u32;
-        let image = Gem::new(turn).picture(side);
+        let image = self.logo.gem(self.seconds, side);
         world.resource_mut::<Assets<Image>>().set(picture, image);
         let took = started.elapsed().as_secs_f32();
         if took > SLOW {
             self.detail = (self.detail * FEWER).max(FEWEST);
         }
         self.next = self.seconds + STEP.max(took / SHARE);
+    }
+
+    /// Every pixel of the art takes the same whole number of pixels on the screen.
+    fn fit_pixels(&self, world: &mut World) {
+        let window = world.resource::<WindowState>();
+        let scale = window.width.min(window.height).max(1) as f32 / real_ui::UNITS;
+        let whole = |pixel: f32| (pixel * scale).round().max(1.0) / scale;
+        let large = whole(pixels::PIXEL);
+        let small = self.small.map(|(entity, size)| {
+            let pixel = whole(pixels::small_pixel(size.x as u32));
+            (entity, size, pixel)
+        });
+        let sizes = [
+            (self.gem, pixels::gem_size(), large),
+            (self.name, pixels::name_size(), large),
+        ];
+        for (entity, size, pixel) in sizes.into_iter().chain(small) {
+            if let Some(mut element) = world.get_mut::<UiElement>(entity) {
+                element.size = size * pixel;
+            }
+        }
     }
 }

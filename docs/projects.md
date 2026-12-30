@@ -274,14 +274,14 @@ the same on computers, on phones and in browsers.
 It is yours to change, under **Project**:
 
 - **Start text** and **Start picture**: for example "A game by" with the logo of your studio
-- **Start picture** also has the engine's logo in three versions: in 3D, as a cut gem that turns and bends the light, as an
-  image, and in ASCII, made of letters. Point at the small picture in the settings to see it move
+- **Start picture** also has the engine's logo in four versions: in polished gold, in 3D, as a clear cut gem that
+  turns and bends the light, in pixel art, and in ASCII, made of letters. Point at the small picture in the settings to see it move
 - **Start color** and **Start time**: what is behind it, and how long it stays
 - **Start screen**: untick it, and the game begins right away
 
 **Play** in the editor leaves it out.
 
-![The words Made with above a golden gem and the name A Real Engine: as a cut stone, as a flat image and made of letters](https://arealengine.com/img/docs/start-screen.webp "The start screen with the three versions of the logo.")
+![The words Made with above a golden gem and the name A Real Engine: of polished gold, as a clear cut stone, in pixel art and made of letters](https://arealengine.com/img/docs/start-screen.webp "The start screen with the versions of the logo.")
 
 ### For Linux
 

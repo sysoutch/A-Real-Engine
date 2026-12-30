@@ -7,6 +7,7 @@
 pub mod ascii;
 pub mod gem;
 mod logo;
+pub mod pixels;
 
 use std::path::Path;
 
@@ -93,6 +94,12 @@ impl MadeWith {
             true => ON_LIGHT,
             false => ON_DARK,
         }
+    }
+
+    /// The small text as a picture, if the logo is in pixel art and all letters can be drawn so.
+    pub fn pixel_text(&self) -> Option<Image> {
+        let is_drawn = self.logo == Logo::PixelArt && !self.text.is_empty();
+        is_drawn.then(|| pixels::text(&self.text, self.colors().0))?
     }
 
     /// Whether what is on the background has to be dark.
@@ -224,7 +231,7 @@ fn open(world: &mut World, look: &MadeWith, scene: String) {
     let own_size = own.and_then(|image| known.get(image));
     let own_size = own_size.map(|image| fitted(image.width, image.height));
     // The small text goes with the letters below it.
-    let font = match own.is_none() && look.logo == Logo::Ascii {
+    let font = match own.is_none() && look.logo.is_old_school() {
         true => MONOSPACE,
         false => MEDIUM,
     };
@@ -277,7 +284,9 @@ fn open(world: &mut World, look: &MadeWith, scene: String) {
             ChildOf(screen),
         ))
         .id();
-    if !look.text.is_empty() {
+    // In pixel art the logo brings it along.
+    let is_drawn = own.is_none() && look.pixel_text().is_some();
+    if !look.text.is_empty() && !is_drawn {
         let text = UiText {
             color: linear(text_color),
             font,
@@ -468,8 +477,8 @@ mod tests {
     }
 
     #[test]
-    fn the_logo_turns_in_3d_and_in_letters() {
-        for logo in ["ThreeD", "Ascii"] {
+    fn every_version_of_the_logo_moves() {
+        for logo in ["ThreeD", "Image", "Ascii", "PixelArt"] {
             let settings = format!(r#"(main_scene: "a.scene.ron", made_with: (logo: {logo}))"#);
             let mut app = game(&settings);
             let seen = |app: &mut App| {
@@ -484,7 +493,8 @@ mod tests {
             };
             app.tick(1.0 / 30.0);
             let first = seen(&mut app);
-            for _ in 0..40 {
+            // In the middle of the gleam that runs over the golden one.
+            for _ in 0..28 {
                 app.tick(1.0 / 30.0);
             }
             assert!(first != seen(&mut app), "{logo} stands still");

@@ -846,8 +846,8 @@ One player is the host and decides, the others join with a code. `docs/multiplay
 - Before its first scene the game shows "Made with A Real Engine" for a moment. Change it
   in `project_settings` with all its fields, for example `(made_with: (text: "A game by",
   image: "images/studio.png", background: (10, 12, 20), seconds: 2.5))`, or remove it with
-  `(made_with: (show: false))`. Without an image it shows the engine's logo: `logo: ThreeD` is a cut gem
-  that turns, `Image` a flat one, `Ascii` one of letters. Pressing Play in the editor does not show it.
+  `(made_with: (show: false))`. Without an image it shows the engine's logo: `logo: Image` is polished gold,
+  `ThreeD` a clear cut gem that turns, `PixelArt` one of few large pixels, `Ascii` one of letters. Pressing Play in the editor does not show it.
 - It takes the project as it is saved, so `scene_save` first. The game's icon is
   `icon` in `project_settings`, a square image of the project. `version: "1.2.0"` and
   `publisher: "A studio"` there are what Windows shows in the program's properties. Raise the

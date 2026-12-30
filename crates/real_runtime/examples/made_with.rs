@@ -1,6 +1,6 @@
 //! Pictures of what a game shows before its first scene:
 //! `cargo run -p real_runtime --example made_with -- <picture folder> [project folder] [logo]`.
-//! Without the name of a logo (`ThreeD`, `Image`, `Ascii`) it takes all of them, each on a dark and a light background.
+//! Without the name of a logo (`Image`, `ThreeD`, `PixelArt`, `Ascii`) it takes all of them, each on a dark and a light background.
 
 use std::path::Path;
 

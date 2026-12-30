@@ -3,11 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
-## 2026-12-30: The start screen shows the logo in 3D, as an image or in ASCII
+## 2026-12-30: The start screen shows the logo in gold, in 3D, in pixel art or in ASCII
 
-- Taskitty 377. `made_with.logo` in the settings of a project: `ThreeD`, `Image` (as before, and what old projects keep) or `Ascii`. In the Inspector it is part of "Start picture", beside the images of the project.
-- 3D (`made_with/gem.rs`): the cut gem of the logo as a solid. Light is followed through it, with refraction, reflection inside and a color that gets deeper on the way. It is drawn on the processor into a picture, so it looks the
-  same in 2D games, in browsers and in the editor and needs nothing of the scene that loads behind it. It takes a third of the time at most, and fewer pixels on slow computers.
+- Taskitty 377. `made_with.logo` in the settings of a project: `Image` (the default, also for old projects), `ThreeD`, `PixelArt` or `Ascii`. In the Inspector it is part of "Start picture", beside the images of the project.
+- The gem is a solid (`made_with/gem.rs`), drawn on the processor into a picture. So it looks the same in 2D games, in browsers and in the editor and needs nothing of the scene that loads behind it. It takes a third of the
+  time at most, and fewer pixels on slow computers. In 3D it is clear: light is followed through it, with refraction, reflection inside and a color that gets deeper on the way.
+- The default is polished metal now instead of flat colors, as the user asked: the same solid mirrors a bright hall, and a gleam runs over it once. The flat gem stays the logo elsewhere (icons, editor, website).
+- Pixel art (`made_with/pixels.rs`): the gem and the name in large pixels, each the same whole number of pixels on the screen, with few colors, a dark outline and a star that blinks. The small text above it, also a developer's own one, is written with letters of pixels too (`letters.txt`). If it has others, such as Japanese ones, it takes the font as before.
 - ASCII (`made_with/ascii.rs`): the same gem as real text, a color for each side and lines along its edges. The letters appear bit by bit, and the name is typed.
 - The small picture in the settings moves while the mouse is over it.
 - `cargo run --example made_with -- <folder> [project] [logo]` makes pictures of all versions on dark and light backgrounds in four sizes.

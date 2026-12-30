@@ -1,4 +1,4 @@
-//! The engine's gem as a solid that turns, for the start screen. It is drawn here and not on the
+//! The engine's gem as a solid, for the start screen: polished gold or clear like glass. It is drawn here and not on the
 //! graphics card, so that it looks the same in 2D games, in browsers and in the editor, and needs
 //! nothing of the scene that loads behind it.
 
@@ -32,11 +32,32 @@ const SEAM: f32 = 0.014;
 /// Pixels at the seams and at the outline are looked at this often in each direction.
 const FINE: usize = 2;
 
+/// What the gem is made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finish {
+    /// Clear and golden: light goes through it.
+    Glass,
+    /// Polished gold.
+    Metal,
+}
+
+/// How much of red, green and blue polished gold throws back.
+const GOLD: Vec3 = Vec3::new(1.0, 0.54, 0.085);
+/// Its sides are a little rounded, so that what they mirror runs over them.
+const BULGE: f32 = 0.62;
+/// The bright edges of the metal are wider.
+const BEVEL: f32 = 0.022;
+/// A gleam runs over it: when it begins, how long it takes, in seconds, and how wide it is.
+const GLEAM_AT: f32 = 0.55;
+const GLEAM_TAKES: f32 = 0.85;
+const GLEAM: f32 = 0.16;
+
 /// A flat side: the points of the solid are where `normal * point <= far`.
 #[derive(Clone, Copy)]
 struct Face {
     normal: Vec3,
     far: f32,
+    middle: Vec3,
 }
 
 /// The gem at one moment, turned by some radians.
@@ -61,11 +82,13 @@ impl Gem {
             Face {
                 normal: look * normal,
                 far: normal.dot(a),
+                middle: look * ((a + b + c) / 3.0),
             }
         };
         let mut faces = [Face {
             normal: look * Vec3::Y,
             far: TOP.1,
+            middle: look * Vec3::Y * TOP.1,
         }; FACES];
         for side in 0..SIDES {
             let (a, b) = (corner(EDGE, side), corner(EDGE, side + 1));
@@ -148,6 +171,21 @@ impl Gem {
         seen + Vec3::new(1.0, 0.86, 0.55) * line * (0.10 + 0.35 * normal.dot(KEY).max(0.0))
     }
 
+    /// The light that polished gold throws towards us, so many seconds after the start.
+    fn gold(&self, front: usize, point: Vec3, seam: f32, seconds: f32) -> Vec3 {
+        let Face { normal, middle, .. } = self.faces[front];
+        let round = (normal + (point - middle) * BULGE).normalize();
+        let along = Vec3::NEG_Z + 2.0 * round.z * round;
+        let slant = (1.0 - round.z.clamp(0.0, 1.0)).powi(5);
+        let mut seen = hall(along) * 1.1 * GOLD.lerp(Vec3::ONE, slant * 0.25);
+        let line = 1.0 - (seam / BEVEL).clamp(0.0, 1.0);
+        seen += Vec3::new(1.0, 0.84, 0.50) * line * (0.05 + 0.55 * normal.dot(KEY).max(0.0));
+        // From the upper left to the lower right.
+        let gone = (seconds - GLEAM_AT) / GLEAM_TAKES * 3.4 - 1.7;
+        let far = (point.x * 0.85 - (point.y - MIDDLE) * 0.53 - gone) / GLEAM;
+        seen + Vec3::new(1.1, 0.85, 0.42) * (-far * far).exp()
+    }
+
     /// Which side is seen at a place from 0 to 1, and how bright it is as one color.
     pub fn side(&self, x: f32, y: f32) -> Option<(usize, f32)> {
         let place = |share: f32| (share * 2.0 - 1.0) * REACH;
@@ -156,8 +194,8 @@ impl Gem {
         Some((front, (0.45 + 0.55 * bright).clamp(0.0, 1.0)))
     }
 
-    /// The gem in a square, with clear surroundings.
-    pub fn picture(&self, side: u32) -> Image {
+    /// The gem in a square, with clear surroundings, so many seconds after the start.
+    pub fn picture(&self, side: u32, finish: Finish, seconds: f32) -> Image {
         let count = side as usize;
         let look = |x: f32, y: f32| {
             let place = |pixel: f32| (pixel / side as f32 * 2.0 - 1.0) * REACH;
@@ -177,7 +215,10 @@ impl Gem {
                 && (y + 1 == count || front(x, y + 1) == own)
         };
         let light = |found: Option<(usize, Vec3, f32)>| {
-            found.map(|(front, point, seam)| shown(self.light(front, point, seam)))
+            found.map(|(front, point, seam)| match finish {
+                Finish::Glass => shown(self.light(front, point, seam)),
+                Finish::Metal => shown(self.gold(front, point, seam, seconds)),
+            })
         };
         let pixel = |x: usize, y: usize| -> [u8; 4] {
             let (mut sum, mut hits, mut looks) = (Vec3::ZERO, 0.0, 0.0);
@@ -234,6 +275,24 @@ fn studio(along: Vec3) -> Vec3 {
         + Vec3::new(1.2, 0.95, 0.6) * lamp(Vec3::new(0.30, -0.80, 0.52), 0.86, 0.97)
 }
 
+/// What polished metal mirrors: bright softboxes above, a dark line at the height of the eyes and a
+/// warm floor. The hard change between them is what looks like metal.
+fn hall(along: Vec3) -> Vec3 {
+    let ease = |from: f32, to: f32, value: f32| {
+        let share = ((value - from) / (to - from)).clamp(0.0, 1.0);
+        share * share * (3.0 - 2.0 * share)
+    };
+    let up = along.y;
+    let floor = Vec3::new(0.50, 0.36, 0.24) * ease(-0.30, -0.95, up);
+    let wall = Vec3::splat(0.42) * ease(-0.02, 0.10, up) * (1.0 - 0.75 * ease(0.10, 0.85, up));
+    let lamp = Vec3::splat(1.5) * ease(0.72, 0.97, along.dot(KEY.normalize()));
+    let strip = Vec3::splat(0.9) * ease(0.90, 0.97, along.dot(Vec3::new(0.85, 0.40, 0.34)));
+    let above = Vec3::splat(0.55) * ease(0.80, 0.98, along.dot(Vec3::new(0.10, 0.99, -0.10)));
+    let low =
+        Vec3::new(0.75, 0.6, 0.45) * ease(0.86, 0.99, along.dot(Vec3::new(0.35, -0.80, 0.49)));
+    Vec3::new(0.05, 0.035, 0.03) + floor + wall + lamp + strip + above + low
+}
+
 /// How much a face throws back. `slant` is 1 for a straight look at it.
 fn reflected(slant: f32) -> f32 {
     let straight = ((DENSITY - 1.0) / (DENSITY + 1.0)).powi(2);
@@ -260,7 +319,7 @@ mod tests {
     #[test]
     fn the_gem_is_golden_in_the_middle_and_clear_around() {
         for turn in [0.0, 0.4, 2.0] {
-            let picture = Gem::new(turn).picture(48);
+            let picture = Gem::new(turn).picture(48, Finish::Glass, 0.0);
             let pixel = |x: usize, y: usize| &picture.rgba[(y * 48 + x) * 4..][..4];
             let middle = pixel(24, 22);
             assert_eq!(middle[3], 255);
@@ -274,7 +333,7 @@ mod tests {
     #[test]
     fn nothing_of_it_is_cut_off() {
         for step in 0..12 {
-            let picture = Gem::new(step as f32 * 0.075).picture(64);
+            let picture = Gem::new(step as f32 * 0.075).picture(64, Finish::Metal, 0.0);
             for at in 0..64 {
                 for (x, y) in [(at, 0), (at, 63), (0, at), (63, at)] {
                     assert_eq!(picture.rgba[(y * 64 + x) * 4 + 3], 0, "{x}, {y}");
