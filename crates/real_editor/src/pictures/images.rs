@@ -33,6 +33,16 @@ pub(super) fn tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         robot.scroll(inspector, 400.0);
         robot.wait(20);
         save(robot, "settings")?;
+        let version = robot.spot("version")?;
+        robot.click(version);
+        robot.press(egui::Key::A, egui::Modifiers::COMMAND);
+        robot.write_text("0.2.1");
+        robot.wait(5);
+        save(robot, "version")?;
+        let kept = &robot.workspace().project.settings.version;
+        if kept != "0.2.1" {
+            return Err(format!("the version is {kept} after typing"));
+        }
         for (kind, name) in [
             (AssetKind::Image, ISLAND),
             (AssetKind::Image, LONG),

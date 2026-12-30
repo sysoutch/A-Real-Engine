@@ -126,29 +126,66 @@ fn part(key: &str, text: bool, value: &[u8], inside: &[Vec<u8>]) -> Vec<u8> {
     bytes
 }
 
-fn description(game: &str, program: &str) -> Resource {
+/// What Windows says about a program.
+pub struct About<'a> {
+    pub game: &'a str,
+    pub version: &'a str,
+    /// Empty says nothing about it.
+    pub publisher: &'a str,
+}
+
+/// The four numbers that Windows compares versions by: `1.2.0-beta` is 1.2.0.0.
+fn numbers(version: &str) -> [u16; 4] {
+    let mut found = [0; 4];
+    let version = version.trim().trim_start_matches(['v', 'V']);
+    for (number, text) in found.iter_mut().zip(version.split('.')) {
+        let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        *number = match text[..digits].parse::<u64>() {
+            Ok(large) => large.min(u16::MAX.into()) as u16,
+            Err(_) => 0,
+        };
+        if digits < text.len() {
+            break;
+        }
+    }
+    found
+}
+
+fn description(about: &About, program: &str) -> Resource {
     // Each part has a length of 16 bits, and the Explorer shows one line.
-    let game: String = game.chars().take(200).collect();
-    let texts = [
+    let line = |text: &str| -> String { text.trim().chars().take(200).collect() };
+    let (game, publisher) = (line(about.game), line(about.publisher));
+    // Some programs only show the others when there is a version.
+    let version = match &*line(about.version) {
+        "" => "1.0.0".to_string(),
+        version => version.to_string(),
+    };
+    let mut texts = vec![
         ("FileDescription", &*game),
         ("ProductName", &*game),
         ("OriginalFilename", program),
-        // Some programs only show the others when there is a version.
-        ("FileVersion", "1.0.0.0"),
-        ("ProductVersion", "1.0.0.0"),
-    ]
-    .map(|(key, text)| part(key, true, &wide(text), &[]));
+        ("FileVersion", &*version),
+        ("ProductVersion", &*version),
+    ];
+    if !publisher.is_empty() {
+        texts.push(("CompanyName", &*publisher));
+    }
+    let texts: Vec<_> = texts
+        .into_iter()
+        .map(|(key, text)| part(key, true, &wide(text), &[]))
+        .collect();
+    let [first, second, third, fourth] = numbers(&version).map(u32::from);
+    let (high, low) = (first << 16 | second, third << 16 | fourth);
     let mut fixed = Vec::new();
-    // Signature, layout, version 1.0.0.0 of the file and the product, which
-    // flags count, flags, Windows, a program.
-    const ONE: u32 = 1 << 16;
+    // Signature, layout, version of the file and the product, which flags
+    // count, flags, Windows, a program.
     for number in [
         0xFEEF_04BD,
-        ONE,
-        ONE,
-        0,
-        ONE,
-        0,
+        1 << 16,
+        high,
+        low,
+        high,
+        low,
         0x3F,
         0,
         0x4_0004,
@@ -174,10 +211,10 @@ fn description(game: &str, program: &str) -> Resource {
 }
 
 /// Replaces the icon and the description of a Windows program.
-pub fn dress(program: &Path, game: &str, picture: &DynamicImage) -> Result<(), String> {
+pub fn dress(program: &Path, about: &About, picture: &DynamicImage) -> Result<(), String> {
     let mut resources = icons(picture)?;
     let name = program.file_name().unwrap_or_default().to_string_lossy();
-    resources.push(description(game, &name));
+    resources.push(description(about, &name));
     write(program, &resources).map_err(|error| error.to_string())
 }
 
@@ -269,13 +306,52 @@ mod tests {
         let to = std::env::temp_dir().join(name);
         std::fs::copy(from, &to).unwrap();
         let picture = DynamicImage::ImageRgba8(crate::hub::logo_picture(64));
-        let dressed = dress(&to, "Größe 2", &picture);
+        let about = About {
+            game: "Größe 2",
+            version: "0.11.2-beta",
+            publisher: "Käse & Co.",
+        };
+        let dressed = dress(&to, &about, &picture);
         let bytes = std::fs::read(&to).unwrap();
         let started = std::process::Command::new(&to).arg("--list").output();
         std::fs::remove_file(&to).ok();
         dressed.unwrap();
         assert!(started.unwrap().status.success());
-        let text = wide("Größe 2");
-        assert!(bytes.windows(text.len()).any(|part| part == text));
+        for text in ["Größe 2", "0.11.2-beta", "Käse & Co."] {
+            let text = wide(text);
+            assert!(bytes.windows(text.len()).any(|part| part == text));
+        }
+    }
+
+    #[test]
+    fn versions_become_the_four_numbers_of_windows() {
+        for (version, wanted) in [
+            ("1.0.0", [1, 0, 0, 0]),
+            ("0.11", [0, 11, 0, 0]),
+            ("v2.3.4.5", [2, 3, 4, 5]),
+            ("1.2.0-beta.7", [1, 2, 0, 0]),
+            ("2026.123456", [2026, 65535, 0, 0]),
+            ("early", [0; 4]),
+            ("", [0; 4]),
+        ] {
+            assert_eq!(numbers(version), wanted, "{version}");
+        }
+    }
+
+    /// A program without a publisher does not name an empty one.
+    #[test]
+    fn a_publisher_is_only_named_if_there_is_one() {
+        let has = |publisher: &str| {
+            let about = About {
+                game: "Game",
+                version: "",
+                publisher,
+            };
+            let key = wide("CompanyName");
+            let bytes = description(&about, "Game.exe").bytes;
+            bytes.windows(key.len()).any(|part| part == key)
+        };
+        assert!(has("Somebody"));
+        assert!(!has(" "));
     }
 }

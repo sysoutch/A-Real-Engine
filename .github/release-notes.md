@@ -17,6 +17,7 @@
 - "Set up for this project" also repairs the setup for an assistant when a project comes from another computer
 
 **For games**
+- Give your game a version and a publisher, which Windows shows for the exported program
 - F11 and Alt+Enter turn between a window and the whole screen, also in browsers. Scripts can do it too, and a game can open that way
 - Even movement on fast displays: the frame rate fits the display
 - Pixel-perfect 2D: pixel art is enlarged by whole numbers and moves without flicker

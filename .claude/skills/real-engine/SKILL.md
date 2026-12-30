@@ -848,7 +848,9 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   image: "images/studio.png", background: (10, 12, 20), seconds: 2.5))`, or remove it with
   `(made_with: (show: false))`. Pressing Play in the editor does not show it.
 - It takes the project as it is saved, so `scene_save` first. The game's icon is
-  `icon` in `project_settings`, a square image of the project.
+  `icon` in `project_settings`, a square image of the project. `version: "1.2.0"` and
+  `publisher: "A studio"` there are what Windows shows in the program's properties. Raise the
+  version before an export that others get, and ask the user for the publisher's name.
 - Pass its notes on to the user: a game with C# scripts needs .NET on the
   player's computer, and an editor built from source has no licenses file.
 - Images that only `.gltf` models use are left out as images of their own. If the

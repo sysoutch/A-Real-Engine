@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Games have a version and a publisher
+
+- Taskitty 380. `version` and `publisher` in the settings of a project, in the Inspector and for the assistant. The exported program for Windows names them in its properties (`dress.rs`). Before, every game was 1.0.0.0
+  without a publisher. The text stays as written, and Windows also gets four numbers: `1.2.0-beta` is 1.2.0.0. Old projects are 1.0.0.
+- Linux and browsers have no place for them.
+- Checked: the tests of `real_editor` and `real_runtime`, Clippy; Coin rush exported with `1.2.3-beta` and a publisher, and read back from the program with Windows: both names and the numbers 1.2.3.0 are there.
+
 ## 2026-12-30: Escape gives the mouse back in games made with three.js
 
 - Taskitty 379. A page that holds the mouse (pointer lock) usually pauses when it is gone. Browsers take it away with Escape, and a window on a computer did not, so Escape did nothing in a match of Bottlefield. Now

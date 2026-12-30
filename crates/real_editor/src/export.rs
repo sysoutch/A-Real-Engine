@@ -20,7 +20,7 @@ use real_runtime::{Files, Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
 use real_script::dotnet;
 
 use crate::choosing::{cover, What};
-use crate::dress::dress;
+use crate::dress::{dress, About};
 use crate::icons;
 use crate::library::{self, CREDITS_FILE};
 use crate::theme::*;
@@ -666,7 +666,12 @@ pub fn export_with(
         });
         // The game works without it, for example when a virus scanner holds
         // the new file for a moment.
-        if let Err(error) = dress(&to, &project.settings.name, &picture) {
+        let about = About {
+            game: &project.settings.name,
+            version: &project.settings.version,
+            publisher: &project.settings.publisher,
+        };
+        if let Err(error) = dress(&to, &about, &picture) {
             notes.push(format!(
                 "The program still has the engine's icon and description, because Windows did \
                  not let them be changed: {error}. Export again to try once more."

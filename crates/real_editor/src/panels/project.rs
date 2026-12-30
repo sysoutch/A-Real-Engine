@@ -38,6 +38,23 @@ impl Workspace {
                     "What Windows shows for the exported game: on its file, its window and in the taskbar. Best is a square image of 256 pixels or more.",
                 );
             ui.end_row();
+            inspector::name(ui, "Version");
+            let field = egui::TextEdit::singleline(&mut settings.version)
+                .hint_text("1.0.0")
+                .desired_width(f32::INFINITY);
+            let field = ui.add(field).on_hover_text(
+                "The version of your game, such as 1.2.0. Windows shows it in the properties of the exported program. Raise it for each version that you give away.",
+            );
+            self.spots.push(("version".into(), field.rect));
+            ui.end_row();
+            inspector::name(ui, "Publisher");
+            let field = egui::TextEdit::singleline(&mut settings.publisher)
+                .hint_text("Nobody named")
+                .desired_width(f32::INFINITY);
+            ui.add(field).on_hover_text(
+                "You or your studio. Windows shows it as the company of the exported program. It does not replace a signature: Windows still warns about programs that are not signed.",
+            );
+            ui.end_row();
             inspector::name(ui, "First scene");
             widgets::combo("first scene")
                 .selected_text(file_label(&settings.main_scene))

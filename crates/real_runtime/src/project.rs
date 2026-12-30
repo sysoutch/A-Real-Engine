@@ -87,6 +87,10 @@ pub struct ProjectSettings {
     /// An image of the project for the program's file and window. Empty for the
     /// engine's gem.
     pub icon: String,
+    /// The version of the game, such as `1.2.0`, for the program's file.
+    pub version: String,
+    /// Who makes the game, for the program's file. Empty says nothing.
+    pub publisher: String,
     /// The scene a game starts with.
     pub main_scene: String,
     /// Keep hard edges in all images.
@@ -154,6 +158,8 @@ impl Default for ProjectSettings {
         Self {
             name: "My game".into(),
             icon: String::new(),
+            version: "1.0.0".into(),
+            publisher: String::new(),
             main_scene: "scenes/main.scene.ron".into(),
             pixel_art: false,
             compress_images: true,

@@ -237,7 +237,11 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
   the Task Manager. Choose an image of the project as the **Icon** under
   **Project**, best a square one with 256 pixels or more. Without one, the game
   has the engine's gem.
-- Windows may warn about a program it does not know.
+- **Version** and **Publisher** under **Project** stand in the properties of the program, on
+  the page **Details**. Raise the version, such as `1.2.0`, for each one that you give away: then
+  you know which one a player has. The publisher is you or your studio, and may stay empty.
+- Windows may warn about a program it does not know. Only a signature with a certificate changes
+  that, not the name of the publisher.
 
 ### Fast JavaScript
 
