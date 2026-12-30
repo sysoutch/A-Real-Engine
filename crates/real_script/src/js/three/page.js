@@ -276,7 +276,11 @@ class Element extends Target {
   setPointerCapture() {}
   releasePointerCapture() {}
   hasPointerCapture() { return false; }
-  requestFullscreen() { return Promise.resolve(); }
+  requestFullscreen() {
+    full.wanted = this;
+    full.owner = $engine.owner();
+    return Promise.resolve();
+  }
   requestPointerLock() {
     lock.wanted = this;
     lock.owner = $engine.owner();
@@ -446,6 +450,8 @@ let numbers = 0;
 const frames = new Map();
 const timers = new Map();
 const lock = { wanted: null, owner: null, held: false, sent: false };
+/** The same for the whole screen. */
+const full = { wanted: null, owner: null, held: false };
 const observers = new Set();
 const buttons = new Set();
 
@@ -557,7 +563,10 @@ const document = Object.assign(new Document(), {
   getElementsByTagName: (name) => search(document.documentElement, name),
   getElementsByClassName: (name) => search(document.documentElement, `.${name}`),
   exitPointerLock() { lock.wanted = null; },
-  exitFullscreen: () => Promise.resolve(),
+  exitFullscreen() {
+    full.wanted = null;
+    return Promise.resolve();
+  },
   hasFocus: () => true,
 });
 const window = new Target();
@@ -801,7 +810,7 @@ function look() {
   if (late > HANG) ahead += late;
   Object.assign(now, {
     began: Date.now(), cores: info.cores,
-    time: info.time * 1000 + ahead, scale: info.scale, touch: info.touch, locked: info.locked,
+    time: info.time * 1000 + ahead, scale: info.scale, touch: info.touch, locked: info.locked, full: info.full,
     // A window that is not open yet has no size.
     width: info.width || now.width, height: info.height || now.height,
   });
@@ -818,6 +827,18 @@ function followLock() {
   lock.held = false;
   $engine.command("lock", lock.wanted !== null);
   document.dispatchEvent(new PageEvent("pointerlockchange"));
+}
+
+function followFullscreen() {
+  const element = document.fullscreenElement;
+  // The player left it, with Escape in a browser.
+  if (element && full.held && !now.full) full.wanted = null;
+  if (element && now.full) full.held = true;
+  if (full.wanted === element) return;
+  document.fullscreenElement = full.wanted;
+  full.held = false;
+  $engine.command("fullscreen", full.wanted !== null);
+  (full.wanted ?? element).dispatchEvent(new PageEvent("fullscreenchange", { bubbles: true }));
 }
 
 function followLoads() {
@@ -861,6 +882,7 @@ export const page = {
       run(observer.owner, observer, observer.listener, entries, observer);
     }
     followLock();
+    followFullscreen();
     const input = $engine.command("input");
     for (const code of input.down) {
       held.add(code);
@@ -873,6 +895,7 @@ export const page = {
     if (input.fingers.length) fingers(input.fingers);
     else if (!input.touch) mouse(input);
     followLock();
+    followFullscreen();
     followLoads();
     wires.frame();
     sound.frame();
@@ -915,6 +938,7 @@ export const page = {
     for (const child of [...document.body.children]) if (child._owner === owner) child.remove();
     if (alone) for (const name of Object.keys(window)) if (/^on[a-z]+$/.test(name)) delete window[name];
     if (lock.owner === owner) lock.wanted = null;
+    if (full.owner === owner) full.wanted = null;
     wires.drop(owner);
     sound.drop(owner);
     page.leave?.(owner, alone);

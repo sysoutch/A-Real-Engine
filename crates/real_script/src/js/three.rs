@@ -723,6 +723,10 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
             let on = matches!(values.first(), Some(Data::Bool(true)));
             world.resource_mut::<WindowState>().cursor_locked = on;
         }
+        "fullscreen" => {
+            let on = matches!(values.first(), Some(Data::Bool(true)));
+            world.resource_mut::<WindowState>().fullscreen = on;
+        }
         "thing" => make_thing(world, &fields)?,
         "material" => {
             let mut material = material(world, &fields);
@@ -808,6 +812,7 @@ fn window(world: &World) -> Data {
         ("height", (window.height as f32 / scale).round().into()),
         ("scale", scale.into()),
         ("locked", window.cursor_held.into()),
+        ("full", window.fullscreen.into()),
         ("touch", world.resource::<Input>().touch_device.into()),
         ("time", world.resource::<Time>().elapsed.into()),
         ("cores", (cores() as f32).into()),

@@ -176,6 +176,9 @@ struct Runner {
     refresh_rate: Option<f32>,
     writing: Helper,
     applied_fullscreen: bool,
+    /// Whether the browser really shows the whole screen, which it does a little later.
+    #[cfg(target_arch = "wasm32")]
+    is_fullscreen: bool,
     applied_lock: bool,
     #[cfg(target_arch = "wasm32")]
     browser_lock: BrowserLock,
@@ -290,6 +293,8 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
         refresh_rate: None,
         writing: Helper::default(),
         applied_fullscreen: false,
+        #[cfg(target_arch = "wasm32")]
+        is_fullscreen: false,
         applied_lock: false,
         #[cfg(target_arch = "wasm32")]
         browser_lock: BrowserLock {
@@ -546,6 +551,16 @@ impl Runner {
                 let writing = world.resource::<crate::writing::Writing>();
                 self.writing.follow(window, writing, &mut input);
             });
+        #[cfg(target_arch = "wasm32")]
+        {
+            // In a browser the player leaves it with Escape.
+            let is_fullscreen = window.fullscreen().is_some();
+            if self.is_fullscreen && !is_fullscreen && self.applied_fullscreen {
+                self.applied_fullscreen = false;
+                self.app.world.resource_mut::<WindowState>().fullscreen = false;
+            }
+            self.is_fullscreen = is_fullscreen;
+        }
         let state = self.app.world.resource::<WindowState>();
         if state.fullscreen != self.applied_fullscreen {
             self.applied_fullscreen = state.fullscreen;

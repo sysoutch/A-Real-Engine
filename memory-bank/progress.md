@@ -3,6 +3,17 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Matches of Bottlefield with 32 drinks, and full screen for three.js pages
+
+- 360: things of a page that stay the same are compared in Rust (`Still` in `js/maths.rs`). Before, a fifth of the time went into that.
+- `requestFullscreen`, `exitFullscreen`, `fullscreenElement` and `fullscreenchange` work in three.js pages. Before, they did nothing, so Bottlefield's switch for it had no effect.
+- In Bottlefield (its `tools/real-engine/crowd.js`): when a picture takes longer than one step of the game, bots think and walk once for up to three steps. Their guns keep every step.
+- Measured in a window, Yard, 32 drinks, without turbo: 7 pictures a second before, 10 to 12 now. In full screen (2560 x 1440) 9.5. With 12 drinks in a window 38. Most of the time
+  is the game's own JavaScript, which is not compiled on computers. 60 pictures a second with 32 drinks need that, or fewer drinks.
+- Measure in a window (`real_player`): steps of `three_play` leave out drawing and always are 1/60 s, so they show too little.
+- Checked: 20 s of a fight in the old and the new way with three steps to a picture: the same shots, the same way walked, nobody in a wall. Pictures of Yard, Lane and Bar. The tests of the
+  three.js layer with new ones. The engine compiles for browsers. Not checked: full screen in browsers, a match over the network with the new steps, the other maps in a window.
+
 ## 2026-12-30: The games in browsers with the shaders of 0.7.0, and Glyph Mine at full speed again
 
 - 370: all website games, the race, the showcase of shaders, Sky garden and the player for browsers are built again. The games lie in the website's folder, not uploaded.

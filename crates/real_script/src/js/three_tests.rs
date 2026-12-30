@@ -239,6 +239,23 @@ fn pages_wait_and_listen() {
 }
 
 #[test]
+fn pages_use_the_whole_screen() {
+    let (app, notes) = run(
+        r#"
+        import * as THREE from "three";
+        const all = document.documentElement;
+        window.addEventListener("fullscreenchange", (event) => note(`${event.target === all} ${document.fullscreenElement === all}`));
+        setTimeout(() => all.requestFullscreen({ navigationUI: "hide" }), 50);
+        setTimeout(() => document.exitFullscreen(), 400);
+        setTimeout(() => all.requestFullscreen(), 700);
+        "#,
+        12,
+    );
+    assert_eq!(notes, ["true true", "true false", "true true"]);
+    assert!(app.world.resource::<WindowState>().fullscreen);
+}
+
+#[test]
 fn a_page_begins_anew_when_a_file_changes() {
     // What a page imports knows the window too, also without three.js in it.
     let helper = |count: u32| {
