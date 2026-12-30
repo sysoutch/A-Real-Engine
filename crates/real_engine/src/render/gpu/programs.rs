@@ -220,6 +220,26 @@ impl Renderer {
         }
     }
 
+    /// Takes out of the views what has no program yet.
+    pub(super) fn leave_out(&self, views: &mut [View]) {
+        for view in views {
+            let twice = view.shiny_twice;
+            let is_ready = |draw: &Draw| match draw.pipeline {
+                Pipeline::Mesh(look) => {
+                    let has = |look| self.pipelines.has(Pipeline::Mesh(look));
+                    let other = match look.mirrored_by_others() {
+                        Pipeline::Mesh(other) if twice && draw.late => has(other),
+                        _ => true,
+                    };
+                    has(look) && other
+                }
+                _ => true,
+            };
+            view.opaque.retain(is_ready);
+            view.blended.retain(is_ready);
+        }
+    }
+
     /// Lets the browser of this canvas translate programs on the side.
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn make_programs_aside(&mut self, canvas: &wasm_bindgen::JsValue) {

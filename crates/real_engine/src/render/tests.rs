@@ -616,6 +616,50 @@ fn a_hurried_picture_waits_for_its_programs_and_is_the_same_then() {
     assert!(!changed.is_waiting() && image.rgba == wanted.rgba);
 }
 
+/// A game does not stand still for the program of something new. That appears a moment later.
+#[test]
+fn a_game_goes_on_while_something_new_gets_its_program() {
+    let (Some(mut at_once), Some(mut game)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    square(&mut app, 1.0, Material::lit(Vec4::new(0.8, 0.5, 0.2, 1.0)));
+    let target = game.device().create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: SIZE,
+            height: SIZE,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: game.format(),
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = target.create_view(&Default::default());
+    let mut play = |app: &mut App| {
+        app.update_transforms();
+        game.render_game(&mut app.world, &mut |_| Some(view.clone()), (SIZE, SIZE));
+        assert!(!game.is_waiting(), "a picture was left out");
+        (game.read(&target).unwrap().rgba, game.is_making())
+    };
+    // The first picture has everything.
+    let first = picture(&mut at_once, &mut app).rgba;
+    assert!(play(&mut app).0 == first);
+
+    let material = own(&mut app, PAINT);
+    square(&mut app, 3.0, material);
+    let wanted = picture(&mut at_once, &mut app).rgba;
+    assert!(wanted != first);
+    let begin = std::time::Instant::now();
+    while play(&mut app).0 != wanted {
+        assert!(begin.elapsed().as_secs() < 60, "it never came");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 /// How many pixels are as wanted.
 fn count(image: &Image, wanted: impl Fn([i32; 3]) -> bool) -> usize {
     let all = (0..SIZE * SIZE).map(|at| pixel(image, at % SIZE, at / SIZE));

@@ -628,6 +628,21 @@ struct Beside {
     done: (Sender<Outcome>, Receiver<Outcome>),
     /// The last picture had to wait. What no picture needs yet comes later.
     behind: bool,
+    /// How long games wait for something new, and what goes missing then.
+    patience: Option<(Duration, Without)>,
+    /// What games already waited for that long, and what is still not there.
+    late: Vec<Key>,
+    /// This picture goes on without a few things.
+    leaves_out: bool,
+}
+
+/// What a game does not show when programs take long.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Without {
+    /// The whole picture. An image keeps what it showed.
+    Picture,
+    /// What the programs are for, if that is little.
+    Things,
 }
 
 impl Default for Beside {
@@ -638,15 +653,58 @@ impl Default for Beside {
             running: Vec::new(),
             done: channel(),
             behind: false,
+            patience: None,
+            late: Vec::new(),
+            leaves_out: false,
         }
     }
 }
 
 impl Beside {
+    /// Until when a picture that began to wait at `begun` does so, and whether it goes on
+    /// without what is asked for then.
+    fn deadline(
+        &self,
+        begun: web_time::Instant,
+        until: web_time::Instant,
+    ) -> (web_time::Instant, bool) {
+        let Some((patience, without)) = self.patience else {
+            return (until, false);
+        };
+        let are_things = |(pipeline, _): &Key| matches!(pipeline, Pipeline::Mesh(_));
+        let is_little = self.asked.len() <= MOST_LEFT_OUT && self.asked.iter().all(are_things);
+        if without == Without::Things && !is_little {
+            return (until, false);
+        }
+        let is_new = self.asked.iter().any(|key| !self.late.contains(key));
+        let soon = begun + if is_new { patience } else { Duration::ZERO };
+        (soon.min(until), without == Without::Things)
+    }
+
+    /// Remembers that this was waited for.
+    fn give_up(&mut self) {
+        let asked = std::mem::take(&mut self.asked);
+        if self.patience.is_some() {
+            let new = asked.into_iter().filter(|key| !self.late.contains(key));
+            let new: Vec<Key> = new.collect();
+            self.late.extend(new);
+        }
+    }
+
     /// Half of the processor at most, because the rest of the program goes on.
     fn is_full(&self) -> bool {
+        self.running.len() >= Self::most()
+    }
+
+    /// Whether there is room for what no picture needs yet. One thread stays free for
+    /// what a picture waits for.
+    fn has_room(&self) -> bool {
+        self.running.len() < (Self::most() - 1).max(1)
+    }
+
+    fn most() -> usize {
         let cores = std::thread::available_parallelism().map_or(2, |cores| cores.get());
-        self.running.len() >= (cores / 2).clamp(1, MOST_THREADS)
+        (cores / 2).clamp(1, MOST_THREADS)
     }
 }
 
@@ -666,6 +724,9 @@ impl Drop for Tell {
 }
 
 const MOST_THREADS: usize = 4;
+
+/// More than these are not left out of a picture. Then a scene has just begun.
+const MOST_LEFT_OUT: usize = 6;
 
 /// What all programs are made with.
 #[derive(Clone)]
@@ -1291,9 +1352,26 @@ impl Pipelines {
         let threads = !cfg!(target_arch = "wasm32") && !self.may_be_refused;
         let longest = longest.filter(|_| threads);
         self.beside.until = longest.map(|longest| web_time::Instant::now() + longest);
+        self.beside.patience = None;
         if longest.is_none() {
             self.beside.behind = false;
         }
+    }
+
+    /// After [`Self::hurry`]: pictures wait only so long for something new, and not once more
+    /// for what they waited for before.
+    pub fn be_impatient(&mut self, after: Duration, without: Without) {
+        self.beside.patience = self.beside.until.map(|_| (after, without));
+    }
+
+    /// Whether this picture goes on without some things. [`Self::has`] says which.
+    pub fn is_leaving_out(&self) -> bool {
+        self.beside.leaves_out
+    }
+
+    /// Whether there is a program for this, or one that is known to be wrong.
+    pub fn has(&self, pipeline: Pipeline) -> bool {
+        self.made.contains_key(&self.key(pipeline))
     }
 
     /// Whether threads are still at work. Until they are done, this cannot go away.
@@ -1306,10 +1384,12 @@ impl Pipelines {
     /// still missing when the time is up.
     fn wait_beside(&mut self, device: &wgpu::Device) -> bool {
         self.take_finished();
+        self.beside.leaves_out = false;
         let Some(until) = self.beside.until else {
             self.beside.asked.clear();
             return false;
         };
+        let begun = web_time::Instant::now();
         loop {
             let asked = std::mem::take(&mut self.beside.asked);
             let open = |key: &Key| !self.made.contains_key(key);
@@ -1321,12 +1401,18 @@ impl Pipelines {
                 self.make_beside(device, *key);
             }
             self.beside.asked = asked;
+            let (until, goes_on) = self.beside.deadline(begun, until);
             let left = until.saturating_duration_since(web_time::Instant::now());
             match self.beside.done.1.recv_timeout(left) {
                 Ok(result) => self.take_over(result),
+                Err(_) if goes_on => {
+                    self.beside.give_up();
+                    self.beside.leaves_out = true;
+                    return false;
+                }
                 Err(_) => {
                     // The next picture asks for what it needs.
-                    self.beside.asked.clear();
+                    self.beside.give_up();
                     return true;
                 }
             }
@@ -1342,6 +1428,7 @@ impl Pipelines {
     fn take_over(&mut self, (key, samples, made): Outcome) {
         let running = &mut self.beside.running;
         running.retain(|job| *job != (key, samples));
+        self.beside.late.retain(|late| *late != key);
         let is_known = |own| self.modules.contains_key(&own);
         let outdated = samples != self.maker.samples || !key.0.own().is_none_or(is_known);
         // One that broke off is asked for again.
@@ -1843,7 +1930,7 @@ impl Pipelines {
     /// Whether a browser still looks at the shader file that this is made from,
     /// so that it cannot be made yet, or there is no time for it now.
     pub fn has_to_wait(&self, pipeline: Pipeline) -> bool {
-        if self.beside.until.is_some() && (self.beside.behind || self.beside.is_full()) {
+        if self.beside.until.is_some() && (self.beside.behind || !self.beside.has_room()) {
             return true;
         }
         let modules = pipeline.own().and_then(|own| self.modules.get(&own));

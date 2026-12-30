@@ -99,7 +99,7 @@ impl WindowSurface {
             frame = self.next(device, &lost);
             frame.as_ref().map(|frame| frame.view.clone())
         };
-        renderer.render_onto(world, &mut target, size);
+        renderer.render_game(world, &mut target, size);
         if let Some(frame) = frame {
             self.show(renderer, frame);
         }

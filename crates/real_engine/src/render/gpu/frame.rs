@@ -1,6 +1,8 @@
 //! Draws one picture, from the scene to the finished image.
 
 use super::*;
+use crate::render::pipelines::Without;
+use std::time::Duration;
 
 /// How many dots high a letter is with the gap below it, see `letter_at` in the shader.
 pub(super) const LETTER_PIXELS: f32 = 8.0;
@@ -59,7 +61,8 @@ struct Finish {
 }
 
 /// Gives what is drawn onto, or nothing if the window cannot show anything now.
-pub(super) type Target<'a> = &'a mut dyn FnMut(&wgpu::Device) -> Option<wgpu::TextureView>;
+pub(in crate::render) type Target<'a> =
+    &'a mut dyn FnMut(&wgpu::Device) -> Option<wgpu::TextureView>;
 
 /// Where a view is drawn.
 struct Onto<'a> {
@@ -72,22 +75,45 @@ struct Onto<'a> {
     lines: u32,
 }
 
+/// How long a picture of a game waits for the program of something new. Drivers that
+/// know it from before need less.
+const SHORT: Duration = Duration::from_millis(30);
+
+/// How long it waits when much is missing. No driver needs that long.
+const LONGEST: Duration = Duration::from_secs(60);
+
 impl Renderer {
     /// Draws what every camera in the world sees into `target`, and the
     /// [`Overlay`] on top.
     /// While a browser still translates what the picture needs, `target` stays as
     /// it is and [`Self::is_waiting`] is true.
     pub fn render(&mut self, world: &mut World, target: &wgpu::TextureView, size: (u32, u32)) {
-        self.render_onto(world, &mut |_| Some(target.clone()), size);
+        self.draw_pictures(world);
+        self.draw_around(world, None, false);
+        self.render_with(world, &mut |_| Some(target.clone()), size, None);
     }
 
     /// Like [`Self::render`], but asks for the target only when there is something to
     /// draw onto it. A browser with WebGPU shows a black picture for one that was asked
     /// for and left empty.
-    pub(super) fn render_onto(&mut self, world: &mut World, target: Target, size: (u32, u32)) {
+    ///
+    /// Threads make the programs, several at once, so a game does not stand still each time
+    /// that something new shows up: that appears a moment later. Only when much is missing,
+    /// as at the start of a scene, the picture waits for all of it.
+    pub(in crate::render) fn render_game(
+        &mut self,
+        world: &mut World,
+        target: Target,
+        size: (u32, u32),
+    ) {
+        // An image that has to wait keeps what it showed.
+        self.hurry(Some(LONGEST));
+        self.pipelines.be_impatient(SHORT, Without::Picture);
         self.draw_pictures(world);
         self.draw_around(world, None, false);
+        self.pipelines.be_impatient(SHORT, Without::Things);
         self.render_with(world, target, size, None);
+        self.hurry(None);
     }
 
     /// From now on, pictures wait only so long in all for programs of the graphics
@@ -217,6 +243,9 @@ impl Renderer {
         let finish = self.plan_finish(world_now, &mut views, finish);
         // Half of a picture would look broken.
         self.waiting = self.pipelines.is_missing(&self.device);
+        if self.pipelines.is_leaving_out() {
+            self.leave_out(&mut views);
+        }
         let target = match self.waiting {
             true => None,
             false => target(&self.device),
