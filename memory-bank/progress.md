@@ -13,6 +13,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - ASCII (`made_with/ascii.rs`): the same gem as real text, a color for each side and lines along its edges. The letters appear bit by bit, and the name is typed.
 - The small picture in the settings moves while the mouse is over it.
 - `cargo run --example made_with -- <folder> [project] [logo]` makes pictures of all versions on dark and light backgrounds in four sizes.
+- Checked: the tests of `real_runtime` and `real_editor`, Clippy, pictures of all versions, the settings in three window sizes, and Coin rush exported with each version in Chrome with WebGPU and, as large as a phone, WebGL.
+  Not checked: Linux, a real phone, an exported Windows program in its own window. The user still decides whether the clear 3D version stays.
 
 ## 2026-12-30: Games have a version and a publisher
 
