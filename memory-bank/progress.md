@@ -3,6 +3,25 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Bottlefield on the desktop runs faster
+
+- 360: a match on the desktop was slow because of JavaScript, not because of a limit, vertical sync or the graphics card. QuickJS does not compile it. The worst part:
+  the game looks for places for its stickers with rays against every triangle of a gun, in its idle time. That took 100 to 250 ms per picture, and the game then tried to catch up.
+- `maths.rs` does in Rust what a page does most: copying, multiplying and inverting matrices, following a whole tree of objects (`updateMatrixWorld`), looking for what a camera sees,
+  comparing materials, and writing uniforms. `shapes.rs` finds the triangles on a ray. Each says no to anything unusual, and then JavaScript does it, as always in browsers.
+- A material that stayed the same is known at once (`isWhole` in `three/render.js`). Everything that a page can change without `needsUpdate` has to be in `ALL` or in `noteWhole`.
+- Clang builds QuickJS by what runs most in a game (`games.profdata`, how to renew it: `vendor/rquickjs-sys/quickjs/profile.md`). About a sixth faster in a small test.
+- Windows of games make programs for the graphics card on threads now, as the editor did. Something new appears a moment later, instead of stopping the picture (`render_game` in `gpu/frame.rs`,
+  `Without` in `pipelines.rs`). Only the start of a scene waits. Drivers remember programs, so this is about the first time on a computer.
+- Measured in the Yard, everyone for themselves, a window of 1280 by 720, release build, on the fast cores, turbo off, one run each. Mean time of a picture, before and after:
+  2 drinks 23.8 and 11.6 ms, 8 drinks 291 and 26 ms, 12 drinks 218 and 33 ms. Matches differ from run to run. Longest wait for drawing in a match on a first run: 1342 and 46 ms.
+  At 2560 by 1440 the graphics card needs 11 ms when each picture is waited for.
+- The original in Chrome, same map and number of drinks: 2.9, 4.5 and 3.7 ms for a picture. Chrome compiles JavaScript.
+- What is left is spread evenly over the game and the layer, no function has more than a tenth. Much more needs an engine that compiles JavaScript, such as V8. That is for the owner to decide.
+- Checked: all tests of `real_engine`, `real_script` and `real_runtime`, three of them new (both ways give the same matrices, places and rays; materials that change after a rest; a game goes on while
+  something new gets its program), those of `real_script` also without Clang, Clippy for everything, format, pictures of Bottlefield and Sky garden before and after, Sky garden in Chrome with WebGPU and WebGL.
+  Not checked: a real full screen window, other maps and modes, Linux, phones, a slower computer, the editor, the other games, the tests of other crates.
+
 ## 2026-12-30: Browsers translate only the ground that a scene shows
 
 - 364: the program for realistic ground knew every road, edge and path. Chrome with WebGL needs time out of proportion for so much code. Now each kind of ground has a program
