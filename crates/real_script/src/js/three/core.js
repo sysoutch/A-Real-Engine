@@ -1041,7 +1041,40 @@ function trianglesOn({ origin: o, direction: d }, position, index, total, start,
   const points = position._points;
   if (!points || !Number.isFinite(end)) return false;
   const back = side === BackSide ? -1 : side === FrontSide ? 1 : 0;
-  return $engine.shapes("ray", [points, index?.array ?? null], [position.count, total, start, end, back, o.x, o.y, o.z, d.x, d.y, d.z]);
+  return $engine.shapes("ray", [points, index?.array ?? null], [position.count, total, start, end, back, o.x, o.y, o.z, d.x, d.y, d.z])
+    || rayHere(points, index, start, end, back, o, d);
+}
+
+/** The same where JavaScript is compiled. Most triangles are missed, so this makes nothing for them.
+ * It is `intersectTriangle` of `math.js`. */
+function rayHere(points, index, start, end, back, o, d) {
+  if (index && index.normalized) return false;
+  const order = index?.array;
+  const step = index?.itemSize ?? 1;
+  const { x: ox, y: oy, z: oz } = o, { x: dx, y: dy, z: dz } = d;
+  const met = [];
+  for (let i = start; i < end - 2; i += 3) {
+    let a = i, b = i + 1, c = i + 2;
+    if (order) [a, b, c] = [order[a * step], order[b * step], order[c * step]];
+    if (back < 0) [a, c] = [c, a];
+    a *= 3;
+    b *= 3;
+    c *= 3;
+    const ax = points[a], ay = points[a + 1], az = points[a + 2];
+    const e1x = points[b] - ax, e1y = points[b + 1] - ay, e1z = points[b + 2] - az;
+    const e2x = points[c] - ax, e2y = points[c + 1] - ay, e2z = points[c + 2] - az;
+    const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+    const all = e1x * px + e1y * py + e1z * pz;
+    if ((back === 0 ? Math.abs(all) : all) < 1e-12) continue;
+    const sx = ox - ax, sy = oy - ay, sz = oz - az;
+    const u = (sx * px + sy * py + sz * pz) / all;
+    if (u < 0 || u > 1) continue;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+    const v = (dx * qx + dy * qy + dz * qz) / all;
+    if (v < 0 || u + v > 1 || (e2x * qx + e2y * qy + e2z * qz) / all < 0) continue;
+    met.push(i);
+  }
+  return met;
 }
 
 /** Whether a ray passes a ball that is moved by a matrix. Most do, so this makes no object. */

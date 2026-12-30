@@ -533,7 +533,11 @@ const TRAITS = [
   "alphaHash", "depthTest", "depthWrite", "forceSinglePass", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "metalness",
   "roughness", "clearcoat", "clearcoatRoughness", "shininess", "emissiveIntensity", "clippingPlanes", "toneMapped",
 ];
+const OPACITY = TRAITS.indexOf("opacity");
 const MAPS = ["normalMap", "emissiveMap", "aoMap", "roughnessMap", "metalnessMap"];
+/** Where the notes of a material have its color: behind its traits, shader, shadow material and whether it is shaded. */
+const COLOR = TRAITS.length + 3;
+const WHITE = new Color(1, 1, 1);
 
 /** Whether these parts of something are what the list has of them from `at` on. Notes them there. */
 const noted = maths?.noted ?? ((was, at, one, names) => {
@@ -549,10 +553,20 @@ const noted = maths?.noted ?? ((was, at, one, names) => {
 });
 
 /** Whether a material is what it was in the last picture. Most are, and to describe
- * one anew takes much longer. */
+ * one anew takes much longer. `sent.tinted` says whether its color or opacity is another one. */
 function isMaterialAsBefore(sent, m, object, program) {
+  sent.tinted = false;
   if (m.alphaMap || (m.isShaderMaterial && !program)) return false;
   const was = (sent.traits ??= []);
+  const tint = (at, value) => {
+    if (was[at] === value) return;
+    was[at] = value;
+    sent.tinted = true;
+  };
+  tint(OPACITY, m.opacity);
+  tint(COLOR, m.color?.r);
+  tint(COLOR + 1, m.color?.g);
+  tint(COLOR + 2, m.color?.b);
   let at = TRAITS.length;
   let same = noted(was, 0, m, TRAITS);
   const note = (value) => {
@@ -565,11 +579,10 @@ function isMaterialAsBefore(sent, m, object, program) {
   note(program);
   note(object?.customDepthMaterial);
   note(neverShaded(m, object));
-  for (const color of [m.color, m.emissive]) {
-    note(color?.r);
-    note(color?.g);
-    note(color?.b);
-  }
+  at += 3; // its color, see above
+  note(m.emissive?.r);
+  note(m.emissive?.g);
+  note(m.emissive?.b);
   note(m.normalScale?.x);
   const map = m.map ?? m.matcap;
   note(imageOf(map, true));
@@ -677,7 +690,8 @@ function materialOf(material, object, waits) {
   }
   sent.seen = round;
   const m = material;
-  if (sent.whole) {
+  const { whole } = sent;
+  if (whole) {
     if (sent.whole.spread === spread && sent.whole.written === written && isWhole(sent, m)) {
       if (sent.whole.program) {
         if (fog && m.isShaderMaterial && m.fog) refreshFog(sent.uniforms, fog);
@@ -710,19 +724,24 @@ function materialOf(material, object, waits) {
   }
   sent.entry.program = program;
   if (sent.was && isMaterialAsBefore(sent, m, object, program)) {
+    // The shaders of pages have both among their numbers.
+    if (sent.tinted && !program) sendTint(sent, m);
     sendNumbers(sent, program);
-    noteWhole(sent, m, program, spread, written);
+    // What was noted is up to date, unless it stopped at one of these.
+    const isNoted = whole && !cuts && !program && !whole.program && whole.spread === spread && whole.written === written;
+    if (isNoted) sent.whole = whole;
+    else noteWhole(sent, m, program, spread, written);
     return sent.entry;
   }
   let color = m.isShaderMaterial ? colorOfShader(m) : m.isMeshNormalMaterial ? new Color(1, 1, 1) : m.color ?? new Color(1, 1, 1);
   const glows = m.blending === AdditiveBlending;
-  const clear = m.transmission > 0;
+  const clear = isClear(m);
   for (const name in UNKNOWN) if (m[name]) hint(`\`${name}\` of materials is not shown. ${UNKNOWN[name]}`);
 
   const map = m.map ?? m.matcap;
   const fields = {
     kind: lit ? "lit" : m.isMeshToonMaterial ? "toon" : "plain",
-    opacity: clear ? m.opacity * (1 - m.transmission * 0.8) : m.transparent ? m.opacity : 1,
+    opacity: opacityOf(m),
     metal,
     rough,
     map: m.alphaMap ? maskedOf(sent, map, m.alphaMap) : imageOf(map, true),
@@ -779,6 +798,17 @@ function materialOf(material, object, waits) {
   }
   sendNumbers(sent, program);
   return sent.entry;
+}
+
+const isClear = (m) => m.transmission > 0;
+const opacityOf = (m) => (isClear(m) ? m.opacity * (1 - m.transmission * 0.8) : m.transparent ? m.opacity : 1);
+
+/** Only its color and opacity. Many things fade in and out, and all of a material takes much longer. */
+function sendTint(sent, m) {
+  const { r, g, b } = m.color ?? WHITE;
+  command("tint", sent.entry.id, r, g, b, opacityOf(m));
+  // It is not what was described any more, whatever comes next.
+  sent.was = "only tinted";
 }
 
 /** What a page wrote into the uniforms of its shader. */

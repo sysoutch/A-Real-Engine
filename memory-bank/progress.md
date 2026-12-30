@@ -3,6 +3,18 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: What surrounds the scripts of three.js games takes less time
+
+- Profiled Bottlefield with 32 drinks by function, with the inspector of V8 on the thread of the game only (`--prof` samples all workers and chokes the start). The rules of the game have no single expensive part left:
+  hundreds of small functions share 4 to 5 ms a picture.
+- Rays against triangles: with V8 and in browsers every triangle made new objects, also when it was missed. Now only those that are met do (`rayHere` in `three/core.js`). QuickJS had this from the engine already.
+- Materials whose color or opacity changes, such as things that fade, send only that (`tint`), not all of their fields. What shaders read of each copy is copied without a call for every number.
+- Bottlefield (its own repository): its small map was drawn into one canvas and then into a second one. Now the first is shown.
+- Measured with the profiler, scripts per picture with 32 drinks, old and new: Yard 9.7 to 7.5 ms, Fridge 13.7 to 11.9 ms (busy computer) and 10.5 to 8.3 ms. The parts that were changed account for 1.2 to 2 ms of that, the rest
+  is chance. Whole pictures: the Fridge got 1.2 to 1.8 ms shorter in all three pairs. On the Yard two pairs were shorter and others were not, as the same player alone differs by 3 ms from run to run.
+- Checked: the tests of `real_script` with QuickJS and those of three.js with V8, two new ones among them, Clippy, the eleven pages of `three_pages` (as before except pixels on edges), a match in pictures.
+- Not checked: browsers, which get the changes with the next build.
+
 ## 2026-12-30: Shaders of three.js pages are prepared while loading
 
 - Cause of the short stops in Bottlefield's matches, measured: nearly all were shaders seen for the first time, such as a drink's first bullet hole. Translating one takes 10 to 14 ms, reading it 7 to 9 and

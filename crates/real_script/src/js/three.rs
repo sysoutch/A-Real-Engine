@@ -740,6 +740,7 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
             }
             asset(world, materials, fields.id("id").unwrap_or(0), material);
         }
+        "tint" => tint(world, values),
         "program" => return Ok(program(world, &fields)),
         "scene" => scene(world, &fields),
         "over" => over(world, &fields),
@@ -1084,6 +1085,24 @@ fn material(world: &mut World, fields: &Fields) -> Material {
         made.depth_offset = Vec2::new(slope, steps);
     }
     made
+}
+
+/// Another color and opacity for a material that stays what it is otherwise.
+fn tint(world: &mut World, values: &[Data]) {
+    let numbers = values.iter().map(|value| match value {
+        Data::Number(number) if number.is_finite() => *number,
+        _ => 0.0,
+    });
+    let Ok([id, color @ ..]) = <[f64; 5]>::try_from(numbers.collect::<Vec<_>>()) else {
+        return;
+    };
+    let Some(handle) = shown(world).materials.get(&(id as u32)).copied() else {
+        return;
+    };
+    let mut all = world.resource_mut::<Assets<Material>>();
+    if let Some(material) = all.get_mut(handle) {
+        material.color = Vec4::from_array(color.map(|part| part as f32));
+    }
 }
 
 /// Gets a shader of the page ready. Gives what its materials and shapes have to

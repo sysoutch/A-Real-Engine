@@ -309,6 +309,13 @@ function differs(state, all) {
 export function spread(all, each, at, from, size, count) {
   const parts = Math.min(size, from.itemSize), points = Math.min(count, from.count);
   if (from.isBufferAttribute && $engine.shapes("spread", [all, from.array], [points, each, at, parts, from.itemSize, from._unit])) return;
+  if (from.isBufferAttribute && !from.normalized) {
+    const { array, itemSize } = from;
+    for (let i = 0; i < points; i++) {
+      for (let k = 0; k < parts; k++) all[i * each + at + k] = array[i * itemSize + k];
+    }
+    return;
+  }
   for (let i = 0; i < points; i++) {
     for (let k = 0; k < parts; k++) all[i * each + at + k] = from.getComponent(i, k);
   }

@@ -766,6 +766,74 @@ fn shapes_are_the_same_on_the_short_and_the_long_way() {
     assert!(all.iter().all(|line| line.ends_with(" same")), "{all:?}");
 }
 
+/// The same for rays, from both sides, with and without an order of corners.
+#[test]
+fn rays_meet_the_same_on_the_short_and_the_long_way() {
+    let page = r#"
+        import * as THREE from "three";
+        const knot = new THREE.TorusKnotGeometry(1, 0.3, 60, 8);
+        for (const shape of [knot, knot.toNonIndexed()]) for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
+          const slow = shape.clone();
+          const { array } = slow.attributes.position;
+          slow.setAttribute("position", new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(array.slice(), 3), 3, 0));
+          let hits = 0;
+          const met = [shape, slow].map((geometry) => {
+            const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side }));
+            mesh.position.set(0.2, 0, 0);
+            mesh.updateMatrixWorld();
+            const all = [];
+            for (let i = 0; i < 60; i++) {
+              const from = new THREE.Vector3(Math.sin(i) * 4, Math.cos(i * 1.7) * 2, Math.cos(i) * 4);
+              const ray = new THREE.Raycaster(from, from.clone().multiplyScalar(-1).add(new THREE.Vector3(0.9 * Math.sin(i * 3), 0, 0)).normalize());
+              const found = ray.intersectObject(mesh);
+              hits += found.length;
+              all.push(...found.map((hit) => `${hit.faceIndex} ${hit.distance.toFixed(4)}`));
+            }
+            return all.join();
+          });
+          note(`${met[0] === met[1] && hits > 60}`);
+        }
+    "#;
+    let (_, all) = run(page, 1);
+    assert_eq!(all, ["true"; 6]);
+}
+
+/// Only a new color and opacity go the short way, and whatever comes next is still seen.
+#[test]
+fn materials_fade_and_change() {
+    let (mut app, _) = run(
+        r#"
+        import * as THREE from "three";
+        const renderer = new THREE.WebGLRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+        const material = new THREE.MeshBasicMaterial({ transparent: true });
+        scene.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+        const steps = [
+          () => {}, () => {},
+          () => { material.opacity = 0.5; },
+          () => { material.opacity = 0.25; material.color.setRGB(0, 1, 0); },
+          () => { material.side = THREE.DoubleSide; },
+          () => { material.opacity = 1; material.color.setRGB(1, 1, 1); material.side = THREE.FrontSide; },
+          () => { material.transparent = false; material.opacity = 0.5; },
+        ];
+        renderer.setAnimationLoop(() => { steps.shift()?.(); renderer.render(scene, camera); });
+        "#,
+        1,
+    );
+    let mut now = |ticks: usize| {
+        (0..ticks).for_each(|_| app.tick(0.1));
+        let mut shown = app.world.query::<&MeshRenderer>();
+        let handle = shown.single(&app.world).unwrap().material;
+        let material = app.world.resource::<Assets<Material>>().get(handle);
+        let material = material.unwrap();
+        (material.color.to_array(), material.double_sided)
+    };
+    assert_eq!(now(2), ([1.0, 1.0, 1.0, 0.5], false));
+    assert_eq!(now(1), ([0.0, 1.0, 0.0, 0.25], false));
+    assert_eq!(now(1), ([0.0, 1.0, 0.0, 0.25], true));
+    assert_eq!(now(1), ([1.0, 1.0, 1.0, 1.0], false));
+    assert_eq!(now(1), ([1.0, 1.0, 1.0, 1.0], false));
+}
+
 #[test]
 fn shapes_of_a_page_keep_all_their_triangles() {
     let (mut app, _) = run(CUBE, 2);
