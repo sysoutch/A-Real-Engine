@@ -3,6 +3,19 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Browsers translate only the ground that a scene shows
+
+- 364: the program for realistic ground knew every road, edge and path. Chrome with WebGL needs time out of proportion for so much code. Now each kind of ground has a program
+  that knows its choices: `GroundParts` in `render/features.rs`, in the bits of `PARTS` above the others (still one constant, see below). Shaders ask `ground_road()`,
+  `ground_border()`, `ground_path()` and `ground_has_image()`, never the material. Dry ground without ice is always matt, so it leaves out mirror images and clouds.
+- Only in browsers. Elsewhere all ground shares one program, as before.
+- When ground gets wet, it keeps its detail and only mirrors the sky once the new program is there (`wet_or_dry` in `pipelines.rs`).
+- Measured in Chrome with WebGL, on the same fast core: 15 to 16 s before, now 4 to 5 s for dry ground, 6.5 s with puddles, 8 s with ice. In Coin rush, one run each:
+  24.3 s before, now two programs of 5.6 s each, and the detailed ground is there in the menu already.
+- Open loop limits changed nothing: the loops were not the reason.
+- Checked: all tests of `real_engine`, two of them new (every road, all edges and shapes against the shared program, without any difference; ground that gets wet), Clippy, format,
+  Coin rush in Chrome with WebGL and WebGPU. Not checked: phones, the other games (none is rebuilt yet), `web/check.mjs`, tests of other crates.
+
 ## 2026-12-30: QuickJS is built with Clang on Windows
 
 - 367: `vendor/rquickjs-sys` is a changed copy of the library with QuickJS, put in place by `[patch.crates-io]`. On Windows its `build.rs` looks for `clang-cl.exe` and takes it.
