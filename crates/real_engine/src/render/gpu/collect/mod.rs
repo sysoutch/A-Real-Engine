@@ -403,14 +403,16 @@ impl Shared<'_> {
         let blended = merge(blended, work.instances);
 
         // The scene depth is only worth drawing when something reads it.
-        let occlusion = allowed.ambient_occlusion > 0.0 && !around;
+        let occlusion = camera.sky && allowed.ambient_occlusion > 0.0 && !around;
         // Flat facets are meant to have hard edges.
-        let blending = allowed.edge_blend > 0.0 && !self.versions.low_poly && !around;
+        let blending = camera.sky && allowed.edge_blend > 0.0 && !self.versions.low_poly && !around;
         let waters = &self.surroundings.waters;
-        let mirrors =
-            self.reflects() && (!waters.is_empty() || opaque.iter().any(|draw| draw.late));
+        let mirrors = camera.sky
+            && self.reflects()
+            && (!waters.is_empty() || opaque.iter().any(|draw| draw.late));
         let glass = glass && quality.level > QualityLevel::Low && !around;
-        let depth = camera.sky
+        // Glass shows what is behind it for any camera, such as those of pages.
+        let depth = (camera.sky || glass)
             && camera.near_plane.is_none()
             && !opaque.is_empty()
             && (occlusion

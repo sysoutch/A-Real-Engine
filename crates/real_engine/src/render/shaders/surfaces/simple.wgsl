@@ -34,7 +34,7 @@ fn simple_light(base: vec3<f32>, world: vec3<f32>, n: vec3<f32>, lit: f32) -> ve
 }
 
 fn simple_fog(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
-    let fog = fog_share(distance(world, globals.camera.xyz));
+    let fog = fog_share(world - globals.camera.xyz);
     return encode_target(store_light(mix(color, globals.horizon.rgb, fog)));
 }
 

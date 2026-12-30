@@ -74,7 +74,7 @@ struct Material {
     options: vec4<f32>,       // cutout limit, unlit (2: with tone mapping), see-through, has a color image
     outline: vec4<f32>,       // color, width
     uv: vec4<f32>,            // how often images repeat, how far they are moved
-    slant: vec4<f32>,         // turns images: across for down, down for across, planes that cut it, whether shadows never fall on it
+    slant: vec4<f32>,         // turns images: across for down, down for across, planes that cut it, 1: shadows never fall on it, 2: nor is it in fog
     cuts: array<vec4<f32>, 4>, // what is below one of these is left out
 };
 

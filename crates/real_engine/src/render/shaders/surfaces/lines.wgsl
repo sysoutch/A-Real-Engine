@@ -17,6 +17,6 @@ fn vs_line(@location(0) position: vec3<f32>, @location(1) color: vec4<f32>) -> L
 
 @fragment
 fn fs_line(in: LineVaryings) -> @location(0) vec4<f32> {
-    let fog = select(0.0, fog_share(distance(in.world, globals.camera.xyz)), globals.fog.x > 0.5);
+    let fog = select(0.0, fog_share(in.world - globals.camera.xyz), globals.fog.x > 0.5);
     return vec4<f32>(encode_target(mix(in.color.rgb, globals.horizon.rgb, fog)), in.color.a);
 }

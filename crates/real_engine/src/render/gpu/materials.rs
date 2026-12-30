@@ -132,6 +132,7 @@ pub(super) fn same_besides_numbers(one: &Material, other: &Material) -> bool {
         && one.covers == other.covers
         && one.plain_shadow == other.plain_shadow
         && one.no_shadows == other.no_shadows
+        && one.no_fog == other.no_fog
         && one.images == other.images
         && one.surface == other.surface
         && one.transparency == other.transparency
@@ -332,10 +333,12 @@ impl Renderer {
             ),
             outline: material.outline,
             uv: material.uv,
-            slant: material
-                .uv_slant
-                .extend(count)
-                .extend(f32::from(u8::from(material.no_shadows))),
+            slant: material.uv_slant.extend(count).extend(
+                match (material.no_fog && material.unlit, material.no_shadows) {
+                    (true, _) => 2.0,
+                    (_, shaded) => f32::from(u8::from(shaded)),
+                },
+            ),
             cuts,
         };
         let buffer = self.make_uniform(uniform);

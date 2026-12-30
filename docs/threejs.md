@@ -149,6 +149,12 @@ in the shader like any other attribute.
 It draws the scenes once more for that, so use it for one or two things at a time. It
 only knows scenes that one camera drew on the screen.
 
+Water and glass with a `ShaderMaterial` have a faster way. A page can copy the picture so far
+into a render target with WebGL's `blitFramebuffer`, in the `onBeforeRender` of a transparent mesh,
+and read that target in its shader. The engine then gives the shader the picture that it has of
+everything behind the surface, so nothing is drawn twice. With low quality, the shader gets
+the color of the horizon instead.
+
 ## Split screens and small pictures
 
 `setViewport`, `setScissor` and `setScissorTest` work, for two players on one

@@ -9,7 +9,7 @@ import { hint } from "./page.js";
 const { command, maths } = $engine;
 
 // What is known about an image. Also in `three.rs`.
-const [FLIPPED, IS_DATA, USUAL, SHARP, FROM_SCREEN, PLACE_BITS] = [1, 2, 4, 8, 16, 5];
+const [FLIPPED, IS_DATA, USUAL, SHARP, FROM_SCREEN, BEHIND, PLACE_BITS] = [1, 2, 4, 8, 16, 32, 6];
 
 const value = (all) => Object.fromEntries(Object.entries(all).map(([name, one]) => [name, { value: one }]));
 export const UniformsUtils = {
@@ -130,6 +130,8 @@ function waysOf(one, isUsual) {
     | (known?.magFilter === NearestFilter ? SHARP : 0)
     // Copies of the screen hold colors as screens want them.
     | (known?.isFramebufferTexture ? FROM_SCREEN : 0)
+    // What is behind the surface, which the engine has anyway.
+    | (known?._behind ? BEHIND : 0)
     // The first place of a material is that of its map.
     | (isUsual ? USUAL | (0 << PLACE_BITS) : 0);
 }
@@ -179,7 +181,7 @@ export function programOf(state, material, ways) {
   key = key * 4 + m.side;
   const usual = isShaderMaterial ? "" : "map";
   let seen = 0;
-  for (const name of state.images) seen = seen * 32 + waysOf(uniforms[name], name === usual);
+  for (const name of state.images) seen = seen * (1 << PLACE_BITS) + waysOf(uniforms[name], name === usual);
   if (state.key === key && state.looked === seen) return state.program;
   state.key = key;
   // `seen` is taken: it says when the material was looked at last.
@@ -202,7 +204,7 @@ export function programOf(state, material, ways) {
     const made = command("program", { id, vertex: before + vertex, fragment, copies: instanced && !spread, pictures, ways });
     if (made.slow) busy = round;
     if (made.problem) hint(`${material.name || material.type}: its shader cannot be shown, so it looks plain. ${made.problem}`);
-    program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name) => name !== usual) };
+    program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name, i) => name !== usual && !(ways[i] & BEHIND)) };
     if (program) program.shape = program.extras.map(({ name, at }) => `${name}${at}`).join();
     programs.set(text, program);
   }

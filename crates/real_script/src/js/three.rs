@@ -138,7 +138,8 @@ const IS_DATA: u32 = 2;
 const USUAL: u32 = 4;
 const SHARP: u32 = 8;
 const FROM_SCREEN: u32 = 16;
-const PLACE_BITS: u32 = 5;
+const BEHIND: u32 = 32;
+const PLACE_BITS: u32 = 6;
 
 /// Something that is shown.
 struct Thing {
@@ -296,7 +297,7 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
             asset(world, meshes, id, mesh);
         }
         IMAGE => {
-            let &[_, width, height, nearest, glows] = head else {
+            let &[_, width, height, nearest] = head else {
                 return Err("an image needs a size".into());
             };
             let Some(Numbers::Bytes(rgba)) = lists.get(1) else {
@@ -309,15 +310,15 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
                 ));
             }
             let rgba = rgba.clone();
-            set_image(world, id, (width, height, rgba), nearest != 0, glows != 0);
+            set_image(world, id, (width, height, rgba), nearest != 0);
         }
         // What a canvas shows, which is here already.
         SHEET => {
-            let &[_, canvas, nearest, glows] = head else {
+            let &[_, canvas, nearest] = head else {
                 return Err("an image needs a canvas".into());
             };
             if let Some(picture) = super::canvas::picture(canvas) {
-                set_image(world, id, picture, nearest != 0, glows != 0);
+                set_image(world, id, picture, nearest != 0);
             }
         }
         PLACES => {
@@ -377,17 +378,6 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
         _ => return Err("unknown kind of numbers".into()),
     }
     Ok(Data::Nil)
-}
-
-/// Images that only add light have a black ground. Here black becomes clear.
-fn clear_dark(image: &mut Image) {
-    for pixel in image.rgba.chunks_exact_mut(4) {
-        let most = pixel[..3].iter().copied().max().unwrap_or(0);
-        for color in &mut pixel[..3] {
-            *color = (u32::from(*color) * 255 / u32::from(most.max(1))) as u8;
-        }
-        pixel[3] = (u32::from(pixel[3]) * u32::from(most) / 255) as u8;
-    }
 }
 
 /// Positions, normals, places on images, colors, triangles, for characters the
@@ -519,17 +509,13 @@ fn set_image(
     id: u32,
     (width, height, rgba): (u32, u32, Vec<u8>),
     nearest: bool,
-    glows: bool,
 ) {
-    let mut image = Image {
+    let image = Image {
         width,
         height,
         rgba,
         nearest,
     };
-    if glows {
-        clear_dark(&mut image);
-    }
     asset(world, images, id, image);
     // What a script draws shows exactly as it was drawn.
     if let Some(&handle) = shown(world).images.get(&id) {
@@ -1081,7 +1067,8 @@ fn material(world: &mut World, fields: &Fields) -> Material {
     made.no_shadows = fields.flag("no_shadows");
     made.covers = fields.flag("covers");
     made.plain_shadow = fields.flag("plain_shadow");
-    made.adds = made.shader.is_some() && fields.flag("adds");
+    made.adds = fields.flag("adds");
+    made.no_fog = fields.flag("no_fog");
     let ids = fields.numbers("picture_ids").into_iter();
     let named = fields.texts("picture_names").into_iter().zip(ids);
     let named = named.filter_map(|(name, id)| Some((name, *known.images.get(&(id as u32))?)));
@@ -1111,6 +1098,7 @@ fn program(world: &mut World, fields: &Fields) -> Data {
             usual: has(USUAL),
             sharp: has(SHARP),
             from_screen: has(FROM_SCREEN),
+            behind: has(BEHIND),
         }
     });
     let made = glsl::translate(
@@ -1277,6 +1265,8 @@ fn surroundings(
     environment.ambient = fields.number("mirrored", 0.0);
     environment.ambient_occlusion = 0.0;
     environment.edge_blend = 0.0;
+    // Things in three.js mirror their surroundings, never each other.
+    environment.reflections = false;
     environment.shadow_distance = fields.number("shadow_distance", 60.0);
     environment.look = Look {
         exposure: fields.number("exposure", 1.0),
@@ -1567,17 +1557,12 @@ fn image(world: &mut World, fields: &Fields) -> Data {
         return state("loading");
     };
     if let Some(id) = fields.id("id") {
-        let (nearest, glows) = (fields.flag("nearest"), fields.flag("glows"));
-        let own = images
-            .get(handle)
-            .filter(|image| image.nearest != nearest || glows);
+        let nearest = fields.flag("nearest");
+        let own = images.get(handle).filter(|image| image.nearest != nearest);
         match own.cloned() {
             // Others may still want the one of the project as it is.
             Some(mut image) => {
                 image.nearest = nearest;
-                if glows {
-                    clear_dark(&mut image);
-                }
                 asset(world, self::images, id, image);
             }
             None => {

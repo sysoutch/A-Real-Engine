@@ -162,6 +162,7 @@ impl MaterialFile {
             values: self.values.clone(),
             numbers: Vec::new(),
             adds: false,
+            no_fog: false,
             covers: false,
             plain_shadow: false,
             no_shadows: false,

@@ -181,6 +181,8 @@ pub(super) struct Picture {
     pub sharp: bool,
     /// Pages find colors as screens want them in it, and the engine keeps light.
     pub from_screen: bool,
+    /// It is what was drawn so far, so what is behind the surface.
+    pub behind: bool,
 }
 
 /// The images of a material that a page can use for its own, in this order.

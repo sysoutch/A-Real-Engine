@@ -49,7 +49,12 @@ fn lens_depth(direction: vec3<f32>) -> f32 {
 }
 
 // How much of what is seen is fog.
-fn fog_share(distance: f32) -> f32 {
+// How much of a place the fog hides. `offset` leads there from the camera.
+fn fog_share(offset: vec3<f32>) -> f32 {
+    // The kinds of fog that are not the engine's own grow with the depth.
+    let m = globals.view_proj;
+    let ahead = normalize(vec3<f32>(m[0].z, m[1].z, m[2].z));
+    let distance = select(length(offset), max(dot(offset, ahead), 0.0), globals.fog.x > 0.5);
     if globals.fog.x > 1.5 {
         return smoothstep(globals.fog.y, globals.fog.z, distance);
     }
@@ -61,7 +66,7 @@ fn fog_share(distance: f32) -> f32 {
 // the picture.
 fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let offset = world - globals.camera.xyz;
-    let fog = fog_share(length(offset));
+    let fog = fog_share(offset);
     var fogged = mix(color, globals.horizon.rgb, fog);
     if lens_depth(offset / max(length(offset), 0.0001)) > 0.0 {
         fogged = under_water(color, offset);

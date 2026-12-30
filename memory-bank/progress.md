@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-30: Water, light and fog of three.js pages as in three.js
+
+- 369: found with the new maps of Bottlefield, which came out differently than in Chrome.
+- Water and glass that copy the picture so far with `blitFramebuffer` get the engine's own picture of what is behind them (`page_behind` in `shaders/own`, `_behind` in `three/render.js`).
+- `AdditiveBlending` adds light with every material (`Material::adds`). Before, black in images was made clear instead, so dim light darkened what was behind it. That imitation is gone.
+- Fog of pages grows with the depth ahead of the camera, not with the distance, which had put too much of it at the edges of the view (`fog_share` in `fog.wgsl`). The engine's own fog stays as it was.
+- `fog: false` works for plain materials (`Material::no_fog`). Things of pages no longer mirror each other on the screen, which three.js never does.
+- Checked: the tests of the three.js layer with three new ones, the drawing tests, Clippy for the three crates, every map of Bottlefield played briefly on the desktop, the Rooftop and the Yacht
+  beside the original in Chrome, pictures of Sky garden. Not checked: browsers with the changed shaders (WebGPU, WebGL), phones, Linux, the pages in `games/tools/three_pages`.
+
 ## 2026-12-30: Sprites of pages always look at the camera
 
 - 368: a sprite of a three.js page that stayed the same took the short way for unchanged objects, which did not turn it. From behind it was gone, such as the letters above

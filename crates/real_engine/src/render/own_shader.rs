@@ -308,6 +308,7 @@ impl Shader {
     pub fn whole(program: ShaderProgram) -> Self {
         let mut shader = Self {
             sets_roughness: program.code.contains("page_light("),
+            looks_behind: program.code.contains("page_behind("),
             whole: Some(Box::new(program)),
             ..Self::default()
         };

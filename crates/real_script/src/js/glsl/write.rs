@@ -1215,10 +1215,15 @@ impl<'a> Writer<'a> {
             flipped,
             sharp,
             from_screen,
+            behind,
             ..
         } = self.shared.pictures[known];
-        let at = self.shared.place(known);
-        let at = at.ok_or_else(|| self.failed("a material has no room for so many images"))?;
+        // What is behind is no image of the material.
+        let at = match behind {
+            true => 0,
+            false => (self.shared.place(known))
+                .ok_or_else(|| self.failed("a material has no room for so many images"))?,
+        };
         let mut inputs = Vec::new();
         while self.takes(",") {
             inputs.push(self.expression()?);
@@ -1228,7 +1233,10 @@ impl<'a> Writer<'a> {
             return Err(self.failed("corners cannot read images here"));
         }
         if call == "textureSize" {
-            let code = format!("page_size_{at}()");
+            let code = match behind {
+                true => "page_behind_size()".into(),
+                false => format!("page_size_{at}()"),
+            };
             return Ok(Value::new(code, Type::Vector(Base::Int, 2)));
         }
         let place = match &inputs[..] {
@@ -1246,6 +1254,7 @@ impl<'a> Writer<'a> {
         };
         let level = level.map(|level| level.code.as_str());
         let code = match level {
+            _ if behind => format!("page_behind({place})"),
             None if sharp => format!("page_image_sharp_{at}({place})"),
             None => format!("page_image_{at}({place})"),
             Some(level) => format!("page_image_at_{at}({place}, {level})"),

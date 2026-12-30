@@ -30,7 +30,7 @@ fn page_light(
 fn page_finish(light: vec3<f32>) -> vec3<f32> {
     page_finished = true;
     if material.options.y > 0.5 {
-        let fog = select(0.0, fog_share(distance(page_in.world, globals.camera.xyz)), globals.fog.x > 0.5);
+        let fog = select(0.0, fog_share(page_in.world - globals.camera.xyz), globals.fog.x > 0.5);
         return mix(clamp(unlit_color(light), vec3<f32>(0.0), vec3<f32>(1.0)), globals.horizon.rgb, fog);
     }
     let stored = with_mirror_image(
@@ -47,6 +47,21 @@ fn page_film(light: vec3<f32>) -> vec3<f32> {
 
 fn page_screen(light: vec3<f32>) -> vec3<f32> {
     return page_to_screen(light);
+}
+
+// What is behind a see-through surface, in the colors of the screen. Where that is
+// not known, such as with low quality, it is the color of the horizon.
+fn page_behind(uv: vec2<f32>) -> vec4<f32> {
+    if globals.flat_counts.z < 0.5 || material.options.z < 0.5 {
+        return vec4<f32>(page_screen(page_film(globals.horizon.rgb)), 1.0);
+    }
+    let seen = textureSampleLevel(scene_color, trail_sampler, uv, 0.0).rgb;
+    let stored = select(seen, to_light(seen), globals.sky.a > 0.5);
+    return vec4<f32>(page_screen(page_film(stored_light(stored))), 1.0);
+}
+
+fn page_behind_size() -> vec2<i32> {
+    return vec2<i32>(textureDimensions(scene_color));
 }
 
 fn page_result() -> vec4<f32> {

@@ -328,6 +328,25 @@ function tellObject(object, name, geometry, view) {
   }
 }
 
+/** The few things of WebGL itself that pages use beside three.js. */
+function contextOf(renderer) {
+  const [READ_FRAMEBUFFER, DRAW_FRAMEBUFFER, FRAMEBUFFER] = [0x8ca8, 0x8ca9, 0x8d40];
+  const bound = { read: null, draw: null };
+  return {
+    READ_FRAMEBUFFER, DRAW_FRAMEBUFFER, FRAMEBUFFER, COLOR_BUFFER_BIT: 0x4000, DEPTH_BUFFER_BIT: 0x100, NEAREST: 0x2600, LINEAR: 0x2601,
+    getExtension: () => null, getParameter: () => 0, isContextLost: () => false,
+    bindFramebuffer(which, buffer) {
+      if (which !== DRAW_FRAMEBUFFER) bound.read = buffer;
+      if (which !== READ_FRAMEBUFFER) bound.draw = buffer;
+    },
+    /** Shaders that read a copy of the picture so far get what is behind their surface instead, so nothing is copied. */
+    blitFramebuffer() {
+      if (!bound.draw || bound.read !== renderer.getRenderTarget()) return hint("`blitFramebuffer` only copies what is being drawn into a render target");
+      bound.draw.texture._behind = true;
+    },
+  };
+}
+
 /** A camera that sees a part of what another one sees, in pixels from the lower left. */
 function partOf(camera, whole, { x, y, width, height }) {
   if (width === whole.x && height === whole.y) return camera;
@@ -386,7 +405,7 @@ function skyOf(texture) {
 }
 
 /** The number of an image, or none while its file is loading. */
-function imageOf(texture, isColor, glows = false) {
+function imageOf(texture, isColor) {
   if (!texture) return undefined;
   if (texture._target) return targetOf(texture._target);
   const { image } = texture;
@@ -397,7 +416,7 @@ function imageOf(texture, isColor, glows = false) {
   });
   sent.disposed = false;
   const nearest = texture.magFilter === NearestFilter;
-  const key = `${nearest}${glows}${isColor}`;
+  const key = `${nearest}${isColor}`;
   let known = sent.variants.get(key);
   if (!known || known.gone) {
     known = keep("images", () => sent.disposed);
@@ -407,21 +426,20 @@ function imageOf(texture, isColor, glows = false) {
   known.used = round;
   if (image.file !== undefined && image.file !== null) {
     if (known.file !== image.file) {
-      const about = command("image", { file: image.file, id: known.id, nearest, glows });
+      const about = command("image", { file: image.file, id: known.id, nearest });
       if (about.state === "ready") known.file = image.file;
     }
     return known.file ? known.id : undefined;
   }
   if (known.version !== texture.version && texture.version > 0) {
     const { width, height } = image;
-    const ways = [nearest ? 1 : 0, glows ? 1 : 0];
     if (image._sheet && width && height) {
       known.version = texture.version;
-      pour(SHEET, [Uint32Array.of(known.id, image._sheet(), ...ways)]);
+      pour(SHEET, [Uint32Array.of(known.id, image._sheet(), nearest ? 1 : 0)]);
     } else if (image.data?.length && width && height) {
       known.version = texture.version;
       const pixels = pixelsOf(image, isColor, texture.isDataTexture ? texture.colorSpace : "srgb");
-      pour(IMAGE, [Uint32Array.of(known.id, width, height, ...ways), pixels]);
+      pour(IMAGE, [Uint32Array.of(known.id, width, height, nearest ? 1 : 0), pixels]);
     }
   }
   return known.version === undefined ? undefined : known.id;
@@ -452,8 +470,8 @@ function colorOfShader(material) {
 }
 
 /** The map of a material together with its `alphaMap`, as one image. */
-function maskedOf(sent, map, mask, glows) {
-  const [color, holes] = [imageOf(map, true, glows), imageOf(mask, false)];
+function maskedOf(sent, map, mask) {
+  const [color, holes] = [imageOf(map, true), imageOf(mask, false)];
   // A mask that is drawn by a camera cannot be read, and one that loads shows later.
   if (holes === undefined || mask._target || map?._target) return color;
   const key = `${color}:${map?.version}|${holes}:${mask.version}`;
@@ -552,7 +570,8 @@ function isMaterialAsBefore(sent, m, object, program) {
   }
   note(m.normalScale?.x);
   const map = m.map ?? m.matcap;
-  note(imageOf(map, true, m.blending === AdditiveBlending));
+  note(imageOf(map, true));
+  note(m.fog);
   for (let i = 0; i < MAPS.length; i++) {
     const own = m[MAPS[i]];
     note(own ? imageOf(own, MAPS[i] === "emissiveMap") : undefined);
@@ -589,17 +608,17 @@ const LOOKS = ["flipY", "colorSpace", "magFilter", "isFramebufferTexture"];
 function noteWhole(sent, m, program, spread, written) {
   if (maths === undefined || m.alphaMap || (m.isShaderMaterial && !program) || cutsOf(m)) return;
   const map = m.map ?? m.matcap;
-  const images = [[map, true, m.blending === AdditiveBlending]];
-  for (const name of MAPS) images.push([m[name], name === "emissiveMap", false]);
+  const images = [[map, true]];
+  for (const name of MAPS) images.push([m[name], name === "emissiveMap"]);
   const pictures = program ? picturesFor(sent) : [];
-  for (const [, texture] of pictures) images.push([texture, texture.colorSpace !== NoColorSpace, false]);
+  for (const [, texture] of pictures) images.push([texture, texture.colorSpace !== NoColorSpace]);
   const shown = images.filter(([texture]) => texture);
   sent.whole = {
     was: new Array(ALL.length + 7 + PLACE.length + shown.length * LOOKS.length).fill(undefined),
     program, spread, written, fog: program ? fog : null,
     laid: map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap,
     pictures: program ? program.pictures.map((name) => ({ name, value: sent.uniforms[name]?.value })) : [],
-    images: shown.map(([texture, isColor, glows]) => ({ texture, isColor, glows, id: imageOf(texture, isColor, glows) })),
+    images: shown.map(([texture, isColor]) => ({ texture, isColor, id: imageOf(texture, isColor) })),
   };
   isWhole(sent, m);
 }
@@ -623,10 +642,10 @@ function isWhole(sent, m) {
     at += PLACE.length;
   }
   for (let i = 0; i < images.length; i++) {
-    const { texture, isColor, glows, id } = images[i];
+    const { texture, isColor, id } = images[i];
     same = maths.noted(was, at, texture, LOOKS) && same;
     at += LOOKS.length;
-    if (imageOf(texture, isColor, glows) !== id) same = false;
+    if (imageOf(texture, isColor) !== id) same = false;
   }
   for (let i = 0; i < pictures.length; i++) {
     if (sent.uniforms[pictures[i].name]?.value !== pictures[i].value) same = false;
@@ -704,12 +723,14 @@ function materialOf(material, object, waits) {
     opacity: clear ? m.opacity * (1 - m.transmission * 0.8) : m.transparent ? m.opacity : 1,
     metal,
     rough,
-    map: m.alphaMap ? maskedOf(sent, map, m.alphaMap, glows) : imageOf(map, true, glows),
+    map: m.alphaMap ? maskedOf(sent, map, m.alphaMap) : imageOf(map, true),
     bump_strength: m.normalScale?.x ?? 1,
     toned: !lit && m.toneMapped !== false,
     both_sides: m.side === DoubleSide,
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
     blend: m.transparent || glows || clear,
+    adds: glows,
+    no_fog: m.fog === false,
     on_top: m.depthTest === false,
     // What a shader does shows in a shadow only if the page asks for that.
     plain_shadow: written && !object?.customDepthMaterial && !(m.alphaTest > 0) && !cuts?.length,
@@ -742,7 +763,7 @@ function materialOf(material, object, waits) {
     const pictures = picturesFor(sent).map(([name, texture]) => [name, imageOf(texture, texture.colorSpace !== NoColorSpace)]);
     const known = pictures.filter(([, id]) => id !== undefined);
     Object.assign(fields, {
-      program: program.id, opacity: 1, metal: 0, rough: 1, holes: 0, adds: glows, blend: m.transparent || glows || clear,
+      program: program.id, opacity: 1, metal: 0, rough: 1, holes: 0, blend: m.transparent || glows || clear,
       picture_names: known.map(([name]) => name), picture_ids: known.map(([, id]) => id),
     });
     color = new Color(1, 1, 1);
@@ -1434,6 +1455,8 @@ export class WebGLRenderer {
     this.localClippingEnabled = false;
     this.clippingPlanes = [];
     this.info = { autoReset: true, render: { calls: 0, triangles: 0, frame: 0, points: 0, lines: 0 }, memory: { geometries: 0, textures: 0 }, programs: [], reset() {} };
+    // Three.js keeps what it made on the graphics card here. A render target stands for itself.
+    this.properties = { get: (of) => (of?.isWebGLRenderTarget ? { __webglFramebuffer: of } : {}), has: () => false, remove() {} };
     this.capabilities = {
       isWebGL2: true, maxTextures: 16, maxTextureSize: 8192, precision: "highp", getMaxAnisotropy: () => 16,
     };
@@ -1443,12 +1466,14 @@ export class WebGLRenderer {
     shown.canvas = this.domElement;
   }
   render(scene, camera) {
+    this.info.render.frame++;
     if (scene.matrixWorldAutoUpdate !== false) scene.updateMatrixWorld();
     if (!camera.parent && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
     const wipes = (this.autoClear && this.autoClearColor) || scene.background?.isColor;
     const clearedDepth = this._clearedDepth;
     if (this._target) {
       this._clearedDepth = false;
+      this._target.texture._behind = false;
       return this._shoot(scene, camera, wipes, this._target);
     }
     const part = this._rectangle();
@@ -1627,7 +1652,7 @@ export class WebGLRenderer {
   }
   initTexture() {}
   resetState() {}
-  getContext() { return { getExtension: () => null, getParameter: () => 0, isContextLost: () => false }; }
+  getContext() { return (this._context ??= contextOf(this)); }
   getContextAttributes() { return { alpha: this._alpha < 1 }; }
   forceContextLoss() {}
   dispose() { this.setAnimationLoop(null); }

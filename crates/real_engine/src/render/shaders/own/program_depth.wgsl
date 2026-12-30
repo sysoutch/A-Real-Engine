@@ -19,6 +19,14 @@ fn page_screen(light: vec3<f32>) -> vec3<f32> {
     return page_to_screen(light);
 }
 
+fn page_behind(uv: vec2<f32>) -> vec4<f32> {
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+}
+
+fn page_behind_size() -> vec2<i32> {
+    return vec2<i32>(1);
+}
+
 @fragment
 fn fs_own_depth(in: PageVaryings, @builtin(front_facing) front: bool) {
     page_begin(in, front);

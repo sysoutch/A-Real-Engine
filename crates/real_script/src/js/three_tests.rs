@@ -1172,6 +1172,149 @@ const FLAT_PAGE: &str = r#"
     });
 "#;
 
+/// A wall that stands across the view, with fog that ends just behind it.
+const FOG_PAGE: &str = r#"
+    import * as THREE from "three";
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+    scene.fog = new THREE.Fog(0xffffff, 5, 15);
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    wall.position.z = -10;
+    scene.add(wall);
+    renderer.setAnimationLoop(() => renderer.render(scene, camera));
+"#;
+
+#[test]
+fn fog_grows_with_the_depth_like_in_three_js() {
+    let Ok(mut renderer) = pollster::block_on(Renderer::headless(false)) else {
+        return;
+    };
+    let (mut app, _) = run(FOG_PAGE, 2);
+    app.world.insert_resource(Quality::default());
+    renderer.capture(&mut app.world, WIDE, HIGH).unwrap();
+    app.tick(0.1);
+    let picture = renderer.capture(&mut app.world, WIDE, HIGH).unwrap();
+    let at = |x: usize| i32::from(picture.rgba[(HIGH as usize / 2 * WIDE as usize + x) * 4]);
+    // The middle and the edge of the wall are as far ahead of the camera.
+    assert!((at(320) - at(4)).abs() < 4, "{} {}", at(320), at(4));
+    assert!((60..230).contains(&at(320)), "{}", at(320));
+}
+
+/// Two sheets of light over gray: a dim one with colors at its corners, and one whose image is black.
+const LIGHT_PAGE: &str = r#"
+    import * as THREE from "three";
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x808080);
+    scene.fog = new THREE.Fog(0xffffff, 0, 1);
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    camera.position.z = 5;
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+    const light = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false };
+    const show = (x, changes) => {
+      const shape = new THREE.PlaneGeometry(0.5, 0.5);
+      shape.setAttribute("color", new THREE.Float32BufferAttribute(new Array(12).fill(0).map((_, i) => (i % 3 === 2 ? 0.1 : 0)), 3));
+      const sheet = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ ...light, ...changes }));
+      sheet.position.x = x;
+      scene.add(sheet);
+    };
+    show(-0.5, { vertexColors: true });
+    const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    black.needsUpdate = true;
+    show(0.5, { map: black });
+    renderer.setAnimationLoop(() => renderer.render(scene, camera));
+"#;
+
+/// Dim light once darkened what was behind it.
+#[test]
+fn light_never_darkens_what_is_behind_it() {
+    let Ok(mut renderer) = pollster::block_on(Renderer::headless(false)) else {
+        return;
+    };
+    let (mut app, _) = run(LIGHT_PAGE, 2);
+    app.world.insert_resource(Quality::default());
+    renderer.capture(&mut app.world, WIDE, HIGH).unwrap();
+    app.tick(0.1);
+    let picture = renderer.capture(&mut app.world, WIDE, HIGH).unwrap();
+    let at = |x: usize| {
+        let pixel = &picture.rgba[(HIGH as usize / 2 * WIDE as usize + x) * 4..][..3];
+        [0, 1, 2].map(|c| i32::from(pixel[c]))
+    };
+    let (gray, blue, black) = (at(320), at(160), at(480));
+    assert!((blue[0] - gray[0]).abs() < 4, "{gray:?} {blue:?}");
+    assert!(blue[2] > gray[2] + 20, "{gray:?} {blue:?}");
+    assert!((black[0] - gray[0]).abs() < 4, "{gray:?} {black:?}");
+}
+
+/// Water sees through itself: it copies what is drawn so far just before it is drawn.
+/// The size is that of [`WIDE`] and [`HIGH`].
+const WATER_PAGE: &str = r#"
+    import * as THREE from "three";
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 50);
+    camera.position.z = 2;
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+    const half = (x, color) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 8), new THREE.MeshBasicMaterial({ color }));
+      mesh.position.x = x;
+      scene.add(mesh);
+    };
+    half(-2, 0xff0000);
+    half(2, 0x00ff00);
+    const seen = new THREE.WebGLRenderTarget(innerWidth, innerHeight);
+    // Mirrored, so that it cannot be the usual picture.
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: { screen: { value: null }, size: { value: new THREE.Vector2(640, 360) } },
+      vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `uniform sampler2D screen; uniform vec2 size;
+        void main() { vec2 uv = gl_FragCoord.xy / size; gl_FragColor = texture2D(screen, vec2(1.0 - uv.x, uv.y)); }`,
+    }));
+    water.position.z = 0.5;
+    water.onBeforeRender = () => {
+      const gl = renderer.getContext();
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, renderer.properties.get(seen).__webglFramebuffer);
+      gl.blitFramebuffer(0, 0, seen.width, seen.height, 0, 0, seen.width, seen.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      water.material.uniforms.screen.value = seen.texture;
+    };
+    scene.add(water);
+    renderer.setAnimationLoop(() => renderer.render(scene, camera));
+"#;
+
+#[test]
+fn water_shows_what_is_behind_it() {
+    let Ok(mut renderer) = pollster::block_on(Renderer::headless(false)) else {
+        return;
+    };
+    let (mut app, _) = run(WATER_PAGE, 2);
+    app.world.insert_resource(Quality::default());
+    renderer.capture(&mut app.world, WIDE, HIGH).unwrap();
+    app.tick(0.1);
+    let picture = renderer.capture(&mut app.world, WIDE, HIGH).unwrap();
+    let at = |x: usize, y: usize| {
+        let pixel = &picture.rgba[(y * WIDE as usize + x) * 4..][..3];
+        [0, 1, 2].map(|c| pixel[c] > 128)
+    };
+    let (red, green) = ([true, false, false], [false, true, false]);
+    let (wide, middle) = (WIDE as usize, HIGH as usize / 2);
+    assert_eq!([at(2, middle), at(wide - 3, middle)], [red, green]);
+    // In the water, left and right are the other way around.
+    let near = wide / 16;
+    assert_eq!(
+        [at(wide / 2 - near, middle), at(wide / 2 + near, middle)],
+        [green, red]
+    );
+}
+
 #[test]
 fn copies_emptied_shapes_and_the_picture_so_far() {
     let Ok(mut renderer) = pollster::block_on(Renderer::headless(false)) else {

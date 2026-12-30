@@ -470,8 +470,10 @@ pub struct Material {
     /// What a [`ShaderProgram`](super::ShaderProgram) reads, in its own order.
     pub numbers: Vec<Vec4>,
     /// See-through things add their light to what is behind them, instead of
-    /// covering it. Only for those with a [`ShaderProgram`](super::ShaderProgram).
+    /// covering it. Only for [`Surface::Lit`].
     pub adds: bool,
+    /// With `unlit`: fog between it and the camera changes nothing.
+    pub no_fog: bool,
     /// See-through things hide what is drawn after them and lies behind them,
     /// also their own back. Others show all their sides through each other.
     pub covers: bool,
@@ -593,6 +595,7 @@ impl Material {
             images: BTreeMap::new(),
             numbers: Vec::new(),
             adds: false,
+            no_fog: false,
             covers: false,
             plain_shadow: false,
             no_shadows: false,
@@ -741,6 +744,7 @@ impl Material {
             images: BTreeMap::new(),
             numbers: Vec::new(),
             adds: false,
+            no_fog: false,
             covers: false,
             plain_shadow: false,
             no_shadows: false,

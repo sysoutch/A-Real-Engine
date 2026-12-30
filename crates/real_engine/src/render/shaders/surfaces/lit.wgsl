@@ -239,7 +239,8 @@ fn lit_picture(in: Varyings, s: LitSurface) -> vec4<f32> {
         // light, see fs_bloom_bright.
         let solid = material.options.x <= 0.0 && material.options.z < 0.5 && material.slant.z < 0.5;
         // The fog of the engine leaves it alone, other kinds do not.
-        let fog = select(0.0, fog_share(distance(in.world, globals.camera.xyz)), globals.fog.x > 0.5);
+        let foggy = globals.fog.x > 0.5 && material.slant.w < 1.5;
+        let fog = select(0.0, fog_share(in.world - globals.camera.xyz), foggy);
         let shown = mix(plain, globals.horizon.rgb, fog);
         return vec4<f32>(encode_target(shown), select(alpha, 0.0, solid && keeps_light()));
     }
