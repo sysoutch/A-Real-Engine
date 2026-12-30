@@ -1406,3 +1406,45 @@ fn a_tab_fills_the_window_and_the_screen() {
     robot.wait(2);
     assert_eq!(robot.workspace().alone.room, Room::Window);
 }
+
+#[test]
+fn a_playing_game_turns_the_whole_screen_on_and_off() {
+    use crate::alone::Room;
+    use egui::{Key, Modifiers};
+    use real_engine::prelude::WindowState;
+    let folder = Folder::new("game_screen");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(3);
+    robot.press(Key::P, Modifiers::COMMAND);
+    robot.wait(2);
+    fn state(robot: &mut Robot) -> real_engine::prelude::Mut<'_, WindowState> {
+        let play = robot.workspace().play.as_mut().unwrap();
+        play.live.app.world.resource_mut::<WindowState>()
+    }
+    // As a script does it while the game runs.
+    let wish = |robot: &mut Robot, full: bool| {
+        let play = robot.workspace().play.as_mut().unwrap();
+        play.live.app.add_systems(
+            real_engine::prelude::Stage::Update,
+            move |mut state: real_engine::prelude::ResMut<WindowState>, mut done: Local<bool>| {
+                if !std::mem::replace(&mut *done, true) {
+                    state.fullscreen = full;
+                }
+            },
+        );
+        robot.wait(2);
+    };
+    wish(&mut robot, true);
+    assert_eq!(robot.workspace().alone.room, Room::Screen);
+    // The script knows when the user leaves it, and does not bring it back.
+    robot.press(Key::F11, Modifiers::NONE);
+    robot.wait(2);
+    assert_eq!(robot.workspace().alone.room, Room::Panel);
+    assert!(!state(&mut robot).fullscreen);
+    robot.press(Key::F11, Modifiers::NONE);
+    robot.wait(2);
+    assert!(state(&mut robot).fullscreen);
+    wish(&mut robot, false);
+    assert_eq!(robot.workspace().alone.room, Room::Panel);
+}

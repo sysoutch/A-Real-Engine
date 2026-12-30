@@ -38,6 +38,8 @@ pub struct Alone {
     /// Before the whole screen, and before the game started.
     before: Room,
     before_play: Room,
+    /// Whether the game was on the whole screen when it ran last.
+    was_screen: bool,
     /// Seconds that the way out still shows.
     hint: f32,
     /// Changed in this frame. Panels can be laid out twice in a frame, and both times a
@@ -86,6 +88,25 @@ impl Workspace {
     /// The game shows in the room that the scene has, and leaves it as it was.
     pub(crate) fn room_starts(&mut self) {
         self.alone.before_play = self.alone.room;
+        self.alone.was_screen = self.alone.room == Room::Screen;
+    }
+
+    /// Whether the game is on the whole screen, for its scripts, and whether the user
+    /// changed that since it ran last. Then a script that hears the same key does
+    /// not turn it back.
+    pub(crate) fn screen_for_game(&mut self) -> (bool, bool) {
+        let is_screen = self.alone.room == Room::Screen;
+        let was = std::mem::replace(&mut self.alone.was_screen, is_screen);
+        (is_screen, was != is_screen)
+    }
+
+    /// Follows a script that wants the whole screen, or a window again.
+    pub(crate) fn screen_from_game(&mut self, wanted: bool) {
+        if wanted != (self.alone.room == Room::Screen) {
+            self.alone.turned = false;
+            self.toggle_screen(Some(Tab::Game));
+        }
+        self.alone.was_screen = self.alone.room == Room::Screen;
     }
 
     pub(crate) fn room_ends(&mut self) {

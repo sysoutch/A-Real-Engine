@@ -55,6 +55,7 @@ const TAKEN: &[&str] = &[
     "continue",
     "default",
     "delete",
+    "display",
     "do",
     "else",
     "elseif",

@@ -56,6 +56,8 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("camera.mouse", "(): Vector | null"),
     ("camera.pixels", "(): Vector"),
     ("camera.ray", "(pixels?: Vector): { origin: Vector; direction: Vector } | null"),
+    ("display.full_screen", "(): boolean"),
+    ("display.set_full_screen", "(on: boolean): void"),
     ("find", "(name: string): Entity | null"),
     ("find_all", "(name: string): Entity[]"),
     ("find_with", "(component: string): Entity[]"),

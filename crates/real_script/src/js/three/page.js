@@ -834,10 +834,19 @@ function followFullscreen() {
   // The player left it, with Escape in a browser.
   if (element && full.held && !now.full) full.wanted = null;
   if (element && now.full) full.held = true;
+  // F11 or Alt+Enter brought it here. A menu of the page that shows it should know.
+  if (!element && now.full && !full.wanted) {
+    full.wanted = document.documentElement;
+    full.owner = null;
+    full.held = true;
+  }
   if (full.wanted === element) return;
   document.fullscreenElement = full.wanted;
-  full.held = false;
-  $engine.command("fullscreen", full.wanted !== null);
+  if (now.full !== (full.wanted !== null)) {
+    full.held = false;
+    now.full = full.wanted !== null;
+    $engine.command("fullscreen", now.full);
+  }
   (full.wanted ?? element).dispatchEvent(new PageEvent("fullscreenchange", { bubbles: true }));
 }
 

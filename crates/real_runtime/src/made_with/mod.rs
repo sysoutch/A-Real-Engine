@@ -121,8 +121,10 @@ pub fn play_beside(folder: &Path, player: &str, scene: &str, text: Vec<u8>) -> R
     files.push((scene.into(), text));
     let mut app = App::new();
     add_all(&mut app, files, false)?;
-    app.world.resource_mut::<WindowConfig>().title =
-        format!("{}: player {player}", project.settings.name);
+    let window = &mut *app.world.resource_mut::<WindowConfig>();
+    window.title = format!("{}: player {player}", project.settings.name);
+    // Beside the first player, not over them.
+    window.fullscreen = false;
     // Trying the game out does not touch what a player of it has saved, or another window.
     let saves = SaveStore::new(folder.join(format!(".editor/saves_{player}")));
     app.insert_resource(Saves::new(Some(saves)));

@@ -139,6 +139,37 @@ The Game tab in full screen shows only the game, as your players will see it. Wh
 it plays, the first Esc gives you the mouse back and the second one leaves the full
 screen. The **View** menu has all of this too, and every tab.
 
+## The whole screen
+
+Players of an exported game turn between a window and the whole screen with **F11** or
+**Alt+Enter**, on computers and in browsers. You need no script for it. Two settings of the
+project change that:
+
+- **Full screen**: the game opens on the whole screen instead of in a window. A browser
+  allows that only after the player did something, so there it happens with the first click.
+- **Full screen keys**: turn this off if your game needs F11 or Alt+Enter for something else.
+
+For a line in your settings menu, scripts can read and change it, in every language:
+
+```lua
+display.set_full_screen(not display.full_screen())
+```
+
+```ts
+display.setFullScreen(!display.fullScreen());
+```
+
+```csharp
+Display.SetFullScreen(!Display.FullScreen());
+```
+
+Ask `display.full_screen()` whenever the menu shows, because the player can change it without the
+menu: with the keys, or in a browser with Esc. Browsers allow full screen only right
+after a click or a key, so call it when the button is pressed and not when the game starts. Browsers on
+iPhones do not allow it at all.
+
+While you play in the editor, the function gives the Game tab the whole screen, and F11 does the same.
+
 ## How often a game draws
 
 A game that draws as many pictures as the screen can show keeps the graphics card busy
@@ -304,6 +335,7 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   Browsers on iPhones do not allow it: there, players choose **Add to Home Screen**
   and start the game from its icon. To keep the address bar, turn off **Phone full
   screen** in the project's settings.
+- F11 fills the screen with the game, as on computers. See [the whole screen](#the-whole-screen).
 - The engine is about 28 MB, and about 9 MB or less when the website compresses it (gzip
   or Brotli). Most hosts do. `game.pack` is compressed already.
 - With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on

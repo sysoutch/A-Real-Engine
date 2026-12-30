@@ -152,9 +152,12 @@ impl Workspace {
         let mut state = world.resource_mut::<WindowState>();
         (state.width, state.height) = size;
         state.scale_factor = pixels;
+        let (is_screen, was_turned) = self.screen_for_game();
+        let mut wants_screen = is_screen;
         if let Some(play) = &mut self.play {
             let world = &mut play.live.app.world;
             let mut state = world.resource_mut::<WindowState>();
+            state.fullscreen = is_screen;
             state.focused = self.game_focus;
             state.cursor_held = state.cursor_locked && state.focused && !play.paused;
             let step = std::mem::take(&mut play.step);
@@ -169,6 +172,9 @@ impl Workspace {
                 (true, true) => play.live.tick(1.0 / 60.0),
                 (true, false) => Ok(()),
             };
+            if !was_turned {
+                wants_screen = play.live.app.world.resource::<WindowState>().fullscreen;
+            }
             let ended = play.live.app.should_exit();
             if let Err(problem) = result {
                 log::error!("the game crashed: {problem}");
@@ -183,6 +189,9 @@ impl Workspace {
             world.resource_mut::<Time>().elapsed += delta as f64;
             real_particles::preview(world, delta);
             real_ui::arrange(world);
+        }
+        if self.play.is_some() {
+            self.screen_from_game(wants_screen);
         }
         self.show_walking(context);
         self.autosave();

@@ -5,6 +5,8 @@ use std::sync::Arc;
 use bevy_ecs::prelude::Resource;
 use gilrs::{EventType, Gilrs};
 use glam::Vec2;
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 use web_time::Instant;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -16,7 +18,10 @@ use crate::pace::{even_rate, FrameRate, Pacer, Steady};
 use winit::application::ApplicationHandler;
 use winit::error::EventLoopError;
 use winit::event::{DeviceEvent, WindowEvent};
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowAttributes};
+use winit::keyboard::KeyCode;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::window::Fullscreen;
+use winit::window::{CursorGrabMode, Window, WindowAttributes};
 #[cfg(not(target_os = "linux"))]
 use winit::{
     event::DeviceId,
@@ -39,6 +44,11 @@ pub struct WindowConfig {
     pub title: String,
     pub width: u32,
     pub height: u32,
+    /// Opens on the whole screen. Browsers only allow that after a click or a key.
+    pub fullscreen: bool,
+    /// F11 and Alt+Enter turn between the whole screen and a window, unless a
+    /// system does it itself when it hears them.
+    pub fullscreen_keys: bool,
 }
 
 impl Default for WindowConfig {
@@ -47,13 +57,16 @@ impl Default for WindowConfig {
             title: "A Real Engine".into(),
             width: 1280,
             height: 720,
+            fullscreen: false,
+            fullscreen_keys: true,
         }
     }
 }
 
 /// Live window state. Systems may change `fullscreen` and `cursor_locked`.
 /// In a browser, lock the cursor right after a click; `cursor_locked` turns
-/// false again when the browser refuses or the player presses Escape.
+/// false again when the browser refuses or the player presses Escape. The same
+/// goes for `fullscreen`, which browsers allow after a click or a key too.
 #[derive(Resource, Debug, Clone)]
 pub struct WindowState {
     /// Drawable size in physical pixels. Zero while minimized.
@@ -176,9 +189,9 @@ struct Runner {
     refresh_rate: Option<f32>,
     writing: Helper,
     applied_fullscreen: bool,
-    /// Whether the browser really shows the whole screen, which it does a little later.
+    screen_keys: ScreenKeys,
     #[cfg(target_arch = "wasm32")]
-    is_fullscreen: bool,
+    browser_screen: BrowserScreen,
     applied_lock: bool,
     #[cfg(target_arch = "wasm32")]
     browser_lock: BrowserLock,
@@ -206,6 +219,90 @@ struct Runner {
 struct BrowserLock {
     held: bool,
     requested: Instant,
+}
+
+/// How long a browser may take to show the whole screen, before it counts as refused.
+#[cfg(target_arch = "wasm32")]
+const SCREEN_PATIENCE: f32 = 1.0;
+
+/// The whole page on the whole screen, which browsers grant late or never, and
+/// which the player and the page can change too. It is the page and not only the
+/// game, so that what lies over the game still shows.
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct BrowserScreen {
+    is_full: bool,
+    asked: Option<Instant>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl BrowserScreen {
+    /// What became of it since the last time, if that is news.
+    fn news(&mut self) -> Option<bool> {
+        let is_full = web_sys::window()
+            .and_then(|window| window.document())
+            .is_some_and(|document| document.fullscreen_element().is_some());
+        if std::mem::replace(&mut self.is_full, is_full) != is_full {
+            self.asked = None;
+            return Some(is_full);
+        }
+        let waited = self.asked?.elapsed().as_secs_f32();
+        if waited < SCREEN_PATIENCE {
+            return None;
+        }
+        self.asked = None;
+        Some(is_full)
+    }
+
+    fn set(&mut self, full: bool) {
+        // The page fills the screen of a phone again with the next touch, but
+        // not when the game wants a window.
+        tell_page("data-full-screen", if full { "yes" } else { "no" });
+        self.asked = Some(Instant::now());
+        let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+            return;
+        };
+        if !full {
+            if document.fullscreen_element().is_some() {
+                document.exit_fullscreen();
+            }
+            return;
+        }
+        // Through its name, because it gives a promise, and a refusal that nobody
+        // listens to ends up as an error of the page.
+        let Some(page) = document.document_element() else {
+            return;
+        };
+        let ask = js_sys::Reflect::get(&page, &"requestFullscreen".into()).ok();
+        let Some(ask) = ask.and_then(|ask| ask.dyn_into::<js_sys::Function>().ok()) else {
+            return;
+        };
+        if let Ok(answer) = ask.call0(&page) {
+            if let Ok(promise) = answer.dyn_into::<js_sys::Promise>() {
+                let refused = Closure::once_into_js(|_: JsValue| {
+                    log::warn!("the browser allows full screen only after a click or a key");
+                });
+                let _ = promise.catch(refused.unchecked_ref());
+            }
+        }
+    }
+}
+
+/// F11 and Alt+Enter. A game may listen to F11 itself, and then its word counts.
+#[derive(Default)]
+struct ScreenKeys {
+    /// What the window was when the key came.
+    was: Option<bool>,
+}
+
+impl ScreenKeys {
+    /// What the window should be now that the game has heard the key too.
+    fn turn(&mut self, now: bool) -> bool {
+        match self.was.take() {
+            Some(was) if was == now => !now,
+            _ => now,
+        }
+    }
 }
 
 /// Writes an attribute of the page around the game.
@@ -293,8 +390,9 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
         refresh_rate: None,
         writing: Helper::default(),
         applied_fullscreen: false,
+        screen_keys: ScreenKeys::default(),
         #[cfg(target_arch = "wasm32")]
-        is_fullscreen: false,
+        browser_screen: BrowserScreen::default(),
         applied_lock: false,
         #[cfg(target_arch = "wasm32")]
         browser_lock: BrowserLock {
@@ -551,19 +649,19 @@ impl Runner {
                 let writing = world.resource::<crate::writing::Writing>();
                 self.writing.follow(window, writing, &mut input);
             });
+        let state = &mut *self.app.world.resource_mut::<WindowState>();
+        // The player leaves it with Escape in a browser, and its page can fill the
+        // screen itself.
         #[cfg(target_arch = "wasm32")]
-        {
-            // In a browser the player leaves it with Escape.
-            let is_fullscreen = window.fullscreen().is_some();
-            if self.is_fullscreen && !is_fullscreen && self.applied_fullscreen {
-                self.applied_fullscreen = false;
-                self.app.world.resource_mut::<WindowState>().fullscreen = false;
-            }
-            self.is_fullscreen = is_fullscreen;
+        if let Some(full) = self.browser_screen.news() {
+            (state.fullscreen, self.applied_fullscreen) = (full, full);
         }
-        let state = self.app.world.resource::<WindowState>();
+        state.fullscreen = self.screen_keys.turn(state.fullscreen);
         if state.fullscreen != self.applied_fullscreen {
             self.applied_fullscreen = state.fullscreen;
+            #[cfg(target_arch = "wasm32")]
+            self.browser_screen.set(state.fullscreen);
+            #[cfg(not(target_arch = "wasm32"))]
             window.set_fullscreen(state.fullscreen.then_some(Fullscreen::Borderless(None)));
         }
         let lock = state.cursor_locked && state.focused;
@@ -809,6 +907,12 @@ impl Runner {
         state.width = size.width;
         state.height = size.height;
         state.scale_factor = window.scale_factor() as f32;
+        // It opened that way. A browser waits for a click or a key first.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.app.world.resource::<WindowConfig>().fullscreen {
+            self.app.world.resource_mut::<WindowState>().fullscreen = true;
+            self.applied_fullscreen = true;
+        }
         self.open(window.clone());
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -821,7 +925,29 @@ impl Runner {
         self.last_frame = Instant::now();
     }
 
+    /// Whether a key was only for the window. The game hears F11 as well, because
+    /// it may have its own way with it, but its menu should not hear Alt+Enter.
+    fn is_screen_key(&mut self, event: &WindowEvent) -> bool {
+        let world = &self.app.world;
+        let WindowEvent::KeyboardInput { event, .. } = event else {
+            return false;
+        };
+        if !event.state.is_pressed() || !world.resource::<WindowConfig>().fullscreen_keys {
+            return false;
+        }
+        let input = world.resource::<Input>();
+        let alt = input.key(KeyCode::AltLeft) || input.key(KeyCode::AltRight);
+        let with_alt = alt && event.physical_key == KeyCode::Enter;
+        if (with_alt || event.physical_key == KeyCode::F11) && !event.repeat {
+            self.screen_keys.was = Some(world.resource::<WindowState>().fullscreen);
+        }
+        with_alt
+    }
+
     fn window_said(&mut self, event: WindowEvent) {
+        if self.is_screen_key(&event) {
+            return;
+        }
         let world = &mut self.app.world;
         world.resource_mut::<Input>().window_event(&event);
         match event {
@@ -870,8 +996,9 @@ fn attributes(config: &WindowConfig) -> WindowAttributes {
         attributes.with_append(true)
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let attributes =
-        attributes.with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height));
+    let attributes = attributes
+        .with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height))
+        .with_fullscreen(config.fullscreen.then_some(Fullscreen::Borderless(None)));
     // The icon of the program's file, if it has one.
     #[cfg(windows)]
     let attributes = {
@@ -965,5 +1092,23 @@ impl ApplicationHandler for Runner {
         if let Some(window) = &self.window {
             window.request_redraw();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_turns_the_screen_once_even_if_the_game_does_it_too() {
+        let mut keys = ScreenKeys::default();
+        assert!(!keys.turn(false));
+        keys.was = Some(false);
+        assert!(keys.turn(false));
+        assert!(keys.turn(true));
+        // The game heard the key and did it already.
+        keys.was = Some(true);
+        assert!(!keys.turn(false));
+        assert!(!keys.turn(false));
     }
 }

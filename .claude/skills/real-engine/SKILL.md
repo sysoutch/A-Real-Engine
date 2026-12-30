@@ -838,6 +838,11 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   use `dt`.
 - In a phone's browser the game fills the screen from the first touch on, without the
   address bar. `full_screen_on_phones: false` in `project_settings` turns that off.
+- Players of an exported game turn the whole screen on and off with F11 or Alt+Enter, so
+  write no script for these keys. `full_screen: true` in `project_settings` opens the game
+  that way, and `full_screen_keys: false` frees the keys. For a line in a settings menu, use
+  `display.full_screen()` and `display.set_full_screen(on)`. Read it anew each time, because
+  the player can change it without the menu. Browsers allow it only right after a click or a key.
 - Before its first scene the game shows "Made with A Real Engine" for a moment. Change it
   in `project_settings` with all its fields, for example `(made_with: (text: "A game by",
   image: "images/studio.png", background: (10, 12, 20), seconds: 2.5))`, or remove it with

@@ -321,6 +321,32 @@ fn scripts_read_and_change_the_quality() {
 }
 
 #[test]
+fn scripts_turn_the_whole_screen_on_and_off() {
+    let mut app = app(&[(
+        "scripts/screen.lua",
+        r#"
+        local Screen = {}
+        function Screen:update(dt)
+            note(tostring(display.full_screen()))
+            if input.key_pressed("F11") then display.set_full_screen(not display.full_screen()) end
+        end
+        return Screen
+        "#,
+    )]);
+    add(&mut app, "Screen", "scripts/screen.lua");
+    app.tick(0.1);
+    app.world
+        .resource_mut::<Input>()
+        .set_key(KeyCode::F11, true);
+    app.tick(0.1);
+    assert!(app.world.resource::<WindowState>().fullscreen);
+    // The player left it.
+    app.world.resource_mut::<WindowState>().fullscreen = false;
+    app.tick(0.1);
+    assert_eq!(notes(&mut app), ["false", "false", "false"]);
+}
+
+#[test]
 fn scripts_read_and_change_the_style() {
     let mut app = app(&[(
         "s.lua",

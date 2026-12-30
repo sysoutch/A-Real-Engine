@@ -156,6 +156,16 @@ impl Workspace {
                 "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",
             );
             ui.end_row();
+            inspector::name(ui, "Full screen");
+            widgets::check(ui, &mut settings.full_screen).on_hover_text(
+                "The exported game opens on the whole screen instead of in a window. In a browser, it goes there with the first click. A script can change it with display.set_full_screen.",
+            );
+            ui.end_row();
+            inspector::name(ui, "Full screen keys");
+            widgets::check(ui, &mut settings.full_screen_keys).on_hover_text(
+                "Players turn between the whole screen and a window with F11 or Alt+Enter. Turn it off if the game needs these keys for something else.",
+            );
+            ui.end_row();
             inspector::name(ui, "Phone full screen");
             widgets::check(ui, &mut settings.full_screen_on_phones).on_hover_text(
                 "Hides the address bar of a phone's browser: the exported game fills the screen from the first touch on. iPhones only do that for games on the home screen.",

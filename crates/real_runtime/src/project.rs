@@ -104,6 +104,10 @@ pub struct ProjectSettings {
     /// Hide the address bar of a phone's browser: the game fills the screen
     /// from the first touch on.
     pub full_screen_on_phones: bool,
+    /// The game opens on the whole screen. In a browser, with the first click.
+    pub full_screen: bool,
+    /// Players turn between the whole screen and a window with F11 or Alt+Enter.
+    pub full_screen_keys: bool,
     /// How many pictures a second the game draws at most. 0 is as many as the
     /// display shows, as in projects from before there was a limit.
     #[serde(default)]
@@ -157,6 +161,8 @@ impl Default for ProjectSettings {
             two_d: false,
             fix_mouse_jumps: true,
             full_screen_on_phones: true,
+            full_screen: false,
+            full_screen_keys: true,
             most_frames: 60,
             most_frames_in_background: 15,
             auto_quality: true,
@@ -671,6 +677,8 @@ pub(crate) fn add_all(
     app.add_plugin(crate::plugin);
     app.insert_resource(WindowConfig {
         title: settings.name.clone(),
+        fullscreen: settings.full_screen,
+        fullscreen_keys: settings.full_screen_keys,
         ..Default::default()
     });
     app.world

@@ -473,6 +473,7 @@ pub fn export_web(
         .replace("{version}", &format!("{:x}", version.finish()))
         .replace("{sizes}", &serde_json::Value::Object(sizes).to_string())
         .replace("{full_screen}", &full_screen.to_string())
+        .replace("{opens_full}", &project.settings.full_screen.to_string())
         .replace("{home_screen}", if full_screen { HOME_SCREEN } else { "" })
         // Last, because it can be any text.
         .replace("{title}", &in_page(&project.settings.name));
@@ -1160,14 +1161,18 @@ mod tests {
         real_runtime::open_pack_bytes(&pack).unwrap();
 
         // Phones hide the address bar, unless the project does not want it.
-        assert!(page.contains("if (true && fill") && page.contains(PAGE_MANIFEST));
+        assert!(page.contains("if (true && fill && isPhone") && page.contains(PAGE_MANIFEST));
         let manifest = std::fs::read(to.join(PAGE_MANIFEST)).unwrap();
         let manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
         assert_eq!(manifest["name"], "Salt & <pepper>");
+        // With a mouse, only a game that opens on the whole screen goes there.
+        assert!(page.contains("if (false && fill && !isPhone"));
         project.settings.full_screen_on_phones = false;
+        project.settings.full_screen = true;
         let plain = export_web(&project, &folder.0.join("plain"), &player, &licenses).unwrap();
         let page = std::fs::read_to_string(plain.program()).unwrap();
-        assert!(page.contains("if (false && fill") && !page.contains(PAGE_MANIFEST));
+        assert!(page.contains("if (false && fill && isPhone") && !page.contains(PAGE_MANIFEST));
+        assert!(page.contains("if (true && fill && !isPhone"));
         assert!(!folder.0.join("plain").join(PAGE_MANIFEST).exists());
 
         // Exporting again replaces it, but never somebody else's page.

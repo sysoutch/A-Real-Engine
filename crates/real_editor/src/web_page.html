@@ -54,10 +54,20 @@
   // iPhones let no page do this, only a game on the home screen.
   const root = document.documentElement;
   const fill = root.requestFullscreen ?? root.webkitRequestFullscreen;
-  if ({full_screen} && fill && matchMedia("(hover: none) and (pointer: coarse)").matches) {
+  const isPhone = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const isFull = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
+  // With a mouse, a game that opens on the whole screen goes there once.
+  if ({opens_full} && fill && !isPhone) {
+    window.addEventListener("click", () => {
+      if (!isFull()) fill.call(root)?.catch?.(() => {});
+    }, { capture: true, once: true });
+  }
+  if ({full_screen} && fill && isPhone) {
     for (const type of ["touchend", "click"]) {
       window.addEventListener(type, () => {
-        if (!(document.fullscreenElement ?? document.webkitFullscreenElement)) fill.call(root, { navigationUI: "hide" })?.catch?.(() => {});
+        // Unless the game itself wanted a window.
+        if (root.dataset.fullScreen === "no") return;
+        if (!isFull()) fill.call(root, { navigationUI: "hide" })?.catch?.(() => {});
       }, { capture: true, passive: true });
     }
   }

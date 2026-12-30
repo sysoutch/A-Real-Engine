@@ -284,6 +284,13 @@ fn input(api: &mut ScriptApi) {
         world.resource_mut::<Input>().fix_mouse_jumps = args.flag(0)?;
         Ok(())
     })
+    .function("display.full_screen", "", "Whether the game fills the whole screen now. The player can change that too, with F11, Alt+Enter or in a browser with Escape", |world, _| {
+        Ok(world.resource::<WindowState>().fullscreen)
+    })
+    .function("display.set_full_screen", "on", "Shows the game on the whole screen, or in its window again, for example from a settings menu. Browsers allow it only right after a click or a key", |world, args| {
+        world.resource_mut::<WindowState>().fullscreen = args.flag(0)?;
+        Ok(())
+    })
     .function("camera.ray", "[pixels]", "What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`", |world, args| {
         let point = match args.maybe_vector(0)? {
             Some(point) => point.truncate(),

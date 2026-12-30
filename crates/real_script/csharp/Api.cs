@@ -289,6 +289,14 @@ public static class Physics
     public static void SetGravity(Vector gravity) => Host.Function("physics.set_gravity", gravity);
 }
 
+public static class Display
+{
+    /// <summary>Whether the game fills the whole screen now. The player can change that too, with F11, Alt+Enter or in a browser with Escape.</summary>
+    public static bool FullScreen() => Host.Function("display.full_screen").Bool;
+    /// <summary>Shows the game on the whole screen, or in its window again, for example from a settings menu. Browsers allow it only right after a click or a key.</summary>
+    public static void SetFullScreen(bool on) => Host.Function("display.set_full_screen", on);
+}
+
 public static class Quality
 {
     /// <summary>How much the picture may cost on this computer: "lowest", "low", "medium", "high" or "ultra".</summary>

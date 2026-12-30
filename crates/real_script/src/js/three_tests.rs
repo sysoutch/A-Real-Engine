@@ -282,6 +282,36 @@ fn pages_use_the_whole_screen() {
     assert!(app.world.resource::<WindowState>().fullscreen);
 }
 
+/// F11 and Alt+Enter turn the window without asking the page.
+#[test]
+fn pages_know_when_the_player_turns_the_whole_screen() {
+    let (mut app, _) = run(
+        r#"
+        import * as THREE from "three";
+        const turn = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+        window.addEventListener("fullscreenchange", () => note(`${!!document.fullscreenElement}`));
+        window.addEventListener("keydown", ({ code }) => { if (code === "KeyF") turn(); });
+        "#,
+        2,
+    );
+    let turn = |app: &mut App, full: bool| {
+        app.world.resource_mut::<WindowState>().fullscreen = full;
+        app.tick(0.1);
+        app.tick(0.1);
+        (app.world.resource::<WindowState>().fullscreen, notes(app))
+    };
+    assert_eq!(turn(&mut app, true), (true, vec!["true".into()]));
+    assert_eq!(turn(&mut app, false), (false, vec!["false".into()]));
+    assert_eq!(turn(&mut app, true), (true, vec!["true".into()]));
+    app.world
+        .resource_mut::<Input>()
+        .set_key(KeyCode::KeyF, true);
+    app.tick(0.1);
+    app.tick(0.1);
+    assert_eq!(notes(&mut app), ["false"]);
+    assert!(!app.world.resource::<WindowState>().fullscreen);
+}
+
 #[test]
 fn a_page_begins_anew_when_a_file_changes() {
     // What a page imports knows the window too, also without three.js in it.
