@@ -17,6 +17,8 @@ use crate::pace::{even_rate, FrameRate, Pacer, Steady};
 #[cfg(not(target_os = "linux"))]
 use winit::application::ApplicationHandler;
 use winit::error::EventLoopError;
+#[cfg(target_arch = "wasm32")]
+use winit::event::TouchPhase;
 use winit::event::{DeviceEvent, WindowEvent};
 use winit::keyboard::KeyCode;
 #[cfg(not(target_arch = "wasm32"))]
@@ -232,6 +234,8 @@ const SCREEN_PATIENCE: f32 = 1.0;
 #[derive(Default)]
 struct BrowserScreen {
     is_full: bool,
+    /// What the game wants, until the browser did it or let it wait for too long.
+    wanted: bool,
     asked: Option<Instant>,
 }
 
@@ -254,7 +258,21 @@ impl BrowserScreen {
         Some(is_full)
     }
 
+    /// Asks once more. Browsers allow nothing when a finger comes down, which is
+    /// when most scripts hear of it, but they do when it is lifted.
+    fn hear(&mut self, event: &WindowEvent) {
+        let lifted = match event {
+            WindowEvent::Touch(touch) => touch.phase == TouchPhase::Ended,
+            WindowEvent::MouseInput { state, .. } => !state.is_pressed(),
+            _ => false,
+        };
+        if lifted && self.wanted && !self.is_full && self.asked.is_some() {
+            self.set(true);
+        }
+    }
+
     fn set(&mut self, full: bool) {
+        self.wanted = full;
         // The page fills the screen of a phone again with the next touch, but
         // not when the game wants a window.
         tell_page("data-full-screen", if full { "yes" } else { "no" });
@@ -946,6 +964,8 @@ impl Runner {
     }
 
     fn window_said(&mut self, event: WindowEvent) {
+        #[cfg(target_arch = "wasm32")]
+        self.browser_screen.hear(&event);
         if self.is_screen_key(&event) {
             return;
         }
