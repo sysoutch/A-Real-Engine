@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::aside::{Aside, Started};
-use super::features::Features;
+use super::features::{Features, GroundParts};
 use super::gpu::{Instance, LineVertex, DEPTH};
 use super::own_shader::{Part, EXTRAS_WITH_BONES, EXTRA_PLACES};
 use super::packed::Packed;
@@ -74,6 +74,8 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
+    /// What ground shows. None for a program that can do all of it.
+    pub ground: Option<GroundParts>,
     /// Drawn with the small programs that stand in for the usual ones: with the
     /// quality "Lowest", and for ground as other things mirror it.
     pub sketch: bool,
@@ -130,6 +132,7 @@ impl Look {
                     Surface::Lit | Surface::SnowIce | Surface::Toon
                 ),
             relief: material.surface == Surface::Ground,
+            ground: GroundParts::of(material),
             sketch: false,
             picture: material.surface == Surface::Lit
                 && material.unlit
@@ -163,6 +166,14 @@ impl Look {
                 Surface::Water | Surface::Toon => false,
             };
         Self { sketch, ..self }
+    }
+
+    /// The same without the parts that its program does not care about.
+    fn for_any_ground(self) -> Self {
+        Self {
+            ground: None,
+            ..self
+        }
     }
 
     /// The program for the line around it. None if its shader file moves the
@@ -409,6 +420,29 @@ impl Pipeline {
         }
     }
 
+    /// Which kind of ground it is for.
+    fn ground(self) -> Option<GroundParts> {
+        match self {
+            Self::Mesh(look) => look.ground,
+            _ => None,
+        }
+    }
+
+    /// The same ground with puddles, or without.
+    fn wet_or_dry(self) -> Option<Self> {
+        let Self::Mesh(look) = self else {
+            return None;
+        };
+        let ground = look.ground.map(|ground| GroundParts {
+            wet: !ground.wet,
+            ..ground
+        })?;
+        Some(Self::Mesh(Look {
+            ground: Some(ground),
+            ..look
+        }))
+    }
+
     /// Draws into a picture of the scene, which may keep true light.
     fn is_in_scene(self) -> bool {
         match self {
@@ -537,6 +571,7 @@ struct Program {
     vertex: &'static str,
     fragment: Option<&'static str>,
     relief: bool,
+    ground: Option<GroundParts>,
     features: Features,
     /// With WebGPU: the one pipeline that it is for, and its samples.
     exact: Option<(Key, u32)>,
@@ -1042,7 +1077,8 @@ impl Maker {
             },
         })];
         let relief = matches!(pipeline, Pipeline::Mesh(look) if look.relief);
-        let constants = [pipeline.features(features).constant(relief)];
+        let ground = pipeline.ground().filter(|_| simpler.is_none());
+        let constants = [pipeline.features(features).constant(relief, ground)];
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&format!("{pipeline:?}")),
             layout: Some(layout),
@@ -1503,6 +1539,8 @@ impl Pipelines {
         let mut wants_more = false;
         let mut found = None;
         let mut finished = None;
+        // What it is made for, if not for this.
+        let mut shown = key;
         let features = pipeline.features(later.features);
         for choice in std::iter::once(None).chain(simpler.iter().copied().map(Some)) {
             let parts = self.maker.parts(pipeline);
@@ -1511,6 +1549,7 @@ impl Pipelines {
                 vertex: parts.vertex,
                 fragment: choice.or(parts.fragment),
                 relief: matches!(pipeline, Pipeline::Mesh(look) if look.relief),
+                ground: pipeline.ground().filter(|_| choice.is_none()),
                 features,
                 exact: later.aside.is_exact().then_some((key, self.maker.samples)),
             };
@@ -1522,14 +1561,35 @@ impl Pipelines {
                     break;
                 }
                 Some(Progress::Refused) => continue,
-                Some(_) => {}
-                None => {
-                    later.programs.insert(program, Progress::Queued);
-                    later.open.push((program, key, choice, large));
+                known => {
+                    let is_new = known.is_none();
+                    // When rain begins, the dry ground stays until the wet one is there.
+                    // The other way around, the wet one can do all that is needed.
+                    let twin = program.ground.zip(pipeline.wet_or_dry());
+                    if let Some((ground, twin)) = twin {
+                        let twin = (twin, key.1);
+                        let other = Program {
+                            ground: twin.0.ground(),
+                            exact: program.exact.map(|(_, samples)| (twin, samples)),
+                            ..program
+                        };
+                        if let Some(Progress::Good(made)) = later.programs.get(&other) {
+                            found = Some(choice);
+                            finished = program.exact.map(|_| made.clone());
+                            shown = twin;
+                            if !ground.wet {
+                                break;
+                            }
+                        }
+                    }
+                    if is_new {
+                        later.programs.insert(program, Progress::Queued);
+                        later.open.push((program, key, choice, large));
+                    }
                 }
             }
             wants_more = true;
-            if !large {
+            if !large || found.is_some() {
                 break;
             }
         }
@@ -1540,8 +1600,13 @@ impl Pipelines {
         }
         if let Some(choice) = found {
             let made = finished.unwrap_or_else(|| {
-                self.maker
-                    .build_from(device, self.module(device, pipeline), key, choice, features)
+                self.maker.build_from(
+                    device,
+                    self.module(device, pipeline),
+                    shown,
+                    choice,
+                    features,
+                )
             });
             self.made.insert(key, made);
         }
@@ -1630,6 +1695,15 @@ impl Pipelines {
     }
 
     fn key(&self, pipeline: Pipeline) -> (Pipeline, bool) {
+        let pipeline = match pipeline {
+            // Only browsers need so long for a program that one for each kind is worth it.
+            Pipeline::Mesh(look)
+                if self.later.is_none() || look.sketch || look.view != ViewMode::Material =>
+            {
+                Pipeline::Mesh(look.for_any_ground())
+            }
+            other => other,
+        };
         (pipeline, self.light && pipeline.is_in_scene())
     }
 
@@ -1685,6 +1759,8 @@ impl Pipelines {
 
     pub fn prepare(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
         let key = self.key(pipeline);
+        // What several share must not be made for one of them.
+        let pipeline = key.0;
         if self.made.contains_key(&key) {
             return;
         }
@@ -2059,6 +2135,7 @@ mod tests {
             mirrored: false,
             skinned: false,
             relief: false,
+            ground: None,
             sketch: false,
             picture: false,
             on_top: false,

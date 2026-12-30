@@ -1791,3 +1791,113 @@ fn still_things_are_joined_and_look_the_same() {
         assert!(before.rgba != after.rgba, "{what} is not to be seen");
     }
 }
+
+/// Draws until nothing is made aside any more, and gives every picture.
+fn settled(renderer: &mut Renderer, app: &mut App) -> Vec<Image> {
+    (0..12).map(|_| picture(renderer, app)).collect()
+}
+
+/// How far two pictures are apart where they differ the most.
+fn difference(one: &Image, other: &Image) -> u8 {
+    let pairs = one.rgba.iter().zip(&other.rgba);
+    pairs.map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0)
+}
+
+/// Rounding may change a color by so much, when a program knows its numbers before.
+const ROUNDING: u8 = 2;
+
+fn on_ground() -> (App, Handle<Material>) {
+    let mut app = world(Look::default());
+    app.insert_resource(Environment::default());
+    let mut cameras = app.world.query::<(&Camera, &mut Transform)>();
+    for (_, mut place) in cameras.iter_mut(&mut app.world) {
+        *place = Transform::from_xyz(0.3, 1.6, 2.2).looking_at(Vec3::ZERO, Vec3::Y);
+    }
+    let mesh = app
+        .world
+        .resource_mut::<Assets<Mesh>>()
+        .add(Mesh::plane(4.0, 1));
+    let mut materials = app.world.resource_mut::<Assets<Material>>();
+    let material = materials.add(Material::ground());
+    app.world
+        .spawn((MeshRenderer { mesh, material }, Transform::default()));
+    (app, material)
+}
+
+fn change(app: &mut App, handle: Handle<Material>, material: Material) {
+    let mut materials = app.world.resource_mut::<Assets<Material>>();
+    *materials.get_mut(handle).unwrap() = material;
+}
+
+/// In browsers every kind of ground has a program of its own, which must not be seen.
+#[test]
+fn ground_looks_the_same_with_a_program_of_its_own() {
+    let (Some(mut at_once), Some(mut aside)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    aside.act_like_browser(false);
+    let (mut app, handle) = on_ground();
+    // Turf on the left, and a road on the right.
+    let color = |at: u32| match at % 64 < 32 {
+        true => [70, 150, 40, 255],
+        false => [170, 110, 70, 255],
+    };
+    let picture_of_ground = Image {
+        width: 64,
+        height: 64,
+        rgba: (0..64 * 64).flat_map(color).collect(),
+        nearest: false,
+    };
+    let mut images = app.world.resource_mut::<Assets<Image>>();
+    let picture_of_ground = images.add(picture_of_ground);
+    let mut seen: Vec<Image> = Vec::new();
+    for (number, road) in Road::ALL.into_iter().enumerate() {
+        let edge = PathEdge::ALL[(number + 2) % PathEdge::ALL.len()];
+        let mut material = Material::ground().with_road(road);
+        if number > 0 {
+            material = material.with_path_edge(edge, 0.4);
+        }
+        if number % 4 == 3 {
+            material.color = Vec4::ONE;
+            material.texture = Some(picture_of_ground);
+        } else {
+            material = material.with_path(PathShape::ALL[number % 3], 0.4);
+        }
+        material.extra.x = if number % 4 == 1 { 0.6 } else { 0.0 };
+        change(&mut app, handle, material);
+        let wanted = picture(&mut at_once, &mut app);
+        let shown = settled(&mut aside, &mut app).pop().unwrap();
+        let most = difference(&shown, &wanted);
+        assert!(most <= ROUNDING, "{road:?} is {most} apart");
+        assert!(seen.iter().all(|other| difference(other, &wanted) > 20));
+        seen.push(wanted);
+    }
+}
+
+/// Without this, the simple ground would show for seconds whenever rain begins.
+#[test]
+fn ground_keeps_its_look_when_it_gets_wet() {
+    let (Some(mut at_once), Some(mut aside)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    aside.act_like_browser(false);
+    let (mut app, handle) = on_ground();
+    let is = |image: &Image, look: &Image| difference(image, look) <= ROUNDING;
+    let dry = picture(&mut at_once, &mut app);
+    let steps = settled(&mut aside, &mut app);
+    assert!(is(&steps[steps.len() - 1], &dry));
+    let mut material = Material::ground();
+    material.extra.x = 0.9;
+    change(&mut app, handle, material);
+    let wet = picture(&mut at_once, &mut app);
+    assert!(difference(&dry, &wet) > 20, "no puddles to be seen");
+    let steps = settled(&mut aside, &mut app);
+    assert!(is(&steps[steps.len() - 1], &wet));
+    // While its program is made, the puddles do not mirror anything yet, and the
+    // turf next to them is as it was.
+    let turf = |image: &Image| pixel(image, SIZE - 10, SIZE - 20);
+    assert!(!is(&steps[0], &wet), "nothing was made aside");
+    for one in &steps {
+        assert_eq!(turf(one), turf(&wet), "the simple ground was shown");
+    }
+}

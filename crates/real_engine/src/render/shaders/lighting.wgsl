@@ -169,7 +169,7 @@ fn shade(
     // Nobody sees clouds in rough things, and they cost more than all of the
     // light. The fewer looks into the clouds, the smoother it has to be.
     let clouded = 1.0 - smoothstep(0.6, 0.8, roughness + select(0.0, 0.3, globals.sky_more.z < 4.0));
-    if clouded > 0.0 {
+    if !IS_MATT && clouded > 0.0 {
         let above = clouds(mirrored, 1.0, roughness);
         reflected = mix(reflected, above.rgb, above.a * clouded);
     }

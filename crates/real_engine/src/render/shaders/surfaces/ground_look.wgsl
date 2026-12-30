@@ -71,6 +71,36 @@ const ROAD_SAND: f32 = 5.0;
 const ROAD_SNOW: f32 = 6.0;
 const ROAD_ICE: f32 = 7.0;
 
+// What the material shows. In browsers each kind of ground has a program that knows
+// it already, or they would translate all of the others with it.
+fn ground_has_image() -> bool {
+    if KNOWS_GROUND {
+        return (PARTS & 64u) != 0u;
+    }
+    return material.options.w > 0.5;
+}
+
+fn ground_path() -> f32 {
+    if KNOWS_GROUND {
+        return f32((PARTS >> 7u) & 3u);
+    }
+    return material.emissive.x;
+}
+
+fn ground_border() -> f32 {
+    if KNOWS_GROUND {
+        return f32((PARTS >> 9u) & 7u);
+    }
+    return material.extra.y;
+}
+
+fn ground_road() -> f32 {
+    if KNOWS_GROUND {
+        return f32((PARTS >> 12u) & 7u);
+    }
+    return material.extra.w;
+}
+
 // One color for each, for the low-poly style.
 fn road_plain(kind: f32) -> vec3<f32> {
     if kind < ROAD_CONCRETE + 0.5 { return vec3<f32>(0.36, 0.355, 0.335); }
@@ -191,7 +221,7 @@ fn road_look(kind: f32, at: vec2<f32>) -> RoadLook {
 
 // Grows from bare earth to turf, with the border where it is zero.
 fn ground_kind(uv: vec2<f32>, p: vec2<f32>) -> f32 {
-    if material.options.w > 0.5 {
+    if ground_has_image() {
         let seen = textureSampleLevel(color_texture, color_sampler, uv, 0.0).rgb * material.color.rgb;
         // Limits keep strong greens from pushing the border around.
         return clamp(seen.g / max(seen.r, 0.001) - 0.62, -0.12, 0.12);
@@ -213,14 +243,14 @@ fn ground_slope(uv: vec2<f32>, by: vec2<f32>, world: vec2<f32>, step: vec2<f32>)
     let back = ground_uv(uv, -by);
     // How much of the way was left at the side of the image.
     let whole = max(length(by) * 2.0, 1e-9);
-    let part = select(1.0, max(distance(ahead, back) / whole, 0.25), material.options.w > 0.5);
+    let part = select(1.0, max(distance(ahead, back) / whole, 0.25), ground_has_image());
     return (ground_kind(ahead, (world + step) / size) - ground_kind(back, (world - step) / size))
         / (2.0 * length(step) * part);
 }
 
 // Whether the material itself says where the path is.
 fn has_path() -> bool {
-    return material.emissive.x > 0.5 && material.options.w < 0.5;
+    return ground_path() > 0.5 && !ground_has_image();
 }
 
 // How far a place on the square is from the border of the path that the
@@ -228,9 +258,9 @@ fn has_path() -> bool {
 fn path_border(uv: vec2<f32>) -> f32 {
     let at = uv - 0.5;
     var far = abs(at.y);
-    if material.emissive.x > 2.5 {
+    if ground_path() > 2.5 {
         far = min(abs(at.x), abs(at.y));
-    } else if material.emissive.x > 1.5 {
+    } else if ground_path() > 1.5 {
         far = abs(distance(at, vec2<f32>(-0.5, 0.5)) - 0.5);
     }
     return far - material.emissive.y * 0.5;
@@ -264,7 +294,7 @@ fn ground_edge(uv: vec2<f32>, world: vec2<f32>, uv_x: vec2<f32>, uv_z: vec2<f32>
         ground_slope(uv, uv_z * reach, world, vec2<f32>(0.0, reach)));
     let steep = length(slope);
     edge.out = slope / max(steep, 0.00001);
-    if material.options.w < 0.5 {
+    if !ground_has_image() {
         edge.far = clamp(ground_kind(uv, world / size) / max(steep, 0.00001), -100.0, 100.0);
         return edge;
     }
@@ -407,7 +437,7 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
     let aside = g.uv_x * (at.x - g.world.x) + g.uv_z * (at.y - g.world.y);
     let spot = g.spot + aside;
     let uv = g.uv + aside;
-    let has_image = material.options.w > 0.5;
+    let has_image = ground_has_image();
     let top = at - g.world + g.top;
     let broad = fbm(top / max(material.params.x, 0.05) * 0.33 + 3.0);
 
@@ -424,7 +454,7 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
 
     // Its ends run out in patches, like anything laid on earth.
     let laid = select(1.0, smoothstep(0.0, 1.0, (image_alpha - 0.5) * 3.0 + fbm(top / max(material.params.x, 0.05) * 2.0)), has_image);
-    let kind = material.extra.y;
+    let kind = ground_border();
     let width = max(material.extra.z, 0.02);
     let border = border_from(g, at);
     // From -1 at the path to 1 at the turf.
@@ -433,7 +463,7 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
     // Only what shows is worth working out.
     let needs_turf = turf > 0.0 || (in_band && border.far > -0.3);
     let needs_earth = turf < 1.0 || in_band;
-    let is_road = material.extra.w > 0.5 && laid > 0.0;
+    let is_road = ground_road() > 0.5 && laid > 0.0;
 
     // Turf: short strokes in two directions that read as blades lying over
     // each other, with lighter and darker clumps.
@@ -489,7 +519,7 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
 
     // What the road is made of, laid over the earth.
     if is_road && needs_earth {
-        let road = road_look(material.extra.w, at);
+        let road = road_look(ground_road(), at);
         bare = mix(bare, road.color, laid);
         road_height = mix(road_height, road.height, smoothstep(0.5, 1.0, laid));
         road_gloss = road.gloss * laid;
@@ -525,7 +555,7 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
                 let far_earth = textureSampleLevel(color_texture, color_sampler,
                     ground_uv(uv, to_turf * (-clean - border.far)), 0.0).rgb * material.color.rgb;
                 brown = bare * mix(far_earth / max(earth_color, vec3<f32>(0.001)), vec3<f32>(1.0),
-                    select(0.0, laid, material.extra.w > 0.5));
+                    select(0.0, laid, ground_road() > 0.5));
             }
             let shaded = 1.0 - 0.55 * smoothstep(-0.09, 0.0, turf_far) * (1.0 - cut);
             var under = mix(brown * shaded, grown * green / max(turf_color, vec3<f32>(0.001)), cut);
@@ -621,7 +651,7 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
 }
 
 fn turf_at(seen: vec3<f32>, broad: f32, spot: vec2<f32>, at: vec2<f32>, meters: f32) -> f32 {
-    if material.options.w > 0.5 {
+    if ground_has_image() {
         return smoothstep(0.52, 0.66, seen.g / max(seen.r, 0.001))
             * smoothstep(1.0, 1.5, seen.g / max(seen.b, 0.001));
     }
@@ -636,7 +666,7 @@ fn turf_at(seen: vec3<f32>, broad: f32, spot: vec2<f32>, at: vec2<f32>, meters: 
 fn relief_top(g: GroundView, look: GroundLook) -> f32 {
     var top = select(0.0, TURF_HIGH, look.turf > 0.0);
     if look.turf < 1.0 {
-        let kind = material.extra.w;
+        let kind = ground_road();
         var road = 0.95;
         if kind > ROAD_SNOW + 0.5 { road = 0.35; }
         else if kind > ROAD_SAND + 0.5 { road = 1.4; }
@@ -647,7 +677,7 @@ fn relief_top(g: GroundView, look: GroundLook) -> f32 {
         else if kind > ROAD_EARTH + 0.5 { road = 0.15; }
         top = max(top, road);
     }
-    let kind = material.extra.y;
+    let kind = ground_border();
     if kind > 0.5 {
         let width = max(material.extra.z, 0.02);
         if abs(g.border.far) < width * 0.5 * BAND_END + 0.15 {

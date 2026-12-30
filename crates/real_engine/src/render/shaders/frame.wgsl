@@ -172,3 +172,7 @@ override HAS_BOUNCE: bool = (PARTS & 4u) != 0u;
 override HAS_MIRRORS: bool = (PARTS & 8u) != 0u;
 // Everything about bumps of the ground.
 override SHOWS_RELIEF: bool = (PARTS & 16u) != 0u;
+// The program is for one kind of ground: the bits above say which, see `GroundParts`.
+override KNOWS_GROUND: bool = (PARTS & 32u) != 0u;
+// Never smooth enough for mirror images or clouds.
+override IS_MATT: bool = (PARTS & 32768u) != 0u;

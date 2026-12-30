@@ -25,13 +25,13 @@ struct GroundSurface {
 // Triangles in one color each.
 fn plain_ground(turf: f32, turf_color: vec3<f32>,
     earth_color: vec3<f32>, has_image: bool, image_alpha: f32, border: GroundEdge) -> vec3<f32> {
-    let has_road = material.extra.w > 0.5 && image_alpha > 0.5;
-    let road = select(earth_color, road_plain(material.extra.w), has_road);
+    let has_road = ground_road() > 0.5 && image_alpha > 0.5;
+    let road = select(earth_color, road_plain(ground_road()), has_road);
     // An image fades from one to the other. What is halfway goes to the
     // road, or triangles there would have a color of neither.
     let limit = select(0.5, 0.95, has_road && has_image);
     var base = mix(road, turf_color * 1.15, step(limit, turf));
-    let kind = material.extra.y;
+    let kind = ground_border();
     if kind > 0.5 && image_alpha > 0.5 {
         let width = max(material.extra.z, 0.02);
         var band = road_plain(ROAD_COBBLES) * 1.3;
@@ -73,14 +73,14 @@ fn ground_surface(in: Varyings, front: bool) -> GroundSurface {
     let uv_x = (across_x * world_y.z - across_y * world_x.z) * turned;
     let uv_z = (across_y * world_x.x - across_x * world_y.x) * turned;
     let seen = image * material.color.rgb;
-    let has_image = material.options.w > 0.5;
+    let has_image = ground_has_image();
     let turf = turf_at(seen, broad, in.spot, in.world.xz, meters_per_square(uv_x, uv_z));
     let turf_color = select(material.color.rgb, seen, has_image);
     let earth_color = select(material.color2.rgb, seen, has_image);
     let laid = select(1.0, smoothstep(0.0, 1.0, (image_alpha - 0.5) * 3.0 + fbm(p * 2.0)), has_image);
     var border: GroundEdge;
     border.far = 100.0;
-    if material.extra.y > 0.5 && laid > 0.01 {
+    if ground_border() > 0.5 && laid > 0.01 {
         border = ground_edge(in.spot, in.world.xz, uv_x, uv_z, max(material.extra.z * 0.5, 0.06));
     }
     // There is one way through here for both looks, with loops that end early.
@@ -246,7 +246,7 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     let it = ground_surface(in, front);
     let color = shade(in.world, it.normal, it.geometric, it.color, 0.0, it.roughness, it.open);
     var shown = finish(color, in.world);
-    if mirrors() && it.puddle > 0.0 {
+    if !IS_MATT && mirrors() && it.puddle > 0.0 {
         let v = normalize(globals.camera.xyz - in.world);
         let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(it.normal, v), 0.0), 5.0);
         let image = mirror_image(in.world, it.normal, 0.1);

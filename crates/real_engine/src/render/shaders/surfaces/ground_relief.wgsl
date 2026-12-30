@@ -106,7 +106,7 @@ fn find_near(g: GroundView, middle: vec2<f32>, turf: f32, laid: f32) {
     near.middle = middle;
     near.turf = turf;
     near.laid = laid;
-    let kind = material.extra.y;
+    let kind = ground_border();
     let width = max(material.extra.z, 0.02);
     near.border = border_from(g, middle);
     if kind > 0.5 && laid > 0.01 {
@@ -123,7 +123,7 @@ fn find_near(g: GroundView, middle: vec2<f32>, turf: f32, laid: f32) {
             }
         }
     }
-    let road = material.extra.w;
+    let road = ground_road();
     if turf < 1.0 || near.border.far < width * 1.3 {
         let p = middle / max(material.params.x, 0.05);
         if road > 0.5 && laid >= 0.5 {
@@ -170,7 +170,7 @@ fn near_height(at: vec2<f32>) -> f32 {
     }
     var ground = 0.06;
     if turf < 1.0 || in_band {
-        let road = material.extra.w;
+        let road = ground_road();
         let is_road = road > 0.5 && near.laid >= 0.5;
         // The points that `find_near` looked for.
         var q = p * 1.3 + near.crack_shift;
@@ -208,7 +208,7 @@ fn near_height(at: vec2<f32>) -> f32 {
     if !in_band {
         return height;
     }
-    let kind = material.extra.y;
+    let kind = ground_border();
     let wobble = (noise(at * 3.1) - 0.5) * width * 0.4;
     let cut = smoothstep(-0.012, 0.012, far + (tuft - 0.4) * 0.09 + wobble * 0.3);
     var top = 0.0;
@@ -283,7 +283,7 @@ fn view_slide(view: vec3<f32>, n: vec3<f32>, rise: f32) -> vec2<f32> {
 // How far the view may go over the ground before it leaves the stones that
 // `find_near` knows, which are those one cell around.
 fn view_reach(turf: f32, laid: f32) -> f32 {
-    let on_gravel = abs(material.extra.w - ROAD_GRAVEL) < 0.5 && laid >= 0.5 && turf < 1.0;
+    let on_gravel = abs(ground_road() - ROAD_GRAVEL) < 0.5 && laid >= 0.5 && turf < 1.0;
     return select(0.32, 0.11, on_gravel);
 }
 
