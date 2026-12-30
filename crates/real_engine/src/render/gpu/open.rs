@@ -419,6 +419,7 @@ impl Renderer {
             size: Vec4::ZERO,
         };
         Self {
+            largest_image: device.limits().max_texture_dimension_2d,
             device,
             lost,
             queue,

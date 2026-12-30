@@ -105,7 +105,7 @@ impl Renderer {
     /// Makes the shadow maps as many and as large as asked for, or as the
     /// graphics card allows.
     pub(super) fn fit_shadows(&mut self, wanted: u32, count: usize) {
-        let largest = LARGEST_SHADOWS.min(self.device.limits().max_texture_dimension_2d);
+        let largest = LARGEST_SHADOWS.min(self.largest_image);
         let size = wanted.clamp(SMALLEST_SHADOWS, largest);
         if size != self.shadow_maps.size || count != self.shadow_maps.each.len() {
             self.shadow_maps = ShadowMaps::new(&self.device, "shadow maps", size, count);

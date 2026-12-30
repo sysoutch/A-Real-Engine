@@ -692,6 +692,7 @@ impl Beside {
     }
 
     /// Half of the processor at most, because the rest of the program goes on.
+    #[cfg(not(target_arch = "wasm32"))]
     fn is_full(&self) -> bool {
         self.running.len() >= Self::most()
     }

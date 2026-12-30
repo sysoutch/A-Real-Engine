@@ -196,14 +196,16 @@ impl Renderer {
         {
             steps = 0;
         }
-        let limit = self.device.limits().max_texture_dimension_2d;
+        let limit = self.largest_image;
         let known = self.images.get(&key);
         let changes = known.map_or(0, |known| {
-            let is_new = known.version != version;
-            let is_long_ago = known.changed.elapsed().as_secs_f32() > FORGOTTEN_AFTER;
-            match is_new && is_long_ago {
-                true => 1,
-                false => known.changes + is_new as u32,
+            // Only then it asks for the time: browsers take long to say it, and this
+            // runs for every image of every picture.
+            let is_long_ago = || known.changed.elapsed().as_secs_f32() > FORGOTTEN_AFTER;
+            match known.version != version {
+                true if is_long_ago() => 1,
+                true => known.changes + 1,
+                false => known.changes,
             }
         });
         let allowed = world
@@ -223,21 +225,23 @@ impl Renderer {
             };
             if fits && known.steps == steps {
                 let token = known.token();
-                let is_still =
-                    known.changes == 0 || known.changed.elapsed().as_secs_f32() > STILL_FOR;
-                if let (Held::Exact, true, Some(family), Some(arriving)) =
-                    (known.held, is_still, family, &mut self.arriving)
+                // Whether it stays as it is asks for the time, so that comes last.
+                let may_pack = known.held == Held::Exact && family.is_some();
+                if may_pack
+                    && (known.changes == 0 || known.changed.elapsed().as_secs_f32() > STILL_FOR)
                 {
-                    arriving.pack_later(Key::Image(index, purpose), version, || Work::Image {
-                        nearest: image.nearest,
-                        levels: Box::new({
-                            let mut levels = Levels::new(image, purpose, steps, limit);
-                            levels.pack(family);
-                            levels
-                        }),
-                        steps,
-                        again: true,
-                    });
+                    if let (Some(family), Some(arriving)) = (family, &mut self.arriving) {
+                        arriving.pack_later(Key::Image(index, purpose), version, || Work::Image {
+                            nearest: image.nearest,
+                            levels: Box::new({
+                                let mut levels = Levels::new(image, purpose, steps, limit);
+                                levels.pack(family);
+                                levels
+                            }),
+                            steps,
+                            again: true,
+                        });
+                    }
                 }
                 return Some(token);
             }

@@ -199,7 +199,7 @@ impl Renderer {
     pub(super) fn mirror_size(&self, detail: Detail, pixels: u32) -> (u32, u32) {
         let (wide, high) = self.size;
         let part = if detail == Detail::Ultra { 1 } else { 2 };
-        let largest = self.device.limits().max_texture_dimension_2d;
+        let largest = self.largest_image;
         (
             wide.div_ceil(part).clamp(1, largest),
             high.div_ceil(part).clamp(1, largest - pixels * 2),

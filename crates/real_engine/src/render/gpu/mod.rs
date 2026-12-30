@@ -102,6 +102,8 @@ pub struct Renderer {
     /// See [`Self::is_lost`].
     lost: Arc<AtomicBool>,
     queue: wgpu::Queue,
+    /// How wide and high an image may be. Remembered, because browsers take long to say it.
+    largest_image: u32,
     format: wgpu::TextureFormat,
     layouts: Layouts,
     samplers: Samplers,

@@ -231,14 +231,18 @@ impl Renderer {
                 }
             }
         }
-        for (sprite, ..) in &scene.sprites {
-            self.prepare_sprite(world, sprite.image.map(|image| image.index));
+        let shown = scene.sprites.iter().map(|(sprite, ..)| sprite.image);
+        let billboards = &world.resource::<Billboards>().0;
+        let shown = shown.chain(billboards.iter().map(|billboard| billboard.image));
+        // Letters and particles in a row mostly have the same image.
+        let mut last = None;
+        for image in shown.map(|image| image.map(|image| image.index)) {
+            if last.replace(image) != Some(image) {
+                self.prepare_sprite(world, image);
+            }
         }
         for (block, ..) in &scene.tiles {
             self.prepare_tiles(world, block);
-        }
-        for billboard in &world.resource::<Billboards>().0 {
-            self.prepare_sprite(world, billboard.image.map(|image| image.index));
         }
     }
 

@@ -342,7 +342,7 @@ impl Renderer {
     /// How large the picture is drawn. A smaller or larger one is made to fit at the
     /// end.
     fn inner_size(&self, window: (u32, u32), quality: &Quality) -> (u32, u32) {
-        let largest = self.device.limits().max_texture_dimension_2d as f32;
+        let largest = self.largest_image as f32;
         let scale = quality
             .render_scale()
             .min(largest / window.0.max(window.1).max(1) as f32);
