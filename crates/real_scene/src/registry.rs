@@ -42,6 +42,8 @@ pub enum Hint {
     Font,
     /// Ground made of volume.
     Terrain,
+    /// A graph of nodes that builds a model.
+    Geometry,
     /// A level painted with tiles.
     Tilemap,
     Animation,

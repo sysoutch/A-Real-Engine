@@ -137,6 +137,10 @@ impl Workspace {
             if real_terrain::refresh(world, Some(eye)) {
                 context.request_repaint();
             }
+            // Before the paths, which can lie on it.
+            if real_runtime::refresh_geometry(world, false) {
+                context.request_repaint();
+            }
             real_paths::refresh(world);
             real_tiles::refresh(world);
             if real_runtime::refresh_pictures(world, delta) {
@@ -283,6 +287,7 @@ impl Workspace {
         self.live.follow(&self.document);
         let eye = self.camera.transform().w_axis.truncate();
         real_terrain::refresh(&mut self.live.app.world, Some(eye));
+        real_runtime::refresh_geometry(&mut self.live.app.world, true);
         real_paths::refresh(&mut self.live.app.world);
         real_tiles::refresh(&mut self.live.app.world);
         real_runtime::refresh_pictures(&mut self.live.app.world, 0.0);

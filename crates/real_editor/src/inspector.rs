@@ -28,6 +28,7 @@ pub struct Names {
     pub fonts: Vec<String>,
     pub grounds: Vec<String>,
     pub tilemaps: Vec<String>,
+    pub geometry: Vec<String>,
     /// The first one is empty, for none.
     pub animations: Vec<String>,
 }
@@ -463,6 +464,7 @@ impl Fields<'_> {
             Hint::Font => Some(&self.names.fonts),
             Hint::Terrain => Some(&self.names.grounds),
             Hint::Tilemap => Some(&self.names.tilemaps),
+            Hint::Geometry => Some(&self.names.geometry),
             Hint::Animation => Some(&self.names.animations),
             _ => None,
         }

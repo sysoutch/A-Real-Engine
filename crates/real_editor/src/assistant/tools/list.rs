@@ -90,7 +90,7 @@ pub(crate) const TOOLS: &[Tool] = &[
     Tool {
         name: "project_files",
         about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
-        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "shader", "font", "sprite", "ground", "tilemap", "tileset"]}}"#,
+        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "shader", "font", "sprite", "ground", "geometry", "tilemap", "tileset"]}}"#,
         run: project_files,
     },
     Tool {

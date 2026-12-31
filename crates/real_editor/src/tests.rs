@@ -1058,6 +1058,64 @@ fn points_of_a_path_are_moved_added_and_deleted_with_the_mouse() {
     assert_eq!(points(&mut robot), before);
 }
 
+/// A graph is dragged into the scene, selected by its picture and shown while
+/// playing. When its file changes, the model does too.
+#[test]
+fn geometry_nodes_are_placed_selected_and_played() {
+    use real_geometry::from_markdown;
+    let folder = Folder::new("geometry");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let name = "models/wall.geometry.ron";
+    let write = |robot: &mut Robot, height: f32| {
+        let steps = format!("## Steps\n- result(shape: box(size: [6, {height}, 1]))");
+        let graph = from_markdown(&steps).unwrap().graph;
+        let workspace = robot.workspace();
+        workspace.project.write(name, graph.write()).unwrap();
+        workspace.refresh();
+        workspace.collect_names();
+    };
+    write(&mut robot, 4.0);
+    assert_eq!(robot.workspace().names.geometry, [name]);
+    let kind = real_runtime::AssetKind::Geometry;
+    let at = Vec3::new(0.0, 20.0, 0.0);
+    robot.workspace().drop_asset(kind, name, at, None);
+    robot.wait(1);
+    let wall = robot.workspace().selection[0];
+    let tall = |live: &crate::live::Live| {
+        let world = &live.app.world;
+        let parts = world.get::<Children>(live.entity(wall).unwrap());
+        let part = parts.unwrap()[0];
+        let mesh = world.get::<MeshRenderer>(part).unwrap().mesh;
+        let mesh = world.resource::<Assets<Mesh>>().get(mesh).unwrap();
+        let tops = mesh.vertices.iter().map(|vertex| vertex.position[1]);
+        tops.fold(0.0, f32::max) * 2.0
+    };
+    assert_eq!(tall(&robot.workspace().live), 4.0);
+
+    robot.workspace().run(Action::Focus);
+    robot.workspace().selection.clear();
+    robot.wait(2);
+    let center = robot.workspace().view_rect.center();
+    robot.click(center);
+    assert_eq!(robot.workspace().selection, [wall]);
+
+    robot.workspace().start();
+    robot.wait(2);
+    let play = robot.workspace().play.as_ref().unwrap();
+    assert_eq!(tall(&play.live), 4.0);
+    robot.workspace().stop();
+
+    // Longer, so that the time of the file is another one too.
+    write(&mut robot, 12.5);
+    let started = std::time::Instant::now();
+    while tall(&robot.workspace().live) != 12.5 {
+        assert!(started.elapsed().as_secs() < 20, "it never came");
+        robot.wait(1);
+    }
+}
+
 #[test]
 fn ground_is_shaped_with_a_brush_and_saved() {
     use real_terrain::Tool as Way;

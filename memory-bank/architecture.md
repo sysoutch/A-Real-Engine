@@ -19,7 +19,7 @@
 | `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
 | `real_terrain` | Ground made of volume: shape, brushes, meshes, grass on it, its files |
 | `real_tiles` | 2D levels painted with tiles: maps, tilesets, edges by neighbors, solid shapes |
-| `real_geometry` | Geometry nodes: graphs that build models, their check, their file, and a cache for each node. Also uses `real_clean`. See `geometry-nodes.md` |
+| `real_geometry` | Geometry nodes: graphs that build models, their check, their file, and a cache for each node. Also uses `real_clean`. Scenes show them with the component in `real_runtime/src/geometry.rs`. See `geometry-nodes.md` |
 | `real_clean` | Cleans up models made of parts: joins corners, takes out what is hidden, fewer triangles and draw calls |
 | `real_melt` | Things that melt: heat in a small grid, the meshes of craters and holes |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |

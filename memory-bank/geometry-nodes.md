@@ -140,15 +140,22 @@ instructions for assistants all come from that entry, and the test `every_node_d
    not used for the longest time.
 5. Limits stop a typing mistake from filling the memory: a node says that it would make too much before it makes it.
 
-## In a scene (next step, not built yet)
+## In a scene
 
-- A component `GeometryNodes { file, settings }` in `real_runtime`: which file, and the values that this object gives to the variables marked `shown`
-  (`Settings`, the same type as in the core). The Inspector shows them like fields of scripts.
-- A system builds the model when the file or a setting changes, and writes one child for each part, marked `Generated` so that saving leaves them out.
-  Large graphs are built on a thread, and the old model stays until the new one is there.
-- `Part::material` is the name of a material of the project. Empty takes the material of the object.
-- Exported games bring the files along and build on start. "Turn into a model" writes a `.glb` for graphs that never change.
-- Curves in settings let a scene draw the path of a fence with the handles that paths have already.
+The component `GeometryNodes { file, material, settings }` is in `crates/real_runtime/src/geometry.rs`.
+
+- `settings` gives variables of the graph a value for this object (`Settings`, the same type as in the core). The others keep that of the file.
+- Each part of the model is an entity below the object, marked `Generated` and `GeometryPart`, so that saving leaves it out. `Part::material` is the name of a material of the project. Parts
+  without one get `material`. A material that is not there yet is taken as soon as it is.
+- **The first model of an object is built at once**, so that nobody falls through a bridge that is still on its way. When the file or a value changes later, it is built in the background, one at a time, and
+  the old one stays until then. Browsers have no thread for it and build it between two frames, which a large graph makes longer.
+- Objects with the same file and values share their meshes (`GeometryModels`), so many of them are drawn in one go. Meshes that nothing shows any more are written over.
+- With a mistake in the graph, the object keeps its last model, and the Console says `file: Title (node 3): what is wrong`.
+- A `MeshCollider` on the object, or above it, makes the model solid, and follows when it changes.
+- In the editor the files are in the folder "Geometry nodes" of the assets. They can be dragged into the scene, have pictures, and the Inspector offers them in a list.
+- Exported games bring the files along and build on start.
+
+Not there yet: fields for the variables marked `shown` in the Inspector, handles for curves, setting values from scripts, "Turn into a model" for graphs that never change, a simple version for the low-poly look.
 
 ## Later
 

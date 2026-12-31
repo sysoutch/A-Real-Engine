@@ -11,7 +11,7 @@ use real_nav::{LinkKind, NavLink, NavObstacle};
 use real_particles::ParticleEmitter;
 use real_paths::{PathPart, Pathway};
 use real_physics::{Collider, ColliderShape, Dimension};
-use real_runtime::FakePicture;
+use real_runtime::{FakePicture, GeometryNodes, GeometryPart};
 use real_terrain::{Terrain, Volume};
 
 use crate::camera::{EditorCamera, Ray, Screen};
@@ -234,6 +234,13 @@ impl Picker {
             let parts = world.get::<Children>(entity)?.iter();
             let on = parts.filter(|part| world.get(*part) == Some(&PathPart::Surface));
             let hits = on.filter_map(|part| self.distance(world, part, matrix, ray));
+            return hits.min_by(f32::total_cmp);
+        }
+        if world.get::<GeometryNodes>(entity).is_some() {
+            // Its parts are not objects of their own either.
+            let parts = world.get::<Children>(entity)?.iter();
+            let own = parts.filter(|part| world.get::<GeometryPart>(*part).is_some());
+            let hits = own.filter_map(|part| self.distance(world, part, matrix, ray));
             return hits.min_by(f32::total_cmp);
         }
         let bounds = self.bounds(world, entity)?;

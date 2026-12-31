@@ -26,6 +26,7 @@ real_input.workspace = true
 real_nav.workspace = true
 real_particles.workspace = true
 real_physics.workspace = true
+real_geometry.workspace = true
 real_paths.workspace = true
 real_plants.workspace = true
 real_props.workspace = true

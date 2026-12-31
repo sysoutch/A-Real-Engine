@@ -13,7 +13,7 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Action, Chosen, Dialog, Next, Workspace};
 
-const FOLDERS: [(AssetKind, &str); 16] = [
+const FOLDERS: [(AssetKind, &str); 17] = [
     (AssetKind::Scene, "Scenes"),
     (AssetKind::Prefab, "Prefabs"),
     (AssetKind::Model, "Models"),
@@ -25,6 +25,7 @@ const FOLDERS: [(AssetKind, &str); 16] = [
     (AssetKind::Script, "Scripts"),
     (AssetKind::Shader, "Shaders"),
     (AssetKind::Font, "Fonts"),
+    (AssetKind::Geometry, "Geometry nodes"),
     (AssetKind::Terrain, "Grounds"),
     (AssetKind::Light, "Bounced light"),
     (AssetKind::Tilemap, "Tilemaps"),
@@ -78,6 +79,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Script => "Script",
         AssetKind::Shader => "Shader",
         AssetKind::Font => "Font",
+        AssetKind::Geometry => "Geometry nodes",
         AssetKind::Terrain => "Ground",
         AssetKind::Light => "Bounced light",
         AssetKind::Tilemap => "Tilemap",
@@ -376,7 +378,7 @@ impl Workspace {
             AssetKind::Sprite => "\nDouble-click changes it. Drag it into the scene",
             AssetKind::Shader => "\nDrag it onto an object. Double-click opens it",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
-            AssetKind::Tilemap => "\nDrag it into the scene",
+            AssetKind::Tilemap | AssetKind::Geometry => "\nDrag it into the scene",
             AssetKind::Tileset => {
                 "\nDouble-click changes it. Drag it into the scene to paint with it"
             }

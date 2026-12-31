@@ -117,6 +117,10 @@ written as in a scene file, which is RON:
   put the `Airplane` into an object with `Dimension` `D2`, turned by -90 degrees around Y and with `solid: false`.
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/chest.glb`. `prefab_get` lists them and shows what is in one.
+- A file that ends in `.geometry.ron` is a graph of geometry nodes, which builds a model, such as a fence along a curve.
+  The component `GeometryNodes` shows it: `(file: "models/fence.geometry.ron", material: "default", settings: {"length": Number(8.0)})`.
+  `settings` gives the variables of the graph other values for this object: `Number`, `Bool`, `Text`, `Vector` or `Curve((points: [...]))`.
+  Add `MeshCollider` to make it solid.
 - Things for games are built in and need no model file: "Crate", "Chest", "Barrel", "Metal drum", "Rock",
   "Grass block", "Snow block", "Earth platform", "Stone platform", "Wooden platform", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
   "Jetty" and "Domino". Look there before building a model. Change the component `Prop` (kind, seed, size,

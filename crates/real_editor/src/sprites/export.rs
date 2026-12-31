@@ -16,6 +16,7 @@ fn endings(kind: AssetKind) -> &'static [&'static str] {
         AssetKind::Image => &[".png", ".jp"],
         AssetKind::Prefab => &[".prefab"],
         AssetKind::Material => &[".material"],
+        AssetKind::Geometry => &[".geometry"],
         AssetKind::Terrain => &[".terrain"],
         AssetKind::Light => &[".light"],
         AssetKind::Tilemap | AssetKind::Tileset => &[".tile"],

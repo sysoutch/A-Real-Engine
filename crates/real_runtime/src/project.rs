@@ -8,6 +8,7 @@ use real_audio::Sound;
 use real_engine::model::pack;
 use real_engine::prelude::*;
 use real_engine::render::LightGrid;
+use real_geometry::Graph;
 use real_input::InputConfig;
 use real_scene::{Prefabs, SaveStore, Scene, Scenes};
 use real_script::{Saves, ScriptFiles};
@@ -42,6 +43,8 @@ pub const JAVASCRIPT_END: &str = ".js";
 pub const TYPESCRIPT_END: &str = ".ts";
 /// Types for code editors, which are not scripts.
 const TYPES_END: &str = ".d.ts";
+/// Models that are built by a graph of nodes, see `real_geometry`.
+pub use real_geometry::GEOMETRY_END;
 /// Scripts that are connected instead of written.
 pub use real_script::nodes::NODES_END;
 /// Where tools for JavaScript put thousands of files of their own.
@@ -194,6 +197,8 @@ pub enum AssetKind {
     /// How the materials that name it look, see [`Shader`].
     Shader,
     Font,
+    /// A graph of nodes that builds a model.
+    Geometry,
     /// Ground that players can dig in.
     Terrain,
     /// Bounced light that was found out, see
@@ -250,6 +255,8 @@ impl AssetKind {
             Some(Self::Font)
         } else if ends(&[TERRAIN_END]) {
             Some(Self::Terrain)
+        } else if ends(&[GEOMETRY_END]) {
+            Some(Self::Geometry)
         } else if ends(&[LIGHT_END]) {
             Some(Self::Light)
         } else if ends(&[TILEMAP_END]) {
@@ -590,6 +597,11 @@ fn load_bytes(
             let ground = Volume::from_bytes(&bytes)?;
             let mut known = world.resource_mut::<Assets<Volume>>();
             known.add_named(name, ground);
+        }
+        AssetKind::Geometry => {
+            let graph = Graph::read(&text(bytes)?)?;
+            let mut known = world.resource_mut::<Assets<Graph>>();
+            known.add_named(name, graph);
         }
         AssetKind::Light => {
             let light = LightGrid::from_bytes(&bytes)?;

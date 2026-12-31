@@ -107,6 +107,7 @@ fn words(kind: AssetKind) -> &'static str {
         AssetKind::Script => "Reading scripts",
         AssetKind::Shader => "Reading shaders",
         AssetKind::Font => "Loading fonts",
+        AssetKind::Geometry => "Reading geometry nodes",
         AssetKind::Terrain => "Loading ground",
         AssetKind::Light => "Loading light",
         AssetKind::Tileset | AssetKind::Tilemap => "Loading levels",

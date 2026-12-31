@@ -141,6 +141,7 @@ impl Workspace {
             tilemaps: std::iter::once(BUILTIN_TILEMAP.to_string())
                 .chain(self.document.levels.maps.keys().cloned())
                 .collect(),
+            geometry: names::<real_geometry::Graph>(world),
             animations: std::iter::once(String::new())
                 .chain(names::<AnimationClip>(world))
                 .collect(),
@@ -173,6 +174,7 @@ impl Workspace {
                 Some(AssetKind::Script) => "scripts",
                 Some(AssetKind::Font) => "fonts",
                 Some(AssetKind::Shader) => "shaders",
+                Some(AssetKind::Geometry) => "geometry",
                 Some(AssetKind::Terrain) => "terrain",
                 Some(AssetKind::Tilemap) => "levels",
                 Some(AssetKind::Tileset) => "tiles",

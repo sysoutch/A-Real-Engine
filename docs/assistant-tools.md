@@ -54,7 +54,7 @@ Keeps one image, or all images of a model, exactly as they are on the graphics c
 
 Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground, tilemap, tileset.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground, geometry, tilemap, tileset.
 
 ## project_export
 

@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Geometry nodes in scenes
+
+- EDIT-26, Taskitty 345. The component `GeometryNodes` (`real_runtime/src/geometry.rs`) shows the model of a `.geometry.ron` file, with its own values for the variables. The first time it is built at once, later changes in the
+  background. Same values share their meshes, a mistake keeps the last model, and `MeshCollider` makes it solid.
+- In the editor: a folder in the assets, dragging into the scene, selecting it by its picture, a list of files in the Inspector, playing. Exported games bring the files along.
+- Checked: tests of `real_runtime`, `real_scene` and `real_editor` without a graphics card (own values, solid, saving, changed files, mistakes, late materials, switched off, background, dragged and played in the editor), Clippy of the three.
+- Not checked: pictures of a model, browsers, an exported game, large graphs while a game runs.
+- Open: fields for the variables in the Inspector, setting them from scripts, the tab with the graph, tools for assistants, a guide.
+
 ## 2026-12-31: Geometry nodes, the core
 
 - EDIT-26, Taskitty 345. New crate `real_geometry`: a graph of nodes makes a model, on the processor. Files are called `<name>.geometry.ron` and look like those of node scripts, with the same Markdown form for assistants.

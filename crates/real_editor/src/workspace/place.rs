@@ -328,6 +328,9 @@ impl Workspace {
                     ..ground
                 }
             }
+            AssetKind::Geometry => {
+                component_node(&registry, "GeometryNodes", &format!("(file: {name:?})"))
+            }
             AssetKind::Light => component_node(
                 &registry,
                 "BouncedLight",

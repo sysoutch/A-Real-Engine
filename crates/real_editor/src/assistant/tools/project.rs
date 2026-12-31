@@ -276,6 +276,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Script => "script",
         AssetKind::Shader => "shader",
         AssetKind::Font => "font",
+        AssetKind::Geometry => "geometry",
         AssetKind::Terrain => "ground",
         AssetKind::Light => "light",
         AssetKind::Tilemap => "tilemap",

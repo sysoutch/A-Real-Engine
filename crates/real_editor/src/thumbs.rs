@@ -144,6 +144,7 @@ impl Workspace {
             AssetKind::Model
             | AssetKind::Prefab
             | AssetKind::Material
+            | AssetKind::Geometry
             | AssetKind::Terrain
             | AssetKind::Tilemap => {}
             _ => return None,
@@ -233,6 +234,10 @@ impl Workspace {
                 "MeshRenderer".into(),
                 RawValue::from_ron(&mesh).ok()?.to_owned(),
             );
+        } else if kind == AssetKind::Geometry {
+            let nodes = format!("(file: {:?})", job.name);
+            let nodes = RawValue::from_ron(&nodes).ok()?.to_owned();
+            node.components.insert("GeometryNodes".into(), nodes);
         } else if kind == AssetKind::Terrain {
             let ground = format!("(ground: {:?})", job.name);
             let ground = RawValue::from_ron(&ground).ok()?.to_owned();

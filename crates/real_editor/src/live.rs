@@ -73,6 +73,8 @@ impl Live {
         // The shapes of plants that grew already, by those same handles.
         to.insert_resource(from.resource::<real_plants::Garden>().clone());
         to.insert_resource(from.resource::<real_props::Store>().clone());
+        to.insert_resource(from.resource::<real_runtime::GeometryModels>().clone());
+        to.insert_resource(from.resource::<Assets<real_geometry::Graph>>().clone());
         to.insert_resource(from.resource::<Assets<Volume>>().clone());
         to.insert_resource(from.resource::<Assets<LightGrid>>().clone());
         to.insert_resource(from.resource::<Assets<real_tiles::TileMap>>().clone());

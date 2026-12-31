@@ -8,6 +8,7 @@ mod components;
 mod day;
 mod fake_3d;
 pub mod footsteps;
+mod geometry;
 mod images;
 mod interface;
 mod limbs;
@@ -40,6 +41,7 @@ pub use actions::{use_actions, HearsActions, TouchControl};
 pub use day::{show_day, DayCycle};
 pub use fake_3d::{refresh_fake_3d, Fake3d, FakePicture};
 pub use footsteps::{Footsteps, StepGround};
+pub use geometry::{refresh_geometry, GeometryModels, GeometryNodes, GeometryPart};
 pub use images::use_image_settings;
 pub use limbs::{LimbState, Limbs, Reach, Target};
 pub use material::MaterialFile;
@@ -58,8 +60,8 @@ pub use pictures::{refresh_pictures, CameraPicture, OnLayers};
 pub use program::play_program;
 pub use project::{
     add_files, normal_map_of, open, pack_file, read_materials, AssetKind, FastJavaScript, Platform,
-    Project, ProjectSettings, CSHARP_END, INPUT_END, JAVASCRIPT_END, MATERIAL_END, NODES_END,
-    PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END, SPRITE_END, TERRAIN_END, TEXTURE_END,
+    Project, ProjectSettings, CSHARP_END, GEOMETRY_END, INPUT_END, JAVASCRIPT_END, MATERIAL_END,
+    NODES_END, PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END, SPRITE_END, TERRAIN_END, TEXTURE_END,
     TILEMAP_END, TILESET_END, TYPESCRIPT_END,
 };
 pub use shadows::{Casts, ObjectShadow};
@@ -90,6 +92,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(tires::plugin)
         .add_plugin(vehicles::plugin)
         .add_plugin(props::plugin)
+        .add_plugin(geometry::plugin)
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)
