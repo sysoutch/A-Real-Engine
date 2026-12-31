@@ -84,10 +84,12 @@ pub fn drum(prop: &Prop) -> Vec<Piece> {
             Skin::Paint,
             |row, _| {
                 let middle = (line[row].0 + line[row + 1].0) * 0.5;
-                let is_wall = line[row].1 == wall && line[row + 1].1 == wall;
+                // Straight up. The simple shape has it as far out as the ribs, because it
+                // goes from one to the next.
+                let is_wall = line[row].1 == line[row + 1].1;
                 match () {
                     _ if row < 3 || row + 4 > last => prop.color * 0.72,
-                    _ if stripe(middle) && is_wall && row > 5 => prop.accent,
+                    _ if stripe(middle) && is_wall => prop.accent,
                     _ if is_rib(middle) => prop.color * 1.25,
                     _ => prop.color,
                 }

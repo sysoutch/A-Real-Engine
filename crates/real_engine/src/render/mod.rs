@@ -68,6 +68,7 @@ pub use skin::{Bone, BoneWeights, Skin};
 pub use sky::{SkyPreset, Skybox};
 pub(crate) use standing::{dress_standing_sprites, StandingParts};
 pub use standing::{Standing, StandingLook};
+pub use steps::simpler_versions;
 pub use tiles::TileBlock;
 pub(crate) use trail::leave_trails;
 pub use trail::{SnowTrail, SnowTrails, TrailKind};
