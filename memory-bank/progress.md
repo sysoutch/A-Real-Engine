@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: The new shaders in browsers
+
+- Taskitty 389. The games of the website, Race, Sky garden and Custom shaders were built again and played in Chrome as a phone, with WebGPU and with WebGL: no complaints, and their pictures were looked at.
+- None of these games copies the screen, so they do not try the new shader for that (`render/picture.rs`). The page `copies.js` of `games/tools/three_pages`, exported with a new web player, does: with WebGPU and WebGL it shows the
+  same as three.js, except for edges.
+- With WebGL, things with new shaders are missing for the first seconds of such a page, and water is flat for up to 16 seconds. Both come by themselves. The water was so before; the page was not compared with an older build.
+- Not checked: Firefox, Safari, real phones, sound in browsers by ear. The website still has the builds of 30 December: `games.py` copies the new ones there before an upload.
+
 ## 2026-12-31: Fewer hitches in games with three.js
 
 - Taskitty 385. **Sounds that ended sleep** (`real_audio/src/graph/wires.rs`). Pages only tell that they forgot a sound when their memory is cleaned up, and with V8 that is seldom. After 20 seconds of a match with 32 drinks, 11,182
