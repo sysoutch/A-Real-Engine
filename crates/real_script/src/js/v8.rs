@@ -5,6 +5,9 @@
 #[cfg(feature = "profile")]
 #[path = "v8/profile.rs"]
 mod profile;
+#[cfg(feature = "profile")]
+#[path = "v8/slow.rs"]
+mod slow;
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -120,6 +123,8 @@ impl Watch {
         if ends || start.elapsed() > run.most {
             self.stop(&mut run, Stopped::TooLong);
         }
+        #[cfg(feature = "profile")]
+        slow::look(&self.isolate, start.elapsed());
     }
 
     fn stop(&self, run: &mut Run, why: Stopped) {
@@ -601,7 +606,7 @@ impl Host {
             profile.next(isolate, &self.context);
         }
         #[cfg(feature = "profile")]
-        let begin = Instant::now();
+        let (begin, call) = (Instant::now(), slow::Call::begin());
         let answer = {
             v8::scope_with_context!(let scope, &mut *isolate, &self.context);
             let engine = Local::new(scope, &self.engine);
@@ -622,7 +627,13 @@ impl Host {
             LENT.set(lent);
             answer
         };
+        #[cfg(feature = "profile")]
+        call.done(name, "the script");
+        #[cfg(feature = "profile")]
+        let own = slow::Call::begin();
         work_a_little(isolate);
+        #[cfg(feature = "profile")]
+        own.done(name, "the work of V8 after it");
         #[cfg(feature = "profile")]
         if let Some(profile) = &mut self.profile {
             profile.done(name, begin);
