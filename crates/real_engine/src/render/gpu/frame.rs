@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::render::pipelines::Without;
+use crate::render::ScreenCopy;
 use std::time::Duration;
 
 /// How many dots high a letter is with the gap below it, see `letter_at` in the shader.
@@ -195,6 +196,10 @@ impl Renderer {
         self.go_on_loading(world);
         self.prepare_sky(world);
         self.prepare_bounce(world, eye);
+        let copies = match eye {
+            Some(_) => Vec::new(),
+            None => self.wanted_copies(world),
+        };
 
         let mut instances = Vec::new();
         let mut bones = Vec::new();
@@ -273,13 +278,30 @@ impl Renderer {
         };
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (index, (view, slot)) in views.iter().zip(&self.views).enumerate() {
+            let next = views.get(index + 1).map(|next| next.camera.order);
+            let due = copies.iter().filter(|(.., copy)| {
+                copy.before > view.camera.order && next.is_none_or(|next| copy.before <= next)
+            });
+            let due: Vec<_> = due.collect();
             let onto = Onto {
                 targets,
-                picture,
+                // What a window shows cannot be read, so it goes where it can be first.
+                picture: match due.is_empty() {
+                    true => picture,
+                    false => &targets.resolved,
+                },
                 is_first: index == 0,
                 lines,
             };
             self.draw_view(&mut encoder, view, slot, &onto);
+            for (_, image, copy) in &due {
+                self.copy_screen(&mut encoder, (&targets.resolved, light), *image, copy);
+            }
+            if let (false, None, None, Some(color)) =
+                (due.is_empty(), next, &finish, &targets.color)
+            {
+                resolve(&mut encoder, color, picture);
+            }
         }
         if views.is_empty() {
             // Without a camera, still show a defined picture.
@@ -311,6 +333,9 @@ impl Renderer {
         let glows = finish.as_ref().is_some_and(|finish| finish.glows);
         stats.passes += finish.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);
+        for (entity, ..) in copies {
+            world.entity_mut(entity).remove::<ScreenCopy>();
+        }
         let before = world.get_resource::<FrameStats>();
         let before = before.map_or(0, |stats| stats.pictures);
         stats.pictures = before.wrapping_add(!self.is_picture as u32);
@@ -786,6 +811,23 @@ impl Renderer {
         }
         write_rows(&self.queue, &self.bones, NOISE_ROWS, &bones);
     }
+}
+
+/// Puts what was drawn with several samples per pixel onto another picture once more.
+fn resolve(encoder: &mut wgpu::CommandEncoder, from: &wgpu::TextureView, onto: &wgpu::TextureView) {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("resolve"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: from,
+            depth_slice: None,
+            resolve_target: Some(onto),
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Load,
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    });
 }
 
 /// How the first camera draws pixel art, if it does. The picture in letters has a grid of

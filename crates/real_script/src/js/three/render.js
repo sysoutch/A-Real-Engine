@@ -372,7 +372,6 @@ function partOf(camera, whole, { x, y, width, height }) {
     const [pw, ph] = [(w * width) / whole.x, (h * height) / whole.y];
     Object.assign(part, { left: mx - pw, right: mx + pw, top: my + ph, bottom: my - ph, zoom: 1 });
   } else {
-    if (Math.max(Math.abs(right), Math.abs(up)) > 0.02) hint("`copyFramebufferToTexture` takes parts from the middle of the screen");
     Object.assign(part, { zoom: (camera.zoom * whole.y) / height, aspect: width / height });
   }
   part.updateProjectionMatrix();
@@ -1389,8 +1388,37 @@ const sent = (object) => records.get(object);
 let gathers = null;
 function drawShadows(_, scene, camera) { gathers?.(scene, camera); }
 
+const newPicture = (scene, camera, renderer) => ({ scenes: [scene], camera, renderer, overlays: [], copies: [], parts: 0 });
+
+function forgetPicture() {
+  drawCopies();
+  drawn = null;
+}
+
+/** Adds what goes into a render target to what is in it, or replaces that. */
+function addShot(target, shot, wipes) {
+  const known = shots.get(target);
+  if (known && !known.sent && !wipes) known.objects.push(...shot.objects);
+  else shots.set(target, shot);
+}
+
+/** The engine copies the screen between two cameras. Where the page goes on differently after a copy, such as with
+ * another picture, there is no such moment, and what was on the screen is drawn once more for the image. */
+function drawCopies() {
+  if (!drawn?.copies.length) return;
+  if (drawn.overlays.some((one, i) => !one.quads && drawn.copies.some((copy) => i < copy.after))) {
+    hint("`copyFramebufferToTexture` leaves out what was drawn over the picture with another camera if another picture follows");
+  }
+  for (const { target, seen, part } of drawn.copies) {
+    const isAside = Math.abs(part.left + part.wide / 2 - 0.5) > 0.01 || Math.abs(part.top + part.high / 2 - 0.5) > 0.01;
+    if (isAside && !seen[0].camera.isOrthographicCamera) hint("`copyFramebufferToTexture` takes parts from the middle of the screen if another picture follows");
+    seen.forEach((shot, i) => addShot(target, shot, i === 0));
+  }
+  drawn.copies = [];
+}
+
 function drawScreen() {
-  const { scenes, camera, renderer, overlays } = drawn;
+  const { scenes, camera, renderer, overlays, copies } = drawn;
   drawn = null;
   boss ??= renderer._owner;
   const shadows = renderer.shadowMap.enabled;
@@ -1418,6 +1446,8 @@ function drawScreen() {
     if (layer) draw([scene], camera, layer, i + 2);
   });
   for (let i = overlays.length; layers.has(`over ${i}`); i++) freeLayer(`over ${i}`);
+  // The screen itself is the first camera, and what lies over it follows from 2 on.
+  for (const { target, after, part } of copies) command("copy", { id: targetOf(target), before: after + 2, ...part });
   Object.assign(renderer.info.render, { ...info, frame: round });
 }
 
@@ -1598,16 +1628,28 @@ export class WebGLRenderer {
       return;
     }
     this._clearedDepth = false;
-    if (!drawn || wipes) drawn = { scenes: [scene], camera, renderer: this, overlays: [], parts: 0 };
-    else if (drawn.scenes.includes(scene) && !drawn.overlays.length) drawn.camera = camera;
-    else if (drawn.camera === camera && !clearedDepth && !drawn.overlays.length) drawn.scenes.push(scene);
-    else drawn.overlays.push({ scene, camera });
+    if (!drawn || wipes) {
+      drawCopies();
+      drawn = newPicture(scene, camera, this);
+      return;
+    }
+    const isAgain = drawn.scenes.includes(scene);
+    if (drawn.overlays.length || (!isAgain && (drawn.camera !== camera || clearedDepth))) {
+      drawn.overlays.push({ scene, camera });
+      return;
+    }
+    // It goes into the same picture as what was copied before.
+    drawCopies();
+    if (isAgain) drawn.camera = camera;
+    else drawn.scenes.push(scene);
   }
-  /** Notes what goes into a render target. The page may hide or change some of it
-   * right after that. */
+  /** Notes what goes into a render target. */
   _shoot(scene, camera, wipes, target, screenAlpha) {
-    const isScreen = screenAlpha !== undefined;
     if (target.isWebGLCubeRenderTarget) return hint("surroundings that are drawn into a cube are not shown. Smooth things mirror the sky of the engine");
+    addShot(target, this._seen(scene, camera, target, screenAlpha), wipes);
+  }
+  /** What a camera sees now. The page may hide or change some of it right after that. */
+  _seen(scene, camera, target, screenAlpha) {
     camera.updateWorldMatrix(true, false);
     const objects = [];
     tellScene(scene, "onBeforeRender", this, camera, target);
@@ -1616,19 +1658,14 @@ export class WebGLRenderer {
       objects.push(object);
     });
     tellScene(scene, "onAfterRender", this, camera, target);
-    const known = shots.get(target);
-    if (known && !known.sent && !wipes) {
-      known.objects.push(...objects);
-      return;
-    }
     const { background, environment, fog, environmentIntensity, backgroundIntensity } = scene;
-    shots.set(target, {
+    return {
       objects, renderer: this, shadows: this.shadowMap.enabled, back: this._clear.clone(),
-      film: isScreen && this.toneMapping !== NoToneMapping, alpha: screenAlpha ?? this._alpha,
+      film: screenAlpha !== undefined && this.toneMapping !== NoToneMapping, alpha: screenAlpha ?? this._alpha,
       over: scene.overrideMaterial, sent: false,
       scene: { background: background?.isColor ? background.clone() : background, environment, fog, environmentIntensity, backgroundIntensity },
       camera: asItIs(camera),
-    });
+    };
   }
   async renderAsync(scene, camera) { this.render(scene, camera); }
   async init() { return this; }
@@ -1697,8 +1734,8 @@ export class WebGLRenderer {
   }
   /** Draws into a rectangle of the screen: into an image of its own, which then lies there. */
   _drawPart(scene, camera, wipes, { seen, x, y, w, h }) {
-    if (wipes && !this._scissorTest) drawn = null;
-    drawn ??= { scenes: [new Scene()], camera: new OrthographicCamera(), renderer: this, overlays: [], parts: 0 };
+    if (wipes && !this._scissorTest) forgetPicture();
+    drawn ??= newPicture(new Scene(), new OrthographicCamera(), this);
     if (w <= 0 || h <= 0) return;
     const place = [seen.x, seen.y, seen.z, seen.w, x, y, w, h].join();
     const { last } = drawn;
@@ -1727,7 +1764,8 @@ export class WebGLRenderer {
   }
   /** What rectangles that are drawn one after another lie on. */
   _sheetFor(top) {
-    if (top?.quads) return top;
+    // What was copied stays as it was, so more goes above it.
+    if (top?.quads && !drawn.copies.some((copy) => copy.after === drawn.overlays.length)) return top;
     const number = drawn.overlays.filter((one) => one.quads).length;
     const sheet = (this._sheets[number] ??= { scene: new Scene(), camera: new OrthographicCamera(), quads: true });
     sheet.scene.clear();
@@ -1746,7 +1784,7 @@ export class WebGLRenderer {
   clear(color = true) {
     if (this._target) shots.delete(this._target);
     else if (color && this._scissorTest && this._rectangle()) this._clearedPart = true;
-    else if (color) drawn = null;
+    else if (color) forgetPicture();
     else this._clearedDepth = true;
   }
   clearColor() { this.clear(); }
@@ -1759,21 +1797,27 @@ export class WebGLRenderer {
     this.readRenderTargetPixels();
     return pixels;
   }
-  /** Gives an image what is on the screen so far, or a part of it that begins at
-   * `from`. It is drawn once more for that. */
+  /** Gives an image what is on the screen so far, or a part of it that begins at `from`. */
   copyFramebufferToTexture(texture, from) {
     if (from?.isTexture) [texture, from] = [from, texture];
     const shown = this._target ? null : drawn;
     if (!shown) return;
-    // Such as a pass over the whole screen. Without it, the image is still the picture, and not black or an old one.
-    if (shown.overlays.some((one) => !one.quads)) hint("`copyFramebufferToTexture` leaves out what was drawn over the picture with another camera");
     const { width, height } = texture.image;
     texture._target ??= copyOf(texture);
     const target = texture._target;
     if (target.width !== width || target.height !== height) target.setSize(width, height);
     const whole = this.getDrawingBufferSize(new Vector2());
-    const camera = partOf(shown.camera, whole, { x: from?.x ?? 0, y: from?.y ?? 0, width, height });
-    shown.scenes.forEach((scene, i) => this._shoot(scene, camera, i === 0, target, this._alpha));
+    const { x, y } = { x: from?.x ?? 0, y: from?.y ?? 0 };
+    const camera = partOf(shown.camera, whole, { x, y, width, height });
+    // An older copy into the same image is not needed any more.
+    if (shots.get(target)?.sent === false) shots.delete(target);
+    shown.last = null;
+    shown.copies = shown.copies.filter((one) => one.target !== target);
+    shown.copies.push({
+      target, after: shown.overlays.length,
+      part: { left: x / whole.x, top: 1 - (y + height) / whole.y, wide: width / whole.x, high: height / whole.y },
+      seen: shown.scenes.map((scene) => this._seen(scene, camera, target, this._alpha)),
+    });
   }
   initTexture() {}
   resetState() {}

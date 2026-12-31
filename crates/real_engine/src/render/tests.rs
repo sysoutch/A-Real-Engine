@@ -1251,6 +1251,53 @@ fn cameras_draw_into_images() {
 }
 
 #[test]
+fn an_image_gets_a_copy_of_the_screen() {
+    for (srgb, level) in [(false, QualityLevel::High), (true, QualityLevel::Low)] {
+        let Some(mut renderer) = renderer(srgb) else {
+            return;
+        };
+        let mut app = world(Look::default());
+        app.world.resource_mut::<Quality>().level = level;
+        let camera = with_picture(&mut app, Drawing::Done);
+        let red = material(&mut app, plain(Vec3::new(1.0, 0.0, 0.0)));
+        let left = spawn_square(&mut app, 9.0, red, Vec3::new(-4.5, 0.0, -2.0));
+        let green = material(&mut app, plain(Vec3::new(0.0, 0.5, 0.0)));
+        spawn_square(&mut app, 9.0, green, Vec3::new(4.5, 0.0, -2.0));
+        // Another camera draws blue over all of it, which the copy is without.
+        let order = 5;
+        let over = Camera {
+            order,
+            clear: None,
+            sky: false,
+            ..Camera::perspective()
+        };
+        let place = Transform::from_xyz(0.0, 0.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y);
+        let over = app.world.spawn((over, Layers(4), place)).id();
+        let blue = material(&mut app, plain(Vec3::new(0.0, 0.0, 1.0)));
+        let cover = spawn_square(&mut app, 20.0, blue, Vec3::ZERO);
+        app.world.entity_mut(cover).insert(Layers(4));
+        // The lower right quarter.
+        let copy = ScreenCopy {
+            before: order,
+            corner: Vec2::splat(0.5),
+            size: Vec2::splat(0.5),
+        };
+        app.world.entity_mut(camera).insert(copy);
+        let shown = picture(&mut renderer, &mut app);
+        assert!(pixel(&shown, SIZE / 2, SIZE / 2)[2] > 250);
+        assert!(app.world.get::<ScreenCopy>(camera).is_none(), "one time");
+        app.world.despawn(over);
+        app.world.despawn(left);
+        let shown = picture(&mut renderer, &mut app);
+        let [red, green, blue] = pixel(&shown, SIZE / 2 - 4, SIZE / 2);
+        assert!(
+            red < 5 && (green - 188).abs() < 4 && blue < 5,
+            "{red} {green} {blue}"
+        );
+    }
+}
+
+#[test]
 fn an_image_can_be_drawn_once() {
     let Some(mut renderer) = renderer(false) else {
         return;

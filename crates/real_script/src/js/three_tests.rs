@@ -1438,7 +1438,7 @@ const LENS_PAGE: &str = r#"
 "#;
 
 #[test]
-fn a_lens_shows_the_picture_also_after_a_pass_over_it() {
+fn a_lens_shows_the_picture_and_a_pass_over_it() {
     let Some(picture) = picture_of(LENS_PAGE) else {
         return;
     };
@@ -1448,6 +1448,12 @@ fn a_lens_shows_the_picture_also_after_a_pass_over_it() {
     };
     assert_eq!(at(WIDE as usize / 4), [false, true, false], "the pass");
     assert_eq!(at(WIDE as usize * 3 / 4), [true, false, false], "the lens");
+    // It is purple, so green looks black through it.
+    assert_eq!(
+        at(WIDE as usize * 65 / 100),
+        [false; 3],
+        "the pass in the lens"
+    );
 }
 
 #[test]

@@ -2,6 +2,10 @@
 //! they run, as Chrome does. Large games are several times faster with it than
 //! with QuickJS, but it makes the program a good deal larger.
 
+#[cfg(feature = "profile")]
+#[path = "v8/profile.rs"]
+mod profile;
+
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::ptr::null_mut;
@@ -488,6 +492,8 @@ pub(super) struct Host {
     /// The functions at the end of `prelude.js`.
     engine: Global<Object>,
     context: Global<Context>,
+    #[cfg(feature = "profile")]
+    profile: Option<profile::Profile>,
     isolate: Own,
     watch: Arc<Watch>,
 }
@@ -536,6 +542,8 @@ impl Host {
         Ok(Self {
             engine,
             context,
+            #[cfg(feature = "profile")]
+            profile: profile::Profile::asked(),
             isolate,
             watch,
         })
@@ -556,6 +564,10 @@ impl Host {
         let isolate = &mut self.isolate.0;
         let _inside = Inside::enter(isolate);
         leave_stack(isolate);
+        #[cfg(feature = "profile")]
+        if let Some(profile) = &mut self.profile {
+            profile.next(isolate, &self.context);
+        }
         let answer = {
             v8::scope_with_context!(let scope, &mut *isolate, &self.context);
             let engine = Local::new(scope, &self.engine);
