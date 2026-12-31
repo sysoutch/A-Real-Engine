@@ -67,7 +67,8 @@ pub(crate) fn plugin(app: &mut App) {
     )
     .add_systems(Stage::First, lead_interface.after(WorkOutActions))
     .add_systems(Stage::PreUpdate, take_back.after(UiSet::Input))
-    .add_systems(Stage::Update, tell.before(RunScripts));
+    .add_systems(Stage::Update, tell.before(RunScripts))
+    .add_systems(Stage::PostUpdate, free_mouse.after(UiSet::Layout));
 }
 
 /// Lets the game use these actions. `own` ones come from a file of the project, and move
@@ -128,6 +129,18 @@ fn look_at_interface(state: Res<UiState>, mut actions: ResMut<Actions>) {
         typing: state.writing().is_some(),
         covered: state.over,
     });
+}
+
+/// A menu can be clicked, also in games whose camera holds the mouse in every frame. Closing it
+/// gives the mouse back.
+fn free_mouse(state: Res<UiState>, mut window: ResMut<WindowState>, mut took: Local<bool>) {
+    if state.is_menu_open() {
+        if window.cursor_locked {
+            (window.cursor_locked, *took) = (false, true);
+        }
+    } else if std::mem::take(&mut *took) {
+        window.cursor_locked = true;
+    }
 }
 
 /// The interface goes where the actions of a map for it say. Without a file, it asks the

@@ -69,6 +69,66 @@ runs down and gets holes that one can see and walk through.
 
 [Rock that melts](melting.md) tells more about it.
 
+### Inventory
+
+A window with slots for what the player finds, and a quick bar at the bottom of the screen. A few things lie around it to
+try it out: walk over them to pick them up. Delete them when you have your own.
+
+| To do | Mouse and keys | Gamepad | Fingers |
+| --- | --- | --- | --- |
+| Open and close the window | `I` | Press the right stick, B closes too | The button with the backpack |
+| Use something from the quick bar | `1` to `6`, or click it | LB and RB choose, B uses it | Touch it |
+| Move a stack | Pull it, or click it and then the slot | A on both slots | Touch both slots |
+| Use, split or drop what the mouse is on | `F`, `X` (or right button), `Q` | Y, X, RT | Touch it, then a button on the side |
+| Put a stack into the quick bar | `1` to `6` while the mouse is on it | A on both slots | Touch both slots |
+
+**Items are data, not code.** Open `items.prefab.ron` in the folder `library/inventory`. Each object in it is an item, and its
+name is the name of the item. Copy one and change its fields below **Scripts** in the Inspector:
+
+| Field | What it is |
+| --- | --- |
+| `about` | A line about it |
+| `icon`, `color` | One of the [Phosphor icons](https://phosphoricons.com), and its color |
+| `most` | How many fit into one slot, the size of a stack |
+| `does`, `amount` | The function that **Use** calls in the scripts of the player, and what it gets |
+| `used_up` | Whether one is gone after each use |
+| `pickup` | The prefab that lies on the ground |
+
+For something to find, put one of the pickups into the scene, or give any prefab the script `pickup.lua` with the `item` and
+the `count`. What does not fit into the inventory stays on the ground.
+
+The scripts of the object `Player` hear what happens. These functions are all optional:
+
+```lua
+function Player:heal(amount, item) end          -- what the item names in `does`
+function Player:on_inventory(item, count) end   -- there are now so many of it
+function Player:on_hold_item(item) end          -- chosen in the quick bar, "" for nothing
+```
+
+Other scripts give, take and count things:
+
+```lua
+local bag = find("Inventory"):script("inventory")
+bag:add("Bread", 2)                  -- gives how many had no room
+if bag:remove("Old key", 1) then     -- all of them or none
+	open_the_door()
+end
+```
+
+- **Saving** is off until you give `save_as` a name, such as `inventory`. Then the game keeps what is in the slots, what was already
+  picked up and what the player dropped. `bag:clear()` forgets all of it, for a new game.
+- `slots` and `quick` say how many slots there are, with those of the quick bar. `who` is the object that owns it.
+- In a 2D game, things on the ground show their icon instead of a model.
+- For **TypeScript**, put `inventory-typescript.prefab.ron` into the scene instead. It does the same with `inventory.ts`, whose field for
+  saving is `saveAs`.
+- From **C#**, use it with messages: `Find("Inventory").Send("Add", "Bread", 2)`. Your player hears `OnInventory(string item, int count)`,
+  `OnHoldItem(string item)` and the functions of the items. The library brings no C# files, because C# can reach
+  everything on a computer. The same inventory written in C# is in the
+  [repository of the engine](https://github.com/sysoutch/A-Real-Engine/tree/main/games/tools/library/inventory/csharp): copy both files into `scripts`, and choose
+  `Inventory.cs` for the object.
+- The window is made of the engine's ready-made parts and follows the theme of your game. Change `screen.prefab.ron` and `slot.prefab.ron`
+  to give it another look, but keep the names of their objects.
+
 ## What is yours
 
 The files are copied into the folder `library` of your project, one folder for each thing.

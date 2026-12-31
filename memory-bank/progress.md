@@ -44,6 +44,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   `cargo quick -p real_props versions_of_all_kinds -- --ignored --nocapture` prints all kinds. In a picture of the kart starter in the editor, distant drums show their stripe.
   Not checked: pictures from near and of other props, the time that simplifying takes in a game, textured models from files.
 
+## 2026-12-31: An inventory for the asset library
+
+- Taskitty 315, LIB-13. Entry `inventory` of the kind Systems: slots with stacks, a quick bar, picking up, dropping, moving, splitting, using, saving. Items are objects in `items.prefab.ron` with
+  the fields of `item.lua`, no code. Sources in `games/tools/library/inventory`, its prefabs come from `inventory.py`.
+- In Lua and TypeScript, in the entry, and in C# only in this repository: the library refuses `.cs` files, because C# can reach everything on a computer. C# games can use the others with `Send`.
+- Engine: while a window that blocks is open, the mouse is free, also if a camera script holds it in every frame. Closing gives it back (`free_mouse` in `real_runtime/src/actions`). So the entry needs 0.7.0.
+- Checked: `real_runtime/tests/inventory.rs` plays it without a window in Lua, TypeScript and C#: stacks, mouse, keys, gamepad, saving, 2D, and that all parts lie inside the window from phones to wide screens. Tests and Clippy of
+  `real_runtime` and `real_editor`. The builder wrote the entry into an empty folder, and all files that it names are there.
+- Not checked: nothing of it was seen on a screen. Its pictures, all themes, a real gamepad, a real phone, browsers and the checker of the library (`--library`) are still to do.
+
 ## 2026-12-30: Time of the day, seasons and weather
 
 - Taskitty 378. Component `DayCycle` on the sun (`real_runtime/src/day.rs`): hour, minutes per day, the player's clock, season, days per season, weather, hours per weather. The colors for every

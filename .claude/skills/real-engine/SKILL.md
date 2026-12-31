@@ -164,7 +164,8 @@ Before you build something common yourself, call `library_search` with one or tw
 things that already work: `locked-door`, `key`, `coin`, `treasure-chest`, `moving-platform`, `lift`, `crumbling-stone`,
 `spring`, `spike-trap`, `checkpoint`, `portal`. Under `Systems` are whole features of several files:
 `melt-gun` is a stand from which the player takes a gun that melts rock in four ways, with crosshair, buttons for fingers and both
-camera views. `library/melt-gun/gun.prefab.ron` is the gun alone, for a player who has it from the start. All of it may be used in games that are sold.
+camera views. `library/melt-gun/gun.prefab.ron` is the gun alone, for a player who has it from the start.
+`inventory` is a window with slots and a quick bar, with things on the ground to pick up (`inventory-typescript.prefab.ron` for TypeScript). All of it may be used in games that are sold.
 
 - `library_show` with an `entry` shows it to the user with its picture and adds nothing, for when they should choose.
 - `library_add` with the `entry` and a `position` copies the files into `library/<entry>/` and puts the thing there, with all it
@@ -172,6 +173,12 @@ camera views. `library/melt-gun/gun.prefab.ron` is the gun alone, for a player w
 - The ready-made scripts look for an object named `Player`. Set `who` in the object's `Scripts` values for another one.
 - A door stays shut while an object with the name in `key` is in the scene. Coins count in a `UiText` named `Coins`. Spikes call
   `hurt(damage)` in the scripts of whoever they hit: write that function into the player. A portal needs `to` or `scene`.
+- Inventory: each object in `library/inventory/items.prefab.ron` is an item, its name is the item's name, and its values of `item.lua` say the rest (`icon`,
+  `color`, `most` per slot, `does` and `amount`, `used_up`, `pickup`). Never write a second one, add items there. `Use` calls the function
+  named in `does` in the scripts of `Player`, such as `heal(amount, item)`: write it. Scripts use `find("Inventory"):script("inventory")` with
+  `add(item, count)`, which gives how many had no room, `remove`, which takes all or none, `count`, `drop(slot)` and `clear()`; other languages
+  `send("add", ...)`. The player hears `on_inventory(item, count)` and `on_hold_item(item)`. Things to find are the pickups there, or `pickup.lua` on any prefab. It saves
+  once `save_as` has a name.
 - The files belong to the project afterwards: change them there. Adding again never replaces them.
 - Exports write who made what into `library-credits.txt` by themselves.
 

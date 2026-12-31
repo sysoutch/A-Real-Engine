@@ -1,0 +1,50 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Items"),
+        ),
+        (
+            name: Some("Healing potion"),
+            parent: Some(0),
+            components: {
+                "Scripts": [(file: "library/inventory/item.lua", values: {"about": Text("Warm, red and far too sweet."), "icon": Text("flask"), "color": Vector((0.62, 0.05, 0.06)), "most": Number(5.0), "does": Text("heal"), "amount": Number(25.0), "pickup": Text("library/inventory/potion.prefab.ron")})],
+            },
+        ),
+        (
+            name: Some("Bread"),
+            parent: Some(0),
+            components: {
+                "Scripts": [(file: "library/inventory/item.lua", values: {"about": Text("A little dry, but it fills."), "icon": Text("bread"), "color": Vector((0.55, 0.27, 0.02)), "most": Number(10.0), "does": Text("heal"), "amount": Number(5.0), "pickup": Text("library/inventory/bread.prefab.ron")})],
+            },
+        ),
+        (
+            name: Some("Herb"),
+            parent: Some(0),
+            components: {
+                "Scripts": [(file: "library/inventory/item.lua", values: {"about": Text("Smells of the forest after rain."), "icon": Text("plant"), "color": Vector((0.09, 0.32, 0.09)), "most": Number(20.0), "pickup": Text("library/inventory/herb.prefab.ron")})],
+            },
+        ),
+        (
+            name: Some("Log"),
+            parent: Some(0),
+            components: {
+                "Scripts": [(file: "library/inventory/item.lua", values: {"about": Text("Good for a fire or a fence."), "icon": Text("tree"), "color": Vector((0.4, 0.17, 0.06)), "most": Number(20.0), "pickup": Text("library/inventory/log.prefab.ron")})],
+            },
+        ),
+        (
+            name: Some("Torch"),
+            parent: Some(0),
+            components: {
+                "Scripts": [(file: "library/inventory/item.lua", values: {"about": Text("Light for dark places. It lasts."), "icon": Text("flame"), "color": Vector((0.7, 0.2, 0.02)), "most": Number(1.0), "does": Text("light"), "used_up": Bool(false), "pickup": Text("library/inventory/torch.prefab.ron")})],
+            },
+        ),
+        (
+            name: Some("Old key"),
+            parent: Some(0),
+            components: {
+                "Scripts": [(file: "library/inventory/item.lua", values: {"about": Text("It has to fit somewhere."), "icon": Text("key"), "color": Vector((0.2, 0.25, 0.32)), "most": Number(1.0), "pickup": Text("library/inventory/key.prefab.ron")})],
+            },
+        ),
+    ],
+)

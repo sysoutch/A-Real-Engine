@@ -1,0 +1,35 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Potion"),
+            components: {
+                "Scripts": [(file: "library/inventory/pickup.lua", values: {"item": Text("Healing potion"), "count": Number(1.0)})],
+            },
+        ),
+        (
+            name: Some("Bottle"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.2, 0), scale: (0.34, 0.34, 0.34)),
+                "MeshRenderer": (mesh: "sphere", material: "library/inventory/red.material.ron"),
+            },
+        ),
+        (
+            name: Some("Neck"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.4, 0), scale: (0.11, 0.14, 0.11)),
+                "MeshRenderer": (mesh: "cylinder", material: "library/inventory/red.material.ron"),
+            },
+        ),
+        (
+            name: Some("Cork"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.5, 0), scale: (0.13, 0.08, 0.13)),
+                "MeshRenderer": (mesh: "cylinder", material: "library/inventory/cork.material.ron"),
+            },
+        ),
+    ],
+)
