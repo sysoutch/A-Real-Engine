@@ -27,6 +27,8 @@ const HINT_WIDTH: f32 = 360.0;
 const HINT_SIZE: f32 = 21.0;
 /// The bar that shows how far something was scrolled.
 const SCROLL_BAR: f32 = 6.0;
+/// How far the line around what was chosen reaches into the space at the edge of a list.
+const LINE_AROUND: f32 = 6.0;
 const SCROLL_BAR_SHORTEST: f32 = 36.0;
 /// How far outside of what is seen the parts of a list are still placed, so
 /// that keys can go there.
@@ -1017,7 +1019,11 @@ impl<'a> Layout<'a> {
             }),
         };
         let room = inside.size[axis];
-        let most = (length - room).max(0.0);
+        // What sticks out by less than a pixel cannot be seen, and nobody means to scroll it.
+        let most = match (length - room) * self.scale >= 1.0 {
+            true => length - room,
+            false => 0.0,
+        };
         let position = scroll.position.clamp(0.0, most);
         let mut whole = inside;
         whole.min[axis] -= position;
@@ -1036,8 +1042,12 @@ impl<'a> Layout<'a> {
         let mut view = face;
         view.min[axis] = inside.min[axis];
         view.size[axis] = room;
+        let line = (inside.min[axis] - face.min[axis]).clamp(0.0, LINE_AROUND);
+        let mut cut = view;
+        cut.min[axis] -= line;
+        cut.size[axis] += line * 2.0;
+        clip_quads(&mut self.done.quads, first.0, cut.scaled(self.scale));
         let view = view.scaled(self.scale);
-        clip_quads(&mut self.done.quads, first.0, view);
         for placed in &mut self.done.placed[first.1..] {
             placed.clip = Some(placed.clip.map_or(view, |clip| clip.common(&view)));
         }

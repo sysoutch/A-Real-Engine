@@ -366,7 +366,7 @@ The plan is in `asset-library.md`.
 - [x] LIB-9 A shelf for complete systems, with the Melt Gun as the first one
 - [x] LIB-12 "Open in A Real Engine" on the page of the library (shows with the next release)
 - [x] LIB-11 One shelf for models, with things, nature, figures and vehicles as its parts
-- [ ] LIB-13 Inventory as a system (Taskitty 315): made and tested, its pictures and the push to the repository of the assets are missing
+- [ ] LIB-13 Inventory as a system (Taskitty 315): made, tested and looked at. The push to the repository of the assets is missing, with 0.7.0
 - [ ] LIB-10 More systems, each one tried in the presets: ask the owner which come next
 - [ ] LIB-8 Entries by others through pull requests
 

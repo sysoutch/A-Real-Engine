@@ -200,6 +200,8 @@ const PROPERTIES: &[(&str, &str)] = &[
     ("riding", "Entity | null"),
     ("held", "boolean"),
     ("held_at", "Vector | null"),
+    ("held_over", "Entity | null"),
+    ("focused", "boolean"),
     ("hovered", "boolean"),
     ("icon", "string"),
     ("mass", "number | null"),

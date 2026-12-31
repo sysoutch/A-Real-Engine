@@ -159,6 +159,13 @@ impl UiState {
         Some(Vec2::new(way.x, -way.y))
     }
 
+    /// What the mouse or the finger is on that holds a button. For pulling
+    /// something onto another one.
+    pub fn held_over(&self, entity: Entity) -> Option<Entity> {
+        let mut held = self.held.iter();
+        held.find(|held| held.control == Some(entity))?.over
+    }
+
     pub fn clicked(&self, entity: Entity) -> bool {
         self.events.contains(&UiEvent::Clicked(entity))
     }

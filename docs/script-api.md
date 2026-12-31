@@ -185,10 +185,12 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.climb (read only)`: How fast an object with PlanePhysics gets higher, in meters per second. Below zero when it sinks
 - `object.climbing (read only)`: Whether an object with `Climbing` holds on to something with `Climbable`
 - `object.enabled`: Whether a UiButton can be pressed
+- `object.focused (read only)`: Whether keys or a gamepad chose this button or slider
 - `object.forward (read only)`: Where it looks, with a length of 1
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something, or one with CarPhysics or PlanePhysics on its wheels
 - `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
 - `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
+- `object.held_over (read only)`: The button or slider that the finger or the mouse is on while it holds this one, or nil. For pulling something onto another button
 - `object.hovered (read only)`: Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way
 - `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
 - `object.is_mine (read only)`: Whether this computer moves the object and decides about it. Always true while nobody plays together. Scripts that move something ask this first
@@ -447,10 +449,12 @@ object.choice: number
 object.climb: number // read only
 object.climbing: boolean // read only
 object.enabled: boolean
+object.focused: boolean // read only
 object.forward: Vector // read only
 object.grounded: boolean // read only
 object.held: boolean // read only
 object.heldAt: Vector | null // read only
+object.heldOver: Entity | null // read only
 object.hovered: boolean // read only
 object.icon: string
 object.isMine: boolean // read only

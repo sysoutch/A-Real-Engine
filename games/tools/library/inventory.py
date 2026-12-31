@@ -35,7 +35,7 @@ def icon(name, size, **more):
 def slot():
     return prefab(
         part("Slot", UiElement=f"(size: ({SLOT}, {SLOT}))", UiStyle=look("Field"), UiButton="()", UiToggle="()"),
-        part("Picture", UiElement="(position: (0, -3))", UiIcon=icon("", 38, filled="true")),
+        part("Picture", UiElement="(position: (0, -5))", UiIcon=icon("", 34, filled="true")),
         part("Count", UiElement="(anchor: BottomRight, position: (-7, -3))", UiStyle=look("Text"), UiText=words("", 20, "Right")),
         part("Key", UiElement="(anchor: TopLeft, position: (7, 3))", UiStyle=look("Note"), UiText=words("", 16)),
     )
@@ -67,21 +67,29 @@ def screen():
     add("Title", window, UiElement="(anchor: TopLeft, size: (-64, 48), fill: (1, 0))", UiStyle=look("Title"), UiText=words("Inventory", 34))
     content = add("Content", window, UiElement="(anchor: Bottom, size: (0, -64), fill: (1, 1))", UiScroll="()",
                   UiList="(direction: Right, gap: 24, align: Start)")
-    left = add("Left", content, UiElement="(size: (502, 440))", UiList="(gap: 8, align: Start)")
+    left = add("Left", content, UiElement="(size: (502, 437))", UiList="(gap: 10, align: Start)")
     grid = {"UiList": f"(direction: Right, gap: {GAP}, align: Start, wrap: true)"}
     add("Slots", left, UiElement=f"(size: (502, 256), padding: ({EDGE}, {EDGE}))", UiStyle=look("Inset"), UiScroll="()", **grid)
     add("Quick title", left, UiElement="()", UiStyle=look("Note"), UiText=words("Quick bar", 20))
     add("Quick slots", left, UiElement=f"(size: (502, 92), padding: ({EDGE}, {EDGE}))", UiStyle=look("Inset"), **grid)
-    add("Help", left, UiElement="()", UiStyle=look("Note"), UiText=words("", 18))
+    # Which keys or buttons do what. The script writes them, for what the player uses.
+    keys = add("Help", left, UiElement="(size: (0, 32))", UiList="(direction: Right, gap: 18)")
+    for number in range(1, 5):
+        one = add(f"Help {number}", keys, UiElement="()", UiList="(direction: Right, gap: 8)")
+        add("Key", one, UiElement="(padding: (9, 3))", UiStyle=look("Field"), UiText=words("", 17, "Center"))
+        add("What", one, UiElement="()", UiStyle=look("Note"), UiText=words("", 18))
+    add("Finger help", keys, UiElement="(visible: false)", UiStyle=look("Note"), UiText=words("Pull a stack to another slot to move it", 18))
 
-    details = add("Details", content, UiElement="(size: (280, 452), padding: (20, 20))", UiStyle=look("Inset"),
+    details = add("Details", content, UiElement="(size: (280, 437), padding: (20, 20))", UiStyle=look("Inset"),
                   UiList="(gap: 12, align: Stretch)")
     add("Item picture", details, UiElement="(size: (0, 72))", UiIcon=icon("", 64, filled="true"))
     add("Item name", details, UiElement="()", UiStyle=look("Title"), UiText=words("", 26, "Center"))
-    add("About", details, UiElement="(size: (0, 84))", UiStyle=look("Note"), UiText=words("", 20, "Top"))
-    button("Use", details, "Primary", "hand")
-    button("Split", details, "Secondary", "arrows-split")
-    button("Drop", details, "Outlined", "arrow-line-down")
+    add("About", details, UiElement="(size: (0, 76))", UiStyle=look("Note"), UiText=words("", 20, "Top"))
+    # Below each other, or in a row where the window is narrow.
+    actions = add("Actions", details, UiElement="(size: (0, 180))", UiList="(gap: 12, align: Stretch)")
+    button("Use", actions, "Primary", "hand")
+    button("Split", actions, "Secondary", "arrows-split")
+    button("Drop", actions, "Outlined", "arrow-line-down")
 
     # Last, so that keys and gamepads begin with the first slot.
     add("Close", window, UiElement="(anchor: TopRight, position: (8, 0), size: (48, 48))", UiStyle=look("Plain"), UiButton="()",

@@ -14,8 +14,8 @@
             name: Some("Picture"),
             parent: Some(0),
             components: {
-                "UiElement": (position: (0, -3)),
-                "UiIcon": (name: "", size: 38, filled: true),
+                "UiElement": (position: (0, -5)),
+                "UiIcon": (name: "", size: 34, filled: true),
             },
         ),
         (

@@ -45,6 +45,9 @@ public class Inventory : Script
         public bool UsedUp = true;
     }
 
+    /// <summary>What is shown while nothing is chosen.</summary>
+    static readonly Kind Nothing = new() { Icon = "backpack" };
+
     /// <summary>What the player took of something that lies in the scene.</summary>
     sealed class Rest
     {
@@ -67,9 +70,12 @@ public class Inventory : Script
     const int SlotSize = 72, Gap = 10, Edge = 10, Columns = 6;
     const int MostRows = 3; // the others are reached by scrolling
     const int Head = 64, Space = 24;
-    static readonly Vector Padding = new(28, 24), DetailSize = new(280, 452);
-    const int Line = 27; // a line of text with the gap around it
-    const int SmallSize = 60; // a slot of the quick bar on the screen
+    static readonly Vector Padding = new(28, 24), DetailSize = new(280, 437);
+    const int Line = 27, HelpRow = 32; // a line of text, and the row of keys
+    const int Low = 309; // the details if their buttons are beside each other
+    const int ButtonSize = 52, Between = 12, Inside = 20; // the buttons there
+    const int SmallSize = 60, SmallIcon = 28; // a slot of the quick bar on the screen
+    static readonly Vector Lifted = new(-22, -84); // what a finger pulls is seen above it, not below it
     const int AboveFingers = 260; // on a phone held upright, the buttons for fingers are below
     const float DropAhead = 1.2f, DropDepth = 4, NoteSeconds = 1.6f;
 
@@ -86,7 +92,10 @@ public class Inventory : Script
     readonly Dictionary<Entity, int> number = new();
     readonly Dictionary<Entity, string> shown = new();
     HashSet<int> over = new();
-    int chosen, pointed, pulled; // slots, or 0
+    Vector middle; // of the slot that is pulled, in units of the interface
+    int chosen, pointed, pulled, target; // slots, or 0. Target is where a pulled one would go
+    readonly List<Entity> keys = new(); // the signs with a key on them
+    string device = "";
     bool wasOpen, dirty, unsaved, fingers;
     Timer fading;
     Vector size;
@@ -149,7 +158,7 @@ public class Inventory : Script
         foreach (var name in new[]
                  {
                      "Window", "Bar", "Bar slots", "Note", "Pulled", "Slots", "Quick title", "Quick slots", "Help", "Content",
-                     "Left", "Details", "Item picture", "Item name", "About", "Use", "Split", "Drop",
+                     "Left", "Details", "Item picture", "Item name", "About", "Actions", "Use", "Split", "Drop",
                  })
             parts[name] = Part(screen, name);
         for (var slot = 1; slot <= Slots; slot++)
@@ -158,11 +167,14 @@ public class Inventory : Script
         {
             var cell = Cell(slot, parts["Bar slots"]);
             cell.SetComponent("UiElement", new { size = new Vector(SmallSize, SmallSize) });
+            Part(cell, "Picture").SetComponent("UiIcon", new { size = SmallIcon });
             // Keys and gamepads control the game while the window is closed.
             cell.SetComponent("UiButton", new { keyboard = false });
             small.Add(cell);
         }
-        Part(Part(screen, "Open"), "Key").Text = Key.ToUpperInvariant();
+        var key = Part(Part(screen, "Open"), "Key");
+        key.Text = Key.ToUpperInvariant();
+        keys.Add(key);
         parts["Quick title"].Visible = parts["Quick slots"].Visible = Quick > 0;
         parts["Slots"].Visible = Slots > Quick;
     }
@@ -172,7 +184,9 @@ public class Inventory : Script
         var cell = Spawn(Home + "slot.prefab.ron");
         cell.Parent = parent;
         number[cell] = slot;
-        Part(cell, "Key").Text = slot <= Quick ? $"{slot}" : "";
+        var key = Part(cell, "Key");
+        key.Text = slot <= Quick ? $"{slot}" : "";
+        keys.Add(key);
         return cell;
     }
 
@@ -404,6 +418,7 @@ public class Inventory : Script
     public override void Update(float dt)
     {
         Fit();
+        LookAtDevice();
         var isOpen = IsOpen;
         if (wasOpen && !isOpen) Closed(); // with Escape, B or the button in the corner
         wasOpen = isOpen;
@@ -424,7 +439,7 @@ public class Inventory : Script
     void Closed()
     {
         wasOpen = false;
-        chosen = pulled = 0;
+        chosen = pulled = target = 0;
         parts["Pulled"].Visible = false;
         dirty = true;
     }
@@ -453,15 +468,15 @@ public class Inventory : Script
     }
 
     /// <summary>
-    /// The slot under the mouse, or the one that keys or a gamepad chose. If a mouse lies still on another one, the one
+    /// The slot under the mouse or a finger, or the one that keys or a gamepad chose. If a mouse lies still on another one, the one
     /// that came last counts.
     /// </summary>
     int Under()
     {
-        var (now, under) = (new HashSet<int>(), 0);
+        var (now, under, touch) = (new HashSet<int>(), 0, Input.Touch());
         for (var slot = 1; slot <= Slots; slot++)
         {
-            if (!cells[slot - 1].Hovered) continue;
+            if (!cells[slot - 1].Hovered && !(touch && cells[slot - 1].Held)) continue;
             now.Add(slot);
             if (under == 0 || !over.Contains(slot) || slot == pointed && over.Contains(under)) under = slot;
         }
@@ -489,30 +504,45 @@ public class Inventory : Script
                 Move(under, slot);
     }
 
-    /// <summary>A stack goes along with the mouse while its button is held, and into the slot where it is let go.</summary>
+    // Where the mouse is, in units of the interface.
+    static Vector OnScreen() => Input.Cursor() * (Ui.Size().X / Math.Max(1, Camera.Pixels().X));
+
+    // How far the mouse or a finger that holds a slot is from its middle. A finger on a button does
+    // not move the cursor.
+    static Vector Way(Entity cell) => cell.HeldAt is { } at ? new Vector(at.X, -at.Y) * (SlotSize / 2f) : new Vector(0, 0);
+
+    /// <summary>A stack goes along with the mouse or a finger that holds it, and into the slot where it is let go.</summary>
     void Pull(int under)
     {
         var picture = parts["Pulled"];
         if (pulled > 0 && !cells[pulled - 1].Held)
         {
-            var from = pulled;
-            pulled = 0;
+            // A finger that is gone is on nothing any more, so what it was on last counts.
+            var (from, to) = (pulled, Input.Touch() ? target : under);
+            pulled = target = 0;
             picture.Visible = false;
-            if (under > 0 && under != from)
+            dirty = true;
+            if (to > 0 && to != from)
             {
                 chosen = 0;
-                Move(from, under);
+                Move(from, to);
             }
         }
         if (pulled == 0 && bag.At(under) is { } stack && cells[under - 1].Held)
         {
             pulled = under;
+            middle = OnScreen() - Way(cells[under - 1]);
             Draw(picture, known[stack.Item]);
         }
         if (pulled > 0)
         {
-            var position = Input.Cursor() * (Ui.Size().X / Math.Max(1, Camera.Pixels().X));
-            picture.SetComponent("UiElement", new { position, visible = under != pulled && !Input.Touch() });
+            var over = cells[pulled - 1].HeldOver;
+            var now = over != null && number.TryGetValue(over, out var slot) && slot != pulled ? slot : 0;
+            if (now != target) (target, dirty) = (now, true);
+            var position = middle + Way(cells[pulled - 1]);
+            var away = under != pulled;
+            if (Input.Touch()) (position, away) = (position + Lifted, over != cells[pulled - 1]);
+            picture.SetComponent("UiElement", new { position, visible = away });
         }
     }
 
@@ -529,16 +559,16 @@ public class Inventory : Script
         }
     }
 
-    /// <summary>The first slot is what to move, and the second one where to.</summary>
+    /// <summary>
+    /// The first slot is what to move, and the second one where to. With a mouse or a finger, another item is chosen
+    /// instead, because those can pull a stack onto it.
+    /// </summary>
     void Choose(int slot)
     {
-        if (chosen > 0)
-        {
-            var from = chosen;
-            chosen = 0;
-            Move(from, slot);
-        }
-        else if (bag.At(slot) != null) chosen = slot;
+        var (from, stack) = (chosen, bag.At(slot));
+        chosen = 0;
+        if (from > 0 && from != slot && (stack == null || stack.Item == bag.At(from)?.Item || cells[slot - 1].Focused)) Move(from, slot);
+        else if (stack != null && from != slot) chosen = slot;
         dirty = true;
     }
 
@@ -578,7 +608,7 @@ public class Inventory : Script
 
     void Show()
     {
-        for (var slot = 1; slot <= Slots; slot++) ShowCell(cells[slot - 1], bag.At(slot), slot == chosen);
+        for (var slot = 1; slot <= Slots; slot++) ShowCell(cells[slot - 1], bag.At(slot), slot == chosen || slot == target);
         for (var slot = 1; slot <= Quick; slot++) ShowCell(small[slot - 1], bag.At(slot), slot == quickNow);
         parts["Bar"].Visible = !IsOpen;
         ShowDetails();
@@ -595,18 +625,35 @@ public class Inventory : Script
         var one = bag.At(chosen);
         var stack = one ?? bag.At(pointed);
         var item = stack == null ? null : known[stack.Item];
-        Draw(parts["Item picture"], item);
+        Draw(parts["Item picture"], item ?? Nothing);
         parts["Item name"].Text = stack?.Item ?? "Nothing chosen";
-        parts["About"].Text = item?.About ?? "Choose a stack to see what it is, and then the slot where you want it.";
+        parts["About"].Text = item?.About ?? "Choose a stack, or pull it to another slot.";
         parts["Use"].Enabled = one != null && item.Does != "";
         parts["Split"].Enabled = one is { Count: > 1 };
         parts["Drop"].Enabled = one != null;
+    }
 
-        var keys = $"{UseWith.Key.ToUpperInvariant()}  Use      {SplitWith.Key.ToUpperInvariant()}  Split      {DropWith.Key.ToUpperInvariant()}  Drop";
-        if (Quick > 0) keys += $"      1 to {Quick}  Quick bar";
-        parts["Help"].Text = Input.Touch() ? ""
-            : Actions.Scheme() == "Gamepad" ? "Y  Use      X  Split      RT  Drop      B  Close"
-            : keys;
+    /// <summary>Shows the keys or the buttons of what the player uses. Fingers have none.</summary>
+    void LookAtDevice()
+    {
+        var now = Input.Touch() ? "fingers" : Actions.Scheme() == "Gamepad" ? "pad" : "keys";
+        if (now == device) return;
+        device = now;
+        foreach (var key in keys) key.Visible = device == "keys";
+        var help = device == "pad"
+            ? new[] { ("Y", "Use"), ("X", "Split"), ("RT", "Drop"), ("B", "Close") }
+            : new[]
+            {
+                (UseWith.Key.ToUpperInvariant(), "Use"), (SplitWith.Key.ToUpperInvariant(), "Split"),
+                (DropWith.Key.ToUpperInvariant(), "Drop"), ($"1 - {Quick}", "Quick bar"),
+            };
+        for (var index = 0; index < help.Length; index++)
+        {
+            var one = Part(parts["Help"], $"Help {index + 1}");
+            one.Visible = device != "fingers" && (index < 3 || device == "pad" || Quick > 0);
+            (Part(one, "Key").Text, Part(one, "What").Text) = help[index];
+        }
+        Part(parts["Help"], "Finger help").Visible = device == "fingers";
     }
 
     /// <summary>A short line above the quick bar.</summary>
@@ -632,11 +679,11 @@ public class Inventory : Script
         (size, fingers, dirty) = (now, touch, true);
         var grid = High(Math.Min(MostRows, Rows(Slots - Quick)));
         var quick = High(Rows(Quick));
-        var side = new Vector(Columns * SlotSize + (Columns - 1) * Gap + 2 * Edge, grid + (quick > 0 ? quick + Line : 0) + Line + 3 * Gap);
+        var side = new Vector(Columns * SlotSize + (Columns - 1) * Gap + 2 * Edge, grid + (quick > 0 ? quick + Line + 2 * Gap : 0) + Gap + HelpRow);
         var isWide = size.X >= side.X + Space + DetailSize.X + 2 * Padding.X + 2 * Edge;
         var content = isWide
             ? new Vector(side.X + Space + DetailSize.X, Math.Max(side.Y, DetailSize.Y))
-            : new Vector(side.X, side.Y + Space + DetailSize.Y);
+            : new Vector(side.X, side.Y + Space + Low);
         var tall = Math.Min(content.Y + Head + 2 * Padding.Y, size.Y - 2 * Edge);
 
         void Size(string part, float width, float height) =>
@@ -646,7 +693,11 @@ public class Inventory : Script
         Size("Left", side.X, side.Y);
         Size("Slots", side.X, grid);
         Size("Quick slots", side.X, quick);
-        Size("Details", isWide ? DetailSize.X : side.X, DetailSize.Y);
+        Size("Details", isWide ? DetailSize.X : side.X, isWide ? DetailSize.Y : Low);
+        Size("Actions", 0, isWide ? 3 * ButtonSize + 2 * Between : ButtonSize);
+        parts["Actions"].SetComponent("UiList", new { direction = isWide ? "Down" : "Right", align = isWide ? "Stretch" : "Center" });
+        foreach (var button in new[] { "Use", "Split", "Drop" })
+            Size(button, isWide ? 0 : (side.X - 2 * Inside - 2 * Between) / 3, ButtonSize);
         var up = fingers && size.Y > size.X ? AboveFingers : 16;
         parts["Bar"].SetComponent("UiElement", new { position = new Vector(0, -up) });
         parts["Note"].SetComponent("UiElement", new { position = new Vector(0, -up - SmallSize - 20) });

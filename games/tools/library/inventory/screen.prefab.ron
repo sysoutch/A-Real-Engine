@@ -83,8 +83,8 @@
             name: Some("Left"),
             parent: Some(8),
             components: {
-                "UiElement": (size: (502, 440)),
-                "UiList": (gap: 8, align: Start),
+                "UiElement": (size: (502, 437)),
+                "UiList": (gap: 10, align: Start),
             },
         ),
         (
@@ -119,23 +119,135 @@
             name: Some("Help"),
             parent: Some(9),
             components: {
+                "UiElement": (size: (0, 32)),
+                "UiList": (direction: Right, gap: 18),
+            },
+        ),
+        (
+            name: Some("Help 1"),
+            parent: Some(13),
+            components: {
+                "UiElement": (),
+                "UiList": (direction: Right, gap: 8),
+            },
+        ),
+        (
+            name: Some("Key"),
+            parent: Some(14),
+            components: {
+                "UiElement": (padding: (9, 3)),
+                "UiStyle": (look: Field),
+                "UiText": (text: "", size: 17, align: Center),
+            },
+        ),
+        (
+            name: Some("What"),
+            parent: Some(14),
+            components: {
                 "UiElement": (),
                 "UiStyle": (look: Note),
                 "UiText": (text: "", size: 18, align: Left),
             },
         ),
         (
+            name: Some("Help 2"),
+            parent: Some(13),
+            components: {
+                "UiElement": (),
+                "UiList": (direction: Right, gap: 8),
+            },
+        ),
+        (
+            name: Some("Key"),
+            parent: Some(17),
+            components: {
+                "UiElement": (padding: (9, 3)),
+                "UiStyle": (look: Field),
+                "UiText": (text: "", size: 17, align: Center),
+            },
+        ),
+        (
+            name: Some("What"),
+            parent: Some(17),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "", size: 18, align: Left),
+            },
+        ),
+        (
+            name: Some("Help 3"),
+            parent: Some(13),
+            components: {
+                "UiElement": (),
+                "UiList": (direction: Right, gap: 8),
+            },
+        ),
+        (
+            name: Some("Key"),
+            parent: Some(20),
+            components: {
+                "UiElement": (padding: (9, 3)),
+                "UiStyle": (look: Field),
+                "UiText": (text: "", size: 17, align: Center),
+            },
+        ),
+        (
+            name: Some("What"),
+            parent: Some(20),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "", size: 18, align: Left),
+            },
+        ),
+        (
+            name: Some("Help 4"),
+            parent: Some(13),
+            components: {
+                "UiElement": (),
+                "UiList": (direction: Right, gap: 8),
+            },
+        ),
+        (
+            name: Some("Key"),
+            parent: Some(23),
+            components: {
+                "UiElement": (padding: (9, 3)),
+                "UiStyle": (look: Field),
+                "UiText": (text: "", size: 17, align: Center),
+            },
+        ),
+        (
+            name: Some("What"),
+            parent: Some(23),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "", size: 18, align: Left),
+            },
+        ),
+        (
+            name: Some("Finger help"),
+            parent: Some(13),
+            components: {
+                "UiElement": (visible: false),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Pull a stack to another slot to move it", size: 18, align: Left),
+            },
+        ),
+        (
             name: Some("Details"),
             parent: Some(8),
             components: {
-                "UiElement": (size: (280, 452), padding: (20, 20)),
+                "UiElement": (size: (280, 437), padding: (20, 20)),
                 "UiStyle": (look: Inset),
                 "UiList": (gap: 12, align: Stretch),
             },
         ),
         (
             name: Some("Item picture"),
-            parent: Some(14),
+            parent: Some(27),
             components: {
                 "UiElement": (size: (0, 72)),
                 "UiIcon": (name: "", size: 64, filled: true),
@@ -143,7 +255,7 @@
         ),
         (
             name: Some("Item name"),
-            parent: Some(14),
+            parent: Some(27),
             components: {
                 "UiElement": (),
                 "UiStyle": (look: Title),
@@ -152,16 +264,24 @@
         ),
         (
             name: Some("About"),
-            parent: Some(14),
+            parent: Some(27),
             components: {
-                "UiElement": (size: (0, 84)),
+                "UiElement": (size: (0, 76)),
                 "UiStyle": (look: Note),
                 "UiText": (text: "", size: 20, align: Top),
             },
         ),
         (
+            name: Some("Actions"),
+            parent: Some(27),
+            components: {
+                "UiElement": (size: (0, 180)),
+                "UiList": (gap: 12, align: Stretch),
+            },
+        ),
+        (
             name: Some("Use"),
-            parent: Some(14),
+            parent: Some(31),
             components: {
                 "UiElement": (size: (0, 52), padding: (14, 0)),
                 "UiStyle": (look: Primary),
@@ -172,7 +292,7 @@
         ),
         (
             name: Some("Split"),
-            parent: Some(14),
+            parent: Some(31),
             components: {
                 "UiElement": (size: (0, 52), padding: (14, 0)),
                 "UiStyle": (look: Secondary),
@@ -183,7 +303,7 @@
         ),
         (
             name: Some("Drop"),
-            parent: Some(14),
+            parent: Some(31),
             components: {
                 "UiElement": (size: (0, 52), padding: (14, 0)),
                 "UiStyle": (look: Outlined),

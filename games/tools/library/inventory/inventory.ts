@@ -18,6 +18,7 @@ import { Bag, type Kept, type Stack } from "./bag.ts";
 type Item = {
 	about: string; icon: string; color: Vector; most: number; does: string; amount: number; used_up: boolean; pickup: string;
 };
+type Look = { icon: string; color: Vector };
 // What the player took of something that lies in the scene.
 type Left = { id: string; count: number };
 // What the player dropped.
@@ -29,6 +30,8 @@ const USUAL: Item = {
 	about: "", icon: "package", color: vec(0.3, 0.3, 0.3), most: 10, does: "", amount: 1, used_up: true,
 	pickup: HOME + "pickup.prefab.ron",
 };
+// What is shown while nothing is chosen.
+const NOTHING: Look = { icon: "backpack", color: vec(0.3, 0.3, 0.3) };
 // In the window, for the slot under the mouse or the one that keys chose.
 type Control = { key: Key; pad: PadButton };
 const USE: Control = { key: "f", pad: "y" };
@@ -39,9 +42,11 @@ const DROP: Control = { key: "q", pad: "right trigger" };
 const SLOT = 72, GAP = 10, EDGE = 10, COLUMNS = 6;
 const MOST_ROWS = 3; // the others are reached by scrolling
 const PADDING = vec(28, 24), HEAD = 64, SPACE = 24;
-const LINE = 27; // a line of text with the gap around it
-const DETAILS = vec(280, 452);
-const SMALL = 60; // a slot of the quick bar on the screen
+const LINE = 27, HELP = 32; // a line of text, and the row of keys
+const DETAILS = vec(280, 437), LOW = 309; // low if its buttons are beside each other
+const BUTTON = 52, BETWEEN = 12, INSIDE = 20; // the buttons there
+const SMALL = 60, SMALL_ICON = 28; // a slot of the quick bar on the screen
+const LIFTED = vec(-22, -84); // what a finger pulls is seen above it, not below it
 const ABOVE_FINGERS = 260; // on a phone held upright, the buttons for fingers are below
 const DROP_AHEAD = 1.2, DROP_DEPTH = 4;
 const NOTE_SECONDS = 1.6;
@@ -57,6 +62,14 @@ function findIn(object: Entity, name: string): Entity | null {
 
 const part = (object: Entity, name: string): Entity => findIn(object, name)!;
 const asked = (what: Control): boolean => input.keyPressed(what.key) || input.padPressed(what.pad);
+// Where the mouse is, in units of the interface.
+const onScreen = (): Vector => input.cursor().times(ui.size().x / Math.max(1, camera.pixels().x));
+// How far the mouse or a finger that holds a slot is from its middle. A finger on a button does not
+// move the cursor.
+const way = (cell: Entity): Vector => {
+	const at = cell.heldAt ?? vec(0, 0);
+	return vec(at.x, -at.y).times(SLOT / 2);
+};
 const digit = (slot: number): Key => String(slot) as Key;
 const high = (rows: number): number => (rows > 0 ? rows * SLOT + (rows - 1) * GAP + 2 * EDGE : 0);
 
@@ -88,6 +101,10 @@ export default class Inventory extends Script {
 	private _chosen: number | null = null;
 	private _pointed: number | null = null;
 	private _pulled: number | null = null;
+	private _middle = vec(0, 0); // of the slot that is pulled, in units of the interface
+	private _target: number | null = null; // where it would go
+	private _keys: Entity[] = []; // the signs with a key on them
+	private _device = "";
 	private _over = new Set<number>();
 	private _wasOpen = false;
 	private _dirty = false;
@@ -133,7 +150,7 @@ export default class Inventory extends Script {
 		screen.parent = this.entity; // goes when the inventory goes
 		const names = [
 			"Window", "Bar", "Bar slots", "Note", "Pulled", "Slots", "Quick title", "Quick slots", "Help", "Content", "Left",
-			"Details", "Item picture", "Item name", "About", "Use", "Split", "Drop",
+			"Details", "Item picture", "Item name", "About", "Actions", "Use", "Split", "Drop",
 		];
 		for (const name of names) this._parts[name] = part(screen, name);
 		const { Slots: grid, "Quick slots": quick } = this._parts;
@@ -143,11 +160,14 @@ export default class Inventory extends Script {
 		for (let slot = 1; slot <= this.quick; slot++) {
 			const cell = this.cell(slot, this._parts["Bar slots"]);
 			cell.set("UiElement", { size: vec(SMALL, SMALL) });
+			part(cell, "Picture").set("UiIcon", { size: SMALL_ICON });
 			// Keys and gamepads control the game while the window is closed.
 			cell.set("UiButton", { keyboard: false });
 			this._small.push(cell);
 		}
-		part(part(screen, "Open"), "Key").text = this.key.toUpperCase();
+		const key = part(part(screen, "Open"), "Key");
+		key.text = this.key.toUpperCase();
+		this._keys.push(key);
 		this._parts["Quick title"].visible = this.quick > 0;
 		quick.visible = this.quick > 0;
 		grid.visible = this.slots > this.quick;
@@ -157,7 +177,9 @@ export default class Inventory extends Script {
 		const cell = spawn(HOME + "slot.prefab.ron");
 		cell.parent = parent;
 		this._number.set(cell, slot);
-		part(cell, "Key").text = slot <= this.quick ? String(slot) : "";
+		const key = part(cell, "Key");
+		key.text = slot <= this.quick ? String(slot) : "";
+		this._keys.push(key);
 		return cell;
 	}
 
@@ -352,6 +374,7 @@ export default class Inventory extends Script {
 
 	update(dt: number): void {
 		this.fit();
+		this.lookAtDevice();
 		const isOpen = this.isOpen();
 		if (this._wasOpen && !isOpen) this.closed(); // with Escape, B or the button in the corner
 		this._wasOpen = isOpen;
@@ -371,7 +394,7 @@ export default class Inventory extends Script {
 
 	private closed(): void {
 		this._wasOpen = false;
-		this._chosen = this._pulled = null;
+		this._chosen = this._pulled = this._target = null;
 		this._parts.Pulled.visible = false;
 		this._dirty = true;
 	}
@@ -396,15 +419,16 @@ export default class Inventory extends Script {
 		this.use(slot);
 	}
 
-	// The slot under the mouse, or the one that keys or a gamepad chose. If a mouse lies still on
+	// The slot under the mouse or a finger, or the one that keys or a gamepad chose. If a mouse lies still on
 	// another one, the one that came last counts.
 	private under(): number | null {
 		const before = this._over;
 		const now = new Set<number>();
 		let under: number | null = null;
+		const fingers = input.touch();
 		this._cells.forEach((cell, index) => {
 			const slot = index + 1;
-			if (!cell.hovered) return;
+			if (!cell.hovered && !(fingers && cell.held)) return;
 			now.add(slot);
 			if (under === null || !before.has(slot) || (slot === this._pointed && before.has(under))) under = slot;
 		});
@@ -428,26 +452,38 @@ export default class Inventory extends Script {
 		}
 	}
 
-	// A stack goes along with the mouse while its button is held, and into the slot where it is let go.
+	// A stack goes along with the mouse or a finger that holds it, and into the slot where it is let go.
 	private pull(under: number | null): void {
 		const picture = this._parts.Pulled;
 		if (this._pulled !== null && !this._cells[this._pulled - 1].held) {
+			// A finger that is gone is on nothing any more, so what it was on last counts.
 			const from = this._pulled;
-			this._pulled = null;
+			const to = input.touch() ? this._target : under;
+			this._pulled = this._target = null;
 			picture.visible = false;
-			if (under !== null && under !== from) {
+			this._dirty = true;
+			if (to !== null && to !== from) {
 				this._chosen = null;
-				this.move(from, under);
+				this.move(from, to);
 			}
 		}
 		const stack = under !== null && this.bag().at(under);
 		if (this._pulled === null && stack && this._cells[under! - 1].held) {
 			this._pulled = under;
+			this._middle = onScreen().minus(way(this._cells[under! - 1]));
 			this.draw(picture, this._known.get(stack.item));
 		}
 		if (this._pulled !== null) {
-			const position = input.cursor().times(ui.size().x / Math.max(1, camera.pixels().x));
-			picture.set("UiElement", { position, visible: under !== this._pulled && !input.touch() });
+			const cell = this._cells[this._pulled - 1];
+			const over = cell.heldOver;
+			const target = over && over !== cell ? this._number.get(over) ?? null : null;
+			if (target !== this._target) {
+				this._target = target;
+				this._dirty = true;
+			}
+			const at = this._middle.plus(way(cell));
+			const position = input.touch() ? at.plus(LIFTED) : at;
+			picture.set("UiElement", { position, visible: input.touch() ? over !== cell : under !== this._pulled });
 		}
 	}
 
@@ -462,13 +498,16 @@ export default class Inventory extends Script {
 		else if (slot) this.choose(slot);
 	}
 
-	// The first slot is what to move, and the second one where to.
+	// The first slot is what to move, and the second one where to. With a mouse or a finger, another
+	// item is chosen instead, because those can pull a stack onto it.
 	private choose(slot: number): void {
-		if (this._chosen !== null) {
-			const from = this._chosen;
-			this._chosen = null;
+		const from = this._chosen;
+		const stack = this.bag().at(slot);
+		this._chosen = null;
+		if (from !== null && from !== slot
+			&& (!stack || stack.item === this.bag().at(from)?.item || this._cells[slot - 1].focused)) {
 			this.move(from, slot);
-		} else if (this.bag().at(slot)) {
+		} else if (stack && from !== slot) {
 			this._chosen = slot;
 		}
 		this._dirty = true;
@@ -492,7 +531,7 @@ export default class Inventory extends Script {
 		}
 	}
 
-	private draw(object: Entity, item?: Item): void {
+	private draw(object: Entity, item?: Look): void {
 		object.set("UiIcon", item ? { name: item.icon, color: item.color } : { name: "" });
 	}
 
@@ -507,7 +546,7 @@ export default class Inventory extends Script {
 
 	private show(): void {
 		const bag = this.bag();
-		this._cells.forEach((cell, index) => this.showCell(cell, bag.at(index + 1), index + 1 === this._chosen));
+		this._cells.forEach((cell, index) => this.showCell(cell, bag.at(index + 1), [this._chosen, this._target].includes(index + 1)));
 		this._small.forEach((cell, index) => this.showCell(cell, bag.at(index + 1), index + 1 === this._quickNow));
 		this._parts.Bar.visible = !this.isOpen();
 		this.showDetails();
@@ -522,23 +561,36 @@ export default class Inventory extends Script {
 
 	// What was chosen, or else what the mouse is on.
 	private showDetails(): void {
-		const { "Item picture": picture, "Item name": title, About, Use, Split, Drop, Help } = this._parts;
+		const { "Item picture": picture, "Item name": title, About, Use, Split, Drop } = this._parts;
 		const bag = this.bag();
 		const chosen = this._chosen !== null ? bag.at(this._chosen) : null;
 		const stack = chosen ?? (this._pointed !== null ? bag.at(this._pointed) : null);
 		const item = stack ? this._known.get(stack.item) : undefined;
-		this.draw(picture, item);
+		this.draw(picture, item ?? NOTHING);
 		title.text = stack?.item ?? "Nothing chosen";
-		About.text = item?.about ?? "Choose a stack to see what it is, and then the slot where you want it.";
+		About.text = item?.about ?? "Choose a stack, or pull it to another slot.";
 		Use.enabled = chosen !== null && item?.does !== "";
 		Split.enabled = chosen !== null && chosen.count > 1;
 		Drop.enabled = chosen !== null;
+	}
 
+	// Shows the keys or the buttons of what the player uses. Fingers have none.
+	private lookAtDevice(): void {
+		const device = input.touch() ? "fingers" : actions.scheme() === "Gamepad" ? "pad" : "keys";
+		if (this._device === device) return;
+		this._device = device;
+		for (const key of this._keys) key.visible = device === "keys";
 		const [use, split, drop] = [USE, SPLIT, DROP].map((what) => what.key.toUpperCase());
-		const keys = `${use}  Use      ${split}  Split      ${drop}  Drop`;
-		if (input.touch()) Help.text = "";
-		else if (actions.scheme() === "Gamepad") Help.text = "Y  Use      X  Split      RT  Drop      B  Close";
-		else Help.text = keys + (this.quick > 0 ? `      1 to ${this.quick}  Quick bar` : "");
+		const help = device === "pad"
+			? [["Y", "Use"], ["X", "Split"], ["RT", "Drop"], ["B", "Close"]]
+			: [[use, "Use"], [split, "Split"], [drop, "Drop"], [`1 - ${this.quick}`, "Quick bar"]];
+		help.forEach(([key, what], index) => {
+			const one = part(this._parts.Help, `Help ${index + 1}`);
+			one.visible = device !== "fingers" && (index < 3 || device === "pad" || this.quick > 0);
+			part(one, "Key").text = key;
+			part(one, "What").text = what;
+		});
+		part(this._parts.Help, "Finger help").visible = device === "fingers";
 	}
 
 	// A short line above the quick bar.
@@ -566,20 +618,24 @@ export default class Inventory extends Script {
 		this._dirty = true;
 		const grid = high(Math.min(MOST_ROWS, Math.ceil((this.slots - this.quick) / COLUMNS)));
 		const quick = high(Math.ceil(this.quick / COLUMNS));
-		const left = vec(COLUMNS * SLOT + (COLUMNS - 1) * GAP + 2 * EDGE, grid + (quick > 0 ? quick + LINE : 0) + LINE + 3 * GAP);
+		const left = vec(COLUMNS * SLOT + (COLUMNS - 1) * GAP + 2 * EDGE, grid + (quick > 0 ? quick + LINE + 2 * GAP : 0) + GAP + HELP);
 		const isWide = size.x >= left.x + SPACE + DETAILS.x + 2 * PADDING.x + 2 * EDGE;
 		const content = isWide
 			? vec(left.x + SPACE + DETAILS.x, Math.max(left.y, DETAILS.y))
-			: vec(left.x, left.y + SPACE + DETAILS.y);
+			: vec(left.x, left.y + SPACE + LOW);
 		const tall = Math.min(content.y + HEAD + 2 * PADDING.y, size.y - 2 * EDGE);
 
-		const { Window, Content, Left, Slots, "Quick slots": quickSlots, Details, Bar, Note } = this._parts;
+		const { Window, Content, Left, Slots, "Quick slots": quickSlots, Details, Actions, Use, Split, Drop, Bar, Note } = this._parts;
 		Window.set("UiElement", { size: vec(content.x + 2 * PADDING.x, tall) });
 		Content.set("UiList", { direction: isWide ? "Right" : "Down" });
 		Left.set("UiElement", { size: left });
 		Slots.set("UiElement", { size: vec(left.x, grid) });
 		quickSlots.set("UiElement", { size: vec(left.x, quick) });
-		Details.set("UiElement", { size: vec(isWide ? DETAILS.x : left.x, DETAILS.y) });
+		Details.set("UiElement", { size: isWide ? DETAILS : vec(left.x, LOW) });
+		Actions.set("UiElement", { size: vec(0, isWide ? 3 * BUTTON + 2 * BETWEEN : BUTTON) });
+		Actions.set("UiList", { direction: isWide ? "Down" : "Right", align: isWide ? "Stretch" : "Center" });
+		const wide = isWide ? 0 : (left.x - 2 * INSIDE - 2 * BETWEEN) / 3;
+		for (const button of [Use, Split, Drop]) button.set("UiElement", { size: vec(wide, BUTTON) });
 		const up = fingers && size.y > size.x ? ABOVE_FINGERS : 16;
 		Bar.set("UiElement", { position: vec(0, -up) });
 		Note.set("UiElement", { position: vec(0, -up - SMALL - 20) });

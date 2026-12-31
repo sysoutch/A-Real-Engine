@@ -695,6 +695,10 @@ public sealed class Entity : IEquatable<Entity>
     public bool Held => Get("held").Bool;
     /// <summary>Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or null when nothing holds it. For a stick on a touch screen.</summary>
     public Vector? HeldAt => Get("held_at") is { IsNil: false } at ? at.Vector : null;
+    /// <summary>The button or slider that the finger or the mouse is on while it holds this one, or null. For pulling something onto another button.</summary>
+    public Entity HeldOver => Get("held_over").Entity;
+    /// <summary>Whether keys or a gamepad chose this button or slider.</summary>
+    public bool Focused => Get("focused").Bool;
     /// <summary>Whether a UiButton can be pressed.</summary>
     public bool Enabled { get => Get("enabled").Bool; set => Set("enabled", value); }
 

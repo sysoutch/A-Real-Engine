@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::Once;
 
+use real_engine::input::TouchPhase;
 use real_engine::prelude::*;
 use real_script::{Data, Saves, ScriptEvent, ScriptEvents};
 use real_ui::{UiElement, UiIcon, UiState, UiText, UiToggle};
@@ -270,6 +271,27 @@ impl Game {
         said
     }
 
+    /// Comes down on the first, goes along the others and is lifted at the last one.
+    fn finger(&mut self, way: &[Entity]) {
+        let mut last = Vec2::ZERO;
+        for (index, entity) in way.iter().enumerate() {
+            last = self.middle(*entity);
+            let phase = match index {
+                0 => TouchPhase::Started,
+                _ => TouchPhase::Moved,
+            };
+            self.input().set_touch(1, phase, last);
+            self.play(FRAME * 3.0);
+        }
+        self.input().set_touch(1, TouchPhase::Ended, last);
+        self.play(FRAME * 3.0);
+    }
+
+    fn middle(&self, entity: Entity) -> Vec2 {
+        let area = self.app.world.resource::<UiState>().area(entity);
+        area.expect("it is on the screen").center()
+    }
+
     fn is_visible(&mut self, name: &str) -> bool {
         let entity = self.find(name);
         self.app.world.get::<UiElement>(entity).unwrap().visible
@@ -459,6 +481,12 @@ fn the_window_works_with_the_mouse() {
         assert!(game.app.world.get::<UiToggle>(slots[1]).unwrap().on);
         game.click(slots[12]);
         assert_eq!(game.content(), "3:key 9:bread10 13:bread4");
+        // Another item is looked at, and not put there.
+        game.click(slots[2]);
+        game.click(slots[8]);
+        assert_eq!(game.text(title), "Bread");
+        assert_eq!(game.content(), "3:key 9:bread10 13:bread4");
+        game.click(slots[8]);
         // The buttons do something with what was chosen.
         game.click(slots[12]);
         assert_eq!(game.text(title), "Bread");
@@ -488,6 +516,56 @@ fn the_window_works_with_the_mouse() {
         game.click(close);
         assert!(!game.is_visible("Window") && game.is_visible("Bar"));
     });
+}
+
+#[test]
+fn the_window_works_with_a_finger() {
+    for (width, height) in [(780, 1688), (1688, 780), (390, 844)] {
+        everywhere(|script, _| pull_with_a_finger(script, width, height));
+    }
+}
+
+fn pull_with_a_finger(script: &str, width: u32, height: u32) {
+    let mut game = Game::new(&scene(script, "", ""));
+    game.look(width, height);
+    game.rest();
+    game.add("Bread", 10.0);
+    game.add("Old key", 1.0);
+    game.send("open", Vec::new());
+    let slots = game.slots();
+    let title = game.find("Item name");
+    for (slot, item) in [(0, "Bread"), (1, "Old key")] {
+        game.finger(&[slots[slot]]);
+        assert_eq!(game.text(title), item);
+    }
+    assert_eq!(game.content(), "1:bread10 2:key");
+    assert!(game.is_visible("Finger help") && !game.is_visible("Help 1"));
+    // Pulled onto something else, both change places.
+    game.finger(&[slots[1], slots[0]]);
+    assert_eq!(game.content(), "1:key 2:bread10");
+    game.finger(&[slots[1], slots[9]]);
+    assert_eq!(game.content(), "1:key 10:bread10");
+    game.finger(&[slots[9], title]);
+    assert_eq!(game.content(), "1:key 10:bread10");
+    // A picture of it goes along, above the finger.
+    let (from, to) = (game.middle(slots[9]), game.middle(slots[3]));
+    game.input().set_touch(1, TouchPhase::Started, from);
+    game.play(FRAME * 3.0);
+    assert!(!game.is_visible("Pulled"));
+    game.input().set_touch(1, TouchPhase::Moved, to);
+    game.play(FRAME * 3.0);
+    assert!(game.is_visible("Pulled"));
+    let picture = game.find("Pulled");
+    let seen = game.middle(picture);
+    assert!((seen.x - to.x).abs() < 3.0, "{seen} is not above {to}");
+    assert!(
+        (20.0..200.0).contains(&(to.y - seen.y)),
+        "{seen} is not above {to}"
+    );
+    game.input().set_touch(1, TouchPhase::Ended, to);
+    game.play(FRAME * 3.0);
+    assert!(!game.is_visible("Pulled"));
+    assert_eq!(game.content(), "1:key 4:bread10");
 }
 
 #[test]
@@ -549,8 +627,9 @@ fn the_window_works_with_keys_and_a_gamepad() {
         );
         game.pad(GamepadButton::West);
         assert_eq!(game.content(), "1:bread 3:bread2");
-        let help = game.find("Help");
-        assert!(game.text(help).contains("RT  Drop"), "{}", game.text(help));
+        let help = game.find("Help 3");
+        let words = ["Key", "What"].map(|name| game.text(game.inside(help, name)));
+        assert_eq!(words, ["RT", "Drop"]);
         // B only closes, it does not use what is in the quick bar too.
         assert_eq!(game.pad(GamepadButton::East), [""; 0]);
         assert!(!game.is_visible("Window"));

@@ -6,7 +6,7 @@
 //! what the user changed stays. `library/credits.json` remembers what came
 //! from where, and exports write it down for players.
 
-mod build;
+pub(crate) mod build;
 pub(crate) mod entry;
 pub(crate) mod fetch;
 #[cfg(test)]

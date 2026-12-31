@@ -44,7 +44,8 @@ pub struct Created(pub u64);
 
 impl Default for Created {
     fn default() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
+        // The editor counts the objects of a scene from 0, and what a script adds goes above them.
+        static NEXT: AtomicU64 = AtomicU64::new(1 << 32);
         Self(NEXT.fetch_add(1, Ordering::Relaxed))
     }
 }

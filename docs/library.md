@@ -78,9 +78,9 @@ try it out: walk over them to pick them up. Delete them when you have your own.
 | --- | --- | --- | --- |
 | Open and close the window | `I` | Press the right stick, B closes too | The button with the backpack |
 | Use something from the quick bar | `1` to `6`, or click it | LB and RB choose, B uses it | Touch it |
-| Move a stack | Pull it, or click it and then the slot | A on both slots | Touch both slots |
+| Move a stack | Pull it, or click it and then an empty slot | A on both slots | Pull it, or touch it and then an empty slot |
 | Use, split or drop what the mouse is on | `F`, `X` (or right button), `Q` | Y, X, RT | Touch it, then a button on the side |
-| Put a stack into the quick bar | `1` to `6` while the mouse is on it | A on both slots | Touch both slots |
+| Put a stack into the quick bar | `1` to `6` while the mouse is on it | A on both slots | Pull it there |
 
 **Items are data, not code.** Open `items.prefab.ron` in the folder `library/inventory`. Each object in it is an item, and its
 name is the name of the item. Copy one and change its fields below **Scripts** in the Inspector:

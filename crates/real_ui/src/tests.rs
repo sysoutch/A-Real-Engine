@@ -535,6 +535,21 @@ fn a_place_too_far_down_is_the_end_of_the_list() {
 }
 
 #[test]
+fn less_than_a_pixel_is_nothing_to_scroll() {
+    let mut app = app();
+    let (list, rows) = list(&mut app);
+    for row in &rows[4..] {
+        app.world.despawn(*row);
+    }
+    app.world.get_mut::<UiElement>(rows[0]).unwrap().size.y = 50.4;
+    app.tick(0.02);
+    assert_eq!(state(&app).scrolled(list).unwrap().most, 0.0);
+    app.world.get_mut::<UiElement>(rows[0]).unwrap().size.y = 55.0;
+    app.tick(0.02);
+    assert!(state(&app).scrolled(list).unwrap().most > 1.0);
+}
+
+#[test]
 fn a_list_starts_a_new_row_where_the_room_ends() {
     let mut app = app();
     let list = UiList {

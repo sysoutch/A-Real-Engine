@@ -194,6 +194,9 @@ local at = find("Stick").held_at
 local walk = at and at:limited(1) or vec()
 ```
 
+`find("Slot 1").held_over` is the button that the mouse or the finger is on while it still holds this one, for things
+that players pull from one slot into another. `find("Slot 1").focused` says whether arrow keys or a gamepad chose it.
+
 `ui.size()` is the size of the screen in units. Its shorter side always has 720, so
 `ui.size().x < ui.size().y` is a phone held upright, and a script can put a menu
 below the game instead of beside it. `scripts/interface.lua` in `games/coin_rush`

@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: The inventory, looked at and improved
+
+- Taskitty 315, LIB-13. Keys are small signs that follow keyboard, gamepad or fingers, numbers no longer lie on icons, a picture says that nothing is chosen, and narrow windows have their buttons in a row. A click on another
+  item chooses it instead of swapping. Stacks can be pulled with a finger: a picture of them goes along above it, and the slot below is marked.
+- `held_over` and `focused` of buttons for scripts in all languages. Parts that a script adds while playing in the editor lay below the texts of the scene, because objects of scenes had higher numbers than new ones: fixed
+  in `real_ui`. The line around what a gamepad chose is no longer cut in scrolling lists, and less than a pixel is nothing to scroll.
+- An entry of the library can say `pictured: true`: its pictures come from a game and stay. Those of the inventory: `--shot <folder> "library-inventory <the library>"`.
+- Checked: tests in Lua, TypeScript and C# (also with a finger, on three phone sizes) and pictures of six themes, three window sizes, a phone both ways, first person, a gamepad and 2D.
+- Not checked: a real phone, browsers, an exported game. The entry needs engine 0.7.0, so it is not pushed to the repository of the assets yet.
+
 ## 2026-12-31: Geometry nodes, fields in the Inspector
 
 - EDIT-26, Taskitty 345. Each variable marked `shown` has a field (`real_editor/src/fields/geometry.rs`): numbers, yes or no, places, texts with a color, a material or choices, and curves with a list of places. A button goes back

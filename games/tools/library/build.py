@@ -21,6 +21,8 @@ AUTHOR = "A Real Engine"
 ENGINE = "0.5.0"
 # Those that need a newer one.
 ENGINES = {"inventory": "0.7.0"}
+# Those whose pictures are taken in a game, by `--shot <folder> "library-inventory <the library>"`.
+PICTURED = ["inventory"]
 SOUNDS = GAMES / "glyph_mine/sounds"
 # Counts up with each change that people should get.
 VERSIONS = {"melt-gun": 2}
@@ -511,6 +513,8 @@ def about_text(id, kind, name, about, tags, main, needs):
              f'author: "{AUTHOR}"', 'license: "CC0-1.0"', f"version: {VERSIONS.get(id, 1)}", f'engine: "{ENGINES.get(id, ENGINE)}"', f"main: {json.dumps(main)}"]
     if needs:
         lines.append(f"needs: {json.dumps(list(needs))}")
+    if id in PICTURED:
+        lines.append("pictured: true")
     return "(\n" + "".join(f"    {line},\n" for line in lines) + ")\n"
 
 

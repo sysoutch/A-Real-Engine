@@ -23,14 +23,14 @@ use crate::updates::hash_of;
 use crate::workspace::Workspace;
 
 /// The pictures of an entry, in the order of the looks.
-const PICTURES: [(&str, ArtStyle); 2] = [
+pub const PICTURES: [(&str, ArtStyle); 2] = [
     ("stylized.jpg", ArtStyle::Stylized),
     ("low_poly.jpg", ArtStyle::LowPoly),
 ];
 /// Pixels of a picture. It is drawn larger first, for smooth edges.
-const SIZE: (u32, u32) = (480, 360);
+pub const SIZE: (u32, u32) = (480, 360);
 const DRAWN: u32 = 2;
-const QUALITY: u8 = 86;
+pub const QUALITY: u8 = 86;
 /// How long fire burns before its picture is taken, in steps.
 const BURNS: usize = 150;
 const STEP: f32 = 1.0 / 60.0;
@@ -67,7 +67,8 @@ pub fn build(folder: &Path, only: &[&str], setup: fn(&mut App)) -> Result<(), St
         let home = folder.join(ENTRIES).join(&entry.id);
         for (name, style) in PICTURES {
             let there = std::fs::read(home.join(name));
-            if let (false, Ok(bytes)) = (only.is_empty() || only.contains(&&*entry.id), there) {
+            let is_new = only.is_empty() || only.contains(&&*entry.id);
+            if let (false, Ok(bytes)) = (is_new && !entry.card.pictured, there) {
                 entry.pictures.push(listed(name, &bytes)?);
                 continue;
             }

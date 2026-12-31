@@ -33,6 +33,8 @@ local USUAL = {
 	about = "", icon = "package", color = vec(0.3, 0.3, 0.3), most = 10, does = "", amount = 1, used_up = true,
 	pickup = HOME .. "pickup.prefab.ron",
 }
+-- What is shown while nothing is chosen.
+local NOTHING = { icon = "backpack", color = vec(0.3, 0.3, 0.3) }
 -- In the window, for the slot under the mouse or the one that keys chose.
 local USE = { key = "f", pad = "y" }
 local SPLIT = { key = "x", pad = "x" }
@@ -42,9 +44,11 @@ local DROP = { key = "q", pad = "right trigger" }
 local SLOT, GAP, EDGE, COLUMNS = 72, 10, 10, 6
 local MOST_ROWS = 3 -- the others are reached by scrolling
 local PADDING, HEAD, SPACE = vec(28, 24), 64, 24
-local LINE = 27 -- a line of text with the gap around it
-local DETAILS = vec(280, 452)
-local SMALL = 60 -- a slot of the quick bar on the screen
+local LINE, HELP = 27, 32 -- a line of text, and the row of keys
+local DETAILS, LOW = vec(280, 437), 309 -- low if its buttons are beside each other
+local BUTTON, BETWEEN, INSIDE = 52, 12, 20 -- the buttons there
+local SMALL, SMALL_ICON = 60, 28 -- a slot of the quick bar on the screen
+local LIFTED = vec(-22, -84) -- what a finger pulls is seen above it, not below it
 local ABOVE_FINGERS = 260 -- on a phone held upright, the buttons for fingers are below
 local DROP_AHEAD, DROP_DEPTH = 1.2, 4
 local NOTE_SECONDS = 1.6
@@ -108,7 +112,9 @@ function Inventory:build()
 	self.note, self.pulling = part(screen, "Note"), part(screen, "Pulled")
 	self.picture, self.title = part(screen, "Item picture"), part(screen, "Item name")
 	self.about, self.help = part(screen, "About"), part(screen, "Help")
+	self.actions = part(screen, "Actions")
 	self.buttons = { use = part(screen, "Use"), split = part(screen, "Split"), drop = part(screen, "Drop") }
+	self.keys = { part(part(screen, "Open"), "Key") } -- the signs with a key on them
 	self.cells, self.shown, self.number = {}, {}, {}
 	local grid, quick = part(screen, "Slots"), part(screen, "Quick slots")
 	for slot = 1, self.slots do
@@ -118,11 +124,12 @@ function Inventory:build()
 	for slot = 1, self.quick do
 		local cell = self:cell(slot, part(screen, "Bar slots"))
 		cell:set("UiElement", { size = vec(SMALL, SMALL) })
+		part(cell, "Picture"):set("UiIcon", { size = SMALL_ICON })
 		-- Keys and gamepads control the game while the window is closed.
 		cell:set("UiButton", { keyboard = false })
 		self.small[slot] = cell
 	end
-	part(part(screen, "Open"), "Key").text = self.key:upper()
+	self.keys[1].text = self.key:upper()
 	part(screen, "Quick title").visible = self.quick > 0
 	quick.visible, grid.visible = self.quick > 0, self.slots > self.quick
 end
@@ -131,7 +138,9 @@ function Inventory:cell(slot, parent)
 	local cell = spawn(HOME .. "slot.prefab.ron")
 	cell.parent = parent
 	self.number[cell] = slot
-	part(cell, "Key").text = slot <= self.quick and tostring(slot) or ""
+	local key = part(cell, "Key")
+	key.text = slot <= self.quick and tostring(slot) or ""
+	self.keys[#self.keys + 1] = key
 	return cell
 end
 
@@ -379,6 +388,7 @@ end
 
 function Inventory:update(dt)
 	self:fit()
+	self:look_at_device()
 	local is_open = self.window.visible
 	if self.was_open and not is_open then
 		self:closed() -- with Escape, B or the button in the corner
@@ -403,7 +413,7 @@ function Inventory:update(dt)
 end
 
 function Inventory:closed()
-	self.was_open, self.chosen, self.pulled = false, nil, nil
+	self.was_open, self.chosen, self.pulled, self.target = false, nil, nil, nil
 	self.pulling.visible = false
 	self.dirty = true
 end
@@ -433,12 +443,12 @@ function Inventory:pick(slot)
 	self:use(slot)
 end
 
--- The slot under the mouse, or the one that keys or a gamepad chose. If a mouse lies still on
+-- The slot under the mouse or a finger, or the one that keys or a gamepad chose. If a mouse lies still on
 -- another one, the one that came last counts.
 function Inventory:under()
-	local before, now, under = self.over or {}, {}, nil
+	local before, now, under, fingers = self.over or {}, {}, nil, input.touch()
 	for slot, cell in ipairs(self.cells) do
-		if cell.hovered then
+		if cell.hovered or fingers and cell.held then
 			now[slot] = true
 			if not under or not before[slot] or (slot == self.pointed and before[under]) then
 				under = slot
@@ -476,24 +486,48 @@ function Inventory:use_window()
 	end
 end
 
--- A stack goes along with the mouse while its button is held, and into the slot where it is let go.
+-- Where the mouse is, in units of the interface.
+local function on_screen()
+	return input.cursor() * (ui.size().x / math.max(1, camera.pixels().x))
+end
+
+-- How far the mouse or a finger that holds a slot is from its middle. A finger on a button does not
+-- move the cursor.
+local function way(cell)
+	local at = cell.held_at or vec(0, 0)
+	return vec(at.x, -at.y) * (SLOT / 2)
+end
+
+-- A stack goes along with the mouse or a finger that holds it, and into the slot where it is let go.
 function Inventory:pull(under)
 	if self.pulled and not self.cells[self.pulled].held then
-		local from = self.pulled
-		self.pulled, self.pulling.visible = nil, false
-		if under and under ~= from then
+		-- A finger that is gone is on nothing any more, so what it was on last counts.
+		local from, to = self.pulled, under
+		if input.touch() then
+			to = self.target
+		end
+		self.pulled, self.target, self.pulling.visible, self.dirty = nil, nil, false, true
+		if to and to ~= from then
 			self.chosen = nil
-			self:move(from, under)
+			self:move(from, to)
 		end
 	end
 	if not self.pulled and under and self.cells[under].held and self.bag:at(under) then
-		self.pulled = under
+		self.pulled, self.middle = under, on_screen() - way(self.cells[under])
 		self:draw(self.pulling, self.known[self.bag:at(under).item])
 	end
 	if self.pulled then
-		local pixels, size = camera.pixels(), ui.size()
-		local at = input.cursor() * (size.x / math.max(1, pixels.x))
-		self.pulling:set("UiElement", { position = at, visible = under ~= self.pulled and not input.touch() })
+		local over = self.cells[self.pulled].held_over
+		local target = over and over ~= self.cells[self.pulled] and self.number[over] or nil
+		if target ~= self.target then
+			self.target, self.dirty = target, true
+		end
+		local at = self.middle + way(self.cells[self.pulled])
+		local away = under ~= self.pulled
+		if input.touch() then
+			at, away = at + LIFTED, over ~= self.cells[self.pulled]
+		end
+		self.pulling:set("UiElement", { position = at, visible = away })
 	end
 end
 
@@ -514,13 +548,14 @@ function Inventory:on_click(button)
 	end
 end
 
--- The first slot is what to move, and the second one where to.
+-- The first slot is what to move, and the second one where to. With a mouse or a finger, another
+-- item is chosen instead, because those can pull a stack onto it.
 function Inventory:choose(slot)
-	if self.chosen then
-		local from = self.chosen
-		self.chosen = nil
+	local from, stack = self.chosen, self.bag:at(slot)
+	self.chosen = nil
+	if from and from ~= slot and (not stack or stack.item == self.bag:at(from).item or self.cells[slot].focused) then
 		self:move(from, slot)
-	elseif self.bag:at(slot) then
+	elseif stack and from ~= slot then
 		self.chosen = slot
 	end
 	self.dirty = true
@@ -564,7 +599,7 @@ end
 
 function Inventory:show()
 	for slot, cell in ipairs(self.cells) do
-		self:show_cell(cell, self.bag:at(slot), slot == self.chosen)
+		self:show_cell(cell, self.bag:at(slot), slot == self.chosen or slot == self.target)
 	end
 	for slot, cell in ipairs(self.small) do
 		self:show_cell(cell, self.bag:at(slot), slot == self.quick_now)
@@ -585,18 +620,36 @@ function Inventory:show_details()
 	local chosen = self.chosen and self.bag:at(self.chosen)
 	local stack = chosen or self.pointed and self.bag:at(self.pointed)
 	local item = stack and self.known[stack.item]
-	self:draw(self.picture, item)
+	self:draw(self.picture, item or NOTHING)
 	self.title.text = stack and stack.item or "Nothing chosen"
-	self.about.text = item and item.about or "Choose a stack to see what it is, and then the slot where you want it."
+	self.about.text = item and item.about or "Choose a stack, or pull it to another slot."
 	self.buttons.use.enabled = chosen ~= nil and item.does ~= ""
 	self.buttons.split.enabled = chosen ~= nil and chosen.count > 1
 	self.buttons.drop.enabled = chosen ~= nil
+end
 
-	local pad = actions.scheme() == "Gamepad"
-	self.help.text = input.touch() and ""
-		or pad and "Y  Use      X  Split      RT  Drop      B  Close"
-		or ("%s  Use      %s  Split      %s  Drop"):format(USE.key:upper(), SPLIT.key:upper(), DROP.key:upper())
-			.. (self.quick > 0 and ("      1 to %d  Quick bar"):format(self.quick) or "")
+-- Shows the keys or the buttons of what the player uses. Fingers have none.
+function Inventory:look_at_device()
+	local device = input.touch() and "fingers" or actions.scheme() == "Gamepad" and "pad" or "keys"
+	if self.device == device then
+		return
+	end
+	self.device = device
+	for _, key in ipairs(self.keys) do
+		key.visible = device == "keys"
+	end
+	local help = {
+		{ USE.key:upper(), "Use" }, { SPLIT.key:upper(), "Split" }, { DROP.key:upper(), "Drop" }, { "1 - " .. self.quick, "Quick bar" },
+	}
+	if device == "pad" then
+		help = { { "Y", "Use" }, { "X", "Split" }, { "RT", "Drop" }, { "B", "Close" } }
+	end
+	for index, words in ipairs(help) do
+		local one = part(self.help, "Help " .. index)
+		one.visible = device ~= "fingers" and (index < 4 or device == "pad" or self.quick > 0)
+		part(one, "Key").text, part(one, "What").text = words[1], words[2]
+	end
+	part(self.help, "Finger help").visible = device == "fingers"
 end
 
 -- A short line above the quick bar.
@@ -627,10 +680,10 @@ function Inventory:fit()
 	self.size, self.fingers, self.dirty = size, fingers, true
 	local grid = high(math.min(MOST_ROWS, math.ceil((self.slots - self.quick) / COLUMNS)))
 	local quick = high(math.ceil(self.quick / COLUMNS))
-	local left = vec(COLUMNS * SLOT + (COLUMNS - 1) * GAP + 2 * EDGE, grid + (quick > 0 and quick + LINE or 0) + LINE + 3 * GAP)
+	local left = vec(COLUMNS * SLOT + (COLUMNS - 1) * GAP + 2 * EDGE, grid + (quick > 0 and quick + LINE + 2 * GAP or 0) + GAP + HELP)
 	local is_wide = size.x >= left.x + SPACE + DETAILS.x + 2 * PADDING.x + 2 * EDGE
 	local content = is_wide and vec(left.x + SPACE + DETAILS.x, math.max(left.y, DETAILS.y))
-		or vec(left.x, left.y + SPACE + DETAILS.y)
+		or vec(left.x, left.y + SPACE + LOW)
 	local tall = math.min(content.y + HEAD + 2 * PADDING.y, size.y - 2 * EDGE)
 
 	self.window:set("UiElement", { size = vec(content.x + 2 * PADDING.x, tall) })
@@ -638,7 +691,12 @@ function Inventory:fit()
 	part(self.screen, "Left"):set("UiElement", { size = vec(left.x, left.y) })
 	part(self.screen, "Slots"):set("UiElement", { size = vec(left.x, grid) })
 	part(self.screen, "Quick slots"):set("UiElement", { size = vec(left.x, quick) })
-	part(self.screen, "Details"):set("UiElement", { size = vec(is_wide and DETAILS.x or left.x, DETAILS.y) })
+	part(self.screen, "Details"):set("UiElement", { size = is_wide and DETAILS or vec(left.x, LOW) })
+	self.actions:set("UiElement", { size = vec(0, is_wide and 3 * BUTTON + 2 * BETWEEN or BUTTON) })
+	self.actions:set("UiList", { direction = is_wide and "Down" or "Right", align = is_wide and "Stretch" or "Center" })
+	for _, button in pairs(self.buttons) do
+		button:set("UiElement", { size = vec(is_wide and 0 or (left.x - 2 * INSIDE - 2 * BETWEEN) / 3, BUTTON) })
+	end
 	local up = fingers and size.y > size.x and ABOVE_FINGERS or 16
 	self.bar:set("UiElement", { position = vec(0, -up) })
 	self.note:set("UiElement", { position = vec(0, -up - SMALL - 20) })

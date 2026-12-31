@@ -503,6 +503,12 @@ fn functions(api: &mut ScriptApi) {
         let at = world.resource::<UiState>().held_at(entity);
         Ok(at.map(|at| at.extend(0.0)))
     })
+    .get("held_over", "The button or slider that the finger or the mouse is on while it holds this one, or nil. For pulling something onto another button", |world, entity| {
+        Ok(world.resource::<UiState>().held_over(entity))
+    })
+    .get("focused", "Whether keys or a gamepad chose this button or slider", |world, entity| {
+        Ok(world.resource::<UiState>().focused == Some(entity))
+    })
     .get("enabled", "Whether a UiButton can be pressed", |world, entity| {
         Ok(part::<UiButton>(world, entity, "UiButton")?.enabled)
     })

@@ -158,6 +158,9 @@ pub struct About {
     /// Other entries that it uses.
     #[serde(default)]
     pub needs: Vec<String>,
+    /// Its pictures were taken in a game, because its model says too little. They stay.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pictured: bool,
 }
 
 fn usual_code_license() -> String {
