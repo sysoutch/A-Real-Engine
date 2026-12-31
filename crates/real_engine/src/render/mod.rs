@@ -61,7 +61,7 @@ pub use own_shader::{
     ShaderValues, MAX_IMAGES, MAX_VALUES,
 };
 pub use path_edge::{PathEdge, PathShape};
-pub use picture::{DrawOrder, DrawTurn, Drawing, Layers, PictureCamera};
+pub use picture::{DrawOrder, DrawTurn, Drawing, Layers, PictureCamera, ScreenCopy};
 pub use scene::*;
 pub(crate) use skin::find_bones;
 pub use skin::{Bone, BoneWeights, Skin};

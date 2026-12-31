@@ -9,6 +9,8 @@ description = "Game scripts for Real Engine"
 # Runs JavaScript with V8, which compiles it while it runs, instead of QuickJS.
 # The build then downloads V8 from the releases of its Rust library.
 v8 = ["dep:v8"]
+# Finds out which functions of a script take the time, see `js/v8/profile.rs`.
+profile = ["v8"]
 
 [dependencies]
 bevy_ecs.workspace = true

@@ -53,10 +53,10 @@ pub mod prelude {
         Material, Mesh, MeshRenderer, MirroredColors, NoShadow, NormalImages, OnlyShadow, Overlay,
         OverlayQuad, OwnLight, PathEdge, PathPlaces, PathShape, PictureCamera, PixelImages,
         PlainLight, PointLight, Presence, Projection, Quality, QualityLevel, QualityPart, Road,
-        Season, ShadePattern, Shader, ShaderField, ShaderKind, ShaderProgram, ShaderValue,
-        ShaderValues, Shades2d, Shadow2d, SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails,
-        SpareMaterials, SpotCone, Sprite, SpriteFoot, SpriteViews, Standing, Surface, TextureSize,
-        TileBlock, Tint, TrailKind, Transparency, Unshown, Uploads, ViewMode, Weather,
+        ScreenCopy, Season, ShadePattern, Shader, ShaderField, ShaderKind, ShaderProgram,
+        ShaderValue, ShaderValues, Shades2d, Shadow2d, SimpleMeshes, SkyPreset, Skybox, SnowTrail,
+        SnowTrails, SpareMaterials, SpotCone, Sprite, SpriteFoot, SpriteViews, Standing, Surface,
+        TextureSize, TileBlock, Tint, TrailKind, Transparency, Unshown, Uploads, ViewMode, Weather,
     };
     pub use crate::time::Time;
     pub use crate::transform::{FixedMatrix, Generated, GlobalTransform, Transform};

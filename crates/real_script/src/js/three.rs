@@ -746,6 +746,7 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
         "over" => over(world, &fields),
         "target" => target(world, &fields)?,
         "picture" => draw_picture(world, &fields),
+        "copy" => copy_screen(world, &fields),
         "pictures" => return Ok(waiting(world)),
         "cube" => return cube(world, &fields),
         "free" => ids().for_each(|layer| free(world, layer)),
@@ -1393,6 +1394,23 @@ fn draw_picture(world: &mut World, fields: &Fields) {
         picture.camera = camera_of(fields);
         picture.surroundings = Some(Box::new((around.0, Some(around.1))));
         picture.drawing = Drawing::Once;
+    }
+}
+
+/// Lets an image become a copy of the screen, or of a part of it, as it is before the
+/// camera with the given place in the order draws.
+fn copy_screen(world: &mut World, fields: &Fields) {
+    let id = fields.id("id").unwrap_or(0);
+    let Some(entity) = shown(world).pictures.get(&id).copied() else {
+        return;
+    };
+    let copy = ScreenCopy {
+        before: fields.number("before", 2.0) as i32,
+        corner: Vec2::new(fields.number("left", 0.0), fields.number("top", 0.0)),
+        size: Vec2::new(fields.number("wide", 1.0), fields.number("high", 1.0)),
+    };
+    if let Ok(mut entity) = world.get_entity_mut(entity) {
+        entity.insert(copy);
     }
 }
 
