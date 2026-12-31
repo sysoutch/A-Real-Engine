@@ -5,7 +5,7 @@ use crate::document::Id;
 use egui::Context;
 use real_engine::prelude::*;
 use real_engine::render::{Eye, Renderer};
-use real_runtime::{NetSettings, OnLayers, BUILTIN_MATERIALS};
+use real_runtime::{follow_shaders, NetSettings, OnLayers, BUILTIN_MATERIALS, SHADER_LIST};
 use real_scene::SaveStore;
 use real_script::Saves;
 use std::time::{Duration, Instant};
@@ -34,6 +34,10 @@ impl Workspace {
         live.app.insert_resource(Saves::new(Some(store)));
         live.app.insert_resource(self.project.settings.frame_rate());
         self.use_input(&mut live.app.world);
+        // An exported game brings the list along.
+        let shaders = self.project.path(SHADER_LIST);
+        let known = std::fs::read(&shaders).unwrap_or_default();
+        follow_shaders(&mut live.app, known, shaders);
         live.app.insert_resource(NetSettings {
             game: self.project.settings.name.clone(),
             lobby: self.project.settings.lobby.clone(),

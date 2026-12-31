@@ -47,7 +47,7 @@ macro_rules! base {
 
 const BASE: &str = base!();
 /// All of the engine's own programs.
-const ENGINE: &str = concat!(
+pub const ENGINE: &str = concat!(
     base!(),
     include_str!("surfaces/terrain.wgsl"),
     include_str!("surfaces/melt.wgsl"),

@@ -9,7 +9,7 @@ pub mod gem;
 mod logo;
 pub mod pixels;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use real_engine::input::Input;
 use real_engine::prelude::*;
@@ -129,7 +129,9 @@ struct Opening {
 pub fn play(folder: &Path) -> Result<App, String> {
     let project = Project::load(folder)?;
     let mut app = App::new();
-    start(&mut app, project.files())?;
+    start_with(&mut app, project.files(), |_| {
+        Some(folder.join(crate::SHADER_LIST))
+    })?;
     Ok(app)
 }
 
@@ -163,7 +165,22 @@ pub fn play_beside(folder: &Path, player: &str, scene: &str, text: Vec<u8>) -> R
 
 /// The same from the files of a project.
 pub fn start(app: &mut App, files: Files) -> Result<(), String> {
+    start_with(app, files, crate::shader_list::file_of_game)
+}
+
+/// `place` tells by the name of the game where the list of its shaders is written.
+fn start_with(
+    app: &mut App,
+    mut files: Files,
+    place: impl Fn(&str) -> Option<PathBuf>,
+) -> Result<(), String> {
+    let shaders = crate::shader_list::take(&mut files);
     let settings = add_all(app, files, true)?;
+    // Browsers build shaders in their own time.
+    let place = place(&settings.name).filter(|_| !cfg!(target_arch = "wasm32"));
+    if let Some(place) = place {
+        crate::shader_list::follow(app, shaders, place);
+    }
     show(app, &settings.made_with, settings.main_scene)
 }
 

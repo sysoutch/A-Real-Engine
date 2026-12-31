@@ -16,6 +16,8 @@ pub(super) struct Source {
     pub pixels: String,
     pub pictures: Vec<Picture>,
     pub copies: bool,
+    /// Shaders that were read already.
+    pub known: ShadersAhead,
 }
 
 /// What the page has to bring for it, and the shader itself. Else what is wrong.
@@ -25,7 +27,7 @@ impl Source {
     fn translate(self) -> Made {
         let mut made = glsl::translate(&self.corners, &self.pixels, self.pictures)?;
         made.program.copies = self.copies;
-        let mut shader = Shader::whole(std::mem::take(&mut made.program));
+        let mut shader = self.known.shader(std::mem::take(&mut made.program));
         match shader.problem.take() {
             Some(problem) => Err(problem.to_string()),
             None => Ok((made, shader)),
@@ -76,9 +78,10 @@ pub(super) fn begin(world: &mut World, fields: &Fields) -> bool {
     if !world.contains_resource::<Ahead>() {
         world.insert_resource(Ahead::new());
     }
+    let source = source(world, fields);
     let mut ahead = world.resource_mut::<Ahead>();
     let (to, from) = channel();
-    let is_begun = ahead.jobs.send((source(fields), to)).is_ok();
+    let is_begun = ahead.jobs.send((source, to)).is_ok();
     if is_begun {
         let coming = ahead.coming.get_mut();
         coming
@@ -97,5 +100,5 @@ pub(super) fn take(world: &mut World, fields: &Fields) -> Made {
             .remove(&fields.id("id").unwrap_or(0))
     });
     let made = coming.and_then(|coming| coming.recv().ok());
-    made.unwrap_or_else(|| source(fields).translate())
+    made.unwrap_or_else(|| source(world, fields).translate())
 }

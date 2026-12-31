@@ -5,11 +5,13 @@
 //! The same goes for the ground: its program knows every road, edge and path, and
 //! each material shows one of them.
 
+use serde::{Deserialize, Serialize};
+
 use super::scene::Material;
 use super::Surface;
 
 /// What the material of a [`Surface::Ground`] shows. Its program leaves out all else.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub(super) struct GroundParts {
     pub image: bool,
     /// The numbers of [`PathShape`](super::PathShape), [`PathEdge`](super::PathEdge)

@@ -849,6 +849,8 @@ One player is the host and decides, the others join with a code. `docs/multiplay
 - A program with JavaScript or TypeScript that calculates much gets several times faster with
   `fast_javascript: On` in `project_settings`, and about 40 MB larger. `Auto` does it only for
   scripts that import `three`. Browsers always compile JavaScript, and **Play** in the editor never does.
+- Where scripts bring shaders (`three`), playing writes `shaders.list` into the project. An exported game builds those
+  shaders while its menu is open, so visit each level once in **Play** before `project_export`. Leave the file in the project.
 - New projects draw at most about 60 pictures a second (72 on a 144 Hz screen, so that each stays equally long), 15 while another window is in front, and
   get a cheaper picture by themselves on slow computers: `most_frames`,
   `most_frames_in_background` (0 is no limit) and `auto_quality` in `project_settings`. With `free_frames` they do not wait

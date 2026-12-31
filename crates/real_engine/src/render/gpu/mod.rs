@@ -124,6 +124,10 @@ pub struct Renderer {
     /// How many materials were looked at for programs to build ahead.
     warmed: usize,
     samples: u32,
+    /// What the game needed another time, and how much of it is on its way.
+    ahead: Option<(ShadersAhead, usize)>,
+    /// How much was made when that was last written down.
+    noted: usize,
     /// Programs that are built ahead, one per frame.
     to_warm: Vec<Pipeline>,
     /// Programs that nothing needs yet, but something that is switched off would, and

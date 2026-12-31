@@ -1,5 +1,6 @@
 //! Rendering for 2D and 3D. Only uses features available in WebGL2.
 
+mod ahead;
 mod around;
 mod arrive;
 mod aside;
@@ -47,6 +48,7 @@ mod tune;
 mod views;
 mod water;
 
+pub use ahead::{ShaderList, ShadersAhead, UsedShaders};
 pub use arrive::{Preload, Upload, Uploads};
 pub use bounce::{Bake, BounceScene, BouncedLight, LightGrid, Progress};
 pub use compress::ImageCompression;

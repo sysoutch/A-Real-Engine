@@ -2,8 +2,12 @@
 //! can write one where they show, and others only show where a certain one is, or
 //! is not. That way a line around something stays outside of it, for example.
 
+use serde::{Deserialize, Serialize};
+
 /// Compares [`Stencil::reference`] with the number of a pixel, in this order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
 pub enum StencilTest {
     Never,
     Less,
@@ -17,7 +21,9 @@ pub enum StencilTest {
 }
 
 /// What becomes of the number of a pixel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
 pub enum StencilChange {
     #[default]
     Keep,
@@ -36,7 +42,7 @@ pub enum StencilChange {
 }
 
 /// How a material uses the stencil buffer. Every picture begins with 0 everywhere.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Stencil {
     /// It only shows where this is true.
     pub test: StencilTest,

@@ -29,6 +29,7 @@ mod program;
 mod project;
 mod props;
 mod script;
+mod shader_list;
 mod shadows;
 mod terrain;
 mod theme;
@@ -64,6 +65,7 @@ pub use project::{
     NODES_END, PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END, SPRITE_END, TERRAIN_END, TEXTURE_END,
     TILEMAP_END, TILESET_END, TYPESCRIPT_END,
 };
+pub use shader_list::{follow as follow_shaders, SHADER_LIST};
 pub use shadows::{Casts, ObjectShadow};
 pub use terrain::BUILTIN_TERRAIN;
 pub use theme::{use_theme, ThemeFile};

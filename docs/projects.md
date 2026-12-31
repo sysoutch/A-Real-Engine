@@ -275,6 +275,25 @@ cargo build --release --config .cargo/v8.toml --features real_runtime/v8 --bin r
 
 On Linux, `installer/players.sh` makes it with the others. The first build downloads V8.
 
+### Shaders that are ready before the first level
+
+A *shader* is a small program on the graphics card that draws a material. The graphics driver has to build
+each one for its own card, which takes a moment, and keeps it afterwards. So a game waits longest the first time
+a level is played on a computer, and again after an update of the driver.
+
+Games whose scripts bring their own shaders, such as those made with [three.js](threejs.md), can do this while the
+player is still in the menu. For that they need to know which ones will be needed:
+
+1. Press **Play** and visit each level once, or whatever else looks different. The engine writes the file
+   `shaders.list` into the project.
+2. Export the game. The list comes along, and the game builds the shaders in the background from its start on.
+
+- What the scene on the screen needs always comes first.
+- A game adds to the list what it meets on a player's computer, for the next start.
+- After changes to your shaders, play once more before you export. An old list does no harm: what it
+  does not have is built when it is needed.
+- Lists of another version of the engine are left aside. Games in browsers do without one.
+
 ### The start screen
 
 Before its first scene, an exported game shows "Made with A Real Engine" for a moment.

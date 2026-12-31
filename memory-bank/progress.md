@@ -3,6 +3,17 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Shaders are built while the menu is open
+
+- Taskitty 402. A game whose scripts bring shaders keeps a list of those it needed (`shaders.list`, `render/ahead.rs` and `real_runtime/src/shader_list.rs`). **Play** writes it into the project, an export brings it along, and the game builds them on threads from its start on, after everything the scene needs.
+  What a player's game meets besides is kept next to its saves, for the next start. Browsers do without.
+- Shaders with the same text now count as the same, whichever material made them (`Shader::identity`).
+- Measured in Bottlefield's window with 32 drinks, from the click to the first match on a computer whose graphics driver knows nothing of the game: 7.2 and 7.4 s without the list, 3.0 s both times with it, after 17 and 9 seconds in the menu. The menu had one picture over 20 ms in both, right at its start. 50 to 80 MB more memory in the match.
+- The list of all maps of Bottlefield has 39 KB. `tools/real-engine/shaders.mjs` there records it.
+- For measuring first starts: a program under a new name starts itself a second time and ends (`starting.rs`), so set `REAL_GRAPHICS_TRY=0`. The graphics driver keeps what it built by the name of the program.
+- Checked: the tests of all touched crates, also with V8, Clippy, the compile check for browsers, and the page `stencil` beside Chrome.
+- Not checked: graphics cards of other makers, Linux, a start with a click on Play within the first seconds.
+
 ## 2026-12-31: Matches load faster, stencil buffer, unlimited frame rate
 
 - Taskitty 398, loading. Measured in Bottlefield's own window with 32 drinks, from the click to the match: 4.6 to 6.3 s before, 3.2 to 3.4 s now. For a program that the graphics driver has never seen, it was over 10 s and is 7.6 s now.

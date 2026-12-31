@@ -1145,7 +1145,7 @@ fn tint(world: &mut World, values: &[Data]) {
 }
 
 /// What a shader is made from.
-fn source(fields: &Fields) -> ahead::Source {
+fn source(world: &World, fields: &Fields) -> ahead::Source {
     let names = fields.texts("pictures");
     let ways = fields.numbers("ways");
     let pictures = names.into_iter().zip(ways).map(|(name, ways)| {
@@ -1168,6 +1168,7 @@ fn source(fields: &Fields) -> ahead::Source {
         pixels: fields.text("fragment").into(),
         pictures: pictures.collect(),
         copies: fields.flag("copies"),
+        known: world.get_resource().cloned().unwrap_or_default(),
     }
 }
 

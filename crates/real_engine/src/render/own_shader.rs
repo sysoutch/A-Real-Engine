@@ -214,7 +214,7 @@ pub(super) const EXTRAS_WITH_BONES: usize = 4;
 /// made with three.js. It is written in the language of the engine's `shaders`, declares
 /// `struct GlueValues` with the `slots` that it reads, and does its work in
 /// `page_corner` and `page_pixels`. `shaders/own/program.wgsl` has what it can use.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ShaderProgram {
     pub code: String,
     /// How many vectors go from corners to pixels, up to 9.
@@ -231,6 +231,33 @@ pub struct ShaderProgram {
     pub images: Vec<(usize, String, bool)>,
     /// Leaves out some pixels.
     pub cuts: bool,
+}
+
+impl ShaderProgram {
+    /// Stands for all of it. Those with the same mark are the same program, whoever brought it.
+    pub(super) fn mark(&self) -> u64 {
+        let rest = (
+            self.passed,
+            self.extras,
+            self.copies,
+            &self.images,
+            self.cuts,
+        );
+        // Versions of assets count from 0, and never get as far as this bit.
+        fingerprint([&self.code, &format!("{rest:?}")]) | 1 << 63
+    }
+}
+
+/// A number for some texts, which is the same in every run (FNV-1a).
+pub(super) fn fingerprint<const N: usize>(texts: [&str; N]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325;
+    for text in texts {
+        // A byte that no text has keeps them apart.
+        for byte in text.bytes().chain([0xff]) {
+            hash = (hash ^ byte as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    hash
 }
 
 /// What is wrong with a shader file.
@@ -278,7 +305,9 @@ pub struct Shader {
     /// May be smoother than its material says.
     pub(super) sets_roughness: bool,
     /// A program instead of a file.
-    pub(super) whole: Option<Box<ShaderProgram>>,
+    pub(super) whole: Option<Arc<ShaderProgram>>,
+    /// The one of `whole`.
+    mark: u64,
     /// The program for the picture as the check read it. Reading takes long in
     /// browsers, so the first renderer takes this instead of doing it again.
     read: Arc<Mutex<Option<naga::Module>>>,
@@ -305,17 +334,28 @@ impl Shader {
 
     /// A whole program. Its values are in
     /// [`Material::numbers`](super::Material::numbers).
-    pub fn whole(program: ShaderProgram) -> Self {
+    pub fn whole(program: impl Into<Arc<ShaderProgram>>) -> Self {
+        let program = program.into();
         let mut shader = Self {
             sets_roughness: program.code.contains("page_light("),
             looks_behind: program.code.contains("page_behind("),
-            whole: Some(Box::new(program)),
+            mark: program.mark(),
+            whole: Some(program),
             ..Self::default()
         };
         if let Err(problem) = shader.check() {
             shader.problem = Some(problem);
         }
         shader
+    }
+
+    /// What programs of the graphics card are kept by. `version` is that of the asset, which files
+    /// go by because they change while the editor is open.
+    pub(super) fn identity(&self, version: u64) -> u64 {
+        match self.whole {
+            Some(_) => self.mark,
+            None => version,
+        }
     }
 
     /// Stands for a file that is not there.

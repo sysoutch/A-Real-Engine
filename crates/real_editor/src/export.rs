@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use egui::{RichText, Ui};
-use real_runtime::{Files, Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
+use real_runtime::{Files, Project, COMPILED_FOLDER, CSHARP_END, PACK_END, SHADER_LIST};
 use real_script::dotnet;
 
 use crate::choosing::{cover, What};
@@ -405,10 +405,12 @@ pub fn export_web(
     licenses: &Path,
 ) -> Result<Export, String> {
     let Contents {
-        files,
+        mut files,
         parts: model_parts,
         mut notes,
     } = contents_of(project)?;
+    // Browsers build shaders in their own time.
+    files.retain(|(name, _)| name != SHADER_LIST);
     let scripts = csharp_scripts(&files)?;
     let icon = icon_of(project, &files)?;
     let mut program = Vec::new();

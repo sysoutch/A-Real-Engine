@@ -426,7 +426,9 @@ impl Project {
         let recipe = |kind: &AssetKind| matches!(kind, AssetKind::Sprite | AssetKind::Texture);
         let needed = assets.filter(|(kind, _)| !recipe(kind));
         let names = needed.map(|(_, name)| name);
-        let names = std::iter::once(SETTINGS.to_string()).chain(names);
+        let shaders = Some(crate::SHADER_LIST).filter(|name| self.path(name).is_file());
+        let first = std::iter::once(SETTINGS).chain(shaders);
+        let names = first.map(String::from).chain(names);
         let read = |name: String| match read(&name) {
             Ok(bytes) => Some((name, bytes)),
             Err(error) => {

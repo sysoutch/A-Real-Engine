@@ -262,6 +262,7 @@ The editor's console says so when a page uses something that has no effect here.
 - **Shaders get ready by themselves** when something is first seen. In a browser it shows up a moment later then, and on computers the game may stand still for a moment.
   To avoid that, prepare it while loading: `renderer.compile(scene, camera)` makes the shaders of everything in a scene without drawing it, also of what is hidden, and of things you only add for
   this and take out again. `renderer.compileAsync(scene, camera)` does the same and waits until all is ready: draw your loading picture over the scene until then, and keep rendering meanwhile.
+  Exported games can also build them [while the menu is open](projects.md#shaders-that-are-ready-before-the-first-level).
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.

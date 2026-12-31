@@ -343,6 +343,9 @@ impl Renderer {
         stats.pictures = before.wrapping_add(!self.is_picture as u32);
         stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
         world.insert_resource(stats);
+        if eye.is_none() {
+            self.note_shaders(world);
+        }
     }
 
     /// Makes shadow maps and samples as the quality asks for.
@@ -364,6 +367,7 @@ impl Renderer {
             self.warmed = 0;
             self.unseen.clear();
             self.unseen_to_warm.clear();
+            self.ahead = None;
             self.since_unseen = UNSEEN_EVERY;
         }
     }

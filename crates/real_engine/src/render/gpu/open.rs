@@ -433,6 +433,8 @@ impl Renderer {
             light: false,
             warmed: 0,
             samples: SAMPLES,
+            ahead: None,
+            noted: 0,
             to_warm: Vec::new(),
             unseen: HashSet::new(),
             unseen_to_warm: Vec::new(),

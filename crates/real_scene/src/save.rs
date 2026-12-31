@@ -47,6 +47,15 @@ impl SaveStore {
         Self(Place::Folder(folder.into()))
     }
 
+    /// Where the files are. `None` in the storage of a web page.
+    pub fn folder(&self) -> Option<&Path> {
+        match &self.0 {
+            Place::Folder(folder) => Some(folder),
+            #[cfg(target_arch = "wasm32")]
+            Place::Page(_) => None,
+        }
+    }
+
     /// The usual place for a game, by its name: a folder for the user of the
     /// computer, or the storage of the web page. `None` if there is none.
     pub fn of_game(name: &str) -> Option<Self> {

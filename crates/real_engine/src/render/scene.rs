@@ -1464,7 +1464,20 @@ pub struct SpareMaterials(pub Vec<Handle<Material>>);
 
 /// How everything is drawn, to look at a scene the way a modelling program
 /// shows it. A resource: without it, things are drawn as they are.
-#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(
+    Resource,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Default,
+    Serialize,
+    Deserialize,
+)]
 pub enum ViewMode {
     /// With materials, light and all effects.
     #[default]

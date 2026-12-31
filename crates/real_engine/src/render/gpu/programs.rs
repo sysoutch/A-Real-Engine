@@ -5,6 +5,9 @@ use super::*;
 /// After how many pictures it is looked again for things that nothing shows yet.
 pub(super) const UNSEEN_EVERY: u32 = 10;
 
+/// How long a picture may prepare what nothing needs yet.
+const TIME_AHEAD: std::time::Duration = std::time::Duration::from_millis(3);
+
 /// Stands for a number of materials when some were left for the next picture.
 const SOME_LEFT: usize = usize::MAX;
 
@@ -13,8 +16,8 @@ fn version_of(world: &World, material: &Material) -> Option<u64> {
     let handle = material
         .shader
         .filter(|_| material.surface.takes_shader())?;
-    let (_, version) = world.resource::<Assets<Shader>>().versioned(handle.index)?;
-    Some(version)
+    let (shader, version) = world.resource::<Assets<Shader>>().versioned(handle.index)?;
+    Some(shader.identity(version))
 }
 
 /// Which shader file a material is drawn with, and gets that ready. What a
@@ -32,7 +35,8 @@ pub(super) fn learn(
     else {
         return Own::None;
     };
-    let own = pipelines.learn(device, (handle.index, version), shader);
+    let version = shader.identity(version);
+    let own = pipelines.learn(device, (Some(handle.index), version), shader);
     if own == Own::Broken {
         if let Some(problem) = pipelines.new_problem(version) {
             let name = shaders.name(handle).unwrap_or("a shader");
@@ -160,6 +164,50 @@ impl Renderer {
                 true => self.unseen_to_warm.insert(0, (pipeline, light)),
                 false => self.pipelines.warm_for(&self.device, pipeline, light),
             }
+        } else if let Some(list) = world.get_resource::<ShadersAhead>() {
+            self.build_ahead(list);
+        }
+    }
+
+    /// Gives the threads what the game needed another time, as much as fits into a picture.
+    fn build_ahead(&mut self, list: &ShadersAhead) {
+        if !self.pipelines.makes_beside() {
+            return;
+        }
+        if !self.ahead.as_ref().is_some_and(|(known, _)| known.is(list)) {
+            self.ahead = Some((list.clone(), 0));
+        }
+        let Some((_, at)) = &mut self.ahead else {
+            return;
+        };
+        let begun = web_time::Instant::now();
+        while let Some((pipeline, light)) = list.uses().get(*at).copied() {
+            if begun.elapsed() > TIME_AHEAD || self.pipelines.has_to_wait(pipeline) {
+                return;
+            }
+            *at += 1;
+            if let Some(mark) = pipeline.own() {
+                let Some(shader) = list.of(mark) else {
+                    continue;
+                };
+                self.pipelines.learn(&self.device, (None, mark), shader);
+            }
+            self.pipelines.warm_ahead(&self.device, (pipeline, light));
+        }
+    }
+
+    /// Writes down what was needed.
+    pub(super) fn note_shaders(&mut self, world: &mut World) {
+        let Some(mut used) = world.get_resource_mut::<UsedShaders>() else {
+            return;
+        };
+        let progress = self.pipelines.progress();
+        if progress == self.noted {
+            return;
+        }
+        self.noted = progress;
+        if self.pipelines.note(&mut used.list) {
+            used.changes += 1;
         }
     }
 

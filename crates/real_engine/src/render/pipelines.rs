@@ -1,6 +1,7 @@
 //! The graphics card's programs. Each one is built when it is first needed.
 
 use rustc_hash::FxHashMap;
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -9,6 +10,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::ahead::ShaderList;
 use super::aside::{Aside, Started};
 #[cfg(not(target_arch = "wasm32"))]
 use super::crew::Crew;
@@ -23,14 +25,14 @@ use super::{
 };
 
 /// A shader file that a material brings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub(super) enum Own {
     /// The engine's own.
     None,
     /// It has a mistake, so something else is shown that nobody overlooks.
     Broken,
     Shader {
-        /// Of the asset.
+        /// See `Shader::identity`.
         version: u64,
         /// Moves corners, so shadows and the scene depth need it too.
         bends: bool,
@@ -45,7 +47,7 @@ pub(super) enum Own {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub(super) enum Blend {
     None,
     Cutout,
@@ -62,7 +64,7 @@ impl Blend {
 }
 
 /// The parts of a material and its object that need a program of their own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub(super) struct Look {
     pub surface: Surface,
     pub blend: Blend,
@@ -326,7 +328,7 @@ impl Look {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub(super) enum Pipeline {
     Mesh(Look),
     /// The line around a thing: its far side, a little larger, in one color.
@@ -392,7 +394,7 @@ pub(super) enum Pipeline {
     Finish,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub(super) enum BloomStep {
     /// Keeps what is bright enough.
     Bright,
@@ -611,7 +613,7 @@ enum Progress {
 }
 
 /// A pipeline and the kind of picture it is for.
-type Key = (Pipeline, bool);
+pub(super) type Key = (Pipeline, bool);
 
 /// How many of the largest programs a browser gets at once. Each needs a lot of
 /// memory while it is translated.
@@ -653,6 +655,8 @@ struct Beside {
     things: (usize, usize),
     /// What threads work on or will soon, and for how many samples.
     running: Vec<Job>,
+    /// Those among them that only a list of shaders asked for.
+    for_later: Vec<Key>,
     #[cfg(not(target_arch = "wasm32"))]
     crew: Crew<Job>,
     done: (Sender<Outcome>, Receiver<Outcome>),
@@ -685,6 +689,7 @@ impl Default for Beside {
             asked: Vec::new(),
             things: (0, 0),
             running: Vec::new(),
+            for_later: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             crew: Crew::new(most_threads()),
             done: channel(),
@@ -806,8 +811,10 @@ struct Maker {
 
 /// The programs of a shader file, before they are made for a material.
 struct OwnModules {
-    /// Which asset it is a version of.
-    index: u32,
+    /// Which asset it is a version of. None if it was made ahead.
+    index: Option<u32>,
+    /// How many came before it.
+    since: usize,
     /// Its problem was told.
     told: bool,
     shader: Shader,
@@ -1311,6 +1318,8 @@ pub(super) struct Pipelines {
     made: FxHashMap<(Pipeline, bool), wgpu::RenderPipeline>,
     /// By the version of the asset, which only grows.
     modules: HashMap<u64, OwnModules>,
+    /// How many there were so far.
+    learned: usize,
     /// Programs of shader files that may still turn out to be wrong.
     unsure: HashMap<(Pipeline, bool), Checked>,
     /// The kind of picture that is drawn now.
@@ -1375,6 +1384,7 @@ impl Pipelines {
             },
             made: FxHashMap::default(),
             modules: HashMap::new(),
+            learned: 0,
             unsure: HashMap::new(),
             light: false,
             later: None,
@@ -1451,7 +1461,8 @@ impl Pipelines {
     pub fn is_making_things(&mut self) -> bool {
         self.take_finished();
         let mut coming = self.beside.running.iter().map(|(key, _)| *key);
-        coming.any(|key| key.0.is_of_thing() && key == self.key(key.0))
+        let is_for_now = |key: &Key| !self.beside.for_later.contains(key);
+        coming.any(|key| key.0.is_of_thing() && key == self.key(key.0) && is_for_now(&key))
     }
 
     /// Whether threads are still at work. Until they are done, this cannot go away, so they
@@ -1532,6 +1543,7 @@ impl Pipelines {
         let running = &mut self.beside.running;
         running.retain(|job| *job != (key, samples));
         self.beside.late.retain(|late| *late != key);
+        self.beside.for_later.retain(|later| *later != key);
         let is_known = |own| self.modules.contains_key(&own);
         let outdated = samples != self.maker.samples || !key.0.own().is_none_or(is_known);
         // One that broke off is asked for again.
@@ -1561,6 +1573,7 @@ impl Pipelines {
     /// Lets a thread make a program. What a picture waits for comes first.
     #[cfg(not(target_arch = "wasm32"))]
     fn make_beside(&mut self, device: &wgpu::Device, key: Key, is_urgent: bool) {
+        self.beside.for_later.retain(|later| *later != key);
         let job = (key, self.maker.samples);
         if self.beside.running.contains(&job) {
             if is_urgent {
@@ -1867,6 +1880,16 @@ impl Pipelines {
         self.light = now;
     }
 
+    /// The same for what was needed another time. Nothing waits for it.
+    pub fn warm_ahead(&mut self, device: &wgpu::Device, (pipeline, light): Key) {
+        let before = self.beside.running.len();
+        self.warm_for(device, pipeline, light);
+        if self.beside.running.len() > before {
+            let new = self.beside.running.last().map(|(key, _)| *key);
+            self.beside.for_later.extend(new);
+        }
+    }
+
     /// Chooses the kind of picture that the following programs are for.
     pub fn set_light(&mut self, device: &wgpu::Device, light: bool) {
         self.light = light;
@@ -2057,6 +2080,36 @@ impl Pipelines {
         self.later.is_some()
     }
 
+    /// Grows with everything that is made.
+    pub fn progress(&self) -> usize {
+        self.made.len() + self.learned
+    }
+
+    /// Writes down what was made so far. Without what belongs to a file of the project, which is
+    /// read before the scene that needs it. Returns whether anything is new.
+    pub fn note(&self, list: &mut ShaderList) -> bool {
+        let mut is_new = false;
+        for (mark, own) in &self.modules {
+            if let Some(program) = &own.shader.whole {
+                is_new |= list.add_shader(*mark, program);
+            }
+        }
+        for key in self.made.keys() {
+            let is_lasting = match key.0.own() {
+                Some(own) => (self.modules.get(&own)).is_some_and(|own| own.shader.whole.is_some()),
+                None => true,
+            };
+            let is_seldom = matches!(
+                key.0,
+                Pipeline::Mesh(look) if look.view != ViewMode::Material || look.own == Own::Broken
+            );
+            if is_lasting && !is_seldom {
+                is_new |= list.add_use(*key);
+            }
+        }
+        is_new
+    }
+
     pub fn has_read(&self, version: u64) -> bool {
         self.modules.contains_key(&version)
     }
@@ -2065,20 +2118,19 @@ impl Pipelines {
     pub fn learn(
         &mut self,
         device: &wgpu::Device,
-        (index, version): (u32, u64),
+        (index, version): (Option<u32>, u64),
         shader: &Shader,
     ) -> Own {
         if shader.problem.is_some() {
             return Own::Broken;
         }
         if !self.modules.contains_key(&version) {
-            let mut others: Vec<u64> = self
-                .modules
-                .iter()
-                .filter(|(_, modules)| modules.index == index)
+            let others = self.modules.iter();
+            let mut others: Vec<u64> = others
+                .filter(|(_, modules)| index.is_some() && modules.index == index)
                 .map(|(version, _)| *version)
                 .collect();
-            others.sort_unstable();
+            others.sort_unstable_by_key(|version| self.modules[version].since);
             others.truncate((others.len() + 1).saturating_sub(KEPT_VERSIONS));
             let is_old = |pipeline: &Pipeline| {
                 let own = pipeline.own();
@@ -2094,8 +2146,11 @@ impl Pipelines {
                 later.wanted.retain(|(pipeline, _)| !is_old(pipeline.own()));
             }
             let twice = (self.later.as_ref()).is_some_and(|later| !later.aside.is_exact());
-            self.modules
-                .insert(version, OwnModules::new(device, index, shader, twice));
+            self.modules.insert(
+                version,
+                OwnModules::new(device, (index, self.learned), shader, twice),
+            );
+            self.learned += 1;
         }
         match &*lock(&self.modules[&version].checked) {
             Check::Bad(_) => Own::Broken,
@@ -2169,9 +2224,15 @@ impl Pipelines {
 }
 
 impl OwnModules {
-    fn new(device: &wgpu::Device, index: u32, shader: &Shader, twice: bool) -> Self {
+    fn new(
+        device: &wgpu::Device,
+        (index, since): (Option<u32>, usize),
+        shader: &Shader,
+        twice: bool,
+    ) -> Self {
         let modules = Self {
             index,
+            since,
             told: false,
             shader: shader.clone(),
             picture: OwnPart::default(),
