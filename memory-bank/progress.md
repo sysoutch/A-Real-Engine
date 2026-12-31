@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Geometry nodes, fields in the Inspector
+
+- EDIT-26, Taskitty 345. Each variable marked `shown` has a field (`real_editor/src/fields/geometry.rs`): numbers, yes or no, places, texts with a color, a material or choices, and curves with a list of places. A button goes back
+  to the value of the file. Messages for a missing file, a graph without values and values that the graph lost.
+- Checked: tests of `real_geometry` and `real_editor`, Clippy, and pictures of all states in windows from 900 to 2560 wide: `cargo run --bin real_editor -- --shot <folder> geometry`. The fields of scripts share code with it, `fields` looks as before.
+- Not checked: other computers and browsers, large graphs while a value is dragged.
+- Open: handles for curves in the scene, setting values from scripts, the tab with the graph, tools for assistants, a guide.
+
 ## 2026-12-31: Geometry nodes in scenes
 
 - EDIT-26, Taskitty 345. The component `GeometryNodes` (`real_runtime/src/geometry.rs`) shows the model of a `.geometry.ron` file, with its own values for the variables. The first time it is built at once, later changes in the

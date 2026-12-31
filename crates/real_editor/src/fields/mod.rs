@@ -2,6 +2,7 @@
 //! what they call.
 
 mod follow;
+mod geometry;
 #[cfg(test)]
 mod tests;
 
@@ -181,6 +182,24 @@ fn value_kinds() -> [(&'static str, &'static str, Color32, Property); 5] {
         ),
         ("Object", icons::CUBE, BLUE, Property::Object(String::new())),
     ]
+}
+
+fn number_field(ui: &mut Ui, value: &mut f64) {
+    inspector::number(ui, DragValue::new(value).speed(0.05).max_decimals(3));
+}
+
+fn text_field(ui: &mut Ui, value: &mut String) {
+    let width = ui.available_width().min(150.0);
+    ui.add(egui::TextEdit::singleline(value).desired_width(width));
+}
+
+fn place_field(ui: &mut Ui, value: &mut Vec3) {
+    let parts = value.as_mut();
+    let count = parts.len();
+    for (index, part) in parts.iter_mut().enumerate() {
+        let field = DragValue::new(part).speed(0.05).max_decimals(3);
+        inspector::axis_field(ui, index, count, field);
+    }
 }
 
 /// The name of a function as people read it.
@@ -372,33 +391,19 @@ impl Workspace {
         let own = script.values.get(name);
         let own = own.filter(|own| own.is_same_kind(usual)).cloned();
         let mut value = own.as_ref().unwrap_or(usual).clone();
-        let label = RichText::new(readable(name));
-        let label = match own {
-            Some(_) => label.color(BLUE),
-            None => label,
-        };
-        let label = inspector::name(ui, label);
-        self.spots.push((format!("field {name}"), label.rect));
-        if !about.is_empty() {
-            label.on_hover_text(about);
-        }
+        self.field_label(ui, name, about, own.is_some());
         let mut reset = false;
-        let mut reset_button = |ui: &mut Ui| {
-            let icon = icons::ARROW_COUNTER_CLOCKWISE;
-            let button = Tool::new(icon, "Use the value from the script").slim();
-            reset = own.is_some() && button.color(WEAK).show(ui).clicked();
-        };
         ui.horizontal(|ui| {
             if matches!(value, Property::Object(_)) {
                 // It takes all the room that the button leaves.
                 let row = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(row, |ui| {
-                    reset_button(ui);
+                    reset = own.is_some() && self.reset_button(ui, name);
                     self.value_field(ui, id, name, &mut value);
                 });
             } else {
                 self.value_field(ui, id, name, &mut value);
-                reset_button(ui);
+                reset = own.is_some() && self.reset_button(ui, name);
             }
         });
         if reset {
@@ -413,26 +418,36 @@ impl Workspace {
         }
     }
 
+    /// The name of a field, in blue if the object has a value of its own.
+    fn field_label(&mut self, ui: &mut Ui, name: &str, about: &str, is_own: bool) {
+        let mut label = RichText::new(readable(name));
+        if is_own {
+            label = label.color(BLUE);
+        }
+        let label = inspector::name(ui, label);
+        self.spots.push((format!("field {name}"), label.rect));
+        if !about.is_empty() {
+            label.on_hover_text(about);
+        }
+    }
+
+    /// Goes back to what the file says. Returns whether it was clicked.
+    fn reset_button(&mut self, ui: &mut Ui, name: &str) -> bool {
+        let icon = icons::ARROW_COUNTER_CLOCKWISE;
+        let button = Tool::new(icon, "Use the value from the file").slim();
+        let button = button.color(WEAK).show(ui);
+        self.spots.push((format!("reset {name}"), button.rect));
+        button.clicked()
+    }
+
     fn value_field(&mut self, ui: &mut Ui, owner: Id, spot: &str, value: &mut Property) {
         match value {
             Property::Bool(value) => {
                 widgets::check(ui, value);
             }
-            Property::Number(value) => {
-                inspector::number(ui, DragValue::new(value).speed(0.05).max_decimals(3));
-            }
-            Property::Text(value) => {
-                let width = ui.available_width().min(150.0);
-                ui.add(egui::TextEdit::singleline(value).desired_width(width));
-            }
-            Property::Vector(value) => {
-                let parts = value.as_mut();
-                let count = parts.len();
-                for (index, part) in parts.iter_mut().enumerate() {
-                    let field = DragValue::new(part).speed(0.05).max_decimals(3);
-                    inspector::axis_field(ui, index, count, field);
-                }
-            }
+            Property::Number(value) => number_field(ui, value),
+            Property::Text(value) => text_field(ui, value),
+            Property::Vector(value) => place_field(ui, value),
             Property::Object(link) => {
                 self.object_slot(ui, owner, &format!("object {spot}"), link, "None");
             }

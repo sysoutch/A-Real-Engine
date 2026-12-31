@@ -4,7 +4,7 @@ use crate::icons;
 use crate::widgets;
 use egui::{RichText, Ui};
 
-pub(super) fn pick_name(ui: &mut Ui, path: &str, names: &[String], name: &mut String) -> bool {
+pub fn pick_name(ui: &mut Ui, path: &str, names: &[String], name: &mut String) -> bool {
     let before = name.clone();
     let label = |name: &str| match name {
         "" => "none".to_string(),

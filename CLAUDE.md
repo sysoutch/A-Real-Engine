@@ -135,6 +135,7 @@ cargo fmt --check
 - Fields of scripts, for objects and events, set with the mouse and played: `cargo run --bin real_editor -- --shot <folder> fields`.
   `"fields web"` exports a small game with a script in every language for browsers, and `node web/fields.mjs <folder>/web <pictures>` plays it in Chrome.
   An editor takes the player `web_player` that lies next to it, else the first `dist/web_player` in the folders above it. With a shared `target` folder that can be an older one of another checkout.
+- Fields of geometry nodes in the Inspector, set with the mouse in all states and sizes: `cargo run --bin real_editor -- --shot <folder> geometry`.
 - Room for tabs and the interface in the Scene tab, clicked through in three window sizes: `cargo run --bin real_editor -- --shot <folder> room`. `"flat presets"` shows the Scene tab of all 2D presets.
 - The player that compiles JavaScript with V8: `cargo build --release --config .cargo/v8.toml --features real_runtime/v8 --bin real_player_fast`. An editor finds it next to it. `installer/build.ps1` builds it another way.
 - Input actions: `cargo run --bin real_editor -- --shot <folder> input` uses the tab Input with mouse and keys in all states and sizes. The actions of the presets are in

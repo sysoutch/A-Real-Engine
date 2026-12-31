@@ -229,6 +229,32 @@ pub struct Catalogue {
     numbers: BTreeMap<String, usize>,
 }
 
+impl Graph {
+    /// What the text of a variable names, by the first socket it is connected
+    /// to that wants something certain.
+    pub fn names_of(&self, variable: &str) -> Names {
+        let gives = |id| {
+            let node = self.nodes.get(id);
+            node.is_some_and(|node| node.kind == GET && node.of == variable)
+        };
+        for node in self.nodes.values() {
+            for (name, input) in &node.inputs {
+                if !matches!(input, Input::From(id, _) if gives(id)) {
+                    continue;
+                }
+                let Ok(definition) = Catalogue::get().define(self, node) else {
+                    continue;
+                };
+                match definition.input(name).map(|socket| &socket.names) {
+                    None | Some(Names::None) => {}
+                    Some(names) => return names.clone(),
+                }
+            }
+        }
+        Names::None
+    }
+}
+
 impl Catalogue {
     /// They are always the same, so there is only one catalogue.
     pub fn get() -> &'static Self {

@@ -3,6 +3,7 @@
 mod check;
 mod each;
 mod examples;
+mod names;
 mod nodes;
 mod store;
 
