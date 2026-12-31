@@ -1042,21 +1042,80 @@ function trianglesOn({ origin: o, direction: d }, position, index, total, start,
   if (!points || !Number.isFinite(end)) return false;
   const back = side === BackSide ? -1 : side === FrontSide ? 1 : 0;
   return $engine.shapes("ray", [points, index?.array ?? null], [position.count, total, start, end, back, o.x, o.y, o.z, d.x, d.y, d.z])
-    || rayHere(points, index, start, end, back, o, d);
+    || rayHere(position, index, start, end, back, o, d);
+}
+
+/** So many triangles share a box, and at least so many a shape must have for it. */
+const TOGETHER = 16, MANY = 64;
+/** How much larger a box is than its triangles (a share of its size), so that rounding never hides one. */
+const ROOM = 1e-5;
+const kept = new WeakMap();
+
+/** Boxes around every few triangles of a shape that rays look at again and again, six numbers each. A ray that misses
+ * one needs no look at its triangles. `null` for the first ray, for which making them would take longer. */
+function boxesOf(position, index, points) {
+  const triangles = Math.floor((index ? index.count : position.count) / 3);
+  if (triangles < MANY) return null;
+  let own = kept.get(position);
+  const order = index ? index.array : null, version = index ? index.version : 0;
+  if (!own || own.points !== points || own.order !== order || own.moved !== position.version || own.version !== version || own.triangles !== triangles) {
+    own = { points, order, moved: position.version, version, triangles, boxes: null };
+    kept.set(position, own);
+    return null;
+  }
+  if (own.boxes) return own.boxes;
+  const count = Math.ceil(triangles / TOGETHER), boxes = own.boxes = new Float64Array(count * 6);
+  for (let n = 0; n < count; n++) {
+    const from = n * TOGETHER * 3, to = Math.min(triangles * 3, from + TOGETHER * 3);
+    for (let axis = 0; axis < 3; axis++) {
+      let low = Infinity, high = -Infinity;
+      for (let i = from; i < to; i++) {
+        const value = points[(order ? order[i] : i) * 3 + axis];
+        if (value < low) low = value;
+        if (value > high) high = value;
+      }
+      const room = (Math.abs(low) + Math.abs(high)) * ROOM + 1e-9;
+      boxes[n * 6 + axis] = low - room;
+      boxes[n * 6 + axis + 3] = high + room;
+    }
+  }
+  return boxes;
 }
 
 /** The same where JavaScript is compiled. Most triangles are missed, so this makes nothing for them.
  * It is `intersectTriangle` of `math.js`. */
-function rayHere(points, index, start, end, back, o, d) {
-  if (index && index.normalized) return false;
-  const order = index?.array;
-  const step = index?.itemSize ?? 1;
-  const { x: ox, y: oy, z: oz } = o, { x: dx, y: dy, z: dz } = d;
+function rayHere(position, index, start, end, back, o, d) {
+  if (index && (index.normalized || index.itemSize !== 1)) return false;
+  const points = position._points, order = index ? index.array : null;
+  const ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z;
+  const boxes = start % 3 === 0 ? boxesOf(position, index, points) : null;
+  const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz, step = TOGETHER * 3;
   const met = [];
   for (let i = start; i < end - 2; i += 3) {
+    if (boxes && (i % step === 0 || i === start)) {
+      const n = Math.floor(i / step) * 6;
+      const x1 = (boxes[n] - ox) * ix, x2 = (boxes[n + 3] - ox) * ix;
+      const y1 = (boxes[n + 1] - oy) * iy, y2 = (boxes[n + 4] - oy) * iy;
+      const z1 = (boxes[n + 2] - oz) * iz, z2 = (boxes[n + 5] - oz) * iz;
+      const enters = Math.max(0, Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2));
+      const leaves = Math.min(Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2));
+      // Not a number (along a side of the box) counts as met.
+      if (leaves < enters) {
+        i = (n / 6 + 1) * step - 3;
+        continue;
+      }
+    }
     let a = i, b = i + 1, c = i + 2;
-    if (order) [a, b, c] = [order[a * step], order[b * step], order[c * step]];
-    if (back < 0) [a, c] = [c, a];
+    if (order) {
+      a = order[a];
+      b = order[b];
+      c = order[c];
+    }
+    if (back < 0) {
+      const last = a;
+      a = c;
+      c = last;
+    }
     a *= 3;
     b *= 3;
     c *= 3;

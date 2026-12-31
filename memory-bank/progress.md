@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Rays in pages go by boxes, and Bottlefield's bots set out one after the other
+
+- Taskitty 394. Where JavaScript is compiled, a ray looked at every triangle of a shape. Now a shape that is looked at again has a box around every 16 triangles, and a ray that misses the box skips them (`boxesOf` in `three/core.js`).
+  They are made anew when the points or the order of the corners change. QuickJS still asks Rust.
+- Bottlefield looks for the place of a sticker on each gun with thousands of rays: 93 ms in the first seconds of a match, up to 31 ms in one picture. Now it is about 2 ms in all.
+- In Bottlefield's repository: after the count, the first bots set out singly and the others four in each step (`crowd.js`), and ways and glances are rehearsed while loading (`warm.js`). Before, the first look of all of them came in one step: 24 to 26 ms, now 10 at most.
+- Not solved: with 32 drinks some pictures still take 40 to 50 ms. They are the first shot, kill and kill camera, where V8 compiles functions when they are first called. To try: compile the whole script while loading.
+- Not checked: how much longer a match loads through the rehearsal, and the total of slow pictures on an idle computer.
+- Tried and left out: letting V8 compile everything sooner (`--always-sparkplug`). It did not make fewer slow pictures.
+
 ## 2026-12-31: Bottlefield: the kill camera and returning bots
 
 - Taskitty 388. Building a whole drink took 5 to 9 ms in the middle of a match. Three quarters of it were the expressions of its face, made and merged anew for each drink.

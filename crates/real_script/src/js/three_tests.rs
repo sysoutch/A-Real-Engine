@@ -889,6 +889,32 @@ fn rays_meet_the_same_on_the_short_and_the_long_way() {
     assert_eq!(all, ["true"; 6]);
 }
 
+/// Rays that look at a shape again and again go by boxes around its triangles, which have to follow the shape.
+#[test]
+fn rays_meet_a_shape_where_it_moved_to() {
+    let page = r#"
+        import * as THREE from "three";
+        const shape = new THREE.PlaneGeometry(2, 2, 12, 12), mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial());
+        const look = (x) => {
+          const ray = new THREE.Raycaster(new THREE.Vector3(x, 0.03, 5), new THREE.Vector3(0, 0, -1));
+          return ray.intersectObject(mesh).map(({ distance }) => distance.toFixed(2)).join();
+        };
+        const often = (x) => { look(x); look(x); return look(x); };
+        note(`${often(0.05)} ${often(1.55)}`);
+        const { position } = shape.attributes;
+        for (let i = 0; i < position.count; i++) position.setXYZ(i, position.getX(i) + 1.5, position.getY(i), 1);
+        position.needsUpdate = true;
+        shape.computeBoundingSphere();
+        note(`${often(0.05)} ${often(1.55)}`);
+        shape.setIndex([...shape.index.array].reverse());
+        note(`${often(1.55)}`);
+        shape.setDrawRange(0, 3);
+        note(`${often(1.55)} ${often(2.45)}`);
+    "#;
+    let (_, all) = run(page, 1);
+    assert_eq!(all, ["5.00 ", " 4.00", "", " "]);
+}
+
 /// Only a new color and opacity go the short way, and whatever comes next is still seen.
 #[test]
 fn materials_fade_and_change() {
