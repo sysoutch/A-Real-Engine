@@ -35,6 +35,29 @@ impl Renderer {
         started.elapsed().as_secs_f32() * 1000.0 / frames.max(1) as f32
     }
 
+    /// Draws a picture that nobody sees, as a running game does, and says how many milliseconds the processor
+    /// needed for it and how long the graphics card then still was at work. For finding out how fast a game is.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn draw_timed(&mut self, world: &mut World, size: (u32, u32)) -> (f32, f32) {
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("timed"),
+            size: extent(size),
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        let begin = web_time::Instant::now();
+        self.render_game(world, &mut |_| Some(view.clone()), size);
+        let prepared = begin.elapsed();
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+        let ms = |time: std::time::Duration| time.as_secs_f32() * 1000.0;
+        (ms(prepared), ms(begin.elapsed() - prepared))
+    }
+
     /// Draws the world to an image. Only for renderers made with [`Self::headless`].
     #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(&mut self, world: &mut World, width: u32, height: u32) -> Result<Image, String> {

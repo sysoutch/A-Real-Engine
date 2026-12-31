@@ -8,6 +8,7 @@
 //! `1:+KeyW 2:-KeyW 2:+Left 2.5:-Left 3:look=200,-20 3.5:shot=after 4:end`.
 //! `look` moves the mouse by so many pixels, a bit in each picture until the next
 //! action. `count` begins to measure how long steps take, without the loading before.
+//! `draw` draws every step from then on, as a window does, and tells what that takes the processor and the graphics card.
 //! `shot` saves a picture under that name. `at=640,360` puts the mouse there.
 //!
 //! Two players of a game over the network fit into one program, which plays them in
@@ -46,6 +47,7 @@ mod native {
         At(Vec2),
         Shot(String),
         Count,
+        Draw,
         End,
     }
 
@@ -66,6 +68,9 @@ mod native {
         }
         if text == "count" {
             return Some(Action::Count);
+        }
+        if text == "draw" {
+            return Some(Action::Draw);
         }
         if let Some(name) = text.strip_prefix("shot=") {
             return Some(Action::Shot(name.into()));
@@ -139,6 +144,9 @@ mod native {
         look: Vec2,
         /// When each step was, in seconds, and how long it took, in milliseconds.
         took: Vec<(f32, f32)>,
+        draws: bool,
+        /// The same for drawing them, for the processor and for the graphics card.
+        drawn: [Vec<(f32, f32)>; 2],
     }
 
     impl Player {
@@ -162,6 +170,8 @@ mod native {
                 time: 0.0,
                 look: Vec2::ZERO,
                 took: Vec::new(),
+                draws: false,
+                drawn: Default::default(),
             }
         }
 
@@ -202,7 +212,11 @@ mod native {
                         let path = pictures.join(format!("{name}.png"));
                         shoot(&mut self.app, &mut self.renderer, self.size, &path);
                     }
-                    Action::Count => self.took.clear(),
+                    Action::Count => {
+                        self.took.clear();
+                        self.drawn.iter_mut().for_each(Vec::clear);
+                    }
+                    Action::Draw => self.draws = true,
                     Action::End => return false,
                 }
             }
@@ -214,38 +228,51 @@ mod native {
             step(&mut self.app);
             let took = begin.elapsed().as_secs_f32() * 1e3;
             self.took.push((self.time, took));
+            if self.draws {
+                let world = &mut self.app.world;
+                let (processor, card) = self.renderer.draw_timed(world, self.size);
+                self.drawn[0].push((self.time, processor));
+                self.drawn[1].push((self.time, card));
+            }
             self.time += STEP;
             true
         }
 
         fn tell(&mut self) {
-            let took = &mut self.took;
-            if took.is_empty() {
-                return;
-            }
-            took.sort_by(|a, b| a.1.total_cmp(&b.1));
-            let one = |share: f32| took[((took.len() - 1) as f32 * share) as usize].1;
-            println!(
-                "{} steps, half of them within {:.1} ms, most within {:.1} ms, slowest {:.0} ms",
-                took.len(),
-                one(0.5),
-                one(0.95),
-                one(1.0)
-            );
-            // One slow step among fast ones is seen as a hitch, and no average shows it.
-            let slower = |than: f32| took.iter().filter(|(_, ms)| *ms > than).count();
-            println!(
-                "hitches: {} longer than 17 ms, {} than 25 ms, {} than 33 ms",
-                slower(17.0),
-                slower(25.0),
-                slower(33.0)
-            );
-            let slowest = took.iter().rev().take(8);
-            let slowest: Vec<_> = slowest
-                .map(|(at, ms)| format!("{ms:.0} at {at:.1} s"))
-                .collect();
-            println!("slowest: {}", slowest.join(", "));
+            tell("steps", &mut self.took);
+            let [processor, card] = &mut self.drawn;
+            tell("pictures on the processor", processor);
+            tell("pictures on the graphics card", card);
         }
+    }
+
+    /// How long something took that was done again and again: when, in seconds, and how many milliseconds.
+    fn tell(what: &str, took: &mut [(f32, f32)]) {
+        if took.is_empty() {
+            return;
+        }
+        took.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let one = |share: f32| took[((took.len() - 1) as f32 * share) as usize].1;
+        println!(
+            "{} {what}, half of them within {:.1} ms, most within {:.1} ms, slowest {:.0} ms",
+            took.len(),
+            one(0.5),
+            one(0.95),
+            one(1.0)
+        );
+        // One slow step among fast ones is seen as a hitch, and no average shows it.
+        let slower = |than: f32| took.iter().filter(|(_, ms)| *ms > than).count();
+        println!(
+            "hitches: {} longer than 17 ms, {} than 25 ms, {} than 33 ms",
+            slower(17.0),
+            slower(25.0),
+            slower(33.0)
+        );
+        let slowest = took.iter().rev().take(8);
+        let slowest: Vec<_> = slowest
+            .map(|(at, ms)| format!("{ms:.0} at {at:.1} s"))
+            .collect();
+        println!("slowest: {}", slowest.join(", "));
     }
 
     pub fn run() {
