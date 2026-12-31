@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Browser games and the web player built anew
+
+- Taskitty 403. All games for browsers and the player for exported games are built from 68cb7fb6, with the new depth and stencil format (in `dist`, not in the website's folder yet).
+- Checked in Chrome, one after the other, with WebGPU and with WebGL, pictures looked at: every game with `web/check.mjs`; Platformer and Landscape in a copy of the website with the new files, because the check needs the page's touch buttons; Coin party, Crate crash and Knockdown only started. An exported project with scripts in every language (`web/fields.mjs`).
+- Next, when an upload is wanted: `tools/games.py` of the website, `publish_games.py`, then a deploy. Once `games.py` has run, a deploy stops until the games are uploaded.
+- Not checked: Firefox, Safari, real phones.
+
 ## 2026-12-31: Shaders are built while the menu is open
 
 - Taskitty 402. A game whose scripts bring shaders keeps a list of those it needed (`shaders.list`, `render/ahead.rs` and `real_runtime/src/shader_list.rs`). **Play** writes it into the project, an export brings it along, and the game builds them on threads from its start on, after everything the scene needs.
