@@ -12,6 +12,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - Bottlefield, Yard with 32 drinks in a window of 1280x720 (RTX 3090), a copy in every picture: 11.4 ms instead of 14.6 in play, 12.0 instead of 15.5 to 18.6 in the kill camera. Without drops and
   scope nothing changes. `sync_audio` is only slow without a sound device, as in `three_play`.
 - Checked: tests of `real_engine` and `real_script`, new ones with and without edge smoothing, Bottlefield in a window. Not checked: browsers, Linux, phones, the scope in a window.
+
 ## 2026-12-31: Geometry nodes in scenes
 
 - EDIT-26, Taskitty 345. The component `GeometryNodes` (`real_runtime/src/geometry.rs`) shows the model of a `.geometry.ron` file, with its own values for the variables. The first time it is built at once, later changes in the
