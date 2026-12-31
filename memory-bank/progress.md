@@ -9,7 +9,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   uses it. Before, the whole scene was drawn once more for each copy: Bottlefield does that in every picture while drops are on the screen, and through the scope. What other cameras drew
   over the picture is in the copy now. If the page goes on with the same camera or another picture after a copy, it is still drawn once more.
 - The feature `profile` of `real_script` writes what V8 spends its time on, for Chrome's tools: `REAL_PROFILE=<file>,<calls to skip>,<calls to watch>`.
-- Bottlefield, Yard with 32 drinks in a window of 1280x720 (RTX 3090), a copy in every picture: 11.4 ms instead of 14.6 in play, 12.0 instead of 15.5 to 18.6 in the kill camera. Without drops and
+- Bottlefield, Yard with 32 drinks in a window of 1280x720 (RTX 3090), a copy in every picture: 11.3 to 11.7 ms instead of 14.6 in play (three runs), 12.0 to 13.3 instead of 15.5 to 18.6 in the kill camera. Without drops and
   scope nothing changes. `sync_audio` is only slow without a sound device, as in `three_play`.
 - Checked: tests of `real_engine` and `real_script`, new ones with and without edge smoothing, Bottlefield in a window. Not checked: browsers, Linux, phones, the scope in a window.
 
