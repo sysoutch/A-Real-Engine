@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Sign"),
+            components: {
+                "UiElement": (follow: true),
+                "UiIcon": (name: "", size: 40, filled: true, outline: 2),
+            },
+        ),
+    ],
+)

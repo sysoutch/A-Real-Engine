@@ -1,0 +1,35 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Bread"),
+            components: {
+                "Scripts": [(file: "library/inventory/pickup.lua", values: {"item": Text("Bread"), "count": Number(2.0)})],
+            },
+        ),
+        (
+            name: Some("Loaf"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.15, 0), scale: (0.6, 0.27, 0.3)),
+                "MeshRenderer": (mesh: "sphere", material: "library/inventory/crust.material.ron"),
+            },
+        ),
+        (
+            name: Some("Cut"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (-0.1, 0.27, 0), rotation: (0, 0.2164, 0, 0.9763), scale: (0.03, 0.03, 0.18)),
+                "MeshRenderer": (mesh: "cube", material: "library/inventory/wood.material.ron"),
+            },
+        ),
+        (
+            name: Some("Second cut"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0.08, 0.27, 0), rotation: (0, 0.2164, 0, 0.9763), scale: (0.03, 0.03, 0.18)),
+                "MeshRenderer": (mesh: "cube", material: "library/inventory/wood.material.ron"),
+            },
+        ),
+    ],
+)

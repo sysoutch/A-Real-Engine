@@ -1,0 +1,43 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Herb"),
+            components: {
+                "Scripts": [(file: "library/inventory/pickup.lua", values: {"item": Text("Herb"), "count": Number(3.0)})],
+            },
+        ),
+        (
+            name: Some("Stem"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.2, 0), scale: (0.03, 0.4, 0.03)),
+                "MeshRenderer": (mesh: "cylinder", material: "library/inventory/leaf.material.ron"),
+            },
+        ),
+        (
+            name: Some("Leaf"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0.12, 0.26, 0), rotation: (0, 0, 0.2588, 0.9659), scale: (0.24, 0.05, 0.12)),
+                "MeshRenderer": (mesh: "sphere", material: "library/inventory/leaf.material.ron"),
+            },
+        ),
+        (
+            name: Some("Second leaf"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (-0.12, 0.33, 0), rotation: (0, 0, -0.2588, 0.9659), scale: (0.24, 0.05, 0.12)),
+                "MeshRenderer": (mesh: "sphere", material: "library/inventory/leaf.material.ron"),
+            },
+        ),
+        (
+            name: Some("Top leaf"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0.03, 0.46, 0), scale: (0.08, 0.2, 0.05)),
+                "MeshRenderer": (mesh: "sphere", material: "library/inventory/leaf.material.ron"),
+            },
+        ),
+    ],
+)

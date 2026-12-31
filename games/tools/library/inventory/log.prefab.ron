@@ -1,0 +1,27 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Log"),
+            components: {
+                "Scripts": [(file: "library/inventory/pickup.lua", values: {"item": Text("Log"), "count": Number(4.0)})],
+            },
+        ),
+        (
+            name: Some("Trunk"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.16, 0), rotation: (0, 0, 0.7071, 0.7071), scale: (0.28, 0.7, 0.28)),
+                "MeshRenderer": (mesh: "cylinder", material: "library/inventory/bark.material.ron"),
+            },
+        ),
+        (
+            name: Some("Cut wood"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.16, 0), rotation: (0, 0, 0.7071, 0.7071), scale: (0.23, 0.72, 0.23)),
+                "MeshRenderer": (mesh: "cylinder", material: "library/inventory/wood.material.ron"),
+            },
+        ),
+    ],
+)

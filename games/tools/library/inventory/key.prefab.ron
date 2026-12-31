@@ -1,0 +1,43 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Key"),
+            components: {
+                "Scripts": [(file: "library/inventory/pickup.lua", values: {"item": Text("Old key"), "count": Number(1.0)})],
+            },
+        ),
+        (
+            name: Some("Ring"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.42, 0), scale: (0.2, 0.2, 0.3)),
+                "MeshRenderer": (mesh: "ring", material: "library/inventory/iron.material.ron"),
+            },
+        ),
+        (
+            name: Some("Stem"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.2, 0), scale: (0.045, 0.3, 0.045)),
+                "MeshRenderer": (mesh: "cylinder", material: "library/inventory/iron.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bit"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0.055, 0.09, 0), scale: (0.1, 0.04, 0.03)),
+                "MeshRenderer": (mesh: "cube", material: "library/inventory/iron.material.ron"),
+            },
+        ),
+        (
+            name: Some("Second bit"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0.045, 0.16, 0), scale: (0.08, 0.035, 0.03)),
+                "MeshRenderer": (mesh: "cube", material: "library/inventory/iron.material.ron"),
+            },
+        ),
+    ],
+)

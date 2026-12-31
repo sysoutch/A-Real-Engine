@@ -1,0 +1,40 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Slot"),
+            components: {
+                "UiElement": (size: (72, 72)),
+                "UiStyle": (look: Field),
+                "UiButton": (),
+                "UiToggle": (),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(0),
+            components: {
+                "UiElement": (position: (0, -3)),
+                "UiIcon": (name: "", size: 38, filled: true),
+            },
+        ),
+        (
+            name: Some("Count"),
+            parent: Some(0),
+            components: {
+                "UiElement": (anchor: BottomRight, position: (-7, -3)),
+                "UiStyle": (look: Text),
+                "UiText": (text: "", size: 20, align: Right),
+            },
+        ),
+        (
+            name: Some("Key"),
+            parent: Some(0),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (7, 3)),
+                "UiStyle": (look: Note),
+                "UiText": (text: "", size: 16, align: Left),
+            },
+        ),
+    ],
+)

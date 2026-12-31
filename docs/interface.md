@@ -142,7 +142,8 @@ tabs, and Escape or B closes the window in front. While a window blocks what is 
 it, keys stay inside of it.
 
 These keys and buttons are the actions of the map **Interface** in the tab [Input](input.md), where you can change them.
-While a window is open, the actions of the game rest.
+While a window is open, the actions of the game rest. If the camera holds the mouse, as in games seen through
+the player's eyes, the mouse is free as long as a window with **Blocks** is open, and goes back to the camera afterwards.
 
 In a text field, arrows, Home and End, Shift to select, Ctrl+A, C, X and V and double
 clicks work as in other programs. Enter ends writing. In a browser on a phone, the

@@ -31,13 +31,15 @@ pub fn tour(robot: &mut Robot, shop: &Path, folder: &Path) -> Result<(), String>
     Ok(())
 }
 
-fn play(
+/// Makes a project and puts an entry on the ground, so many meters in front of its player. Gives
+/// the place, and where the keys lead: away from the camera.
+pub(super) fn put(
     robot: &mut Robot,
     recipe: &Recipe,
-    view: &str,
+    (entry, meters): (&str, f32),
     shop: &Path,
     folder: &Path,
-) -> Result<(), String> {
+) -> Result<(Vec3, Vec3), String> {
     robot.make(folder, recipe)?;
     robot.workspace().library.read_from(shop.into());
     robot.workspace().library.open();
@@ -50,19 +52,17 @@ fn play(
         Ok::<_, String>(document.world_matrix(id).w_axis.truncate())
     };
     let from = place("Player")?;
-    // Where the keys lead: away from the camera.
     let way = (from - place("Camera")?)
         .with_y(0.0)
         .normalize_or(Vec3::NEG_Z);
     let above = Ray {
-        origin: from + way * 5.0 + Vec3::Y * 20.0,
+        origin: from + way * meters + Vec3::Y * 20.0,
         direction: Vec3::NEG_Y,
     };
+    // A 2D game has no ground below.
     let ground = robot.workspace().ground_at(&above);
-    let at = ground.ok_or("there is no ground")?.1;
-    robot
-        .workspace()
-        .add_entry("melt-gun", Place::At(at, None))?;
+    let at = ground.map_or(from + way * meters, |found| found.1);
+    robot.workspace().add_entry(entry, Place::At(at, None))?;
     robot.until(|workspace| workspace.library.added.is_some())?;
     robot
         .workspace()
@@ -70,6 +70,17 @@ fn play(
         .added
         .clone()
         .unwrap_or(Err("nothing".into()))?;
+    Ok((at, way))
+}
+
+fn play(
+    robot: &mut Robot,
+    recipe: &Recipe,
+    view: &str,
+    shop: &Path,
+    folder: &Path,
+) -> Result<(), String> {
+    let (at, way) = put(robot, recipe, ("melt-gun", 5.0), shop, folder)?;
     let rock = crate::objects::find("Meltable rock").node(&robot.workspace().registry());
     let rock = robot.workspace().place(rock, None);
     let far = at + way * 4.5;

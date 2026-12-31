@@ -21,6 +21,7 @@ mod images;
 mod input;
 mod languages;
 mod library;
+mod library_inventory;
 mod library_systems;
 mod light;
 mod new_model;
@@ -544,6 +545,10 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         some if some.starts_with("library-systems ") => {
             let shop = Path::new(&some["library-systems ".len()..]);
             library_systems::tour(&mut robot, shop, folder)
+        }
+        some if some.starts_with("library-inventory ") => {
+            let shop = Path::new(&some["library-inventory ".len()..]);
+            library_inventory::tour(&mut robot, shop, folder)
         }
         some if some.starts_with("library ") => {
             let shop = Path::new(&some["library ".len()..]);

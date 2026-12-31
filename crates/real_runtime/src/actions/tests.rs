@@ -136,6 +136,27 @@ fn a_window_keeps_the_game_quiet_and_closes_without_a_pause() {
 }
 
 #[test]
+fn the_mouse_is_free_while_a_window_is_open() {
+    let (mut app, _) = app();
+    let locked = |app: &mut App| app.world.resource::<WindowState>().cursor_locked;
+    app.world.resource_mut::<WindowState>().cursor_locked = true;
+    app.tick(0.02);
+    assert!(locked(&mut app), "nothing is open");
+    let window = (UiElement::default(), UiWindow::default());
+    let window = app.world.spawn(window).id();
+    for _ in 0..3 {
+        // As cameras do that turn with the mouse.
+        app.world.resource_mut::<WindowState>().cursor_locked = true;
+        app.tick(0.02);
+    }
+    assert!(!locked(&mut app));
+    app.world.despawn(window);
+    app.tick(0.02);
+    app.tick(0.02);
+    assert!(locked(&mut app));
+}
+
+#[test]
 fn buttons_on_the_screen_are_controls() {
     let (mut app, _) = app();
     let element = UiElement {

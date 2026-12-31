@@ -119,7 +119,8 @@ cargo fmt --check
   Whole scenes: `"fake 3d scene"` shows the window and a village in all looks, `"fake 3d games [name]"` turns starter games into it and plays them. Their pictures: `docs_pictures.py fake-3d-scene`.
 - The asset library lies in the repository A-Real-Engine-Assets next to this one. `python games/tools/library/build.py <its folder>` writes our entries,
   `cargo run --bin real_editor -- --library <its folder> [ids]` checks them, takes their pictures and writes the list; then `update.mjs`. Its commits need the noreply
-  address of GitHub. Pictures of the tab: `cargo run --bin real_editor -- --shot <folder> "library <its folder>"`, and `"library-camp <its folder>"` for the pictures of the website. `"library-link <its folder>"` shows what links of the website lead to. `"library-systems <its folder>"` plays the systems in new projects.
+  address of GitHub. Pictures of the tab: `cargo run --bin real_editor -- --shot <folder> "library <its folder>"`, and `"library-camp <its folder>"` for the pictures of the website. `"library-link <its folder>"` shows what links of the website lead to. `"library-systems <its folder>"` plays the Melt Gun in new projects, `"library-inventory <its folder>"` the inventory.
+  The inventory is in `games/tools/library/inventory` and `inventory.py`, which writes its prefabs there, never by hand. Its C# version is only there. Play it without a window: `cargo quick -p real_runtime --test inventory`.
   The server gets it from GitHub every hour (`../a-real-engine-website/tools/fetch_library.sh`, installed by `assets_setup.ps1`).
 - Every ready-made interface part in every state and theme:
   `cargo run --example interface_parts -- --tour <folder> 390x844

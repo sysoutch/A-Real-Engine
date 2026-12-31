@@ -10,6 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import inventory
 import melt_gun
 from parts import around_x, around_y, around_z, lit, mesh, part, prefab, script, sensor
 
@@ -18,6 +19,8 @@ GAMES = HERE.parents[1]
 REPOSITORY = HERE.parents[2]
 AUTHOR = "A Real Engine"
 ENGINE = "0.5.0"
+# Those that need a newer one.
+ENGINES = {"inventory": "0.7.0"}
 SOUNDS = GAMES / "glyph_mine/sounds"
 # Counts up with each change that people should get.
 VERSIONS = {"melt-gun": 2}
@@ -180,6 +183,12 @@ def systems():
           "Works in both camera views, with mouse, gamepad and fingers.",
           ["gun", "weapon", "melt", "laser", "plasma", "destruction", "shooter", "rock"], "melt-gun.prefab.ron",
           {**melt_gun.firing(), **melt_gun.holding(), "taken.wav": SOUNDS / "light.wav"})
+    entry("inventory", "Systems", "Inventory",
+          "A window with slots for what the player finds, and a quick bar. Pick up, stack, move, split, use and drop things, "
+          "and save them. Works in 2D and 3D, with mouse, keys, gamepad and fingers.",
+          ["inventory", "items", "backpack", "quick-bar", "loot", "pickup", "rpg", "survival", "interface", "save"],
+          "inventory.prefab.ron",
+          {**inventory.files(), "taken.wav": SOUNDS / "gem.wav", "drop.wav": SOUNDS / "wood.wav", "use.wav": SOUNDS / "light.wav"})
 
 
 # ---------------------------------------------------------------- things
@@ -499,7 +508,7 @@ def heard():
 
 def about_text(id, kind, name, about, tags, main, needs):
     lines = [f"name: {json.dumps(name)}", f"about: {json.dumps(about)}", f"kind: {kind}", f"tags: {json.dumps(list(tags))}",
-             f'author: "{AUTHOR}"', 'license: "CC0-1.0"', f"version: {VERSIONS.get(id, 1)}", f'engine: "{ENGINE}"', f"main: {json.dumps(main)}"]
+             f'author: "{AUTHOR}"', 'license: "CC0-1.0"', f"version: {VERSIONS.get(id, 1)}", f'engine: "{ENGINES.get(id, ENGINE)}"', f"main: {json.dumps(main)}"]
     if needs:
         lines.append(f"needs: {json.dumps(list(needs))}")
     return "(\n" + "".join(f"    {line},\n" for line in lines) + ")\n"
