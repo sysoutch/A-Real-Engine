@@ -14,10 +14,11 @@ use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use real_engine::prelude::Vec3;
+use v8::script_compiler::{self, CompileOptions, NoCacheReason, Source};
 use v8::{
     Array, ArrayBuffer, Context, ContextScope, Float32Array, Function, FunctionCallbackArguments,
     Global, Isolate, IsolateHandle, Local, Object, OwnedIsolate, PinScope, Platform, Promise,
-    ReturnValue, Script, ScriptOrigin, Uint32Array, Uint8Array, Value,
+    ReturnValue, ScriptOrigin, Uint32Array, Uint8Array, Value,
 };
 
 use super::stack::room_to_call;
@@ -38,6 +39,20 @@ const HELPERS: u32 = 4;
 
 /// How long V8 may do work of its own after a call. There are a few calls in each picture.
 const MOST_WORK: Duration = Duration::from_micros(500);
+
+/// V8 forgets functions that were not called for a while, and compiles them
+/// again when they are. A game would stand still then, see `When::Now`.
+const KEEP_FUNCTIONS: &str = "--no-flush-bytecode";
+
+/// When the functions of a script are compiled.
+#[derive(Clone, Copy)]
+enum When {
+    /// All of them at once. That takes longer while a game loads, but nothing
+    /// has to be compiled in the middle of it, when something first happens.
+    Now,
+    /// Each when it is first called.
+    Called,
+}
 
 // ------------------------------------------------------------ scripts that end
 
@@ -384,13 +399,23 @@ fn memory_with<'s>(scope: &Scope<'s, '_>, bytes: Vec<u8>) -> Local<'s, ArrayBuff
 
 /// The value of an expression. A mistake in the text gets its line as `line`,
 /// and is thrown.
-fn evaluate<'s>(scope: &mut Scope<'s, '_>, file: &str, code: &str) -> Option<Local<'s, Value>> {
+fn evaluate<'s>(
+    scope: &mut Scope<'s, '_>,
+    file: &str,
+    code: &str,
+    when: When,
+) -> Option<Local<'s, Value>> {
     let name = text(scope, file).into();
     let origin = ScriptOrigin::new(scope, name, 0, 0, false, 0, None, false, false, false, None);
     let code = text(scope, code);
+    let mut source = Source::new(code, Some(&origin));
+    let options = match when {
+        When::Now => CompileOptions::EagerCompile,
+        When::Called => CompileOptions::NoCompileOptions,
+    };
     let script = {
         v8::tc_scope!(let tries, scope);
-        match Script::compile(tries, code, Some(&origin)) {
+        match script_compiler::compile(tries, &mut source, options, NoCacheReason::NoReason) {
             Some(script) => script,
             None => {
                 let line = tries.message().and_then(|at| at.get_line_number(tries));
@@ -412,12 +437,13 @@ fn evaluate<'s>(scope: &mut Scope<'s, '_>, file: &str, code: &str) -> Option<Loc
 /// not modules.
 fn compile(scope: &mut Scope, given: FunctionCallbackArguments, mut to: ReturnValue) {
     let [file, code] = [0, 1].map(|index| given.get(index).to_rust_string_lossy(scope));
-    let code = match given.get(2).is_true() {
-        true => code,
+    let (code, when) = match given.get(2).is_true() {
+        // A worker is ready sooner, and nobody sees when it takes a moment longer.
+        true => (code, When::Called),
         // In front of the first line, so that all lines stay where they are.
-        false => format!("\"use strict\";{code}"),
+        false => (format!("\"use strict\";{code}"), When::Now),
     };
-    if let Some(value) = evaluate(scope, &file, &code) {
+    if let Some(value) = evaluate(scope, &file, &code, when) {
         to.set(value);
     }
 }
@@ -457,6 +483,7 @@ fn begin_v8() {
         // Workers and tests are on threads that began before this.
         let platform = v8::new_unprotected_default_platform(HELPERS, false);
         v8::V8::initialize_platform(platform.make_shared());
+        v8::V8::set_flags_from_string(KEEP_FUNCTIONS);
         #[cfg(feature = "profile")]
         profile::set_flags();
         v8::V8::initialize();
@@ -647,7 +674,7 @@ fn begin(
     let scope = &mut ContextScope::new(scope, context);
     v8::tc_scope!(let tries, scope);
     let engine = 'begin: {
-        let Some(start) = evaluate(tries, "prelude", prelude) else {
+        let Some(start) = evaluate(tries, "prelude", prelude, When::Called) else {
             break 'begin None;
         };
         let numbers = [Function::new(tries, pour), Function::new(tries, pull)];

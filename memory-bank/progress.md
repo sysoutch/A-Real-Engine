@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: V8 compiles the scripts of a game while it loads
+
+- Taskitty 395. V8 compiled each function when it was first called, so the first shot or kill of a match took 35 to 40 ms. Now it compiles whole scripts while the game loads, and does not forget functions that were not called for a while (`When`, `KEEP_FUNCTIONS` in `js/v8.rs`).
+  Workers still compile when something is called. Players without V8 are not changed.
+- Measured in Bottlefield with 32 drinks, in turns, two matches each without recording: 46 and 237 pictures over 17 ms before, 29 and 21 now. Over 33 ms: 1 and 9 before, none now. The slowest is 30 ms. Loading takes as long as before (2.7 to 2.9 s), memory about 15 MB more.
+- A recording that ends takes 50 to 60 ms itself: the slow picture at 26.3 s in runs with `REAL_PROFILE` is not of the game.
+- Open (Taskitty 396): twice a match of the version before stood still for 1.7 and 2.7 seconds, and it is not known why.
+
 ## 2026-12-31: Rays in pages go by boxes, and Bottlefield's bots set out one after the other
 
 - Taskitty 394. Where JavaScript is compiled, a ray looked at every triangle of a shape. Now a shape that is looked at again has a box around every 16 triangles, and a ray that misses the box skips them (`boxesOf` in `three/core.js`).
