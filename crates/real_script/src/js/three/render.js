@@ -548,18 +548,14 @@ const MAPS = ["normalMap", "emissiveMap", "aoMap", "roughnessMap", "metalnessMap
 const COLOR = TRAITS.length + 3;
 const WHITE = new Color(1, 1, 1);
 
-/** Whether these parts of something are what the list has of them from `at` on. Notes them there. */
-const noted = maths?.noted ?? ((was, at, one, names) => {
-  let same = true;
-  for (let i = 0; i < names.length; i++) {
-    const value = one[names[i]];
-    if (was[at + i] !== value) {
-      was[at + i] = value;
-      same = false;
-    }
-  }
-  return same;
-});
+/** Makes a function that says whether these parts of something are what the list has of them from `at` on, and notes
+ * them there. V8 is slow at looking up names from a list, so they are written out for it. */
+function noterOf(names) {
+  if (maths !== undefined) return (was, at, one) => maths.noted(was, at, one, names);
+  const each = names.map((name, i) => `v = one[${JSON.stringify(name)}]; if (was[at + ${i}] !== v) { was[at + ${i}] = v; same = false; }`);
+  return new Function("was", "at", "one", `let same = true, v; ${each.join("\n")} return same;`);
+}
+const noteTraits = noterOf(TRAITS);
 
 /** Whether a material is what it was in the last picture. Most are, and to describe
  * one anew takes much longer. `sent.tinted` says whether its color or opacity is another one. */
@@ -577,7 +573,7 @@ function isMaterialAsBefore(sent, m, object, program) {
   tint(COLOR + 1, m.color?.g);
   tint(COLOR + 2, m.color?.b);
   let at = TRAITS.length;
-  let same = noted(was, 0, m, TRAITS);
+  let same = noteTraits(was, 0, m);
   const note = (value) => {
     if (was[at] !== value) {
       was[at] = value;
@@ -622,11 +618,15 @@ function isMaterialAsBefore(sent, m, object, program) {
 
 /** Everything else that a page can change in a material without a new version of it. */
 const ALL = [
-  ...TRAITS, ...MAPS, "color", "emissive", "normalScale", "map", "matcap", "alphaMap", "onBeforeCompile", "version", "uniforms", "fog",
+  ...TRAITS.filter((name) => name !== "opacity"), ...MAPS, "color", "emissive", "normalScale", "map", "matcap", "alphaMap", "onBeforeCompile", "version", "uniforms", "fog",
 ];
 const RGB = ["r", "g", "b"];
 const PLACE = [0, 1, 3, 4, 6, 7];
 const LOOKS = ["flipY", "colorSpace", "magFilter", "isFramebufferTexture"];
+const [noteEverything, noteColor, notePlace, noteLooks] = [ALL, RGB, PLACE, LOOKS].map(noterOf);
+/** Where the numbers of a color begin that stand behind everything else. */
+const [TINT, GLOW, BUMPS] = [ALL.length, ALL.length + 4, ALL.length + 7];
+const LAID = BUMPS + 1;
 
 /** Remembers how a material is, so that it can be told at once that it stayed so. */
 function noteWhole(sent, m, program, spread, written) {
@@ -638,7 +638,7 @@ function noteWhole(sent, m, program, spread, written) {
   for (const [, texture] of pictures) images.push([texture, texture.colorSpace !== NoColorSpace]);
   const shown = images.filter(([texture]) => texture);
   sent.whole = {
-    was: new Array(ALL.length + 7 + PLACE.length + shown.length * LOOKS.length).fill(undefined),
+    was: new Array(LAID + PLACE.length + shown.length * LOOKS.length).fill(undefined),
     program, spread, written, fog: program ? fog : null,
     laid: map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap,
     pictures: program ? program.pictures.map((name) => ({ name, value: sent.uniforms[name]?.value })) : [],
@@ -647,27 +647,33 @@ function noteWhole(sent, m, program, spread, written) {
   isWhole(sent, m);
 }
 
-/** Whether a material is in all as it was noted. */
+/** Whether a material is in all as it was noted. `sent.tinted` says that its color or opacity is another one, which is
+ * no difference unless it has a shader of the page. */
 function isWhole(sent, m) {
   const { was, program, laid, images, pictures } = sent.whole;
   if (cutter.clippingPlanes.length || (cutter.localClippingEnabled && m.clippingPlanes?.length)) return false;
   if (sent.whole.fog !== (program ? fog : null)) return false;
-  let same = noted(was, 0, m, ALL);
-  let at = ALL.length;
-  if (m.color) same = noted(was, at, m.color, RGB) && same;
-  at += 3;
-  if (m.emissive) same = noted(was, at, m.emissive, RGB) && same;
-  at += 3;
-  if (m.normalMap && m.normalScale) same = noted(was, at, m.normalScale, ["x"]) && same;
-  at += 1;
+  let same = noteEverything(was, 0, m);
+  sent.tinted = m.color ? !noteColor(was, TINT, m.color) : false;
+  if (was[TINT + 3] !== m.opacity) {
+    was[TINT + 3] = m.opacity;
+    sent.tinted = true;
+  }
+  if (sent.tinted && program) same = false;
+  if (m.emissive) same = noteColor(was, GLOW, m.emissive) && same;
+  if (m.normalMap && m.normalScale && was[BUMPS] !== m.normalScale.x) {
+    was[BUMPS] = m.normalScale.x;
+    same = false;
+  }
+  let at = LAID;
   if (laid) {
     if (laid.matrixAutoUpdate) laid.updateMatrix();
-    same = noted(was, at, laid.matrix.elements, PLACE) && same;
+    same = notePlace(was, at, laid.matrix.elements) && same;
     at += PLACE.length;
   }
   for (let i = 0; i < images.length; i++) {
     const { texture, isColor, id } = images[i];
-    same = noted(was, at, texture, LOOKS) && same;
+    same = noteLooks(was, at, texture) && same;
     at += LOOKS.length;
     if (imageOf(texture, isColor) !== id) same = false;
   }
@@ -700,15 +706,19 @@ function materialOf(material, object, waits) {
   sent.seen = round;
   const m = material;
   const { whole } = sent;
+  // The other notes of a material do not know what these ones saw fade.
+  let faded = false;
   if (whole) {
+    sent.tinted = true;
     if (sent.whole.spread === spread && sent.whole.written === written && isWhole(sent, m)) {
       if (sent.whole.program) {
         if (fog && m.isShaderMaterial && m.fog) refreshFog(sent.uniforms, fog);
         sendNumbers(sent, sent.whole.program);
-      }
+      } else if (sent.tinted) sendTint(sent, m);
       return sent.entry;
     }
     sent.whole = null;
+    faded = sent.tinted;
   }
   // Whatever decides which mesh it needs, and whether it is shown at all.
   sent.entry.ways = (m.flatShading ? 1 : 0) | (m.vertexColors ? 2 : 0) | (m.wireframe ? 4 : 0) | (m.visible === false ? 8 : 0) | (m.side << 4);
@@ -734,7 +744,7 @@ function materialOf(material, object, waits) {
   sent.entry.program = program;
   if (sent.was && isMaterialAsBefore(sent, m, object, program)) {
     // The shaders of pages have both among their numbers.
-    if (sent.tinted && !program) sendTint(sent, m);
+    if ((sent.tinted || faded) && !program) sendTint(sent, m);
     sendNumbers(sent, program);
     // What was noted is up to date, unless it stopped at one of these.
     const isNoted = whole && !cuts && !program && !whole.program && whole.spread === spread && whole.written === written;
@@ -877,6 +887,7 @@ function isAsBefore(object, geometry, quick, view) {
   if (sent.entry !== entry || entry.late || entry.ways !== quick.ways) return false;
   if (geometry[SENT]?.seen !== round) shapeOf(geometry);
   if (geometry[SENT].stamp !== mesh.stamp) return false;
+  if (quick.copied && entry.program && hasOwnValues(object)) return false;
   mesh.used = round;
   return true;
 }
@@ -935,8 +946,12 @@ function showObject(object, view) {
   const known = recordsFor(object, view);
   let record = known.get(object);
   const quick = record?.quick;
+  // What it does may change anything, so it comes first.
+  if (hasOwnHook(object, "onBeforeRender")) tellObject(object, "onBeforeRender", geometry, view);
   if (quick && isAsBefore(object, geometry, quick, view)) {
     mark(record, view);
+    // Its look is still the right one with other shadows, so the engine can go on alone.
+    quick.shadowed = view.shadows;
     if (object.isSprite) {
       // The camera moves, even if the sprite does not.
       record.moves = object._moves;
@@ -945,16 +960,15 @@ function showObject(object, view) {
       record.moves = object._moves;
       placeAt(quick.id, object.matrixWorld);
     }
+    if (quick.copied) copiesOf(object, record.parts[0]);
     view.info.calls++;
-    view.info.triangles += quick.triangles;
+    view.info.triangles += quick.copied ? quick.triangles * object.count : quick.triangles;
+    if (hasOwnHook(object, "onAfterRender")) tellObject(object, "onAfterRender", geometry, view);
     return;
   }
   if (!record) {
     record = { parts: [], seen: 0, stayed: 0, shot: 0, base: 0, extra: 0, layers: SCREEN, changed: true, moves: -1, bones: null };
     known.set(object, record);
-  }
-  if (hasOwnHook(object, "onBeforeRender")) {
-    tellObject(object, "onBeforeRender", geometry, view);
   }
   mark(record, view);
   const bones = object.isSkinnedMesh ? bonesOf(object, record) : null;
@@ -1028,17 +1042,21 @@ function showObject(object, view) {
       record.changed = true;
     }
     view.info.calls++;
-    const triangles = kind === "mesh" ? ((geometry.index ?? geometry.attributes.position).count / 3) * (geometry._copies ?? (object.isInstancedMesh ? object.count : 1)) : 0;
-    view.info.triangles += triangles;
-    const simple = kind === "mesh" && !group && !bones && !object.isInstancedMesh && !view.over;
-    const plain = simple && !hasOwnHook(object, "onBeforeRender") && !hasOwnHook(object, "onAfterRender");
-    record.quick = plain ? {
+    const copied = object.isInstancedMesh === true;
+    const triangles = kind === "mesh" ? ((geometry.index ?? geometry.attributes.position).count / 3) * (geometry._copies ?? 1) : 0;
+    view.info.triangles += copied && geometry._copies === undefined ? triangles * object.count : triangles;
+    const isAlone = kind === "mesh" && !group && !bones && !spread && !view.over;
+    record.quick = isAlone && !(copied && geometry._copies !== undefined) ? {
+      copied,
       id: part.id, geometry, material, entry, mesh, ways: entry.ways, shades: casts, renderOrder: object.renderOrder, frustumCulled: object.frustumCulled, triangles,
       // For the engine, see `Still` in `maths.rs`.
+      onBeforeRender: object.onBeforeRender, onAfterRender: object.onAfterRender,
       receiveShadow: object.receiveShadow, shadowed: view.shadows, look: stateOf(material, object), shape: geometry[SENT], record,
     } : null;
   });
-  if (known === records && object.isMesh) object._quick = record.quick;
+  // The engine itself only looks at things without anything special.
+  const isPlain = !object.isInstancedMesh && !hasOwnHook(object, "onBeforeRender") && !hasOwnHook(object, "onAfterRender");
+  if (known === records && object.isMesh) object._quick = isPlain ? record.quick : null;
   if (hasOwnHook(object, "onAfterRender")) {
     tellObject(object, "onAfterRender", geometry, view);
   }
@@ -1057,9 +1075,9 @@ function pointsOf(geometry, material, part) {
 
 function copiesOf(object, part) {
   const { instanceMatrix, instanceColor, count } = object;
-  const now = [instanceMatrix, instanceMatrix.version, instanceColor, instanceColor?.version, count];
-  if (part.copies?.every((value, i) => value === now[i])) return;
-  part.copies = now;
+  const was = (part.copies ??= {}), version = instanceMatrix.version, tint = instanceColor?.version;
+  if (was.instanceMatrix === instanceMatrix && was.version === version && was.instanceColor === instanceColor && was.tint === tint && was.count === count) return;
+  Object.assign(was, { instanceMatrix, version, instanceColor, tint, count });
   const most = Math.min(count, instanceMatrix.count);
   const tints = instanceColor ? instanceColor.array.subarray(0, most * 3) : none;
   pour(INSTANCES, [Uint32Array.of(part.id), instanceMatrix.array.subarray(0, most * 16), tints]);

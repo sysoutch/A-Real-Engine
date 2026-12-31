@@ -2226,7 +2226,15 @@ fn things_that_rested_still_change() {
         const other = new THREE.Mesh(near.geometry, near.material);
         near.castShadow = near.receiveShadow = other.receiveShadow = true;
         group.add(near);
-        scene.add(group, other);
+        // Copies, and one that a function of the page changes before it is drawn.
+        const copies = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ transparent: true }), 3);
+        const place = (i, x) => { copies.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, 0)); copies.instanceMatrix.needsUpdate = true; };
+        for (let i = 0; i < 3; i++) place(i, i * 2);
+        const told = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+        let tone = 0x111111;
+        told.onBeforeRender = () => { told.material.color.set(tone); };
+        const late = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+        scene.add(group, other, copies, told, late);
         const changes = [
           () => { group.position.x = 3; },
           () => { near.material.color.set(0x00ff00); },
@@ -2243,6 +2251,18 @@ fn things_that_rested_still_change() {
           () => { group.remove(near); scene.add(near); near.layers.set(0); },
           () => { near.matrixAutoUpdate = false; near.matrix.makeTranslation(0, 7, 0); near.matrixWorldNeedsUpdate = true; },
           () => { renderer.shadowMap.enabled = false; near.castShadow = true; near.material = other.material; },
+          () => place(1, 9),
+          () => { copies.count = 2; },
+          () => { copies.setColorAt(0, new THREE.Color(1, 0, 0)); },
+          () => { copies.setColorAt(0, new THREE.Color(0, 1, 0)); copies.instanceColor.needsUpdate = true; },
+          () => { copies.position.y = 4; },
+          () => { copies.material.opacity = 0.5; },
+          () => { copies.material.opacity = 1; copies.material.side = THREE.DoubleSide; },
+          () => { copies.visible = false; },
+          () => { copies.visible = true; },
+          () => { tone = 0x222222; },
+          () => { told.position.x = 2; },
+          () => { late.onBeforeRender = () => { late.material.color.set(tone); }; },
         ];
         let n = 0;
         renderer.setAnimationLoop(() => {
@@ -2252,7 +2272,7 @@ fn things_that_rested_still_change() {
           note(`${calls} ${triangles}`);
         });
     "#;
-    const CHANGES: usize = 15;
+    const CHANGES: usize = 27;
     let mut app = app(&[("scripts/page.js", page)]);
     app.world.insert_resource(Assets::<Image>::default());
     add(&mut app, "Page", "scripts/page.js");
@@ -2265,6 +2285,7 @@ fn things_that_rested_still_change() {
             &FixedMatrix,
             Option<&Layers>,
             Option<&DrawOrder>,
+            Option<&Tint>,
             (Has<NoShadow>, Has<AlwaysDrawn>),
         )>();
         let (meshes, materials) = (
@@ -2273,11 +2294,11 @@ fn things_that_rested_still_change() {
         );
         let now: Vec<String> = query
             .iter(world)
-            .map(|(shown, place, layers, order, flags)| {
+            .map(|(shown, place, layers, order, tint, flags)| {
                 let corners = meshes.get(shown.mesh).map(|mesh| mesh.indices.len());
                 let material = materials.get(shown.material);
                 format!(
-                    "{corners:?} {material:?} {:?} {layers:?} {order:?} {flags:?}",
+                    "{corners:?} {material:?} {:?} {layers:?} {order:?} {tint:?} {flags:?}",
                     place.0
                 )
             })

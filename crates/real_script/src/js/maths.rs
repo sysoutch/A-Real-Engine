@@ -375,7 +375,7 @@ names! {
     is_mesh "isMesh", is_light "isLight", is_sky "isSky", is_line "isLine", is_points "isPoints",
     is_sprite "isSprite", is_lod "isLOD",
     quick "_quick", geometry "geometry", material "material", order "renderOrder", culled "frustumCulled",
-    casts "castShadow", receives "receiveShadow", depth "customDepthMaterial", shades "shades", shadowed "shadowed",
+    casts "castShadow", receives "receiveShadow", depth "customDepthMaterial", before "onBeforeRender", after "onAfterRender", shades "shades", shadowed "shadowed",
     look "look", shape "shape", entry "entry", mesh "mesh", record "record", triangles "triangles",
     seen "seen", stamp "stamp", gone "gone", late "late", ways "ways", used "used",
     stayed "stayed", base "base",
@@ -601,7 +601,9 @@ impl Still<'_> {
             if !qjs::JS_IsObject(quick.1) {
                 return Ok(false);
             }
-            for name in [n.material, n.geometry, n.order, n.culled, n.receives] {
+            for name in [
+                n.material, n.geometry, n.order, n.culled, n.receives, n.before, n.after,
+            ] {
                 let (now, was) = (tree.get(object, name)?, tree.get(quick.1, name)?);
                 if !qjs::JS_IsStrictEqual(ctx, now.1, was.1) {
                     return Ok(false);

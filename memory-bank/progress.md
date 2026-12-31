@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Games with three.js hand over less
+
+- Taskitty 386. What stayed the same since the last picture is now told apart faster (`js/three/render.js`). Copies (`InstancedMesh`) and things with a function of the page (`onBeforeRender`, `onAfterRender`) were described
+  anew in every picture and now go the short way too. A material that only fades is not looked through twice any more. V8 compares materials with written-out names instead of looking them up from a list.
+- Two faults on the way, only with QuickJS: a thing at rest that got an `onBeforeRender` later never had it called, and after shadows were switched the engine's own short way was not taken any more.
+- Measured in Bottlefield with 32 drinks and V8, old and new in turns. Whole runs, two each: half of the steps within 10.8 and 11.8 ms before, 10.4 and 10.3 ms now; steps longer than 17 ms: 101 and 90 before, 55 and 27 now.
+  The part that hands over the scene took 2.65 to 3.09 ms before and 2.54 to 2.92 ms now, so that alone is a small gain: most of what is left really changes in every picture (tracers, smoke, figures).
+- Checked: the test for things at rest now also covers copies, functions of the page and fading. All tests of `real_script` with QuickJS and with V8, Clippy. Six pages of `three_pages` are the same before and after, to the pixel.
+- Not checked: speed in browsers, Linux, phones, other maps.
+
 ## 2026-12-31: Ground with the older compiler of Direct3D
 
 - Taskitty 390. After the push, two tests of the ground failed on GitHub. On Windows it was a real fault: without Vulkan, wgpu uses Direct3D, and without `dxcompiler.dll` its older shader compiler FXC. That one drew no
