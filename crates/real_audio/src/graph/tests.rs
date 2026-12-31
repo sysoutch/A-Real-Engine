@@ -159,3 +159,82 @@ fn nothing_is_heard_before_a_planned_change() {
         assert!(most > 0.0 && most < 0.01, "{most} at {start}");
     }
 }
+
+/// One short tone that goes through a filter and a gain, as games make them by the thousand.
+fn short_tone(context: &Context, first: f64) {
+    let (tone, filter, gain) = (first, first + 1.0, first + 2.0);
+    let now = context.time();
+    run(
+        context,
+        &[
+            &[1.0, tone, 2.0],
+            &[1.0, filter, 5.0],
+            &[1.0, gain, 0.0],
+            &[2.0, tone, filter, 0.0, 0.0, -1.0],
+            &[2.0, filter, gain, 0.0, 0.0, -1.0],
+            &[2.0, gain, 0.0, 0.0, 0.0, -1.0],
+            &[11.0, tone, now, 0.0, -1.0],
+            &[12.0, tone, now + 0.01],
+        ],
+    );
+}
+
+#[test]
+fn finished_sounds_cost_nothing_and_go_bit_by_bit() {
+    const SOUNDS: usize = 3000;
+    let context = Context::new(RATE);
+    for sound in 0..SOUNDS {
+        short_tone(&context, 2.0 + 3.0 * sound as f64);
+        context.render(2, BLOCK);
+    }
+    let counts = || {
+        let all = lock(&context.shared.renderer);
+        (all.places.len(), all.order.len())
+    };
+    // The page did not say that it forgot them, so they are still there, asleep.
+    let (all, awake) = counts();
+    assert_eq!(all, 2 + 3 * SOUNDS);
+    assert!(awake < 200, "{awake} are awake");
+    context.render(2, 48000);
+    assert_eq!(counts().1, 0);
+
+    let forgotten: Vec<_> = (0..3 * SOUNDS).map(|id| [13.0, 2.0 + id as f64]).collect();
+    let rows: Vec<&[f64]> = forgotten.iter().map(|row| &row[..]).collect();
+    run(&context, &rows);
+    context.render(2, BLOCK);
+    assert!(counts().0 > 2 * SOUNDS, "too many at once");
+    context.render(2, 3 * SOUNDS * BLOCK / 16);
+    assert_eq!(counts().0, 2);
+
+    // Places in the list are used again.
+    short_tone(&context, 50000.0);
+    assert!(loudest(&context.render(2, 960)[0]) > 0.1);
+}
+
+#[test]
+fn what_sleeps_is_heard_again_once_something_plays() {
+    let context = Context::new(RATE);
+    run(
+        &context,
+        &[
+            &[1.0, 2.0, 0.0],
+            &[1.0, 3.0, 0.0],
+            &[2.0, 2.0, 3.0, 0.0, 0.0, -1.0],
+            &[2.0, 3.0, 0.0, 0.0, 0.0, -1.0],
+            // Nothing reaches the second gain any more, but a source that was not started does.
+            &[1.0, 4.0, 4.0],
+            &[2.0, 4.0, 2.0, 0.0, 0.0, -1.0],
+            &[13.0, 2.0],
+            &[13.0, 3.0],
+        ],
+    );
+    assert_eq!(loudest(&context.render(1, 4800)[0]), 0.0);
+    assert_eq!(lock(&context.shared.renderer).order.len(), 0);
+    let now = context.time();
+    run(&context, &[&[11.0, 4.0, now, 0.0, -1.0]]);
+    assert_eq!(loudest(&context.render(1, 480)[0]), 1.0);
+    // Cut off, all of them are silent, and those that were forgotten go.
+    run(&context, &[&[3.0, 4.0, -1.0, -1.0]]);
+    assert_eq!(loudest(&context.render(1, 480)[0]), 0.0);
+    assert_eq!(lock(&context.shared.renderer).places.len(), 3);
+}

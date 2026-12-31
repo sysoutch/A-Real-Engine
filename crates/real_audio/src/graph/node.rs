@@ -12,6 +12,7 @@ use super::shaper::Shaper;
 use super::source::{Player, Span};
 use super::space::{self, Place};
 use super::wave::{Oscillator, Shape};
+use super::wires::Send;
 use super::{lock, Block, Ear, Moment, Samples, BLOCK, MOST_LISTENED};
 
 // The numbers in `three/sounds.js`.
@@ -33,7 +34,7 @@ const MERGER: u32 = 14;
 const SHARED: u32 = 15;
 
 /// Where a node, or one of its values, gets sound from.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub(super) struct Edge {
     /// Its place in the list.
     pub from: usize,
@@ -108,16 +109,11 @@ impl Delay {
 }
 
 /// What comes into a node in this block.
-pub(super) struct Heard {
-    block: Block,
-    /// Something is connected to it, even if that is silent.
-    is_connected: bool,
-}
+pub(super) struct Heard(Block);
 
 impl Heard {
     pub fn new(node: &mut Node, all: &[Option<Box<Node>>]) -> Self {
         let mut block = Block::SILENT;
-        let mut is_connected = false;
         let is_merger = matches!(node.kind, Kind::Merger);
         for param in &mut node.params {
             param.added = None;
@@ -138,7 +134,6 @@ impl Heard {
                 }
                 continue;
             }
-            is_connected = true;
             if out.channels == 0 {
                 continue;
             }
@@ -161,10 +156,7 @@ impl Heard {
             };
             block.add(&one);
         }
-        Self {
-            block,
-            is_connected,
-        }
+        Self(block)
     }
 }
 
@@ -172,11 +164,15 @@ pub(super) struct Node {
     pub id: u32,
     kind: Kind,
     pub params: Vec<Param>,
+    /// Only from those that are awake, see `wires.rs`.
     pub hears: Vec<Edge>,
+    /// How many connections come from those that sleep.
+    pub sleeping: usize,
+    pub sends: Vec<Send>,
     pub out: Block,
     /// The page cannot reach it any more. It goes when nothing is heard of it.
     pub is_forgotten: bool,
-    is_connected: bool,
+    pub is_awake: bool,
     told_end: bool,
     /// Where a compressor tells what it does.
     pub reduction: Option<Arc<Mutex<f32>>>,
@@ -250,9 +246,11 @@ impl Node {
             kind,
             params,
             hears: Vec::new(),
+            sleeping: 0,
+            sends: Vec::new(),
             out: Block::SILENT,
             is_forgotten: false,
-            is_connected: false,
+            is_awake: false,
             told_end: false,
             reduction: None,
         }
@@ -290,7 +288,16 @@ impl Node {
         }
     }
 
-    fn span(&mut self) -> Option<&mut Span> {
+    fn span(&self) -> Option<&Span> {
+        match &self.kind {
+            Kind::Oscillator(oscillator) => Some(&oscillator.span),
+            Kind::Player(player) => Some(&player.span),
+            Kind::Constant(span) => Some(span),
+            _ => None,
+        }
+    }
+
+    fn span_mut(&mut self) -> Option<&mut Span> {
         match &mut self.kind {
             Kind::Oscillator(oscillator) => Some(&mut oscillator.span),
             Kind::Player(player) => Some(&mut player.span),
@@ -302,30 +309,46 @@ impl Node {
     pub fn start(&mut self, when: f64, offset: f64, duration: Option<f64>) {
         if let Kind::Player(player) = &mut self.kind {
             player.start(when, offset, duration);
-        } else if let Some(span) = self.span() {
+        } else if let Some(span) = self.span_mut() {
             span.start(when);
         }
     }
 
     pub fn stop(&mut self, when: f64) {
-        self.span().into_iter().for_each(|span| span.stop(when));
+        self.span_mut().into_iter().for_each(|span| span.stop(when));
+    }
+
+    /// A source that has ended. It cannot start again.
+    pub fn is_over(&self) -> bool {
+        self.span().is_some_and(|span| span.is_over)
     }
 
     /// True once, after a source has ended.
     pub fn take_end(&mut self) -> bool {
-        let is_over = self.span().is_some_and(|span| span.is_over);
-        is_over && !std::mem::replace(&mut self.told_end, true)
+        self.is_over() && !std::mem::replace(&mut self.told_end, true)
     }
 
-    /// Nothing will be heard of it, unless the page does something with it.
-    pub fn is_done(&mut self) -> bool {
-        let is_over = self.span().map(|span| span.is_over);
-        is_over.unwrap_or(!self.is_connected && self.out.channels == 0)
+    /// Nothing will be heard of it until something new is connected to it or it starts.
+    pub fn can_sleep(&self) -> bool {
+        if self.out.channels > 0 {
+            return false;
+        }
+        match (self.span(), &self.kind) {
+            (Some(span), _) => span.is_over || !span.has_start(),
+            // Whoever looks at it wants to see the silence too.
+            (None, Kind::Analyser(_)) if !self.is_forgotten => false,
+            (None, _) => self.hears.is_empty(),
+        }
+    }
+
+    /// Neither the page nor another node can make it sound again.
+    pub fn is_done(&self) -> bool {
+        let is_heard = self.is_awake || self.sleeping > 0;
+        self.is_forgotten && !is_heard && (self.is_over() || self.hears.is_empty())
     }
 
     pub fn process(&mut self, moment: &Moment, listener: [Vec3; 3], heard: &Heard) {
-        self.is_connected = heard.is_connected;
-        let input = &heard.block;
+        let input = &heard.0;
         let (params, out) = (&mut self.params[..], &mut self.out);
         out.channels = 0;
         match &mut self.kind {

@@ -3,6 +3,23 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Fewer hitches in games with three.js
+
+- Taskitty 385. **Sounds that ended sleep** (`real_audio/src/graph/wires.rs`). Pages only tell that they forgot a sound when their memory is cleaned up, and with V8 that is seldom. After 20 seconds of a match with 32 drinks, 11,182
+  nodes were calculated for each bit of sound, nearly all of them over for long. Forgetting 11,056 of them at once then took 108 ms, because each looked for its connections in all others. Now what cannot be heard is not calculated,
+  nodes know where their sound goes, and they are thrown away a few at a time. With a sound device this ran on the sound's own thread, where such a stop is a gap in the sound. Without one it was part of the game's step.
+- **V8 cleans up bit by bit** (`work_a_little` in `js/v8.rs`). It does so in hundreds of small steps, and the engine ran all of them after one call: 25 to 48 ms in one picture every few seconds. Now half a millisecond, and the
+  rest follows after the next calls.
+- The profiler also writes how long each call took (`<file>.calls`), because an average hides the few slow ones. `REAL_V8_FLAGS="--trace-gc"` shows when V8 cleans up. `three_play` counts slow steps and says when the slowest
+  were, and `6:count` begins to measure there. It has no sound device.
+- Bottlefield (its own repository): dropped guns, the small bottles and the glass of the kill camera are made while the match loads, bots that need a way at the same moment take turns, and looking for a free place to spawn is faster.
+- Measured with `three_play` (the Yard, 32 drinks, 28 s of play, three pairs): the slowest step took 115, 201 and 186 ms before and 29, 34 and 37 ms now. Steps longer than 25 ms: 15 to 16 before, 2 to 3 now. Half of the steps
+  are within 9.2 to 9.9 ms, before within 12.1 to 12.8 ms.
+- Checked: 24 random webs of sounds (loops, delays, echoes, filters, late starts, forgetting) sound the same as before except for rounding. Tests of `real_audio`, and of `real_script` with QuickJS and with V8, Clippy, pictures.
+- A match of 45 s in a real window with a sound device ran without a fault (66 and 77 pictures per second at the end). Hitches were not counted there.
+- Not checked: by ear, browsers (they have their own V8 and sound), Linux, phones, other maps.
+- Left: building a whole drink takes 5 to 9 ms, when the kill camera begins or a bot comes back as another one.
+
 ## 2026-12-31: The inventory, looked at and improved
 
 - Taskitty 315, LIB-13. Keys are small signs that follow keyboard, gamepad or fingers, numbers no longer lie on icons, a picture says that nothing is chosen, and narrow windows have their buttons in a row. A click on another

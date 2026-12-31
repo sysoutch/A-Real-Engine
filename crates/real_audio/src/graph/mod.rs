@@ -17,6 +17,7 @@ mod space;
 #[cfg(test)]
 mod tests;
 mod wave;
+mod wires;
 
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -200,8 +201,10 @@ struct Renderer {
     nodes: Vec<Option<Box<Node>>>,
     free: Vec<usize>,
     places: HashMap<u32, usize>,
-    /// Each after those it hears.
+    /// Those that are awake, each after those it hears.
     order: Vec<usize>,
+    /// Will be thrown away.
+    gone: Vec<usize>,
     is_changed: bool,
     commands: Vec<Command>,
     fade: f32,
@@ -220,6 +223,7 @@ impl Renderer {
             free: Vec::new(),
             places: HashMap::new(),
             order: Vec::new(),
+            gone: Vec::new(),
             is_changed: true,
             commands: Vec::new(),
             fade: 1.0,
@@ -244,43 +248,32 @@ impl Renderer {
                     self.nodes.push(None);
                     self.nodes.len() - 1
                 });
+                let begins_awake = !node.can_sleep();
                 self.nodes[place] = Some(node);
                 self.places.insert(id, place);
-                self.is_changed = true;
+                if begins_awake {
+                    self.wake(place);
+                }
             }
             Command::Connect { from, to, mut edge } => {
-                let Some(&place) = self.places.get(&from) else {
-                    return;
-                };
-                edge.from = place;
-                if let Some(node) = self.node(to) {
-                    if !node.hears.contains(&edge) {
-                        node.hears.push(edge);
-                        self.is_changed = true;
-                    }
+                let places = (self.places.get(&from), self.places.get(&to));
+                if let (Some(&from), Some(&to)) = places {
+                    edge.from = from;
+                    self.connect(from, to, edge);
                 }
             }
             Command::Disconnect { from, to, param } => {
-                let Some(&place) = self.places.get(&from) else {
+                let Some(&from) = self.places.get(&from) else {
                     return;
                 };
-                let forget = |node: &mut Node| {
-                    node.hears.retain(|edge| {
-                        edge.from != place || (param.is_some() && edge.param != param)
-                    });
-                };
-                match to {
-                    Some(to) => self.node(to).into_iter().for_each(forget),
-                    None => {
-                        let nodes = self.nodes.iter_mut().flatten();
-                        nodes.for_each(|node| forget(node));
-                    }
+                let place = to.and_then(|to| self.places.get(&to).copied());
+                if to.is_none() || place.is_some() {
+                    self.disconnect(from, place, param);
                 }
-                self.is_changed = true;
             }
             Command::Forget(id) => {
-                if let Some(node) = self.node(id) {
-                    node.is_forgotten = true;
+                if let Some(&place) = self.places.get(&id) {
+                    self.forget(place);
                 }
             }
             Command::SetParam { id, param, value } => {
@@ -337,6 +330,9 @@ impl Renderer {
                 let node = self.node(id);
                 node.into_iter()
                     .for_each(|node| node.start(when.max(now), offset, duration));
+                if let Some(&place) = self.places.get(&id) {
+                    self.wake(place);
+                }
             }
             Command::Stop { id, when } => {
                 let node = self.node(id);
@@ -345,8 +341,8 @@ impl Renderer {
         }
     }
 
-    /// Puts each node after those it hears. Where they go in circles, one hears
-    /// the block before.
+    /// Puts each node that is awake after those it hears. Where they go in circles, one
+    /// hears the block before.
     fn sort(&mut self) {
         #[derive(Clone, Copy, PartialEq)]
         enum Seen {
@@ -355,9 +351,10 @@ impl Renderer {
             Done,
         }
         let mut seen = vec![Seen::Not; self.nodes.len()];
-        self.order.clear();
+        let mut awake = std::mem::take(&mut self.order);
+        awake.sort_unstable();
         let mut stack = Vec::new();
-        for first in 0..self.nodes.len() {
+        for first in awake {
             stack.push(first);
             while let Some(&place) = stack.last() {
                 let Some(node) = self.nodes[place].as_ref() else {
@@ -402,8 +399,9 @@ impl Renderer {
             .as_mut()
             .map(|node| space::listener(&mut node.params, moment.time))
             .unwrap_or_default();
-        let mut gone = Vec::new();
-        for &place in &self.order {
+        let mut any_sleeps = false;
+        for index in 0..self.order.len() {
+            let place = self.order[index];
             // Out of the list for a moment, as it looks at the others there.
             let Some(mut node) = self.nodes[place].take() else {
                 continue;
@@ -413,21 +411,19 @@ impl Renderer {
             if node.take_end() {
                 lock(&shared.ended).push(node.id);
             }
-            if node.is_forgotten && node.is_done() {
-                gone.push(place);
-            }
+            let sleeps = node.can_sleep();
             self.nodes[place] = Some(node);
-        }
-        for place in gone {
-            if let Some(node) = self.nodes[place].take() {
-                self.places.remove(&node.id);
+            if sleeps {
+                self.sleep(place);
+                any_sleeps = true;
             }
-            self.free.push(place);
-            for node in self.nodes.iter_mut().flatten() {
-                node.hears.retain(|edge| edge.from != place);
-            }
-            self.is_changed = true;
         }
+        if any_sleeps {
+            let nodes = &self.nodes;
+            let is_awake = |place: &usize| nodes[*place].as_ref().is_some_and(|node| node.is_awake);
+            self.order.retain(is_awake);
+        }
+        self.throw_away();
         self.done += BLOCK as u64;
         shared.done.store(self.done, Ordering::Release);
         let heard = self.nodes[self.places[&DESTINATION]].as_ref();

@@ -8,6 +8,11 @@ const clamp = (value, low, high) => max(low, min(high, value));
 
 let seed = 1234567;
 let uuids = 0;
+/** The parts of a UUID behind the first one. */
+const uuidEnd = [4, 3, 3, 12].map((length, at) => {
+  const digits = Math.floor(Math.random() * 16 ** length).toString(16).padStart(length, "0");
+  return `-${["", "4", "a", ""][at]}${digits}`;
+}).join("");
 export const MathUtils = {
   DEG2RAD,
   RAD2DEG,
@@ -41,11 +46,9 @@ export const MathUtils = {
   isPowerOfTwo: (value) => (value & (value - 1)) === 0 && value !== 0,
   ceilPowerOfTwo: (value) => 2 ** ceil(Math.log2(value)),
   floorPowerOfTwo: (value) => 2 ** floor(Math.log2(value)),
-  // Unique within one run of the game, which is all that it is used for.
-  generateUUID() {
-    const part = (length) => floor(Math.random() * 16 ** length).toString(16).padStart(length, "0");
-    return `${(++uuids).toString(16).padStart(8, "0")}-${part(4)}-4${part(3)}-a${part(3)}-${part(12)}`;
-  },
+  // Unique within one run of the game, which is all that it is used for. Every object
+  // gets one, so what is random in it is only made once.
+  generateUUID: () => (++uuids).toString(16).padStart(8, "0") + uuidEnd,
 };
 
 /** What Vector2, Vector3 and Vector4 have in common. */

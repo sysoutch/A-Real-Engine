@@ -20,6 +20,10 @@ impl Span {
         self.start = Some(when);
     }
 
+    pub fn has_start(&self) -> bool {
+        self.start.is_some()
+    }
+
     pub fn stop(&mut self, when: f64) {
         self.stop = Some(when);
     }

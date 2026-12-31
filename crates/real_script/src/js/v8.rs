@@ -36,6 +36,9 @@ const LOOK_EVERY: Duration = Duration::from_millis(50);
 /// Threads that compile and clean up beside the game. Games need the others.
 const HELPERS: u32 = 4;
 
+/// How long V8 may do work of its own after a call. There are a few calls in each picture.
+const MOST_WORK: Duration = Duration::from_micros(500);
+
 // ------------------------------------------------------------ scripts that end
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -454,6 +457,8 @@ fn begin_v8() {
         // Workers and tests are on threads that began before this.
         let platform = v8::new_unprotected_default_platform(HELPERS, false);
         v8::V8::initialize_platform(platform.make_shared());
+        #[cfg(feature = "profile")]
+        profile::set_flags();
         v8::V8::initialize();
     });
 }
@@ -568,6 +573,8 @@ impl Host {
         if let Some(profile) = &mut self.profile {
             profile.next(isolate, &self.context);
         }
+        #[cfg(feature = "profile")]
+        let begin = Instant::now();
         let answer = {
             v8::scope_with_context!(let scope, &mut *isolate, &self.context);
             let engine = Local::new(scope, &self.engine);
@@ -588,11 +595,22 @@ impl Host {
             LENT.set(lent);
             answer
         };
-        // What V8 has to do on this thread, such as the end of cleaning up.
-        let platform = v8::V8::get_current_platform();
-        while Platform::pump_message_loop(&platform, isolate, false) {}
+        work_a_little(isolate);
+        #[cfg(feature = "profile")]
+        if let Some(profile) = &mut self.profile {
+            profile.done(name, begin);
+        }
         answer
     }
+}
+
+/// What V8 has to do on this thread, such as cleaning up. That comes in hundreds
+/// of small steps, and each one asks for the next: all at once, a game would stand
+/// still for 25 ms. What is left waits for the next call.
+fn work_a_little(isolate: &mut OwnedIsolate) {
+    let platform = v8::V8::get_current_platform();
+    let begin = Instant::now();
+    while Platform::pump_message_loop(&platform, isolate, false) && begin.elapsed() < MOST_WORK {}
 }
 
 fn run<'s>(

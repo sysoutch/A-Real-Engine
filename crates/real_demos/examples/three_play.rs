@@ -7,7 +7,8 @@
 //! begins when the page draws its first picture, because some load for long:
 //! `1:+KeyW 2:-KeyW 2:+Left 2.5:-Left 3:look=200,-20 3.5:shot=after 4:end`.
 //! `look` moves the mouse by so many pixels, a bit in each picture until the next
-//! action. `shot` saves a picture under that name. `at=640,360` puts the mouse there.
+//! action. `count` begins to measure how long steps take, without the loading before.
+//! `shot` saves a picture under that name. `at=640,360` puts the mouse there.
 //!
 //! Two players of a game over the network fit into one program, which plays them in
 //! turn: behind the size follow a second project and what to do in it.
@@ -44,6 +45,7 @@ mod native {
         Look(Vec2),
         At(Vec2),
         Shot(String),
+        Count,
         End,
     }
 
@@ -61,6 +63,9 @@ mod native {
     fn action(text: &str) -> Option<Action> {
         if text == "end" {
             return Some(Action::End);
+        }
+        if text == "count" {
+            return Some(Action::Count);
         }
         if let Some(name) = text.strip_prefix("shot=") {
             return Some(Action::Shot(name.into()));
@@ -132,7 +137,8 @@ mod native {
         next: usize,
         time: f32,
         look: Vec2,
-        took: Vec<f32>,
+        /// When each step was, in seconds, and how long it took, in milliseconds.
+        took: Vec<(f32, f32)>,
     }
 
     impl Player {
@@ -196,6 +202,7 @@ mod native {
                         let path = pictures.join(format!("{name}.png"));
                         shoot(&mut self.app, &mut self.renderer, self.size, &path);
                     }
+                    Action::Count => self.took.clear(),
                     Action::End => return false,
                 }
             }
@@ -205,7 +212,8 @@ mod native {
             self.app.world.resource_mut::<Input>().mouse_delta += self.look;
             let begin = Instant::now();
             step(&mut self.app);
-            self.took.push(begin.elapsed().as_secs_f32() * 1e3);
+            let took = begin.elapsed().as_secs_f32() * 1e3;
+            self.took.push((self.time, took));
             self.time += STEP;
             true
         }
@@ -215,8 +223,8 @@ mod native {
             if took.is_empty() {
                 return;
             }
-            took.sort_by(f32::total_cmp);
-            let one = |share: f32| took[((took.len() - 1) as f32 * share) as usize];
+            took.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let one = |share: f32| took[((took.len() - 1) as f32 * share) as usize].1;
             println!(
                 "{} steps, half of them within {:.1} ms, most within {:.1} ms, slowest {:.0} ms",
                 took.len(),
@@ -224,6 +232,19 @@ mod native {
                 one(0.95),
                 one(1.0)
             );
+            // One slow step among fast ones is seen as a hitch, and no average shows it.
+            let slower = |than: f32| took.iter().filter(|(_, ms)| *ms > than).count();
+            println!(
+                "hitches: {} longer than 17 ms, {} than 25 ms, {} than 33 ms",
+                slower(17.0),
+                slower(25.0),
+                slower(33.0)
+            );
+            let slowest = took.iter().rev().take(8);
+            let slowest: Vec<_> = slowest
+                .map(|(at, ms)| format!("{ms:.0} at {at:.1} s"))
+                .collect();
+            println!("slowest: {}", slowest.join(", "));
         }
     }
 
