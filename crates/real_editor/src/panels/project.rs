@@ -144,6 +144,13 @@ impl Workspace {
             let limits = [30, 60, 90, 120, 144, 240, 0];
             frames(ui, "frame limit", &mut settings.most_frames, &limits, hint);
             ui.end_row();
+            inspector::name(ui, "Wait for the display");
+            let mut waits = !settings.free_frames;
+            widgets::check(ui, &mut waits).on_hover_text(
+                "Each picture waits until the display begins its next turn, known as vertical sync or V-Sync. Without it an exported game draws as many as the computer can, up to the frame limit, and answers the mouse sooner, but fast movement can show a horizontal tear. A script can change it with quality.set_wait_for_display.",
+            );
+            settings.free_frames = !waits;
+            ui.end_row();
             inspector::name(ui, "In the background");
             let hint = "The same while another window is in front of the game. It goes on, but leaves the computer to the other program.";
             let limits = [5, 15, 30, 60, 0];

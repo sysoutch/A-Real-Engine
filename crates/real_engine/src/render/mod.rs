@@ -6,6 +6,8 @@ mod aside;
 mod blocks;
 mod bounce;
 mod compress;
+#[cfg(not(target_arch = "wasm32"))]
+mod crew;
 mod culling;
 mod day;
 mod decode;
@@ -33,6 +35,7 @@ mod shadow;
 mod skin;
 mod sky;
 mod standing;
+mod stencil;
 mod steps;
 mod terrain;
 #[cfg(test)]
@@ -68,6 +71,7 @@ pub use skin::{Bone, BoneWeights, Skin};
 pub use sky::{SkyPreset, Skybox};
 pub(crate) use standing::{dress_standing_sprites, StandingParts};
 pub use standing::{Standing, StandingLook};
+pub use stencil::*;
 pub use steps::simpler_versions;
 pub use tiles::TileBlock;
 pub(crate) use trail::leave_trails;

@@ -142,6 +142,7 @@ pub(super) fn same_besides_numbers(one: &Material, other: &Material) -> bool {
         && one.surface_texture == other.surface_texture
         && one.emissive_texture == other.emissive_texture
         && one.covers == other.covers
+        && one.stencil == other.stencil
         && one.plain_shadow == other.plain_shadow
         && one.no_shadows == other.no_shadows
         && one.no_fog == other.no_fog

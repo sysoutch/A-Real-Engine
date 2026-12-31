@@ -33,6 +33,8 @@ struct Next {
 pub struct WindowSurface {
     pub(super) surface: wgpu::Surface<'static>,
     pub(super) config: wgpu::SurfaceConfiguration,
+    /// The configuration changed since the surface got it.
+    changed: bool,
 }
 
 impl WindowSurface {
@@ -65,7 +67,23 @@ impl WindowSurface {
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&opened.device, &config);
         let renderer = Renderer::new(&adapter, opened, config.format);
-        Ok((renderer, Self { surface, config }))
+        let window = Self {
+            surface,
+            config,
+            changed: false,
+        };
+        Ok((renderer, window))
+    }
+
+    /// Whether pictures are shown at once instead of waiting for the display. Has no effect
+    /// in a browser, and where the graphics card only offers the other.
+    pub fn set_free(&mut self, free: bool) {
+        let mode = match free && cfg!(not(target_arch = "wasm32")) {
+            true => wgpu::PresentMode::AutoNoVsync,
+            false => wgpu::PresentMode::AutoVsync,
+        };
+        self.changed |= mode != self.config.present_mode;
+        self.config.present_mode = mode;
     }
 
     /// Gets the next picture, lets `paint` fill it, and shows it. Skips the
@@ -115,6 +133,9 @@ impl WindowSurface {
         if (self.config.width, self.config.height) != (width, height) {
             self.config.width = width;
             self.config.height = height;
+            self.changed = true;
+        }
+        if std::mem::take(&mut self.changed) {
             self.surface.configure(&renderer.device, &self.config);
         }
         true

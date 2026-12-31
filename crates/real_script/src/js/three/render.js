@@ -541,6 +541,7 @@ const TRAITS = [
   "flatShading", "vertexColors", "wireframe", "visible", "side", "blending", "transmission", "opacity", "transparent", "alphaTest",
   "alphaHash", "depthTest", "depthWrite", "forceSinglePass", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "metalness",
   "roughness", "clearcoat", "clearcoatRoughness", "shininess", "emissiveIntensity", "clippingPlanes", "toneMapped",
+  "stencilWrite", "stencilFunc", "stencilRef", "stencilFuncMask", "stencilWriteMask", "stencilFail", "stencilZFail", "stencilZPass",
 ];
 const OPACITY = TRAITS.indexOf("opacity");
 const MAPS = ["normalMap", "emissiveMap", "aoMap", "roughnessMap", "metalnessMap"];
@@ -687,8 +688,9 @@ function isWhole(sent, m) {
   return same;
 }
 
-/** `waits` says that it may come with a later picture. Then its entry is `late`. */
-function materialOf(material, object, waits) {
+/** `waits` says that it may come with a later picture. Then its entry is `late`. So it is with `ahead` until a thread
+ * has translated its shader. */
+function materialOf(material, object, waits, ahead) {
   const sent = stateOf(material, object);
   const written = hasProgram(material) && !object?.isPoints;
   if (object?.isPoints && material.isShaderMaterial) hint("points cannot have a shader of the page yet, so they get a plain color");
@@ -701,7 +703,9 @@ function materialOf(material, object, waits) {
     if (sent.seen === round) return sent.entry;
   } else {
     sent.entry = keep("materials", () => sent.disposed);
+    // The engine forgot it, so whatever was noted about it has to be sent once more.
     sent.was = "";
+    sent.whole = sent.numbers = null;
   }
   sent.seen = round;
   const m = material;
@@ -734,7 +738,7 @@ function materialOf(material, object, waits) {
   let program = null;
   if (written) {
     if (!lit && !m.isMeshBasicMaterial && !m.isShaderMaterial) hint(`${m.type}: \`onBeforeCompile\` has no effect for this kind`);
-    else program = programOf(sent, m, { renderer: cutter, instanced, spread, tinted, cuts: (cuts?.length ?? 0) / 4, fog, rough, metal, nextId: () => ++ids, round, waits });
+    else program = programOf(sent, m, { renderer: cutter, instanced, spread, tinted, cuts: (cuts?.length ?? 0) / 4, fog, rough, metal, nextId: () => ++ids, round, waits, ahead });
   }
   sent.entry.late = program === undefined;
   if (sent.entry.late) {
@@ -779,6 +783,8 @@ function materialOf(material, object, waits) {
     covers: m.depthWrite && (m.side !== DoubleSide || m.forceSinglePass === true),
     cuts,
     offset: m.polygonOffset ? [m.polygonOffsetFactor, m.polygonOffsetUnits] : undefined,
+    stencil: m.stencilWrite
+      ? [m.stencilFunc, m.stencilRef, m.stencilFuncMask, m.stencilWriteMask, m.stencilFail, m.stencilZFail, m.stencilZPass] : undefined,
     uv: uvOf(map ?? m.alphaMap ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
   };
   let glow = null;
@@ -1497,19 +1503,24 @@ function isHeard() {
   }
 }
 
+function prepare({ renderer, material, object, fog: scenes }, ahead) {
+  cutter = renderer;
+  fog = scenes;
+  // Pages change a material and ask again before the next picture.
+  stateOf(material, object).seen = null;
+  return materialOf(material, object, true, ahead);
+}
+
 function prepareAsked(longest) {
   if (!asked.length) return;
   const before = [cutter, fog, waiting];
   const begun = Date.now();
+  // Threads translate all new shaders at the same time. Then only these are left.
+  if (longest === Infinity) asked = asked.filter((one) => prepare(one, true).late);
   let at = 0;
   for (; at < asked.length && Date.now() - begun < longest; at++) {
-    const one = asked[at];
-    cutter = one.renderer;
-    fog = one.fog;
-    // Pages change a material and ask again before the next picture.
-    stateOf(one.material, one.object).seen = null;
     // In browsers a picture has time for one new shader.
-    if (materialOf(one.material, one.object, true).late) break;
+    if (prepare(asked[at], false).late) break;
   }
   asked = asked.slice(at);
   [cutter, fog, waiting] = before;

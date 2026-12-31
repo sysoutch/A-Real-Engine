@@ -8,13 +8,17 @@ use bevy_ecs::prelude::Resource;
 use web_time::Instant;
 
 /// How many pictures a second a game draws at most. 0 is as many as the display
-/// shows. Can be changed while the game runs.
+/// shows, or as the computer can with `free`. Can be changed while the game runs.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FrameRate {
     pub most: u32,
     /// The same while another window is in front. In a browser this has no
     /// effect, because browsers stop hidden pages themselves.
     pub in_background: u32,
+    /// Pictures are shown as soon as they are ready, also in the middle of a turn of the
+    /// display. That is as fast as the computer can, and the mouse is answered sooner, but
+    /// fast movement can show a horizontal tear. Browsers always wait for the display.
+    pub free: bool,
 }
 
 impl FrameRate {
@@ -288,6 +292,7 @@ mod tests {
         let rate = FrameRate {
             most: 60,
             in_background: 15,
+            ..Default::default()
         };
         assert_eq!((rate.now(true), rate.now(false)), (60, 15));
         assert_eq!(FrameRate::default().now(false), 0);

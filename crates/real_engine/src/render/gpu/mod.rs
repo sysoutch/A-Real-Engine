@@ -79,7 +79,11 @@ pub(super) use {
     uniforms::{Instance, Lamp, LineVertex},
 };
 
+/// Of the scene depth, which shaders read.
 pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// Of the picture itself, see [`Stencil`](super::Stencil). Every graphics card has it,
+/// and far away it is as exact as [`DEPTH`].
+pub(super) const DEPTH_STENCIL: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 
 /// What the renderer remembers from picture to picture of one camera. Each image
 /// that a camera draws has its own, or they would undo each other's work.

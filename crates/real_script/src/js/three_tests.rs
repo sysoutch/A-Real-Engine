@@ -141,6 +141,14 @@ fn html_becomes_elements() {
         note([box.textContent, box.firstChild, old.parentNode].join(" "));
         box.innerHTML = "</p><b>open";
         note([box.children.length, box.firstChild.textContent].join(" "));
+        const [first, second, third, fourth] = ["a", "b", "c", "d"].map((name) => document.createElement(name));
+        box.replaceChildren(second);
+        second.before(first);
+        second.after(fourth);
+        box.insertBefore(third, fourth);
+        box.prepend(fourth);
+        note([...box.children.map((one) => one.tagName), third.previousElementSibling === second, third.nextElementSibling].join(" "));
+        note([box.firstElementChild === fourth, box.lastElementChild === third, box.childElementCount].join(" "));
         "#,
         1,
     );
@@ -152,7 +160,9 @@ fn html_becomes_elements() {
             "50% 2 Hop & go on true",
             "gone 0",
             "1 < 2  ",
-            "1 open"
+            "1 open",
+            "D A B C true ",
+            "true true 4"
         ]
     );
 }
@@ -590,6 +600,7 @@ fn a_page_splits_the_screen_and_cuts_things() {
         mask.needsUpdate = true;
         scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({
           alphaMap: mask, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+          stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, stencilFuncMask: 3,
           clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.25)],
         })));
         renderer.setScissorTest(true);
@@ -619,6 +630,12 @@ fn a_page_splits_the_screen_and_cuts_things() {
         .expect("something is cut");
     assert_eq!(cut.cuts, [Vec4::new(0.0, -1.0, 0.0, 0.25)]);
     assert_eq!(cut.depth_offset, Vec2::new(-2.0, -4.0));
+    let rim = cut.stencil.expect("it uses the stencil buffer");
+    assert_eq!(
+        (rim.test, rim.shown),
+        (StencilTest::NotEqual, StencilChange::Replace)
+    );
+    assert_eq!((rim.reference, rim.read, rim.write), (1, 3, 255));
     let images = app.world.resource::<Assets<Image>>();
     let mask = images.get(cut.texture.unwrap()).unwrap();
     assert_eq!([mask.rgba[3], mask.rgba[7]], [0, 128]);
@@ -2215,6 +2232,48 @@ fn materials_that_rested_still_change() {
     assert_ne!(steps[2].2, steps[3].2, "a number of a shader");
     assert_ne!(steps[3].2, steps[4].2, "a color of a shader");
     assert_eq!((steps[4].3, steps[5].3), (2, 3), "what was hidden");
+}
+
+/// What was not shown for long is forgotten, and described again once it comes back, like the gun of somebody who used
+/// another one meanwhile.
+#[test]
+fn forgotten_materials_are_described_again() {
+    let page = r#"
+        import * as THREE from "three";
+        const [scene, camera, renderer] = [new THREE.Scene(), new THREE.PerspectiveCamera(), new THREE.WebGLRenderer()];
+        const plain = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
+        const own = new THREE.ShaderMaterial({
+          uniforms: { strength: { value: 0.25 } },
+          vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+          fragmentShader: "uniform float strength; void main() { gl_FragColor = vec4(strength); }",
+        });
+        const gun = new THREE.Group();
+        for (const material of [plain, own]) { const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material); mesh.position.z = -5; gun.add(mesh); }
+        scene.add(gun);
+        let n = 0;
+        renderer.setAnimationLoop(() => {
+          // A material that is thrown away is forgotten sooner, and may be used again.
+          if (++n === 6) { gun.visible = false; plain.dispose(); own.dispose(); }
+          if (n === 130) gun.visible = true;
+          renderer.render(scene, camera);
+        });
+    "#;
+    let look = |frames: usize| {
+        let (mut app, _) = run(page, frames);
+        let mut shown = app.world.query::<&MeshRenderer>();
+        let shown: Vec<_> = shown.iter(&app.world).map(|shown| shown.material).collect();
+        let materials = app.world.resource::<Assets<Material>>();
+        let mut all: Vec<String> = shown
+            .iter()
+            .filter_map(|handle| materials.get(*handle))
+            .map(|one| format!("{} {} {:?}", one.color, one.shader.is_some(), one.numbers))
+            .collect();
+        all.sort();
+        all
+    };
+    let before = look(5);
+    assert_eq!(before.len(), 2);
+    assert_eq!(before, look(134));
 }
 
 /// Sprites look at the camera in every picture, also when nothing but the camera moves.

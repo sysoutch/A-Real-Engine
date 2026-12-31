@@ -705,12 +705,13 @@ impl Runner {
         even_rate(most, self.display())
     }
 
-    /// How many pictures a second the display shows, if that is known.
+    /// How many pictures a second the display shows, if that is known and pictures wait for it.
     fn display(&self) -> Option<f32> {
         #[cfg(target_arch = "wasm32")]
         return self.beat.rate();
         #[cfg(not(target_arch = "wasm32"))]
         self.refresh_rate
+            .filter(|_| !self.app.world.resource::<FrameRate>().free)
     }
 
     fn draw(&mut self) {
@@ -724,6 +725,7 @@ impl Runner {
         }
         if let Some((renderer, surface)) = &mut self.graphics {
             let world = &mut self.app.world;
+            surface.set_free(world.resource::<FrameRate>().free);
             surface.draw_world(renderer, world, (width, height));
             if self.comeback.is_away() && !renderer.is_waiting() && !renderer.is_lost() {
                 self.comeback.is_back();
@@ -907,13 +909,13 @@ impl Runner {
     fn wait_for_turn(&self) -> Option<std::time::Duration> {
         let now = Instant::now();
         let rate = self.rate();
-        let left = match self.refresh_rate {
+        let left = match self.display() {
             Some(display) => self.pacer.wait_before_turn(now, rate, display),
             None => self.pacer.wait(now, rate, None),
         };
         // Without a limit, drawing itself waits for the display.
         let waits = |display: f32| rate > 0.0 && display > rate + 1.0;
-        if left.is_none() && self.refresh_rate.is_some_and(waits) {
+        if left.is_none() && self.display().is_some_and(waits) {
             wait_for_display();
         }
         left

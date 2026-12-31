@@ -627,6 +627,10 @@ impl Renderer {
                     extent(targets.size),
                 );
             }
+            let store = match last {
+                true => wgpu::StoreOp::Discard,
+                false => wgpu::StoreOp::Store,
+            };
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -646,13 +650,15 @@ impl Renderer {
                         } else {
                             wgpu::LoadOp::Load
                         },
-                        store: if last {
-                            wgpu::StoreOp::Discard
-                        } else {
-                            wgpu::StoreOp::Store
-                        },
+                        store,
                     }),
-                    stencil_ops: None,
+                    stencil_ops: Some(wgpu::Operations {
+                        load: match first {
+                            true => wgpu::LoadOp::Clear(0),
+                            false => wgpu::LoadOp::Load,
+                        },
+                        store,
+                    }),
                 }),
                 ..Default::default()
             });

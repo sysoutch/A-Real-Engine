@@ -11,8 +11,10 @@ use real_engine::prelude::*;
 use real_engine::render::{Bone, BoneWeights, Skin, Vertex};
 use real_scene::{Loading, Prefabs, SceneEntity};
 
-use super::glsl::{self, Picture};
+use super::glsl::Picture;
 use crate::data::{map, Data};
+
+mod ahead;
 
 /// The files that scripts can import without having them.
 pub(super) const FILES: &[(&str, &str)] = &[
@@ -742,6 +744,7 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
         }
         "tint" => tint(world, values),
         "program" => return Ok(program(world, &fields)),
+        "program_ahead" => return Ok(ahead::begin(world, &fields).into()),
         "scene" => scene(world, &fields),
         "over" => over(world, &fields),
         "target" => target(world, &fields)?,
@@ -1085,7 +1088,42 @@ fn material(world: &mut World, fields: &Fields) -> Material {
     if let [slope, steps] = fields.numbers("offset")[..] {
         made.depth_offset = Vec2::new(slope, steps);
     }
+    made.stencil = stencil(&fields.numbers("stencil"));
     made
+}
+
+/// The numbers that three.js has for tests and changes are those of WebGL.
+fn stencil(numbers: &[f32]) -> Option<Stencil> {
+    let numbers = <[f32; 7]>::try_from(numbers).ok()?;
+    let [test, reference, read, write, failed, hidden, shown] = numbers.map(|one| one as u32);
+    let change = |number: u32| match number {
+        0 => StencilChange::Zero,
+        5386 => StencilChange::Invert,
+        7681 => StencilChange::Replace,
+        7682 => StencilChange::Increment,
+        7683 => StencilChange::Decrement,
+        34055 => StencilChange::IncrementWrap,
+        34056 => StencilChange::DecrementWrap,
+        _ => StencilChange::Keep,
+    };
+    Some(Stencil {
+        test: match test {
+            512 => StencilTest::Never,
+            513 => StencilTest::Less,
+            514 => StencilTest::Equal,
+            515 => StencilTest::LessEqual,
+            516 => StencilTest::Greater,
+            517 => StencilTest::NotEqual,
+            518 => StencilTest::GreaterEqual,
+            _ => StencilTest::Always,
+        },
+        reference: reference as u8,
+        read: read as u8,
+        write: write as u8,
+        failed: change(failed),
+        hidden: change(hidden),
+        shown: change(shown),
+    })
 }
 
 /// Another color and opacity for a material that stays what it is otherwise.
@@ -1106,9 +1144,8 @@ fn tint(world: &mut World, values: &[Data]) {
     }
 }
 
-/// Gets a shader of the page ready. Gives what its materials and shapes have to
-/// bring, or what is wrong with it.
-fn program(world: &mut World, fields: &Fields) -> Data {
+/// What a shader is made from.
+fn source(fields: &Fields) -> ahead::Source {
     let names = fields.texts("pictures");
     let ways = fields.numbers("ways");
     let pictures = names.into_iter().zip(ways).map(|(name, ways)| {
@@ -1126,21 +1163,21 @@ fn program(world: &mut World, fields: &Fields) -> Data {
             behind: has(BEHIND),
         }
     });
-    let made = glsl::translate(
-        fields.text("vertex"),
-        fields.text("fragment"),
-        pictures.collect(),
-    );
-    let failed = |message: String| map([("problem", message.into())]);
-    let mut made = match made {
-        Ok(made) => made,
-        Err(message) => return failed(message),
-    };
-    made.program.copies = fields.flag("copies");
-    let shader = Shader::whole(made.program);
-    if let Some(problem) = shader.problem {
-        return failed(problem.to_string());
+    ahead::Source {
+        corners: fields.text("vertex").into(),
+        pixels: fields.text("fragment").into(),
+        pictures: pictures.collect(),
+        copies: fields.flag("copies"),
     }
+}
+
+/// Gets a shader of the page ready. Gives what its materials and shapes have to
+/// bring, or what is wrong with it.
+fn program(world: &mut World, fields: &Fields) -> Data {
+    let (made, shader) = match ahead::take(world, fields) {
+        Ok(made) => made,
+        Err(problem) => return map([("problem", problem.into())]),
+    };
     asset(world, programs, fields.id("id").unwrap_or(0), shader);
     let number = |value: usize| Data::Number(value as f64);
     let values = made.values.into_iter().map(|value| {

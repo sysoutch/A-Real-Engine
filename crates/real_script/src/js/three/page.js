@@ -176,6 +176,9 @@ class Element extends Target {
   get childNodes() { return this.children; }
   get firstChild() { return this.children[0] ?? null; }
   get lastChild() { return this.children.at(-1) ?? null; }
+  get firstElementChild() { return this.firstChild; }
+  get lastElementChild() { return this.lastChild; }
+  get childElementCount() { return this.children.length; }
   get isConnected() { return pathOf(this).includes(document); }
   get clientWidth() { return now.width; }
   get clientHeight() { return now.height; }
@@ -232,8 +235,24 @@ class Element extends Target {
       this.children.push(child);
     }
   }
-  prepend(...all) { this.append(...all); }
-  insertBefore(child) { return this.appendChild(child); }
+  prepend(...all) { this._insert(0, all); }
+  insertBefore(child, other) {
+    if (other) other.before(child);
+    else this.append(child);
+    return child;
+  }
+  before(...all) { this.parentNode?._insert(this._place(), all); }
+  after(...all) { this.parentNode?._insert(this._place() + 1, all); }
+  _place() { return this.parentNode.children.indexOf(this); }
+  /** Puts elements before the one that is at `place` now. */
+  _insert(place, all) {
+    const next = this.children[place], made = all.filter((one) => one instanceof Element && one !== next);
+    for (const one of made) one.remove();
+    for (const one of made) one.parentNode = this;
+    this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, ...made);
+  }
+  get previousElementSibling() { return (this.parentNode && this.parentNode.children?.[this._place() - 1]) ?? null; }
+  get nextElementSibling() { return (this.parentNode && this.parentNode.children?.[this._place() + 1]) ?? null; }
   replaceChildren(...all) {
     [...this.children].forEach((child) => child.remove());
     this.append(...all);

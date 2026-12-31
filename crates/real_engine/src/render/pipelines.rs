@@ -10,10 +10,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::aside::{Aside, Started};
+#[cfg(not(target_arch = "wasm32"))]
+use super::crew::Crew;
 use super::features::{Features, GroundParts};
-use super::gpu::{Instance, LineVertex, DEPTH};
+use super::gpu::{Instance, LineVertex, DEPTH, DEPTH_STENCIL};
 use super::own_shader::{Part, EXTRAS_WITH_BONES, EXTRA_PLACES};
 use super::packed::Packed;
+use super::stencil::Stencil;
 use super::{
     shaders, BoneWeights, Detail, Material, Quality, QualityLevel, QualityPart, Shader,
     ShaderProblem, Surface, Transparency, ViewMode,
@@ -93,6 +96,7 @@ pub(super) struct Look {
     pub view: ViewMode,
     /// How far it is moved in depth: by its slope and by steps, in quarters.
     pub offset: [i16; 2],
+    pub stencil: Option<Stencil>,
 }
 
 /// Offsets in depth are whole numbers, so that programs can be compared.
@@ -146,6 +150,7 @@ impl Look {
                 .to_array()
                 .map(|part| (part * OFFSET_STEPS) as i16),
             view: ViewMode::Material,
+            stencil: material.stencil.filter(Stencil::does_something),
         }
     }
 
@@ -634,6 +639,9 @@ struct Later {
 /// one, the thread broke off.
 type Outcome = (Key, u32, Option<(wgpu::RenderPipeline, Option<String>)>);
 
+/// A program that a thread makes, and for how many samples.
+type Job = (Key, u32);
+
 /// Makes programs on threads of their own, while the window goes on answering the
 /// system. A single one can take many seconds when it is made for the first time.
 struct Beside {
@@ -643,8 +651,10 @@ struct Beside {
     asked: Vec<Key>,
     /// How many things this picture draws, and how many of them have no program yet.
     things: (usize, usize),
-    /// What threads work on, and for how many samples.
-    running: Vec<(Key, u32)>,
+    /// What threads work on or will soon, and for how many samples.
+    running: Vec<Job>,
+    #[cfg(not(target_arch = "wasm32"))]
+    crew: Crew<Job>,
     done: (Sender<Outcome>, Receiver<Outcome>),
     /// The last picture had to wait. What no picture needs yet comes later.
     behind: bool,
@@ -675,6 +685,8 @@ impl Default for Beside {
             asked: Vec::new(),
             things: (0, 0),
             running: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            crew: Crew::new(most_threads()),
             done: channel(),
             behind: false,
             patience: None,
@@ -720,22 +732,27 @@ impl Beside {
         }
     }
 
-    /// Half of the processor at most, because the rest of the program goes on.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn is_full(&self) -> bool {
-        self.running.len() >= Self::most()
-    }
-
-    /// Whether there is room for what no picture needs yet. One thread stays free for
-    /// what a picture waits for.
+    /// Whether more of what no picture needs yet may stand in line.
     fn has_room(&self) -> bool {
-        self.running.len() < (Self::most() - 1).max(1)
+        self.running.len() < MOST_IN_LINE
     }
 
-    fn most() -> usize {
-        let cores = std::thread::available_parallelism().map_or(2, |cores| cores.get());
-        (cores / 2).clamp(1, MOST_THREADS)
+    /// Leaves out what no thread has begun.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn forget(&mut self) {
+        let forgotten = self.crew.forget();
+        self.running.retain(|job| !forgotten.contains(job));
     }
+
+    #[cfg(target_arch = "wasm32")]
+    fn forget(&mut self) {}
+}
+
+/// Half of the processor at most, because the rest of the program goes on.
+#[cfg(not(target_arch = "wasm32"))]
+fn most_threads() -> usize {
+    let cores = std::thread::available_parallelism().map_or(2, |cores| cores.get());
+    (cores / 2).clamp(1, MOST_THREADS)
 }
 
 /// Tells that a program is finished, also if its thread breaks off.
@@ -753,7 +770,14 @@ impl Drop for Tell {
     }
 }
 
-const MOST_THREADS: usize = 4;
+/// The first match of a large game needs hundreds of programs, and a driver that has never seen
+/// them takes a tenth of a second for each.
+#[cfg(not(target_arch = "wasm32"))]
+const MOST_THREADS: usize = 8;
+
+/// So many programs may wait for a thread. A script can be busy for a second before the next
+/// picture brings more, and the threads need something to do meanwhile.
+const MOST_IN_LINE: usize = 256;
 
 /// So many looks of things can always be left out of a picture for a moment. Their shadows and depths
 /// do not count.
@@ -1201,7 +1225,11 @@ impl Maker {
                 ..Default::default()
             },
             depth_stencil: (!pipeline.is_screen_pass()).then(|| wgpu::DepthStencilState {
-                format: if shadow || still { SHADOW } else { DEPTH },
+                format: match depth_only {
+                    true if shadow || still => SHADOW,
+                    true => DEPTH,
+                    false => DEPTH_STENCIL,
+                },
                 depth_write_enabled: Some((solid || covers) && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
                     // Things that mirror are drawn twice, at the same depth.
@@ -1218,7 +1246,11 @@ impl Maker {
                     | Pipeline::Lines => wgpu::CompareFunction::LessEqual,
                     _ => wgpu::CompareFunction::Always,
                 }),
-                stencil: Default::default(),
+                stencil: match pipeline {
+                    Pipeline::Mesh(Look { stencil, .. }) => stencil,
+                    _ => None,
+                }
+                .map_or_else(Default::default, |stencil| stencil.state()),
                 bias: if shadow {
                     wgpu::DepthBiasState {
                         constant: 2,
@@ -1291,6 +1323,7 @@ pub(super) struct Pipelines {
 impl Drop for Pipelines {
     /// Drivers may crash if the program ends while they are at work.
     fn drop(&mut self) {
+        self.beside.forget();
         while !self.beside.running.is_empty() {
             match self.beside.done.1.recv() {
                 Ok((key, samples, _)) => {
@@ -1414,17 +1447,17 @@ impl Pipelines {
         self.beside.until.is_some()
     }
 
-    /// Whether threads are at work on programs of materials.
-    pub fn is_making_own(&mut self) -> bool {
+    /// Whether threads are at work on programs that things are drawn with now.
+    pub fn is_making_things(&mut self) -> bool {
         self.take_finished();
-        let running = &self.beside.running;
-        running
-            .iter()
-            .any(|((pipeline, _), _)| pipeline.own().is_some())
+        let mut coming = self.beside.running.iter().map(|(key, _)| *key);
+        coming.any(|key| key.0.is_of_thing() && key == self.key(key.0))
     }
 
-    /// Whether threads are still at work. Until they are done, this cannot go away.
+    /// Whether threads are still at work. Until they are done, this cannot go away, so they
+    /// begin nothing more.
     pub fn is_making(&mut self) -> bool {
+        self.beside.forget();
         self.take_finished();
         !self.beside.running.is_empty()
     }
@@ -1451,7 +1484,7 @@ impl Pipelines {
                 return false;
             }
             for key in &asked {
-                self.make_beside(device, *key);
+                self.make_beside(device, *key, true);
             }
             self.beside.asked = asked;
             let (until, goes_on) =
@@ -1523,19 +1556,22 @@ impl Pipelines {
 
     /// Browsers have no such threads, and [`Self::hurry`] does nothing in them.
     #[cfg(target_arch = "wasm32")]
-    fn make_beside(&mut self, _: &wgpu::Device, _: Key) {}
+    fn make_beside(&mut self, _: &wgpu::Device, _: Key, _: bool) {}
 
-    /// Lets a thread make a program, if one is free.
+    /// Lets a thread make a program. What a picture waits for comes first.
     #[cfg(not(target_arch = "wasm32"))]
-    fn make_beside(&mut self, device: &wgpu::Device, key: Key) {
+    fn make_beside(&mut self, device: &wgpu::Device, key: Key, is_urgent: bool) {
         let job = (key, self.maker.samples);
-        if self.beside.running.contains(&job) || self.beside.is_full() {
+        if self.beside.running.contains(&job) {
+            if is_urgent {
+                self.beside.crew.hurry(&job);
+            }
             return;
         }
         let (device, maker) = (device.clone(), self.maker.clone());
         let module = self.module(&device, key.0).clone();
         let to = self.beside.done.0.clone();
-        let started = std::thread::Builder::new().spawn(move || {
+        let is_coming = self.beside.crew.add(job, is_urgent, move || {
             let mut tell = Tell {
                 result: Some((job.0, job.1, None)),
                 to,
@@ -1555,7 +1591,7 @@ impl Pipelines {
             let problem = problem.map(|error| error.to_string());
             tell.result = Some((job.0, job.1, Some((made, problem))));
         });
-        if started.is_ok() {
+        if is_coming {
             self.beside.running.push(job);
         }
     }
@@ -1812,7 +1848,7 @@ impl Pipelines {
         self.beside.things = things;
         if self.beside.asked.len() > asked {
             self.beside.asked.truncate(asked);
-            self.make_beside(device, self.key(pipeline));
+            self.make_beside(device, self.key(pipeline), false);
         }
         if let Some(later) = &mut self.later {
             later.missing = missing;
@@ -1875,6 +1911,7 @@ impl Pipelines {
     /// Programs are made for one number of samples, so all of the main picture
     /// have to be made anew.
     pub fn set_samples(&mut self, samples: u32) {
+        self.beside.forget();
         self.maker.samples = samples;
         self.made.retain(|(pipeline, _), _| {
             pipeline.is_screen_pass()
@@ -1956,6 +1993,8 @@ impl Pipelines {
             return;
         }
         // Somebody else may be at it already.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.beside.crew.hurry(&(key, self.maker.samples));
         while self.beside.running.contains(&(key, self.maker.samples)) {
             match self.beside.done.1.recv() {
                 Ok(result) => self.take_over(result),
@@ -2332,6 +2371,7 @@ mod tests {
             views: false,
             view: ViewMode::Material,
             offset: [0, 0],
+            stencil: None,
         };
         for surface in [
             Surface::Lit,

@@ -122,6 +122,10 @@ pub struct ProjectSettings {
     /// The same while another window is in front of the game.
     #[serde(default)]
     pub most_frames_in_background: u32,
+    /// Pictures are shown at once instead of waiting for the display, which is the
+    /// fastest a computer can, but fast movement can show a tear.
+    #[serde(default)]
+    pub free_frames: bool,
     /// The picture gets cheaper by itself where a computer or phone cannot keep
     /// up. Off in projects from before this could be chosen.
     #[serde(default)]
@@ -152,6 +156,7 @@ impl ProjectSettings {
         FrameRate {
             most: self.most_frames,
             in_background: self.most_frames_in_background,
+            free: self.free_frames,
         }
     }
 }
@@ -174,6 +179,7 @@ impl Default for ProjectSettings {
             full_screen_keys: true,
             most_frames: 60,
             most_frames_in_background: 15,
+            free_frames: false,
             auto_quality: true,
             fast_javascript: FastJavaScript::Auto,
             made_with: MadeWith::default(),

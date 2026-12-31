@@ -214,6 +214,13 @@ impl Renderer {
             return;
         }
         pass.set_pipeline(self.pipelines.get(pipeline));
+        if let Pipeline::Mesh(Look {
+            stencil: Some(stencil),
+            ..
+        }) = pipeline
+        {
+            pass.set_stencil_reference(stencil.reference.into());
+        }
         pass.set_bind_group(1, group, &[]);
         self.draw_geometry(pass, draw);
     }

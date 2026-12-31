@@ -851,7 +851,8 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   scripts that import `three`. Browsers always compile JavaScript, and **Play** in the editor never does.
 - New projects draw at most about 60 pictures a second (72 on a 144 Hz screen, so that each stays equally long), 15 while another window is in front, and
   get a cheaper picture by themselves on slow computers: `most_frames`,
-  `most_frames_in_background` (0 is no limit) and `auto_quality` in `project_settings`.
+  `most_frames_in_background` (0 is no limit) and `auto_quality` in `project_settings`. With `free_frames` they do not wait
+  for the display (V-Sync off), and scripts change it with `quality.set_wait_for_display(false)`.
   Projects from before have no limit until they are set. For a menu, scripts have
   `quality.frame_limit()` and `quality.set_frame_limit(120)`. Never count frames for time:
   use `dt`.

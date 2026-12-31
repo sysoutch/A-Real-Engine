@@ -136,18 +136,33 @@ function waysOf(one, isUsual) {
     | (isUsual ? USUAL | (0 << PLACE_BITS) : 0);
 }
 
+/** What the engine needs for a program. */
+function fieldsOf({ shader, uniforms, images }, head, { instanced, spread, tinted, nextId }, usual) {
+  const [vertex, fragment] = [shader.vertexShader, shader.fragmentShader].map((part) => head + whole(part));
+  return {
+    id: nextId(), vertex: (spread ? copiesInShader(tinted) : "") + vertex, fragment, copies: instanced && !spread,
+    pictures: images, ways: images.map((name) => waysOf(uniforms[name], name === usual)),
+  };
+}
+
 /** Programs by their text. Many materials share one. */
 let programs = new Map();
-export function forgetPrograms() { programs = new Map(); }
+/** What threads already translate, by the same text. */
+let begun = new Map();
+export function forgetPrograms() {
+  programs = new Map();
+  begun = new Map();
+}
 
 /** The picture in which a program was made that took long, as they do in browsers. */
 let busy = null;
 
 /** The program of a material, made when it is needed. `state` remembers what the
  * page made of it. Null if it cannot be shown, and undefined if another picture has
- * time for it. Several at once would make a game stand still. */
+ * time for it. Several at once would make a game stand still. With `ahead`, a thread only
+ * begins with it, and it is undefined until this is asked again without that. */
 export function programOf(state, material, ways) {
-  const { renderer, instanced, spread, tinted, cuts, fog, rough, metal, nextId, round, waits } = ways;
+  const { renderer, instanced, spread, tinted, cuts, fog, rough, metal, nextId, round, waits, ahead } = ways;
   const { isShaderMaterial } = material;
   if (state.version !== material.version || !state.shader) {
     state.version = material.version;
@@ -196,15 +211,23 @@ export function programOf(state, material, ways) {
       state.key = null;
       return undefined;
     }
-    const [vertex, fragment] = [shader.vertexShader, shader.fragmentShader].map((part) => head + whole(part));
-    const before = spread ? copiesInShader(tinted) : "";
-    const pictures = state.images;
-    const ways = pictures.map((name) => waysOf(uniforms[name], name === usual));
-    const id = nextId();
-    const made = command("program", { id, vertex: before + vertex, fragment, copies: instanced && !spread, pictures, ways });
+    let fields = begun.get(text);
+    if (fields && ahead) {
+      state.key = null;
+      return undefined;
+    }
+    fields ??= fieldsOf(state, head, ways, usual);
+    if (ahead && command("program_ahead", fields)) {
+      begun.set(text, fields);
+      state.key = null;
+      return undefined;
+    }
+    begun.delete(text);
+    const { id, pictures, ways: seen } = fields;
+    const made = command("program", fields);
     if (made.slow) busy = round;
     if (made.problem) hint(`${material.name || material.type}: its shader cannot be shown, so it looks plain. ${made.problem}`);
-    program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name, i) => name !== usual && !(ways[i] & BEHIND)) };
+    program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name, i) => name !== usual && !(seen[i] & BEHIND)) };
     if (program) program.shape = program.extras.map(({ name, at }) => `${name}${at}`).join();
     programs.set(text, program);
   }

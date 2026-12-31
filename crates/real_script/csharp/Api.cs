@@ -317,6 +317,10 @@ public static class Quality
     public static int FrameLimit() => (int)Host.Function("quality.frame_limit").Number;
     /// <summary>Draws at most so many pictures a second, such as 30, 60 or 120. Saves power and keeps a computer or phone cool. 0 is as many as the display shows.</summary>
     public static void SetFrameLimit(int most) => Host.Function("quality.set_frame_limit", most);
+    /// <summary>Whether each picture waits for the display to begin its next turn, known as vertical sync or V-Sync.</summary>
+    public static bool WaitForDisplay() => Host.Function("quality.wait_for_display").Bool;
+    /// <summary>With false, pictures are shown at once instead of waiting for the display (V-Sync off): as many as the computer can, up to the frame limit. Fast movement can then show a horizontal tear. Browsers always wait.</summary>
+    public static void SetWaitForDisplay(bool on) => Host.Function("quality.set_wait_for_display", on);
     /// <summary>Whether the quality steps down by itself.</summary>
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }

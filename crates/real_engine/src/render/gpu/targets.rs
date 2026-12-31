@@ -217,7 +217,7 @@ impl Renderer {
             scene_color_shiny: make_target(&self.device, "scene color", size, 1, format),
             color: (self.samples > 1)
                 .then(|| make_target(&self.device, "color", size, self.samples, format)),
-            depth: make_target(&self.device, "depth", size, self.samples, DEPTH),
+            depth: make_target(&self.device, "depth", size, self.samples, DEPTH_STENCIL),
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
             objects: make_target(&self.device, "objects", size, 1, OBJECTS),
             resolved_group: self.make_group(

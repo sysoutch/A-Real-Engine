@@ -156,6 +156,7 @@ impl MaterialFile {
             on_top: self.on_top,
             cuts: Vec::new(),
             depth_offset: Vec2::ZERO,
+            stencil: None,
             views: None,
             height_texture: image(&self.height_texture),
             shader,

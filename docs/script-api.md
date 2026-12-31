@@ -121,9 +121,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
 - `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
 - `quality.set(name)`: Changes the quality to `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
-- `quality.set_frame_limit(most)`: Draws at most about so many pictures a second, such as 30, 60 or 120: the nearest rate at which each stays on the display equally long, so 72 at 144 Hz. Saves power and keeps a computer or phone cool. 0 is as many as the display shows. The project's settings say what a game starts with
+- `quality.set_frame_limit(most)`: Draws at most about so many pictures a second, such as 30, 60 or 120: the nearest rate at which each stays on the display equally long, so 72 at 144 Hz. Saves power and keeps a computer or phone cool. 0 is as many as the display shows, or as the computer can after `quality.set_wait_for_display(false)`. The project's settings say what a game starts with
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
+- `quality.set_wait_for_display(on)`: With `false`, pictures are shown at once instead of waiting for the display (V-Sync off): as many as the computer can, up to the frame limit, and the mouse is answered sooner. Fast movement can then show a horizontal tear. Browsers always wait
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
+- `quality.wait_for_display()`: Whether each picture waits for the display to begin its next turn, known as *vertical sync* or V-Sync
 - `save.read(name)`: What save.write kept under this name, or nil
 - `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
 - `scene.add(name, [position])`: Adds everything in another scene to this one, which goes on, and gives a list of its objects that are in no other. The sky stays that of this scene. Their scripts start with the next picture
@@ -389,7 +391,9 @@ quality.resolution(): number
 quality.set(name: "lowest" | "low" | "medium" | "high" | "ultra"): void
 quality.setFrameLimit(most: number): void
 quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
+quality.setWaitForDisplay(on: boolean): void
 quality.textures(size: "auto" | "full" | "half" | "quarter"): void
+quality.waitForDisplay(): boolean
 save.read(name: string): any
 save.write(name: string, value: unknown): void
 scene.add(name: string, position?: Vector | null): Entity[]

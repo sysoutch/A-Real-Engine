@@ -3,6 +3,18 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Matches load faster, stencil buffer, unlimited frame rate
+
+- Taskitty 398, loading. Measured in Bottlefield's own window with 32 drinks, from the click to the match: 4.6 to 6.3 s before, 3.2 to 3.4 s now. For a program that the graphics driver has never seen, it was over 10 s and is 7.6 s now.
+  - Threads that make programs of the graphics card have a line of jobs now (`render/crew.rs`), up to eight threads on large processors, half of the processor at most. Before, each picture gave them a few, so they had nothing to do while a script was busy. What a picture waits for comes first, and one thread is kept free for that.
+  - All new shaders of a page that one `compile` asks for are translated at the same time on threads (`js/three/ahead.rs`). In browsers, which have no such threads, nothing changed.
+  - Still 1.4 s for building the map and 32 drinks, and 1.2 s for the warm-up. A first match after an update of the game or the driver waits mostly for the driver.
+- Taskitty 397, outlines. three.js can number pixels in a stencil buffer and draw elsewhere only where the number fits. The engine has this now (`render/stencil.rs`), so the outline of a drink is around it and not over it. The page `stencil` of `three_pages` compares it with the real three.js.
+- Taskitty 399. `free_frames` of a project and `quality.set_wait_for_display(false)` turn V-Sync off. With no frame limit, the menu of Bottlefield went from 180 to 1068 pictures a second, a match with 32 drinks from about 109 to 142. Browsers always wait for the display.
+- Taskitty 401. A material that was not shown for a minute was forgotten by the engine, but its note still said that nothing had changed. So it stayed invisible when it came back, such as the crosshair in the scope of a rifle. Test: `forgotten_materials_are_described_again`.
+- Pages: `before`, `after`, `insertBefore`, siblings, `firstElementChild`, `lastElementChild`, `childElementCount`.
+- Not checked: the games in browsers with the new depth and stencil format (rebuild them and run `web/check.mjs` before the next release), Linux, graphics cards of other makers.
+
 ## 2026-12-31: Long pauses of scripts can be caught
 
 - Taskitty 396, cause not found. A match with 32 drinks stood still for 2.7 seconds once and for 1.7 seconds another time, both with the version before V8 compiled everything while loading.

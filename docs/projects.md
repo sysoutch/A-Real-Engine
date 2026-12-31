@@ -191,6 +191,16 @@ the player decide, in every language:
 quality.set_frame_limit(120) -- 0 is as many as the screen shows
 ```
 
+Each picture waits until the screen begins its next turn, known as *vertical sync* or V-Sync. In games where every
+moment counts, players like to turn that off with **Wait for the display**, or from a script. Then the exported game draws
+as many pictures as the computer can, up to the limit, and answers the mouse a little sooner. Fast movement can show
+a horizontal tear, and the graphics card has more to do. Browsers always wait.
+
+```lua
+quality.set_wait_for_display(false)
+quality.set_frame_limit(0) -- as many as the computer can
+```
+
 Movement does not depend on it, as long as scripts use `dt`, the time since the last picture.
 
 The editor saves power as well: it draws at full speed while you work, less often when you

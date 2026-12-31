@@ -8,7 +8,7 @@ use glam::{IVec2, Mat2, Mat4, Vec2, Vec3, Vec4};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Mesh, Shader, ShaderValue};
+use super::{Mesh, Shader, ShaderValue, Stencil};
 use crate::assets::{Assets, Handle};
 use crate::transform::Transform;
 
@@ -499,6 +499,8 @@ pub struct Material {
     /// Pulls it nearer to the camera when both lie in the same place, such as a mark on
     /// a wall: by its slope, and by the smallest steps of depth. Below zero is nearer.
     pub depth_offset: Vec2,
+    /// What it does with the stencil buffer. For [`Surface::Lit`] and [`Surface::Toon`].
+    pub stencil: Option<Stencil>,
     /// The image has pictures from all around, see [`SpriteViews`](super::SpriteViews).
     /// The engine makes such materials itself.
     pub views: Option<[Vec4; 4]>,
@@ -604,6 +606,7 @@ impl Material {
             on_top: false,
             cuts: Vec::new(),
             depth_offset: Vec2::ZERO,
+            stencil: None,
             views: None,
         }
     }
