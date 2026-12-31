@@ -1,5 +1,6 @@
 //! The graphics card's programs. Each one is built when it is first needed.
 
+use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -1242,7 +1243,7 @@ pub(super) struct Pipelines {
     maker: Maker,
     /// Those that draw into the scene exist once for each kind of picture: true
     /// for one that keeps true light.
-    made: HashMap<(Pipeline, bool), wgpu::RenderPipeline>,
+    made: FxHashMap<(Pipeline, bool), wgpu::RenderPipeline>,
     /// By the version of the asset, which only grows.
     modules: HashMap<u64, OwnModules>,
     /// Programs of shader files that may still turn out to be wrong.
@@ -1306,7 +1307,7 @@ impl Pipelines {
                 occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
                 samples,
             },
-            made: HashMap::new(),
+            made: FxHashMap::default(),
             modules: HashMap::new(),
             unsure: HashMap::new(),
             light: false,

@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Drawing takes the processor less
+
+- Taskitty 391. It began with "8 ms for each picture outside the scripts", which was wrong: V8's profiler takes 1.6 s to begin, and the evaluation had spread that over all pictures. Between the scripts of a step there is about 1.2 ms,
+  most of it probably the sound, which only a run without a sound device calculates there.
+- `three_play` never drew its steps. With `5:draw` it now draws each one as a window does, and tells what that takes the processor and the graphics card. Bottlefield with 32 drinks, 1280 by 720: about 3 ms and 4 ms, beside 11 ms for the step.
+- What changes in many pictures is written into the buffers that are there, instead of making new ones (`render/filled.rs`): the points, triangles and extra numbers of meshes, and the color and other numbers of materials, which
+  also got a new bind group each time. Triangles that stayed are not sent at all.
+- Tables that are searched for every object (meshes, materials, images, programs) use `rustc-hash`, which other libraries had brought along already.
+- Measured: drawing took the processor 2.9 to 3.1 ms for half of the pictures before, 2.5 to 2.7 ms now. In parts: meshes 0.59 to 0.33, finding what is seen 0.22 to 0.13, encoding 0.19 to 0.12, submitting 0.93 to 0.70. Materials
+  stayed at 0.55, most of it for images that the game draws anew.
+- Not clear: the steps themselves came out up to 0.7 ms slower with the new build in some runs and faster in others. Other programs kept the computer busy meanwhile, and several runs were three times as slow. Measure once more when it is idle.
+- Checked: a new test changes a shape and a material again and again and compares with new ones (it fails if triangles are left over), all tests of `real_engine`, Clippy, and that it builds for browsers. Not checked: speed in browsers, Linux, phones.
+- Left: 392, the first match ever may stand still for a second while the graphics driver makes programs.
+
 ## 2026-12-31: Games with three.js hand over less
 
 - Taskitty 386. What stayed the same since the last picture is now told apart faster (`js/three/render.js`). Copies (`InstancedMesh`) and things with a function of the page (`onBeforeRender`, `onAfterRender`) were described

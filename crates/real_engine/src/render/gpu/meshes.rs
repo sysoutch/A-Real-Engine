@@ -312,15 +312,34 @@ impl Renderer {
                     usage,
                 })
         };
-        let points = bytemuck::cast_slice(&sorted.points);
-        let indices = Indices::new(&self.device, sorted.indices(), sorted.points.len());
+        let points: &[u8] = bytemuck::cast_slice(&sorted.points);
+        let extras: &[u8] = bytemuck::cast_slice(&sorted.mesh.extras);
+        let vertex = wgpu::BufferUsages::VERTEX;
+        let count = sorted.points.len();
+        // One that changed before will change again, such as cloth or smoke, and keeps its buffers.
+        let (vertices, indices, extras) = match self.meshes.remove(&number) {
+            Some(old) => {
+                let to = (&self.device, &self.queue);
+                let old_extras = old.extras.map(|(buffer, _)| buffer);
+                (
+                    refill(to, Some(old.vertices), points, vertex),
+                    old.indices.renewed(to, sorted.indices(), count),
+                    (!extras.is_empty()).then(|| refill(to, old_extras, extras, vertex)),
+                )
+            }
+            None => (
+                buffer(points, vertex),
+                Indices::new(&self.device, sorted.indices(), count),
+                (!extras.is_empty()).then(|| buffer(extras, vertex)),
+            ),
+        };
         let mesh = GpuMesh {
             version,
             center: (sorted.low + sorted.high) * 0.5,
             low: sorted.low,
             high: sorted.high,
             radius: (sorted.high - sorted.low).length() * 0.5,
-            vertices: buffer(points, wgpu::BufferUsages::VERTEX),
+            vertices,
             indices,
             order: sorted.order,
             count: sorted.mesh.indices.len() as u32,
@@ -338,11 +357,7 @@ impl Renderer {
                 let heat = bytemuck::cast_slice(&sorted.mesh.heat);
                 buffer(heat, wgpu::BufferUsages::VERTEX)
             }),
-            extras: (!sorted.mesh.extras.is_empty()).then(|| {
-                let extras = bytemuck::cast_slice(&sorted.mesh.extras);
-                let extras = buffer(extras, wgpu::BufferUsages::VERTEX);
-                (extras, sorted.mesh.extras_each())
-            }),
+            extras: extras.map(|extras| (extras, sorted.mesh.extras_each())),
             pieces: sorted.pieces,
             plants: sorted.plants,
         };

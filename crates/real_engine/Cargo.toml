@@ -16,6 +16,7 @@ image.workspace = true
 log.workspace = true
 png.workspace = true
 pollster.workspace = true
+rustc-hash.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 urlencoding.workspace = true

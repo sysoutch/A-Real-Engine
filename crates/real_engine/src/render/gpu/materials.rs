@@ -19,6 +19,17 @@ pub(super) struct GpuMaterial {
     /// The material without its numbers, if a program reads those. Often only
     /// they change, from picture to picture.
     pub(super) besides: Option<Box<Material>>,
+    /// Its color and other numbers, with what else its group was made from.
+    pub(super) uniform: Option<(wgpu::Buffer, MadeFrom)>,
+}
+
+/// What the bind group of a material was made from besides its numbers. While that stays, other numbers are written
+/// into the same buffer, because things often fade or change their color in every picture.
+#[derive(PartialEq)]
+pub(super) struct MadeFrom {
+    surface: Surface,
+    images: [(Option<u32>, Purpose); 6],
+    shader: Option<Handle<Shader>>,
 }
 
 impl GpuMaterial {
@@ -29,6 +40,7 @@ impl GpuMaterial {
             own: Own::None,
             inputs: None,
             besides: None,
+            uniform: None,
         }
     }
 }
@@ -341,7 +353,30 @@ impl Renderer {
             ),
             cuts,
         };
+        let has_numbers = shader.is_some_and(|(shader, _)| shader.whole.is_some());
+        let besides = has_numbers.then(|| {
+            Box::new(Material {
+                numbers: Vec::new(),
+                ..material.clone()
+            })
+        });
+        let from = MadeFrom {
+            surface: material.surface,
+            images,
+            shader: shader.and(material.shader),
+        };
+        if let Some(known) = self.materials.get_mut(&index) {
+            let same = known.uniform.as_ref().filter(|(_, was)| *was == from);
+            if let (true, Some((buffer, _))) = (known.versions[1..] == versions[1..], same) {
+                let bytes = bytemuck::bytes_of(&uniform);
+                self.queue.write_buffer(buffer, 0, bytes);
+                known.versions = versions;
+                (known.own, known.besides) = (own, besides);
+                return true;
+            }
+        }
         let buffer = self.make_uniform(uniform);
+        let kept = Some((buffer.clone(), from));
         let [a, b, c, d, e, _] = images;
         let group = match material.surface {
             Surface::Terrain => self.make_terrain_group(&buffer, [a, b, c, d, e]),
@@ -376,13 +411,7 @@ impl Renderer {
         });
         let mut made = GpuMaterial::new(versions, group);
         (made.own, made.inputs) = (own, inputs);
-        let has_numbers = shader.is_some_and(|(shader, _)| shader.whole.is_some());
-        made.besides = has_numbers.then(|| {
-            Box::new(Material {
-                numbers: Vec::new(),
-                ..material.clone()
-            })
-        });
+        (made.besides, made.uniform) = (besides, kept);
         self.materials.insert(index, made);
         true
     }
@@ -553,7 +582,7 @@ impl Renderer {
             .create_filled_buffer(&wgpu::util::BufferInitDescriptor {
                 label: Some("material"),
                 contents: bytemuck::bytes_of(&uniform),
-                usage: wgpu::BufferUsages::UNIFORM,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             })
     }
 

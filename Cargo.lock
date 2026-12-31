@@ -4171,6 +4171,7 @@ dependencies = [
  "real_paths",
  "real_plants",
  "real_props",
+ "rustc-hash 2.1.5",
  "serde",
  "serde_json",
  "urlencoding",

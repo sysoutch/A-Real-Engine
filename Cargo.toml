@@ -82,6 +82,8 @@ log = "0.4"
 # Lua in plain Rust. It is young, so the version is fixed and raised by hand.
 omnilua = { version = "=0.7.6", default-features = false, features = ["coroutine", "utf8"] }
 pollster = "1.0"
+# Tables that are searched for every object of every picture.
+rustc-hash = "2.1"
 rapier2d = "0.36.1"
 rapier3d = "0.36.1"
 rfd = "0.18"

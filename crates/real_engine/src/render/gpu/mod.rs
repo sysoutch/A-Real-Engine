@@ -26,7 +26,7 @@ use crate::render::blocks::Family;
 use crate::render::compress::{exact_memory_of, memory_of, suits, ImageCompression};
 use crate::render::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use crate::render::features::Features;
-use crate::render::filled::Filled;
+use crate::render::filled::{refill, Filled};
 use crate::render::lamps::LampsUniform;
 use crate::render::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use crate::render::mirror::{self, Mirror};
@@ -50,6 +50,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::world::WorldId;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
+use rustc_hash::FxHashMap;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
@@ -165,16 +166,16 @@ pub struct Renderer {
     melt: Option<wgpu::TextureView>,
     /// A normal map without bumps.
     even: wgpu::TextureView,
-    meshes: HashMap<u32, GpuMesh>,
+    meshes: FxHashMap<u32, GpuMesh>,
     /// Meshes that were see-through at least once, see [`Self::keep_order`].
     see_through: HashSet<u32>,
-    images: HashMap<(u32, Purpose), GpuImage>,
+    images: FxHashMap<(u32, Purpose), GpuImage>,
     /// The compressed images that the card reads.
     family: Option<Family>,
-    materials: HashMap<u32, GpuMaterial>,
-    sprites: HashMap<Option<u32>, GpuMaterial>,
+    materials: FxHashMap<u32, GpuMaterial>,
+    sprites: FxHashMap<Option<u32>, GpuMaterial>,
     /// By the pictures of the tiles and by which of them is where.
-    tiles: HashMap<(u32, u32), GpuMaterial>,
+    tiles: FxHashMap<(u32, u32), GpuMaterial>,
     /// For games with a window, after their first picture. Without it,
     /// everything is sent as soon as something shows it.
     arriving: Option<Arriving>,
@@ -200,7 +201,7 @@ pub struct Renderer {
     /// One per picture size in use, most recent last.
     targets: Vec<Targets>,
     /// Images that cameras draw into.
-    pub(super) pictures: HashMap<u32, Drawn>,
+    pub(super) pictures: FxHashMap<u32, Drawn>,
     pub(super) pictures_made: u64,
     pub(super) copier: Option<Copier>,
     /// It draws into one of them now.

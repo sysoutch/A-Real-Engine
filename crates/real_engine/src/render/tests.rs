@@ -92,6 +92,67 @@ fn colors_without_light_stay_the_same_with_true_light() {
     }
 }
 
+/// What changes in every picture is written into the buffers of the last one. Nothing of that may be left over.
+#[test]
+fn what_changes_again_and_again_looks_like_something_new() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    square(&mut app, 4.0, plain(Vec3::ONE));
+    let mut all = app.world.query::<&mut MeshRenderer>();
+    let shown = *all.single(&app.world).unwrap();
+    let checks = Image {
+        width: 2,
+        height: 2,
+        rgba: [[255, 0, 0, 255], [0, 0, 255, 255]].concat().repeat(2),
+        nearest: true,
+    };
+    let checks = app.world.resource_mut::<Assets<Image>>().add(checks);
+    let boxed = |size: f32| Mesh::cuboid(Vec3::new(size, size * 0.5, 0.1));
+    // An odd number of triangles does not fill the last four bytes, and all of them the other way round
+    // are as many as before.
+    let mut one = boxed(4.0);
+    one.indices.truncate(3 * 11);
+    let mut turned = boxed(4.0);
+    turned.indices.reverse();
+    let meshes = [
+        boxed(3.0),
+        boxed(2.0),
+        one,
+        turned,
+        boxed(5.0),
+        Mesh::sphere(2.0),
+    ];
+    let colors = [Vec3::X, Vec3::Y, Vec3::new(0.2, 0.5, 0.9)];
+    let mut pictures = Vec::new();
+    for (step, mesh) in meshes.into_iter().cycle().take(12).enumerate() {
+        let mut material = plain(colors[step % 3]);
+        if step % 5 == 3 {
+            material.texture = Some(checks);
+        }
+        if step % 4 == 2 {
+            material.surface = Surface::Toon;
+            material.unlit = false;
+        }
+        let mut meshes = app.world.resource_mut::<Assets<Mesh>>();
+        meshes.set(shown.mesh, mesh.clone());
+        let mesh = meshes.add(mesh);
+        let mut materials = app.world.resource_mut::<Assets<Material>>();
+        materials.set(shown.material, material.clone());
+        let material = materials.add(material);
+        let again = picture(&mut renderer, &mut app);
+        // The same with a shape and a material that were never there before.
+        *all.single_mut(&mut app.world).unwrap() = MeshRenderer { mesh, material };
+        let new = picture(&mut renderer, &mut app);
+        *all.single_mut(&mut app.world).unwrap() = shown;
+        assert!(again.rgba == new.rgba, "step {step}");
+        pictures.push(again.rgba);
+    }
+    pictures.dedup();
+    assert_eq!(pictures.len(), 12, "each step has to show");
+}
+
 #[test]
 fn brighter_lamps_glow_more() {
     let Some(mut renderer) = renderer(false) else {

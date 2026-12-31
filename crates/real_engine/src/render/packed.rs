@@ -1,7 +1,9 @@
 //! Meshes the way the graphics card gets them: smaller, and with the triangles
 //! in an order that lets it use the points it just computed again.
 
-use super::filled::Filled;
+use std::borrow::Cow;
+
+use super::filled::{refill, Filled};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
 
@@ -58,24 +60,56 @@ const MOST_SHORT: usize = u16::MAX as usize;
 pub(super) struct Indices {
     buffer: wgpu::Buffer,
     format: wgpu::IndexFormat,
+    /// What is in the buffer, if the mesh changes: mostly its points move, and its triangles stay.
+    known: Option<Vec<u32>>,
+}
+
+/// As the graphics card gets them. `points` is how many the mesh has.
+fn as_bytes(indices: &[u32], points: usize) -> (Cow<'_, [u8]>, wgpu::IndexFormat) {
+    if points > MOST_SHORT {
+        let bytes = bytemuck::cast_slice(indices);
+        return (Cow::Borrowed(bytes), wgpu::IndexFormat::Uint32);
+    }
+    let short = indices.iter().map(|&index| index as u16);
+    let mut bytes: Vec<u8> = short.flat_map(u16::to_ne_bytes).collect();
+    // Buffers are written in steps of four bytes.
+    bytes.resize(bytes.len().next_multiple_of(4), 0);
+    (Cow::Owned(bytes), wgpu::IndexFormat::Uint16)
 }
 
 impl Indices {
     /// `points` is how many the mesh has.
     pub fn new(device: &wgpu::Device, indices: &[u32], points: usize) -> Self {
-        let short: Vec<u16>;
-        let (contents, format) = if points <= MOST_SHORT {
-            short = indices.iter().map(|&index| index as u16).collect();
-            (bytemuck::cast_slice(&short), wgpu::IndexFormat::Uint16)
-        } else {
-            (bytemuck::cast_slice(indices), wgpu::IndexFormat::Uint32)
-        };
+        let (contents, format) = as_bytes(indices, points);
         let buffer = device.create_filled_buffer(&wgpu::util::BufferInitDescriptor {
             label: Some("mesh indices"),
-            contents,
+            contents: &contents,
             usage: wgpu::BufferUsages::INDEX,
         });
-        Self { buffer, format }
+        Self {
+            buffer,
+            format,
+            known: None,
+        }
+    }
+
+    /// Those of a mesh that changed, in the place of what it had before.
+    pub fn renewed(
+        self,
+        to: (&wgpu::Device, &wgpu::Queue),
+        indices: &[u32],
+        points: usize,
+    ) -> Self {
+        let is_short = self.format == wgpu::IndexFormat::Uint16;
+        if is_short == (points <= MOST_SHORT) && self.known.as_deref() == Some(indices) {
+            return self;
+        }
+        let (contents, format) = as_bytes(indices, points);
+        Self {
+            buffer: refill(to, Some(self.buffer), &contents, wgpu::BufferUsages::INDEX),
+            format,
+            known: Some(indices.to_vec()),
+        }
     }
 
     pub fn set(&self, pass: &mut wgpu::RenderPass) {
