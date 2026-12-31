@@ -137,17 +137,18 @@ fn find_near(g: GroundView, middle: vec2<f32>, turf: f32, laid: f32) {
             near.open = 1.0 - select(0.0, smoothstep(0.1, 0.45, laid), road > 0.5);
             near.crack_deep = 0.5 * smoothstep(0.35, 0.6, fbm(p * 0.7 + 9.0)) * near.open;
             near.cracks = cells_around(p * 1.3 + near.crack_shift);
-            near.pebbles = cells_around(p * PEBBLE_CELLS);
+            var pebbles = cells_around(p * PEBBLE_CELLS);
             for (var i = 0; i < 9; i++) {
-                let pebble = near.pebbles[i];
+                let pebble = pebbles[i];
                 // The view does not get to those further away.
                 let there = pebble.xy / PEBBLE_CELLS;
                 let cracks_there = stones_near(there * 1.3 + fbm(there * 2.6) * 0.5);
-                if distance(pebble.xy, p * PEBBLE_CELLS) > 0.8
-                    || !pebble_fits(there, pebble.z, cracks_there.y - cracks_there.x) {
-                    near.pebbles[i].z = 0.0;
-                }
+                let is_there = distance(pebble.xy, p * PEBBLE_CELLS) <= 0.8
+                    && pebble_fits(there, pebble.z, cracks_there.y - cracks_there.x);
+                // As a whole: the older compiler of Direct3D cannot set a part of it.
+                pebbles[i] = vec3<f32>(pebble.xy, select(0.0, pebble.z, is_there));
             }
+            near.pebbles = pebbles;
         }
     }
 }
@@ -159,7 +160,7 @@ fn near_height(at: vec2<f32>) -> f32 {
     let far = near.border.far + dot(moved, near.border.out);
     let width = max(material.extra.z, 0.02);
     let across = far * 2.0 / width;
-    let in_band = abs(across) < BAND_END;
+    let in_band = ground_border() > 0.5 && abs(across) < BAND_END;
     let turf = near.turf;
     var tuft = 0.0;
     if turf > 0.0 || (in_band && far > -0.3) {

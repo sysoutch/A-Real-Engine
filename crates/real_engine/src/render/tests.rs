@@ -1897,6 +1897,16 @@ fn difference(one: &Image, other: &Image) -> u8 {
 
 /// Rounding may change a color by so much, when a program knows its numbers before.
 const ROUNDING: u8 = 2;
+/// So many values may be further apart, of the 65536 in a picture: graphics drawn by the processor,
+/// as on GitHub, round a grain of sand to the other side here and there. Other ground changes thousands.
+const GRAINS: usize = 16;
+
+/// Whether two pictures show the same, except for rounding.
+fn looks_like(one: &Image, other: &Image) -> bool {
+    let pairs = one.rgba.iter().zip(&other.rgba);
+    let apart = pairs.filter(|(a, b)| a.abs_diff(**b) > ROUNDING).count();
+    one.rgba.len() == other.rgba.len() && apart <= GRAINS
+}
 
 fn on_ground() -> (App, Handle<Material>) {
     let mut app = world(Look::default());
@@ -1960,8 +1970,11 @@ fn ground_looks_the_same_with_a_program_of_its_own() {
         let wanted = picture(&mut at_once, &mut app);
         let shown = settled(&mut aside, &mut app).pop().unwrap();
         let most = difference(&shown, &wanted);
-        assert!(most <= ROUNDING, "{road:?} is {most} apart");
-        assert!(seen.iter().all(|other| difference(other, &wanted) > 20));
+        assert!(
+            looks_like(&shown, &wanted),
+            "{road:?} is up to {most} apart"
+        );
+        assert!(!seen.iter().any(|other| looks_like(other, &wanted)));
         seen.push(wanted);
     }
 }
@@ -1974,7 +1987,7 @@ fn ground_keeps_its_look_when_it_gets_wet() {
     };
     aside.act_like_browser(false);
     let (mut app, handle) = on_ground();
-    let is = |image: &Image, look: &Image| difference(image, look) <= ROUNDING;
+    let is = looks_like;
     let dry = picture(&mut at_once, &mut app);
     let steps = settled(&mut aside, &mut app);
     assert!(is(&steps[steps.len() - 1], &dry));

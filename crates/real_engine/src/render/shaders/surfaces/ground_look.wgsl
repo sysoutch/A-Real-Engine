@@ -459,7 +459,7 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
     let border = border_from(g, at);
     // From -1 at the path to 1 at the turf.
     let across = border.far * 2.0 / width;
-    let in_band = abs(across) < BAND_END;
+    let in_band = ground_border() > 0.5 && abs(across) < BAND_END;
     // Only what shows is worth working out.
     let needs_turf = turf > 0.0 || (in_band && border.far > -0.3);
     let needs_earth = turf < 1.0 || in_band;
