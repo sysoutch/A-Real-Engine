@@ -17,6 +17,7 @@ real_clean = { path = "crates/real_clean" }
 real_paths = { path = "crates/real_paths" }
 real_vehicles = { path = "crates/real_vehicles" }
 real_plants = { path = "crates/real_plants" }
+real_geometry = { path = "crates/real_geometry" }
 real_props = { path = "crates/real_props" }
 real_physics = { path = "crates/real_physics" }
 real_particles = { path = "crates/real_particles" }

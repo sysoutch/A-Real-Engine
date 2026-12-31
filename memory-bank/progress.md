@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Geometry nodes, the core
+
+- EDIT-26, Taskitty 345. New crate `real_geometry`: a graph of nodes makes a model, on the processor. Files are called `<name>.geometry.ron` and look like those of node scripts, with the same Markdown form for assistants.
+  Design and list of nodes: `geometry-nodes.md`.
+- Nodes for shapes, changing them, curves, points and copies, looks and math. Mistakes such as wrong wires and circles name their node and socket. What did not change is taken from a cache.
+- A number, place or color can differ for each place (position, normal, noise, random, stored values), and the same math nodes work with it. One noise can make some rocks larger and darker.
+- Checked: only tests of the crate, without a graphics card: every node, mistakes, the cache, seeds, files and Markdown there and back, closed shapes stay closed, a fence along a curve and a field of rocks. Clippy for the crate.
+- Not checked: how the models look, as nothing draws them yet, how fast large graphs are, browsers, Linux, the whole workspace.
+- Open: a component for scenes, its fields in the Inspector, the tab with the graph, tools for assistants, a guide.
+
 ## 2026-12-30: Time of the day, seasons and weather
 
 - Taskitty 378. Component `DayCycle` on the sun (`real_runtime/src/day.rs`): hour, minutes per day, the player's clock, season, days per season, weather, hours per weather. The colors for every

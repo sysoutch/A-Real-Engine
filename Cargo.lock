@@ -4183,6 +4183,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_geometry"
+version = "0.7.0"
+dependencies = [
+ "glam 0.33.12",
+ "real_clean",
+ "real_engine",
+ "ron",
+ "serde",
+]
+
+[[package]]
 name = "real_input"
 version = "0.7.0"
 dependencies = [

@@ -1,0 +1,13 @@
+[package]
+name = "real_geometry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Geometry nodes: 3D models built by a graph of connected steps, for Real Engine"
+
+[dependencies]
+glam.workspace = true
+real_clean.workspace = true
+real_engine.workspace = true
+ron.workspace = true
+serde.workspace = true
