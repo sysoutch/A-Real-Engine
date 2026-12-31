@@ -6,8 +6,8 @@ mod pick;
 
 pub use environment::{day_times, environment};
 pub use material::{material, texture_field};
-pub use pick::{pick_font, ICON_BUTTON};
-use pick::{pick_icon, pick_name};
+use pick::pick_icon;
+pub use pick::{pick_font, pick_name, ICON_BUTTON};
 
 use egui::{Color32, DragValue, Ui};
 use real_engine::prelude::*;

@@ -154,8 +154,11 @@ The component `GeometryNodes { file, material, settings }` is in `crates/real_ru
 - A `MeshCollider` on the object, or above it, makes the model solid, and follows when it changes.
 - In the editor the files are in the folder "Geometry nodes" of the assets. They can be dragged into the scene, have pictures, and the Inspector offers them in a list.
 - Exported games bring the files along and build on start.
+- **Fields in the Inspector** (`crates/real_editor/src/fields/geometry.rs`): one for each variable marked `shown`, with its `about` as the tooltip, and for those that the object sets anyway. Only what differs
+  from the file is stored; such names are blue and have a button back. A text gets a color, the materials or a list of choices, by the first socket that it is connected to (`Graph::names_of`). A curve lists its
+  places, which can be added, removed and led back to the start. Values that the graph does not have any more are listed, to be removed.
 
-Not there yet: fields for the variables marked `shown` in the Inspector, handles for curves, setting values from scripts, "Turn into a model" for graphs that never change, a simple version for the low-poly look.
+Not there yet: handles for curves in the scene, setting values from scripts, "Turn into a model" for graphs that never change, a simple version for the low-poly look.
 
 ## Later
 

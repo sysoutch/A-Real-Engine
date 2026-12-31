@@ -1116,6 +1116,72 @@ fn geometry_nodes_are_placed_selected_and_played() {
     }
 }
 
+/// The fields of a graph: only what differs from the file is stored.
+#[test]
+fn values_of_geometry_nodes_are_set_with_the_mouse() {
+    use real_geometry::{from_markdown, Property};
+    use real_runtime::GeometryNodes;
+    let folder = Folder::new("values");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let steps = "## Variables\n- high: number = 2, shown\n- hidden: number = 1\n\
+        - where: curve = [[0, 0, 0], [2, 0, 0]], shown\n\n## Steps\n\
+        - result(shape: box(size: [hidden, high, 1]))";
+    let name = "models/wall.geometry.ron";
+    let graph = from_markdown(steps).unwrap().graph;
+    let workspace = robot.workspace();
+    workspace.project.write(name, graph.write()).unwrap();
+    workspace.refresh();
+    let kind = real_runtime::AssetKind::Geometry;
+    workspace.drop_asset(kind, name, Vec3::ZERO, None);
+    robot.wait(3);
+    let wall = robot.workspace().selection[0];
+    let settings = |robot: &mut Robot| {
+        let node = robot.workspace().document.get(wall).unwrap();
+        let nodes = node.components["GeometryNodes"].into_rust::<GeometryNodes>();
+        nodes.unwrap().settings
+    };
+    // Looking at it changes nothing.
+    assert!(settings(&mut robot).is_empty());
+    assert!(robot.spot("value hidden").is_err());
+
+    let high = robot.spot("value high").unwrap();
+    robot.drag(high, high + vec2(40.0, 0.0));
+    let own = settings(&mut robot);
+    assert!(matches!(own["high"], Property::Number(high) if high > 2.0));
+    assert_eq!(own.len(), 1);
+
+    let add = robot.spot("add to where").unwrap();
+    robot.click(add);
+    let around = robot.spot("close where").unwrap();
+    robot.click(around);
+    let points = |robot: &mut Robot| match &settings(robot)["where"] {
+        Property::Curve(curve) => (curve.points.clone(), curve.closed),
+        other => panic!("{other:?}"),
+    };
+    let more = vec![Vec3::ZERO, Vec3::X * 2.0, Vec3::X * 4.0];
+    assert_eq!(points(&mut robot), (more, true));
+    let first = robot.spot("remove where 0").unwrap();
+    robot.click(first);
+    let fewer = vec![Vec3::X * 2.0, Vec3::X * 4.0];
+    assert_eq!(points(&mut robot), (fewer.clone(), true));
+    // Two have to stay.
+    let first = robot.spot("remove where 0").unwrap();
+    robot.click(first);
+    assert_eq!(points(&mut robot), (fewer, true));
+
+    for name in ["high", "where"] {
+        let back = robot.spot(&format!("reset {name}")).unwrap();
+        robot.click(back);
+    }
+    robot.wait(1);
+    assert!(settings(&mut robot).is_empty());
+    robot.workspace().undo();
+    robot.wait(1);
+    assert_eq!(settings(&mut robot).len(), 1);
+}
+
 #[test]
 fn ground_is_shaped_with_a_brush_and_saved() {
     use real_terrain::Tool as Way;

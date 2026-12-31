@@ -329,6 +329,10 @@ impl Workspace {
             self.events_inspector(ui, id, text);
             return;
         }
+        if name == "GeometryNodes" {
+            self.geometry_inspector(ui, id, text);
+            return;
+        }
         if name == "ShaderValues" {
             self.shader_values_inspector(ui, id, text);
             return;
