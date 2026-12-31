@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Bottlefield: the kill camera and returning bots
+
+- Taskitty 388. Building a whole drink took 5 to 9 ms in the middle of a match. Three quarters of it were the expressions of its face, made and merged anew for each drink.
+- The adapter in Bottlefield's repository (`tools/real-engine/faces.js`) makes them once for each kind of drink and shares their shapes. The game's own scripts and the engine did not change.
+- Measured in a match with 32 drinks: 4.7 to 8.9 ms before, 1.0 to 1.3 ms now. The slowest pictures of that match are still 49 ms: those come from bots that look for their way and from shots that dent something, not from building drinks.
+- Tried in the packed Windows build: menu, match, killed and back. Not checked: other computers, and every expression of every drink by eye.
+
 ## 2026-12-31: The first match does not stand still for new shaders
 
 - Taskitty 392. The first time a game is played, the driver has to build each shader. Threads do that and the thing shows up a moment later, but two cases still stopped the whole game, each time for half a second to more than one:
