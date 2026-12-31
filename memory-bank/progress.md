@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: Ground with the older compiler of Direct3D
+
+- Taskitty 390. After the push, two tests of the ground failed on GitHub. On Windows it was a real fault: without Vulkan, wgpu uses Direct3D, and without `dxcompiler.dll` its older shader compiler FXC. That one drew no
+  borders of paths and ragged patches in snow, because `find_near` in `ground_relief.wgsl` set one part of an entry of a list in a loop. Entries are set as a whole now. The fault is older than the test that found it.
+- FXC also broke off ("compilation aborted unexpectedly") at the program for ground without a border, which still worked out stones of one from empty values. It leaves that out now, and nothing looks different.
+- On Linux it was only rounding: graphics drawn by the processor had 3 of 65536 values of a sandy ground further apart than 2. The test now counts how many are, instead of looking at the worst one.
+- To see it here: `WGPU_BACKEND=dx12`, `WGPU_DX12_COMPILER=fxc` and, for a moment, `force_fallback_adapter: true` in `render/gpu/open.rs` draw like GitHub's Windows.
+- Checked: the ground tests with FXC and DXC in Windows' own software renderer and with Vulkan on the card, and all tests of `real_engine` on Windows and on Linux (WSL). The games were built
+  again and played in Chrome with WebGPU and WebGL; Landscape is as fast as before. Not checked: a real computer without Vulkan.
+
 ## 2026-12-31: The new shaders in browsers
 
 - Taskitty 389. The games of the website, Race, Sky garden and Custom shaders were built again and played in Chrome as a phone, with WebGPU and with WebGL: no complaints, and their pictures were looked at.
