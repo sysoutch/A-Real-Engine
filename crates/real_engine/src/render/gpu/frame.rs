@@ -79,8 +79,8 @@ struct Onto<'a> {
 }
 
 /// How long a picture of a game waits for the program of something new. Drivers that
-/// know it from before need less.
-const SHORT: Duration = Duration::from_millis(30);
+/// know it from before mostly need less, and nobody notices a picture that is this late.
+const SHORT: Duration = Duration::from_millis(12);
 
 /// How long it waits when much is missing. No driver needs that long.
 const LONGEST: Duration = Duration::from_secs(60);
@@ -250,9 +250,10 @@ impl Renderer {
         let finish = self.plan_finish(world_now, &mut views, finish);
         // Half of a picture would look broken.
         self.waiting = self.pipelines.is_missing(&self.device);
-        if self.pipelines.is_leaving_out() {
-            self.leave_out(&mut views);
-        }
+        let left_out = match self.pipelines.is_leaving_out() {
+            true => self.leave_out(&mut views),
+            false => 0,
+        };
         let target = match self.waiting {
             true => None,
             false => target(&self.device),
@@ -330,6 +331,7 @@ impl Renderer {
             });
         }
         let mut stats = self.count(&views);
+        stats.missing += left_out;
         let glows = finish.as_ref().is_some_and(|finish| finish.glows);
         stats.passes += finish.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);

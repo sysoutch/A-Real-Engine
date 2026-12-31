@@ -397,6 +397,23 @@ pub(super) enum BloomStep {
 }
 
 impl Pipeline {
+    /// Whether it draws things as they look, not only their shadows or depth.
+    fn is_look(&self) -> bool {
+        matches!(self, Self::Mesh(_))
+    }
+
+    /// Whether it draws single things, so that a picture without it only lacks those or their shadows.
+    fn is_of_thing(&self) -> bool {
+        matches!(
+            self,
+            Self::Mesh(_)
+                | Self::Outline { .. }
+                | Self::Shadow { .. }
+                | Self::Depth { .. }
+                | Self::OwnDepth { .. }
+        )
+    }
+
     /// The shader file it is made from. Then it reads the values and images of
     /// that file too.
     pub fn own(self) -> Option<u64> {
@@ -624,6 +641,8 @@ struct Beside {
     until: Option<web_time::Instant>,
     /// What this picture needs and does not have.
     asked: Vec<Key>,
+    /// How many things this picture draws, and how many of them have no program yet.
+    things: (usize, usize),
     /// What threads work on, and for how many samples.
     running: Vec<(Key, u32)>,
     done: (Sender<Outcome>, Receiver<Outcome>),
@@ -635,6 +654,9 @@ struct Beside {
     late: Vec<Key>,
     /// This picture goes on without a few things.
     leaves_out: bool,
+    /// Threads take forever.
+    #[cfg(test)]
+    held: bool,
 }
 
 /// What a game does not show when programs take long.
@@ -651,29 +673,35 @@ impl Default for Beside {
         Self {
             until: None,
             asked: Vec::new(),
+            things: (0, 0),
             running: Vec::new(),
             done: channel(),
             behind: false,
             patience: None,
             late: Vec::new(),
             leaves_out: false,
+            #[cfg(test)]
+            held: false,
         }
     }
 }
 
 impl Beside {
     /// Until when a picture that began to wait at `begun` does so, and whether it goes on
-    /// without what is asked for then.
+    /// without what is asked for then. It also gets how many things the picture draws, and how
+    /// many of them lack their program.
     fn deadline(
         &self,
         begun: web_time::Instant,
         until: web_time::Instant,
+        (all, missing): (usize, usize),
     ) -> (web_time::Instant, bool) {
         let Some((patience, without)) = self.patience else {
             return (until, false);
         };
-        let are_things = |(pipeline, _): &Key| matches!(pipeline, Pipeline::Mesh(_));
-        let is_little = self.asked.len() <= MOST_LEFT_OUT && self.asked.iter().all(are_things);
+        let looks = self.asked.iter().filter(|key| key.0.is_look()).count();
+        let is_little = (looks <= FEW_LOOKS || missing * LITTLE <= all)
+            && self.asked.iter().all(|key| key.0.is_of_thing());
         if without == Without::Things && !is_little {
             return (until, false);
         }
@@ -727,8 +755,13 @@ impl Drop for Tell {
 
 const MOST_THREADS: usize = 4;
 
-/// More than these are not left out of a picture. Then a scene has just begun.
-const MOST_LEFT_OUT: usize = 6;
+/// So many looks of things can always be left out of a picture for a moment. Their shadows and depths
+/// do not count.
+const FEW_LOOKS: usize = 6;
+
+/// More looks can too, as in a fight with many new effects, if no more than one of so many things
+/// lacks its own. Else a scene has just begun.
+const LITTLE: usize = 4;
 
 /// What all programs are made with.
 #[derive(Clone)]
@@ -1401,6 +1434,7 @@ impl Pipelines {
     fn wait_beside(&mut self, device: &wgpu::Device) -> bool {
         self.take_finished();
         self.beside.leaves_out = false;
+        let things = std::mem::take(&mut self.beside.things);
         let Some(until) = self.beside.until else {
             self.beside.asked.clear();
             return false;
@@ -1421,8 +1455,14 @@ impl Pipelines {
             }
             self.beside.asked = asked;
             let (until, goes_on) =
-                *deadline.get_or_insert_with(|| self.beside.deadline(begun, until));
+                *deadline.get_or_insert_with(|| self.beside.deadline(begun, until, things));
             let left = until.saturating_duration_since(web_time::Instant::now());
+            #[cfg(test)]
+            if self.beside.held {
+                assert!(goes_on, "waits for {:?}", self.beside.asked);
+                self.beside.leaves_out = true;
+                return false;
+            }
             match self.beside.done.1.recv_timeout(left) {
                 Ok(result) => self.take_over(result),
                 Err(_) if goes_on => {
@@ -1439,7 +1479,17 @@ impl Pipelines {
         }
     }
 
+    /// As if no thread was ever done, until it is called again. Not for a first picture, which waits.
+    #[cfg(test)]
+    pub fn hold(&mut self, held: bool) {
+        self.beside.held = held;
+    }
+
     fn take_finished(&mut self) {
+        #[cfg(test)]
+        if self.beside.held {
+            return;
+        }
         while let Ok(result) = self.beside.done.1.try_recv() {
             self.take_over(result);
         }
@@ -1757,8 +1807,9 @@ impl Pipelines {
     /// Like [`Self::prepare`], for something that no picture needs yet.
     pub fn warm(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
         let missing = self.later.as_ref().is_some_and(|later| later.missing);
-        let asked = self.beside.asked.len();
+        let (asked, things) = (self.beside.asked.len(), self.beside.things);
         self.prepare(device, pipeline);
+        self.beside.things = things;
         if self.beside.asked.len() > asked {
             self.beside.asked.truncate(asked);
             self.make_beside(device, self.key(pipeline));
@@ -1868,7 +1919,12 @@ impl Pipelines {
         let key = self.key(pipeline);
         // What several share must not be made for one of them.
         let pipeline = key.0;
-        if self.made.contains_key(&key) {
+        let is_there = self.made.contains_key(&key);
+        if pipeline.is_look() {
+            self.beside.things.0 += 1;
+            self.beside.things.1 += !is_there as usize;
+        }
+        if is_there {
             return;
         }
         if let Some(later) = &mut self.later {
@@ -2225,6 +2281,33 @@ mod tests {
             }
             problems
         }
+    }
+
+    #[test]
+    fn a_picture_waits_for_a_new_scene_but_not_for_some_new_things() {
+        let look = Look::new(&Material::lit(glam::Vec4::ONE), Own::None, false, false);
+        let mesh = |number| {
+            let offset = [number, 0];
+            (Pipeline::Mesh(Look { offset, ..look }), false)
+        };
+        let few: Vec<Key> = (0..3).map(mesh).collect();
+        let many: Vec<Key> = (0..12).map(mesh).collect();
+        let shadows = look.shadow().into_iter().chain(look.depth(false));
+        let with_shadows = many.iter().copied().chain(shadows.map(|it| (it, false)));
+        let with_sky = few.iter().copied().chain([(Pipeline::Sky, false)]);
+        let goes_on = |asked: Vec<Key>, things| {
+            let beside = Beside {
+                asked,
+                patience: Some((Duration::ZERO, Without::Things)),
+                ..Beside::default()
+            };
+            let now = web_time::Instant::now();
+            beside.deadline(now, now, things).1
+        };
+        assert!(goes_on(few.clone(), (3, 3)));
+        assert!(goes_on(with_shadows.collect(), (200, 14)));
+        assert!(!goes_on(many, (20, 14)), "most of a new scene is missing");
+        assert!(!goes_on(with_sky.collect(), (200, 3)), "no sky");
     }
 
     #[test]

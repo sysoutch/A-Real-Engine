@@ -231,8 +231,12 @@ impl Renderer {
         }
     }
 
-    /// Takes out of the views what has no program yet.
-    pub(super) fn leave_out(&self, views: &mut [View]) {
+    /// Takes out of the views what has no program yet. What only lacks the one for its shadow is
+    /// shown without a shadow. Says how many objects and shadows that are.
+    pub(super) fn leave_out(&mut self, views: &mut [View]) -> u32 {
+        let count =
+            |draws: &[Draw]| -> usize { draws.iter().map(|draw| draw.instances.len()).sum() };
+        let (mut things, mut shadows) = (0, 0);
         for view in views {
             let twice = view.shiny_twice;
             let is_ready = |draw: &Draw| match draw.pipeline {
@@ -244,11 +248,29 @@ impl Renderer {
                     };
                     has(look) && other
                 }
-                _ => true,
+                other => self.pipelines.has(other),
             };
-            view.opaque.retain(is_ready);
-            view.blended.retain(is_ready);
+            for draws in [&mut view.opaque, &mut view.blended] {
+                things += count(draws);
+                draws.retain(is_ready);
+                things -= count(draws);
+            }
+            for pass in &mut view.shadow_passes {
+                shadows += count(&pass.casters);
+                pass.casters.retain(|draw| match draw.pipeline {
+                    Pipeline::Mesh(look) => look
+                        .shadow()
+                        .is_none_or(|shadow| self.pipelines.has(shadow)),
+                    _ => true,
+                });
+                shadows -= count(&pass.casters);
+            }
         }
+        if shadows > 0 {
+            // Or the maps of what stands still would never get it.
+            self.kept.forget();
+        }
+        (things + shadows) as u32
     }
 
     /// Lets the browser of this canvas translate programs on the side.
@@ -271,6 +293,12 @@ impl Renderer {
     pub(in crate::render) fn act_like_browser(&mut self, exact: bool) {
         let aside = super::aside::Aside { exact };
         self.pipelines.make_aside(&self.device, aside);
+    }
+
+    /// As if threads never finished a program, until it is called again.
+    #[cfg(test)]
+    pub(in crate::render) fn hold_programs(&mut self, held: bool) {
+        self.pipelines.hold(held);
     }
 
     /// Brings to the graphics card what no picture shows yet, but the next one might:

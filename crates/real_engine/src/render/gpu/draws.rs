@@ -199,7 +199,11 @@ impl Renderer {
     /// belongs to is left out: a program that turns out to be wrong would make
     /// the whole picture black.
     pub(super) fn is_ready(&self, pipeline: Pipeline) -> bool {
-        pipeline.own().is_none() || self.pipelines.is_made(pipeline)
+        match pipeline.own() {
+            Some(_) => self.pipelines.is_made(pipeline),
+            // Everything else is there, unless this picture goes on without some things.
+            None => !self.pipelines.is_leaving_out() || self.pipelines.has(pipeline),
+        }
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass, draw: &Draw, pipeline: Pipeline) {

@@ -677,15 +677,9 @@ fn a_hurried_picture_waits_for_its_programs_and_is_the_same_then() {
     assert!(!changed.is_waiting() && image.rgba == wanted.rgba);
 }
 
-/// A game does not stand still for the program of something new. That appears a moment later.
-#[test]
-fn a_game_goes_on_while_something_new_gets_its_program() {
-    let (Some(mut at_once), Some(mut game)) = (renderer(false), renderer(false)) else {
-        return;
-    };
-    let mut app = world(Look::default());
-    square(&mut app, 1.0, Material::lit(Vec4::new(0.8, 0.5, 0.2, 1.0)));
-    let target = game.device().create_texture(&wgpu::TextureDescriptor {
+/// What the window of a game would be.
+fn screen_of(game: &Renderer) -> wgpu::Texture {
+    game.device().create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
             width: SIZE,
@@ -698,7 +692,18 @@ fn a_game_goes_on_while_something_new_gets_its_program() {
         format: game.format(),
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
-    });
+    })
+}
+
+/// A game does not stand still for the program of something new. That appears a moment later.
+#[test]
+fn a_game_goes_on_while_something_new_gets_its_program() {
+    let (Some(mut at_once), Some(mut game)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    square(&mut app, 1.0, Material::lit(Vec4::new(0.8, 0.5, 0.2, 1.0)));
+    let target = screen_of(&game);
     let view = target.create_view(&Default::default());
     let mut play = |app: &mut App| {
         app.update_transforms();
@@ -717,6 +722,61 @@ fn a_game_goes_on_while_something_new_gets_its_program() {
     let begin = std::time::Instant::now();
     while play(&mut app).0 != wanted {
         assert!(begin.elapsed().as_secs() < 60, "it never came");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// The same for its shadow, and what the maps of still shadows keep is not without it later on.
+#[test]
+fn a_game_does_not_wait_for_the_shadow_of_something_new() {
+    let (Some(mut at_once), Some(mut game)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    square(&mut app, 8.0, Material::lit(Vec4::new(0.8, 0.8, 0.8, 1.0)));
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::from_xyz(3.0, 3.0, 8.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    let target = screen_of(&game);
+    let view = target.create_view(&Default::default());
+    let mut play = |app: &mut App, held: bool| {
+        app.update_transforms();
+        game.hold_programs(held);
+        game.render_game(&mut app.world, &mut |_| Some(view.clone()), (SIZE, SIZE));
+        assert!(!game.is_waiting(), "a picture was left out");
+        let missing = app.world.resource::<FrameStats>().missing;
+        (game.read(&target).unwrap().rgba, missing)
+    };
+    let first = picture(&mut at_once, &mut app).rgba;
+    assert!(play(&mut app, false).0 == first);
+
+    // One that moves its corners, and one with holes, whose shadow is kept once it stands still.
+    let bends = own(
+        &mut app,
+        "fn vertex(point: Point) -> Point { var out = point; out.position.x += 0.5; return out; }",
+    );
+    let holes = Material {
+        transparency: Transparency::Cutout(0.5),
+        ..Material::lit(Vec4::new(0.9, 0.2, 0.1, 1.0))
+    };
+    for (material, x) in [(bends, -1.5), (holes, 1.5)] {
+        let mesh = Mesh::cuboid(Vec3::new(1.0, 1.0, 0.1));
+        let mesh = app.world.resource_mut::<Assets<Mesh>>().add(mesh);
+        let material = app.world.resource_mut::<Assets<Material>>().add(material);
+        app.world.spawn((
+            MeshRenderer { mesh, material },
+            Transform::from_xyz(x, 0.0, 1.5),
+        ));
+    }
+    let wanted = picture(&mut at_once, &mut app).rgba;
+    assert!(wanted != first);
+    for _ in 0..20 {
+        assert!(play(&mut app, true).1 > 0, "nothing was left out");
+    }
+    let begin = std::time::Instant::now();
+    while play(&mut app, false).0 != wanted {
+        assert!(begin.elapsed().as_secs() < 20, "a shadow never came");
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }

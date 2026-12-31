@@ -3,6 +3,18 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-31: The first match does not stand still for new shaders
+
+- Taskitty 392. The first time a game is played, the driver has to build each shader. Threads do that and the thing shows up a moment later, but two cases still stopped the whole game, each time for half a second to more than one:
+  something new that also needed a shader for its shadow or depth, and more than six new looks at once, as in a fight.
+- Now a picture only waits for everything if most of it is missing (more than a quarter of its things, or the sky and the like), so at the start of a scene. Else what is missing is left out, and its shadow too (`Beside::deadline` in `pipelines.rs`,
+  `leave_out` in `gpu/programs.rs`). Shadow maps of still things are drawn again as long as one is missing, or they would never get it.
+- A picture waits 12 ms for something new, not 30. Shaders that the driver knows are mostly there within 8 ms.
+- What is left out now counts as `missing` in `FrameStats`. Before, `compileAsync` of a page could be done too early.
+- Measured in Bottlefield with 32 drinks, with shaders that no driver had seen (a build that changes a number in each of them): before, five pictures of 1050 to 1411 ms in a match, now none over 35 ms. With known shaders the slowest is 23 ms.
+- Tests: something new with a shadow while threads never finish, the shadow comes later, and which pictures wait. The first fails without each of the two parts of the fix.
+- Not changed: loading a match for the first time waits about 2 s for shaders, before it begins. Not checked: Direct3D, graphics cards of others, slower computers. Browsers have a way of their own.
+
 ## 2026-12-31: Drawing takes the processor less
 
 - Taskitty 391. It began with "8 ms for each picture outside the scripts", which was wrong: V8's profiler takes 1.6 s to begin, and the evaluation had spread that over all pictures. Between the scripts of a step there is about 1.2 ms,
