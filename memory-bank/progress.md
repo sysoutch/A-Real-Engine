@@ -3,6 +3,11 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: The sidebar of a new project
+
+- Camera, default camera, angle and scripts of a preset are in the sidebar at the right of the hub, in even columns. "Create project" stays at its foot while the rest scrolls, and the picture gets lower in low windows. Narrow windows have no sidebar and keep them below the game types (Taskitty 434). Seen with `--shot <folder> hub` in five window sizes, clicked through for every game type.
+- The progress page has the run `web` for all browser games.
+
 ## 2027-01-01: Pictures made anew, and keys held at the start
 
 - The models of Coin rush, the sprites of the Platformer, of 2D presets, Hybrid and Race, and all previews of presets show the new cars, figures and hair (Taskitty 432). Race and Hybrid were played for pictures.

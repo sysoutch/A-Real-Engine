@@ -7,6 +7,7 @@
 - One side of a 2D sprite can be the other one mirrored, which saves pictures
 
 **New projects**
+- Camera, angle and script language are in the sidebar at the right, and the button to create the project is always in view
 - Start from a finished game: a race, a landscape, digging, melting rock, an ASCII game and more, with all scenes and scripts to change
 - The realistic room is a starter project for games in first person
 - Cars of the kart starter come back on land after they drove into water, also where it is shallow. In the race they come back onto the road

@@ -9,7 +9,11 @@ use egui::{
 use crate::theme::*;
 
 pub const BUTTON_HEIGHT: f32 = 36.0;
-pub const CHIP_HEIGHT: f32 = 36.0;
+const CHIP_HEIGHT: f32 = 36.0;
+const CHIP_ICON: f32 = 18.0;
+const CHIP_GAP: f32 = 7.0;
+const GRID_HEIGHT: f32 = 32.0;
+const GRID_PADDING: f32 = 9.0;
 pub const CARD_HEIGHT: f32 = 84.0;
 const ICON: f32 = 24.0;
 const PADDING: f32 = 14.0;
@@ -207,19 +211,38 @@ pub fn card(
     hand(response, enabled)
 }
 
-/// A small choice in a row of them.
-pub fn chip(ui: &mut Ui, icon: &str, label: &str, chosen: bool, enabled: bool) -> Response {
+/// How much room a chip needs. In a grid they stand closer together.
+pub fn chip_width(ui: &Ui, label: &str, in_grid: bool) -> f32 {
     let words = ui.painter().layout_no_wrap(label.into(), font(BODY), TEXT);
-    let width = PADDING + 18.0 + 7.0 + words.size().x + PADDING;
-    let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());
+    let padding = if in_grid { GRID_PADDING } else { PADDING };
+    (padding * 2.0 + CHIP_ICON + CHIP_GAP + words.size().x).ceil()
+}
+
+/// A small choice in a row of them, or in a grid whose columns say how wide it is.
+pub fn chip(
+    ui: &mut Ui,
+    icon: &str,
+    label: &str,
+    chosen: bool,
+    enabled: bool,
+    column: Option<f32>,
+) -> Response {
+    let (padding, height) = match column {
+        Some(_) => (GRID_PADDING, GRID_HEIGHT),
+        None => (PADDING, CHIP_HEIGHT),
+    };
+    let width = column.unwrap_or_else(|| chip_width(ui, label, false));
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     if !ui.is_rect_visible(rect) {
         return response;
     }
     let lift = if enabled { hover(ui, &response) } else { 0.0 };
+    // A grid stands on a card, from which its chips have to differ.
+    let rest = if column.is_some() { 0.5 } else { 0.0 };
     let fill = if chosen {
         CHOSEN
     } else {
-        mix(CARD, CARD_HOVER, lift)
+        mix(CARD, CARD_HOVER, rest + (1.0 - rest) * lift)
     };
     let line = if chosen {
         ACCENT
@@ -229,29 +252,29 @@ pub fn chip(ui: &mut Ui, icon: &str, label: &str, chosen: bool, enabled: bool) -
     let painter = ui.painter();
     painter.rect(
         rect,
-        CHIP_HEIGHT * 0.5,
+        height * 0.5,
         fade(fill, enabled),
         Stroke::new(if chosen { 1.5 } else { 1.0 }, fade(line, enabled)),
         StrokeKind::Inside,
     );
-    let left = rect.left_center() + vec2(PADDING, 0.0);
+    let left = rect.left_center() + vec2(padding, 0.0);
     let icon_color = if chosen { ACCENT } else { TEXT };
     sign_at(
         painter,
         left,
         Align2::LEFT_CENTER,
         icon,
-        18.0,
+        CHIP_ICON,
         fade(icon_color, enabled),
     );
     painter.text(
-        left + vec2(25.0, 0.0),
+        left + vec2(CHIP_ICON + CHIP_GAP, 0.0),
         Align2::LEFT_CENTER,
         label,
         font(BODY),
         fade(TEXT, enabled),
     );
-    focus_ring(ui, &response, CHIP_HEIGHT * 0.5);
+    focus_ring(ui, &response, height * 0.5);
     hand(response, enabled)
 }
 

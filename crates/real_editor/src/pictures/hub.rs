@@ -304,6 +304,10 @@ pub(super) fn hub_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     kart.platforms = vec![Platform::Desktop, Platform::Web, Platform::Mobile];
     robot.editor.hub.choose(kart);
     let sidescroller = robot.hub_spot("angle Sidescroller")?;
+    let platform = robot.hub_spot("platform Desktop")?;
+    if sidescroller.x < platform.x + 500.0 {
+        return Err("the angle is not in the sidebar".into());
+    }
     robot.point(sidescroller);
     robot.hub_picture(folder, "05-angle-does-not-fit-hover")?;
     robot.click(sidescroller);

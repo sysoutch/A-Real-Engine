@@ -14,9 +14,12 @@ use crate::templates::{
 };
 use crate::theme::*;
 
-/// Width of the box on the right, and the page width from which it is beside
-/// the choices instead of below them.
-const SUMMARY: f32 = 320.0;
+/// Width of the sidebar: this part of the page, within these limits. From this page
+/// width on it is beside the choices instead of below them.
+const SIDEBAR_PART: f32 = 0.3;
+const SIDEBAR_LEAST: f32 = 320.0;
+const SIDEBAR_MOST: f32 = 404.0;
+const INSET: f32 = 20.0;
 /// The picture of the preset is not stretched beyond this width, where the
 /// summary is below the choices and as wide as the page.
 const PREVIEW_MOST: f32 = 480.0;
@@ -25,6 +28,12 @@ const CARD_MIN: f32 = 196.0;
 const CARD_MAX: f32 = 280.0;
 const MOST_COLUMNS: usize = 4;
 const SECTION_GAP: f32 = 22.0;
+const SIDEBAR_GAP: f32 = 14.0;
+const GRID_GAP: f32 = 6.0;
+/// The picture in the sidebar takes no more than this part of its height, and then shows
+/// only its middle.
+const PREVIEW_PART: f32 = 0.17;
+const PREVIEW_LEAST: f32 = 96.0;
 /// From this width on, camera and angle are beside each other.
 const TWO_ROWS_FROM: f32 = 820.0;
 const FIRST_NAME: &str = "My game";
@@ -32,7 +41,7 @@ const FIRST_NAME: &str = "My game";
 const SCROLL_BAR: f32 = 14.0;
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 
-/// What the box on the right says. Worked out again only when a choice
+/// What the sidebar says. Worked out again only when a choice
 /// changed, because it looks at the disk.
 pub struct Summary {
     recipe: Recipe,
@@ -120,40 +129,31 @@ pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
     }
 
     let area = ui.available_rect_before_wrap();
-    let mut outcome = None;
     if area.width() >= BESIDE_FROM {
-        // The summary keeps its width next to the bar it scrolls with.
-        let split = area.right() - SUMMARY - SCROLL_BAR;
-        let (left, right) = area.split_left_right_at_x(split);
-        let left = left.with_max_x(left.right() - 28.0 + SCROLL_BAR * 2.0);
+        let width = (area.width() * SIDEBAR_PART).clamp(SIDEBAR_LEAST, SIDEBAR_MOST);
+        let (left, right) = area.split_left_right_at_x(area.right() - width);
+        let left = left.with_max_x(left.right() - 28.0 + SCROLL_BAR);
         ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 ui.set_width(ui.available_width() - SCROLL_BAR);
-                choices(hub, ui);
+                choices(hub, ui, false);
                 ui.add_space(28.0);
             });
         });
-        ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
-            // In a low window the list at its end is reached by scrolling.
-            ScrollArea::vertical()
-                .id_salt("summary")
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width() - SCROLL_BAR);
-                    outcome = summary(hub, ui);
-                    ui.add_space(28.0);
-                });
-        });
+        let right = right.with_max_y(right.bottom() - INSET);
+        ui.scope_builder(UiBuilder::new().max_rect(right), |ui| sidebar(hub, ui))
+            .inner
     } else {
+        let mut outcome = None;
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.set_width(ui.available_width() - SCROLL_BAR);
-            choices(hub, ui);
+            choices(hub, ui, true);
             ui.add_space(SECTION_GAP);
-            outcome = summary(hub, ui);
+            outcome = below(hub, ui);
             ui.add_space(28.0);
         });
+        outcome
     }
-    outcome
 }
 
 /// As many cards beside each other as fit, all of the same width.
@@ -172,20 +172,30 @@ fn cards(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     });
 }
 
-fn choices(hub: &mut Hub, ui: &mut Ui) {
+/// `all` of them, also those that are in the sidebar if there is one.
+fn choices(hub: &mut Hub, ui: &mut Ui, all: bool) {
     let width = card_width(ui);
-    let before = hub.recipe.clone();
-
-    starts(hub, ui, width);
-    ui.add_space(SECTION_GAP);
-    if hub.recipe.finished.is_some() {
-        finished_games(hub, ui, width);
+    settling(hub, |hub| {
+        starts(hub, ui, width);
         ui.add_space(SECTION_GAP);
-        platforms(hub, ui, width);
-    } else {
-        preset(hub, ui, width);
-    }
+        if hub.recipe.finished.is_some() {
+            finished_games(hub, ui, width);
+            ui.add_space(SECTION_GAP);
+            platforms(hub, ui, width);
+        } else {
+            preset(hub, ui, width);
+            if all {
+                ui.add_space(SECTION_GAP);
+                details(hub, ui, false);
+            }
+        }
+    });
+}
 
+/// Lets the player choose, and then makes the other choices fit.
+fn settling(hub: &mut Hub, choose: impl FnOnce(&mut Hub)) {
+    let before = hub.recipe.clone();
+    choose(hub);
     if hub.recipe != before {
         hub.recipe.settle();
         hub.problem = None;
@@ -346,8 +356,11 @@ fn preset(hub: &mut Hub, ui: &mut Ui, width: f32) {
         ui.add_space(8.0);
         widgets::note(ui, icons::WARNING, reason, WARN);
     }
-    ui.add_space(SECTION_GAP);
+}
 
+/// Camera, angle and scripts of a preset, in a grid for the sidebar.
+fn details(hub: &mut Hub, ui: &mut Ui, grid: bool) {
+    let gap = if grid { SIDEBAR_GAP } else { SECTION_GAP };
     let recipe = hub.recipe.clone();
     let cameras = Camera::ALL.map(|camera| Choice {
         icon: icons::of_camera(camera),
@@ -375,20 +388,20 @@ fn preset(hub: &mut Hub, ui: &mut Ui, width: f32) {
     });
     let camera = |hub: &mut Hub, ui: &mut Ui| {
         widgets::section(ui, "Camera");
-        if let Some(index) = chips(hub, ui, "camera", &cameras) {
+        if let Some(index) = chips(hub, ui, "camera", &cameras, grid) {
             hub.recipe.camera = Some(Camera::ALL[index]);
         }
         if recipe.camera == Some(Camera::Both) {
-            ui.add_space(SECTION_GAP);
+            ui.add_space(gap);
             widgets::section(ui, "Default camera");
-            if let Some(index) = chips(hub, ui, "default", &defaults) {
+            if let Some(index) = chips(hub, ui, "default", &defaults, grid) {
                 hub.recipe.default_camera = Some(Camera::ONES[index]);
             }
         }
     };
     let angle = |hub: &mut Hub, ui: &mut Ui| {
         widgets::section(ui, "Angle");
-        if let Some(index) = chips(hub, ui, "angle", &angles) {
+        if let Some(index) = chips(hub, ui, "angle", &angles, grid) {
             hub.recipe.angle = Some(Angle::ALL[index]);
         }
     };
@@ -399,10 +412,10 @@ fn preset(hub: &mut Hub, ui: &mut Ui, width: f32) {
         });
     } else {
         camera(hub, ui);
-        ui.add_space(SECTION_GAP);
+        ui.add_space(gap);
         angle(hub, ui);
     }
-    ui.add_space(SECTION_GAP);
+    ui.add_space(gap);
 
     let languages = Language::ALL.map(|language| Choice {
         icon: icons::of_language(language),
@@ -412,7 +425,7 @@ fn preset(hub: &mut Hub, ui: &mut Ui, width: f32) {
         problem: recipe.language_problem(language),
     });
     widgets::section(ui, "Scripts");
-    if let Some(index) = chips(hub, ui, "scripts", &languages) {
+    if let Some(index) = chips(hub, ui, "scripts", &languages, grid) {
         hub.recipe.language = Language::ALL[index];
     }
     if hub.recipe.language == Language::CSharp && !real_script::dotnet::can_compile() {
@@ -493,16 +506,50 @@ struct Choice {
     problem: Option<&'static str>,
 }
 
+/// As many columns as fit, but none that leaves one alone in the last row if that can be.
+fn columns_of(ui: &Ui, choices: &[Choice]) -> usize {
+    let widths = choices
+        .iter()
+        .map(|choice| widgets::chip_width(ui, choice.label, true));
+    let widest = widths.fold(1.0, f32::max);
+    let fit = ((ui.available_width() + GRID_GAP) / (widest + GRID_GAP)) as usize;
+    let fit = fit.clamp(1, choices.len());
+    match choices.len() % fit {
+        1 if fit > 2 => fit - 1,
+        _ => fit,
+    }
+}
+
+/// If nothing can be chosen, all have the same reason.
+fn why_nothing(choices: &[Choice]) -> Option<&'static str> {
+    let nothing = choices.iter().all(|choice| choice.problem.is_some());
+    nothing.then(|| choices[0].problem).flatten()
+}
+
 /// A row of small choices with a line below that explains the chosen one, or
 /// why one cannot be chosen. Returns the position of a new choice.
-fn chips(hub: &mut Hub, ui: &mut Ui, row: &'static str, choices: &[Choice]) -> Option<usize> {
+fn chips(
+    hub: &mut Hub,
+    ui: &mut Ui,
+    row: &'static str,
+    choices: &[Choice],
+    grid: bool,
+) -> Option<usize> {
+    let gap = if grid { GRID_GAP } else { 8.0 };
+    let columns = grid.then(|| columns_of(ui, choices));
     let mut clicked = None;
     let mut pointed_at = None;
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+        ui.spacing_mut().item_spacing = vec2(gap, gap);
+        let room = ui.available_width();
         for (index, choice) in choices.iter().enumerate() {
             let enabled = choice.problem.is_none();
-            let chip = widgets::chip(ui, choice.icon, choice.label, choice.chosen, enabled);
+            // The last row fills the width too.
+            let width = columns.map(|columns| {
+                let in_row = columns.min(choices.len() - index / columns * columns) as f32;
+                ((room - gap * (in_row - 1.0)) / in_row).floor()
+            });
+            let chip = widgets::chip(ui, choice.icon, choice.label, choice.chosen, enabled, width);
             hub.spots
                 .push((format!("{row} {}", choice.label), chip.rect));
             if let (true, Some(problem)) = (chip.hovered(), choice.problem) {
@@ -523,9 +570,7 @@ fn chips(hub: &mut Hub, ui: &mut Ui, row: &'static str, choices: &[Choice]) -> O
     let refused = hub.refused.filter(|(known, _)| *known == row);
     let refused = refused.map(|(_, why)| why);
     let chosen = choices.iter().find(|choice| choice.chosen);
-    // If nothing can be chosen, all have the same reason.
-    let nothing = choices.iter().all(|choice| choice.problem.is_some());
-    let nothing = nothing.then(|| choices[0].problem).flatten();
+    let nothing = why_nothing(choices);
     match (nothing, pointed_at.or(refused), chosen) {
         (Some(reason), _, _) => widgets::note(ui, icons::INFO, reason, WEAK),
         (None, Some(reason), _) => widgets::note(ui, icons::WARNING, reason, WARN),
@@ -651,110 +696,175 @@ fn field(text: &mut String) -> egui::TextEdit<'_> {
         .margin(egui::Margin::symmetric(10, 8))
 }
 
-fn summary(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
-    let mut outcome = None;
-    let frame = egui::Frame::new()
-        .fill(CARD)
-        .corner_radius(RADIUS + 2.0)
-        .inner_margin(egui::Margin::same(20));
-    let shown = frame.show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        let width = ui.available_width();
-
-        // What the choices on the left make, as it looks when it plays.
-        if let Some(picture) = hub.previews.of(ui.ctx(), &hub.recipe) {
-            let size = vec2(
-                width.min(PREVIEW_MOST),
-                width.min(PREVIEW_MOST) / previews::SHAPE,
-            );
-            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-            let source = egui::load::SizedTexture::new(picture, size);
-            egui::Image::new(source)
-                .corner_radius(RADIUS)
-                .alt_text("How a project made from these choices starts")
-                .paint_at(ui, rect);
-            let edge = egui::Stroke::new(1.0, LINE);
-            ui.painter()
-                .rect_stroke(rect, RADIUS, edge, egui::StrokeKind::Inside);
-            hub.spots.push(("preview".into(), rect));
-            ui.add_space(16.0);
-        }
-
-        field_label(ui, "Name");
-        ui.add(field(&mut hub.recipe.name).desired_width(width));
-        ui.add_space(14.0);
-
-        field_label(ui, "Folder");
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
-            let browse = widgets::BUTTON_HEIGHT;
-            ui.add(field(&mut hub.place).desired_width(width - browse - 8.0));
-            let (rect, _) = ui.allocate_exact_size(vec2(browse, browse), egui::Sense::hover());
-            ui.painter().rect_filled(rect, 6.0, CARD_HOVER);
-            let id = ui.scope_id().with("browse");
-            let hint = "Choose a folder…";
-            if widgets::icon_button(ui, rect, id, icons::FOLDER_OPEN, hint).clicked() {
-                let window =
-                    rfd::AsyncFileDialog::new().set_title("Where should the project's folder go?");
-                hub.choosing.ask(Chosen::Place, What::Folder, window);
-            }
-        });
-        ui.add_space(6.0);
-        let summary = hub.summary.as_ref().expect("made before the page is shown");
-        if summary.problem.is_none() {
-            let target = target(&hub.recipe, &hub.place).display().to_string();
-            let words = egui::RichText::new(format!("Makes the folder {target}"));
-            let words = words.size(SMALL).color(WEAK);
-            ui.add(egui::Label::new(words).selectable(false).wrap());
-        }
-
-        // The button comes before the list of what the project brings, so
-        // that it is in view also in a low window.
-        ui.add_space(14.0);
-        let ready = summary.problem.is_none();
-        if let Some(problem) = summary.problem.clone().or(hub.problem.clone()) {
-            widgets::note(ui, icons::WARNING, &problem, ERROR);
-            ui.add_space(10.0);
-        }
-        let (icon, label) = match summary.download {
-            Some((_, false)) => (icons::DOWNLOAD_SIMPLE, "Download and create"),
-            _ => (icons::ROCKET_LAUNCH, "Create project"),
-        };
-        if let Some((bytes, is_here)) = summary.download {
-            let size = starters::size(bytes);
-            let (icon, words) = match is_here {
-                true => (
-                    icons::CHECK_CIRCLE,
-                    format!("{size}, already on this computer."),
-                ),
-                false => (
-                    icons::DOWNLOAD_SIMPLE,
-                    format!("Downloads {size} once. After that it works without internet."),
-                ),
-            };
-            widgets::note(ui, icon, &words, WEAK);
-            ui.add_space(10.0);
-        }
-        let create = widgets::button(ui, icon, label, Weight::Primary, ready, Some(width));
-        hub.spots.push(("create".into(), create.rect));
-        if ready && create.clicked() {
-            let folder = target(&hub.recipe, &hub.place);
-            outcome = Some(Outcome::Create(folder, hub.recipe.clone()));
-        }
-
-        ui.add_space(18.0);
-        let line = ui.available_rect_before_wrap();
+/// How it looks when it plays, its name and its folder.
+fn fields(hub: &mut Hub, ui: &mut Ui, highest: f32) {
+    let width = ui.available_width();
+    // What the choices make, as it looks when it plays.
+    if let Some(picture) = hub.previews.of(ui.ctx(), &hub.recipe) {
+        let wide = width.min(PREVIEW_MOST);
+        let whole = wide / previews::SHAPE;
+        let size = vec2(wide, whole.min(highest));
+        let out = (1.0 - size.y / whole) * 0.5;
+        let middle = egui::Rect::from_min_max(egui::pos2(0.0, out), egui::pos2(1.0, 1.0 - out));
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        let source = egui::load::SizedTexture::new(picture, size);
+        egui::Image::new(source)
+            .uv(middle)
+            .corner_radius(RADIUS)
+            .alt_text("How a project made from these choices starts")
+            .paint_at(ui, rect);
+        let edge = egui::Stroke::new(1.0, LINE);
         ui.painter()
-            .hline(line.x_range(), line.top(), egui::Stroke::new(1.0, LINE));
+            .rect_stroke(rect, RADIUS, edge, egui::StrokeKind::Inside);
+        hub.spots.push(("preview".into(), rect));
         ui.add_space(16.0);
-        widgets::text(ui, "You get", BODY, WEAK);
-        ui.add_space(8.0);
-        let summary = hub.summary.as_ref().expect("made before the page is shown");
-        for (icon, words) in promises(summary) {
-            widgets::note(ui, icon, &words, TEXT);
-            ui.add_space(6.0);
+    }
+
+    field_label(ui, "Name");
+    ui.add(field(&mut hub.recipe.name).desired_width(width));
+    ui.add_space(14.0);
+
+    field_label(ui, "Folder");
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let browse = widgets::BUTTON_HEIGHT;
+        ui.add(field(&mut hub.place).desired_width(width - browse - 8.0));
+        let (rect, _) = ui.allocate_exact_size(vec2(browse, browse), egui::Sense::hover());
+        ui.painter().rect_filled(rect, 6.0, CARD_HOVER);
+        let id = ui.scope_id().with("browse");
+        let hint = "Choose a folder…";
+        if widgets::icon_button(ui, rect, id, icons::FOLDER_OPEN, hint).clicked() {
+            let window =
+                rfd::AsyncFileDialog::new().set_title("Where should the project's folder go?");
+            hub.choosing.ask(Chosen::Place, What::Folder, window);
         }
     });
+    ui.add_space(6.0);
+    let summary = hub.summary.as_ref().expect("made before the page is shown");
+    if summary.problem.is_none() {
+        let target = target(&hub.recipe, &hub.place).display().to_string();
+        let words = egui::RichText::new(format!("Makes the folder {target}"));
+        let words = words.size(SMALL).color(WEAK);
+        ui.add(egui::Label::new(words).selectable(false).wrap());
+    }
+}
+
+/// The button, and what there is to know before it is clicked.
+fn create(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
+    let width = ui.available_width();
+    let summary = hub.summary.as_ref().expect("made before the page is shown");
+    let ready = summary.problem.is_none();
+    if let Some(problem) = summary.problem.clone().or(hub.problem.clone()) {
+        widgets::note(ui, icons::WARNING, &problem, ERROR);
+        ui.add_space(10.0);
+    }
+    let (icon, label) = match summary.download {
+        Some((_, false)) => (icons::DOWNLOAD_SIMPLE, "Download and create"),
+        _ => (icons::ROCKET_LAUNCH, "Create project"),
+    };
+    if let Some((bytes, is_here)) = summary.download {
+        let size = starters::size(bytes);
+        let (icon, words) = match is_here {
+            true => (
+                icons::CHECK_CIRCLE,
+                format!("{size}, already on this computer."),
+            ),
+            false => (
+                icons::DOWNLOAD_SIMPLE,
+                format!("Downloads {size} once. After that it works without internet."),
+            ),
+        };
+        widgets::note(ui, icon, &words, WEAK);
+        ui.add_space(10.0);
+    }
+    let create = widgets::button(ui, icon, label, Weight::Primary, ready, Some(width));
+    hub.spots.push(("create".into(), create.rect));
+    if ready && create.clicked() {
+        let folder = target(&hub.recipe, &hub.place);
+        return Some(Outcome::Create(folder, hub.recipe.clone()));
+    }
+    None
+}
+
+fn what_you_get(hub: &Hub, ui: &mut Ui) {
+    widgets::text(ui, "You get", BODY, WEAK);
+    ui.add_space(8.0);
+    let summary = hub.summary.as_ref().expect("made before the page is shown");
+    for (icon, words) in promises(summary) {
+        widgets::note(ui, icon, &words, TEXT);
+        ui.add_space(6.0);
+    }
+}
+
+fn divider(ui: &mut Ui) {
+    let line = ui.available_rect_before_wrap();
+    let stroke = egui::Stroke::new(1.0, LINE);
+    ui.painter().hline(line.x_range(), line.top(), stroke);
+}
+
+fn panel() -> egui::Frame {
+    egui::Frame::new().fill(CARD).corner_radius(RADIUS + 2.0)
+}
+
+/// Everything about the project at the right edge. Only what is above the button
+/// scrolls, so that it is in view also in a low window.
+fn sidebar(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
+    let id = ui.scope_id().with("height of the button");
+    let room = ui.available_height();
+    let shown = panel().show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let spacing = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
+        let foot: f32 = ui.data(|data| data.get_temp(id)).unwrap_or(80.0);
+        ScrollArea::vertical()
+            .id_salt("sidebar")
+            .max_height(room - foot)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                let inside = egui::Frame::new().inner_margin(INSET);
+                inside.show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = spacing;
+                    ui.set_width(ui.available_width());
+                    fields(hub, ui, (room * PREVIEW_PART).max(PREVIEW_LEAST));
+                    ui.add_space(SIDEBAR_GAP);
+                    if hub.recipe.finished.is_none() {
+                        settling(hub, |hub| details(hub, ui, true));
+                        ui.add_space(SIDEBAR_GAP);
+                    }
+                    divider(ui);
+                    ui.add_space(SIDEBAR_GAP);
+                    what_you_get(hub, ui);
+                });
+            });
+        divider(ui);
+        let shown = egui::Frame::new().inner_margin(INSET).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = spacing;
+            ui.set_width(ui.available_width());
+            create(hub, ui)
+        });
+        let height = shown.response.rect.height();
+        if (height - foot).abs() > 0.5 {
+            ui.data_mut(|data| data.insert_temp(id, height));
+            ui.request_repaint();
+        }
+        shown.inner
+    });
     hub.spots.push(("summary".into(), shown.response.rect));
-    outcome
+    shown.inner
+}
+
+/// The same at the end of a narrow page, which scrolls as a whole.
+fn below(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
+    let shown = panel().inner_margin(INSET).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        fields(hub, ui, f32::INFINITY);
+        ui.add_space(14.0);
+        let outcome = create(hub, ui);
+        ui.add_space(18.0);
+        divider(ui);
+        ui.add_space(SIDEBAR_GAP);
+        what_you_get(hub, ui);
+        outcome
+    });
+    hub.spots.push(("summary".into(), shown.response.rect));
+    shown.inner
 }
