@@ -135,9 +135,9 @@ impl Renderer {
                 self.prepare_melt();
             }
             if is_first {
-                // With the first picture, or the game stops for a moment when
-                // its objects stand still for the first time.
-                self.to_warm.push(Pipeline::StillShadows);
+                // The first picture waits for it, as for all it needs. Otherwise the game stops
+                // for a moment when its objects stand still for the first time, in the next one.
+                self.pipelines.prepare(&self.device, Pipeline::StillShadows);
             }
         }
         if self.arriving.is_none() && world.contains_resource::<Uploads>() {

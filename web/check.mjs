@@ -52,14 +52,25 @@ const play = (query, port) => {
       await touch("touchEnd");
       await wait(1200);
     }
-    const [left, right] = places ? [places.stick, places.button] : await run(`[document.querySelector("#stick") ?? document.querySelector("#touch .right"), document.querySelector("#touch .jump, #touch .place")].map((part) => { const box = part.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })`);
-    // A stick is pushed up, and a button is only held down.
-    const up = places?.holds ? left : [left[0], left[1] - 45];
-    await touch("touchStart", [...left, 0]);
-    await touch("touchMove", [...up, 0]);
-    await wait(500);
-    await touch("touchStart", [...up, 0], [...right, 1]);
-    await wait(places?.holds ?? 300);
+    // Only the website's page has buttons for games without their own. Elsewhere such a game gets keys.
+    const hasButtons = places || (await run(`!!document.querySelector("#touch .jump, #touch .place")`));
+    if (!hasButtons) {
+      const key = (type, code, key, number) => send("Input.dispatchKeyEvent", { type, code, key, windowsVirtualKeyCode: number });
+      await key("keyDown", "KeyD", "d", 68);
+      await wait(800);
+      await key("keyDown", "Space", " ", 32);
+      await wait(300);
+    }
+    const [left, right] = !hasButtons ? [] : places ? [places.stick, places.button] : await run(`[document.querySelector("#stick") ?? document.querySelector("#touch .right"), document.querySelector("#touch .jump, #touch .place")].map((part) => { const box = part.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })`);
+    if (hasButtons) {
+      // A stick is pushed up, and a button is only held down.
+      const up = places?.holds ? left : [left[0], left[1] - 45];
+      await touch("touchStart", [...left, 0]);
+      await touch("touchMove", [...up, 0]);
+      await wait(500);
+      await touch("touchStart", [...up, 0], [...right, 1]);
+      await wait(places?.holds ?? 300);
+    }
     const second = await look("play");
     await touch("touchEnd");
     if (first < 60 || second < 60) problems.add(`the picture is black (${first}, ${second})`);

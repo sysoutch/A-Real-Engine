@@ -3,6 +3,12 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Still shadows are ready with the first picture
+
+- On a slow computer (GitHub's Linux check) the second picture of a game could wait for the program that copies the shadows of still things. The first picture waits for it now, as for everything else it needs.
+  Checked: the tests of `real_engine` and Clippy on Windows. Linux shows it after the next push.
+- `web/check.mjs` plays games without touch controls of their own with the keyboard when they are not on the website's page (Platformer).
+
 ## 2027-01-01: Pictures of one sprite all have the same detail
 
 - The test `objects_become_pictures` failed in the full run: a mesh with fewer triangles arrived from its thread while the pictures of a car were taken, so the first ones had all triangles and the later ones a third.
