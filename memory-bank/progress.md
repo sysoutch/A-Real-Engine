@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: A page that shows how far tests and builds are
+
+- Taskitty 425. `tools/progress/run.mjs` runs the full test run, the tests of some crates, the games in Chrome or a build for browsers step by step, and writes what it reads of their output for the page
+  `target/progress/index.html`: the running step, what it does, how much is done, how long it took the last time, what went wrong, pictures of the games and earlier runs.
+  `serve.mjs` shows the same page at an address, because the app's Browser pane does not let a page from the disk read files beside it.
+- The browser games are built again with the new shaders. Checked with it in Chrome, with WebGPU and WebGL: the games of the website, and Sky garden, Race, Custom shaders, Crate crash and Quiet room. Not checked: real phones, Firefox and Safari.
+
 ## 2027-01-01: Normal maps, sharp reflections, and the rest of geometry nodes
 
 - Taskitty 419. Normal maps of three.js pages with `flipY = false`, as all models have them, and a negative `normalScale.y` bent the wrong way: `Material.bump_scale` has a number for each direction now.
