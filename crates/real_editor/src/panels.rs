@@ -172,6 +172,8 @@ impl Workspace {
         let escape = context.input(|input| input.key_pressed(Key::Escape));
         if escape && self.play.is_some() && self.game_focus {
             self.game_focus = false;
+        } else if escape && !self.uses_escape(context) && self.let_go_of_point() {
+            // The next Escape is for the window.
         } else if escape && self.alone.room == Room::Screen && !self.uses_escape(context) {
             self.toggle_screen(None);
         }

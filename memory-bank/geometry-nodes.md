@@ -158,10 +158,15 @@ The component `GeometryNodes { file, material, settings }` is in `crates/real_ru
   from the file is stored; such names are blue and have a button back. A text gets a color, the materials or a list of choices, by the first socket that it is connected to (`Graph::names_of`). A curve lists its
   places, which can be added, removed and led back to the start. Values that the graph does not have any more are listed, to be removed.
 
-Not there yet: handles for curves in the scene, setting values from scripts, "Turn into a model" for graphs that never change, a simple version for the low-poly look.
+- **Points of curves in the scene** (`crates/real_editor/src/path_points.rs`, shared with `Pathway`): dots to drag, a plus between two points and beyond the ends. A dragged point stays at its height, in 2D in its
+  depth, and moves across the view if that looks nearly level. The chosen one has the arrows of the tool Move instead of its object. Delete keeps two points and never goes on to delete the object. Escape lets go.
+- **Tools for assistants** (`crates/real_editor/src/assistant/geometry.rs`): `geometry_from_markdown` (the rules and all nodes without `markdown`) and `geometry_get`. A graph that has serious mistakes or does not
+  build is not written, because undo does not reach files. A file is only replaced when it is named.
+
+Not there yet: setting values from scripts, "Turn into a model" for graphs that never change, a simple version for the low-poly look.
 
 ## Later
 
-- The editor's tab, tools for assistants, a guide, and starter graphs in the library.
+- The editor's tab, a guide of its own (a part of `docs/models.md` for now), and starter graphs in the library.
 - Values stored for each face or corner, models of the project as input, groups of nodes to use again.
 - Cutting shapes out of each other, rounding with an own profile, collision shapes, simplified versions for the distance.

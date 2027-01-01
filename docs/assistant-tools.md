@@ -286,6 +286,35 @@ Shows what the running game receives: devices, players with their control scheme
 
 - `action`: Show what each binding of this action says, to find out why it does nothing.
 
+## geometry_get
+
+Shows a model made of geometry nodes as Markdown, with its mistakes, its size and its triangles. Without `file` it lists all of them.
+
+- `file`: Such as models/fence.geometry.ron, or just fence.
+
+## geometry_from_markdown
+
+Makes a 3D model of geometry nodes: steps that build it and that can be changed later, such as a fence along a curve, stairs, a tower or a pipe. Objects that use it can each have other values for its variables, and the points of its curves can be dragged in the scene. For example:
+
+```markdown
+# Fence
+
+## Variables
+- path: curve = [[0, 0, 0], [4, 0, 1], [8, 0, 0]], shown
+- height: number = 1.2, shown
+
+## Steps
+- posts = points along(curve: path, apart: 1)
+- post = put on ground(shape: box(size: [0.12, height, 0.12]))
+- result(shape: paint(shape: place copies(points: posts, shape_1: post), color: "#8a5a2b"))
+```
+
+Call it without `markdown` first: it answers with all rules and every node. If something is wrong nothing is made, and the answer says what. Afterwards show it with the component GeometryNodes and look at it with view_picture. Undo does not bring back an older version of a file, so read it with geometry_get before replacing it.
+
+- `file`: Such as models/fence.geometry.ron, or just fence. One that exists is replaced, and all objects that show it change. If left out, a new file is named after the first heading.
+- `markdown`: The model. geometry_get shows one that exists.
+- `wish`: Without `markdown`: what the model should be.
+
 ## nodes_catalog
 
 Lists the nodes that scripts can be made of: events, branches, loops, maths, and one for every function of the engine. Without anything it lists all names by group. With `group` or `search` it shows what each node takes (`with`), gives, and its ways on (`next`).

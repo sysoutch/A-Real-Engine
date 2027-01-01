@@ -120,7 +120,10 @@ written as in a scene file, which is RON:
 - A file that ends in `.geometry.ron` is a graph of geometry nodes, which builds a model, such as a fence along a curve.
   The component `GeometryNodes` shows it: `(file: "models/fence.geometry.ron", material: "default", settings: {"length": Number(8.0)})`.
   `settings` gives the variables of the graph other values for this object: `Number`, `Bool`, `Text`, `Vector` or `Curve((points: [...]))`.
-  Add `MeshCollider` to make it solid.
+  Add `MeshCollider` to make it solid. Write such a graph with `geometry_from_markdown`: call it without `markdown` first, which
+  answers with the rules and every node, and read one with `geometry_get`. Use it for what follows a line or repeats, such as
+  fences, railings, stairs, pipes and towers, and for shapes that should stay easy to change. Give what differs from place to
+  place a variable with `, shown`. The user drags the points of its curves in the scene, so leave curves as variables.
 - Things for games are built in and need no model file: "Crate", "Chest", "Barrel", "Metal drum", "Rock",
   "Grass block", "Snow block", "Earth platform", "Stone platform", "Wooden platform", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
   "Jetty" and "Domino". Look there before building a model. Change the component `Prop` (kind, seed, size,

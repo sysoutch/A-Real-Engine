@@ -68,6 +68,26 @@ part can be changed months later. Pictures to build after are kept in the folder
 What moves by itself is an object of its own inside the model. A script finds it by its
 name, and turns it around its hinge or axle.
 
+### Models made of geometry nodes
+
+Some models are easier to describe as steps than as parts: a fence along a line, stairs, a
+railing, a pipe, a tower. Such a list of connected steps is called a **node graph**, and
+building a model with it is called **procedural modeling**: change one value, and the whole
+model is built again to fit.
+
+1. Ask your assistant for it: "Make a fence of geometry nodes whose path and height I can
+   change." It uses the tool `geometry_from_markdown` and puts the file into `models`, such
+   as `fence.geometry.ron`.
+2. Drag the file from the Assets tab into the scene, as often as you like. The Inspector
+   shows its values, and every object keeps its own.
+3. A **curve** is a line through points. Choose the object to see its points in the scene:
+   drag one to move it level, or drag a plus to add one. Click a point for arrows, which also
+   move it up and down. **Delete** takes the chosen point away, and **Esc**
+   lets go of it.
+
+There is no window to connect the steps with the mouse yet. Add the component
+**Mesh Collider** to make such a model solid.
+
 ### With an AI model in URage Now
 
 URage Now is a program of its own that makes pictures and 3D models on your

@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Curves of geometry nodes are shaped in the scene
+
+- Taskitty 345, EDIT-26. The points of a curve can be dragged in the Scene tab, added with a plus and taken away with Delete. A chosen point has arrows, also upwards, and its row in the Inspector is marked.
+- Fixed for paths too: pressing Delete twice could take away the whole object once a path had only two points left. Escape lets go of a chosen point.
+- Assistants build such models with `geometry_from_markdown` and read them with `geometry_get`. A part of the guide "3D models" tells about it.
+- Checked: tests with the mouse for paths and curves, a test of the tools, all tests of `real_editor`, Clippy, and pictures (`--shot <folder> geometry`): hovering, arrows, raised, dragged, closed, seen level, a small window, many points, a turned and squeezed object, 2D.
+- Not checked: a model that a real assistant writes, Linux. The guide has no picture of it yet.
+
 ## 2027-01-01: Props keep their bands and colors from afar
 
 - Taskitty 330. All kinds of props looked at near and 26 times their size away. From there they changed to the simple shapes of the low-poly look, which have no pictures: barrels, chests and ice jumped to another color, rocks to another shape, and moss went away.

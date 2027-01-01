@@ -418,6 +418,7 @@ impl Workspace {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     let message = self.message.as_ref();
                     let fresh = message.filter(|(_, since)| since.elapsed() < MESSAGE);
+                    let points_hint = self.points_hint();
                     let words = match (fresh, &self.play, self.selection.len()) {
                         (Some((text, _)), ..) => {
                             let label = widgets::label(icons::INFO, YELLOW, text);
@@ -436,8 +437,8 @@ impl Workspace {
                         (None, None, _) if self.tool == crate::gizmo::Tool::Shape => {
                             "Hold the mouse button to shape. 1 to 5 change the brush, [ and ] its size."
                         }
-                        (None, None, _) if self.has_path_points() => {
-                            "Drag a point of the path, or a plus to add one. Delete takes the chosen point away."
+                        (None, None, _) if points_hint.is_some() => {
+                            points_hint.unwrap_or_default()
                         }
                         (None, None, 0) if self.camera.two_d => {
                             "Right mouse button moves the view, the wheel zooms."

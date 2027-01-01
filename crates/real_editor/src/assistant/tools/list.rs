@@ -17,8 +17,9 @@ use super::surfaces::{
 };
 use super::Tool;
 use crate::assistant::{
-    animation, building, cleaning, fake_scene, generate, input, interface, library, light, melting,
-    nodes, particles, prefabs, scripts, speed, sprites, terrain, textures, tiles, walking,
+    animation, building, cleaning, fake_scene, generate, geometry, input, interface, library,
+    light, melting, nodes, particles, prefabs, scripts, speed, sprites, terrain, textures, tiles,
+    walking,
 };
 
 pub(super) const OBJECT: &str = r#"{"description": "An object of the scene: its number from scene_objects, or its name if only one object has it.", "type": ["integer", "string"]}"#;
@@ -368,6 +369,24 @@ pub(crate) const TOOLS: &[Tool] = &[
         about: "Shows what the running game receives: devices, players with their control scheme and maps, actions in use, and the last events. The first call begins the list of events, so call it, use game_input, and call it again.",
         input: r#""properties": {"action": {"type": "string", "description": "Show what each binding of this action says, to find out why it does nothing."}}"#,
         run: input::input_watch,
+    },
+    Tool {
+        name: "geometry_get",
+        about: "Shows a model made of geometry nodes as Markdown, with its mistakes, its size and its triangles. Without `file` it lists all of them.",
+        input: r#""properties": {
+            "file": {"type": "string", "description": "Such as models/fence.geometry.ron, or just fence."}
+        }"#,
+        run: geometry::get,
+    },
+    Tool {
+        name: "geometry_from_markdown",
+        about: "Makes a 3D model of geometry nodes: steps that build it and that can be changed later, such as a fence along a curve, stairs, a tower or a pipe. Objects that use it can each have other values for its variables, and the points of its curves can be dragged in the scene. For example:\n\n```markdown\n# Fence\n\n## Variables\n- path: curve = [[0, 0, 0], [4, 0, 1], [8, 0, 0]], shown\n- height: number = 1.2, shown\n\n## Steps\n- posts = points along(curve: path, apart: 1)\n- post = put on ground(shape: box(size: [0.12, height, 0.12]))\n- result(shape: paint(shape: place copies(points: posts, shape_1: post), color: \"#8a5a2b\"))\n```\n\nCall it without `markdown` first: it answers with all rules and every node. If something is wrong nothing is made, and the answer says what. Afterwards show it with the component GeometryNodes and look at it with view_picture. Undo does not bring back an older version of a file, so read it with geometry_get before replacing it.",
+        input: r#""properties": {
+            "file": {"type": "string", "description": "Such as models/fence.geometry.ron, or just fence. One that exists is replaced, and all objects that show it change. If left out, a new file is named after the first heading."},
+            "markdown": {"type": "string", "description": "The model. geometry_get shows one that exists."},
+            "wish": {"type": "string", "description": "Without `markdown`: what the model should be."}
+        }"#,
+        run: geometry::from_markdown,
     },
     Tool {
         name: "nodes_catalog",

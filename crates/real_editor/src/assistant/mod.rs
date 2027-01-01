@@ -8,6 +8,7 @@ mod cleaning;
 mod fake_scene;
 mod files;
 mod generate;
+mod geometry;
 mod input;
 mod interface;
 mod library;

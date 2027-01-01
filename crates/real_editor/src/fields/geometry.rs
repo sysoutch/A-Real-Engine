@@ -51,6 +51,55 @@ fn color_field(ui: &mut Ui, text: &mut String) {
 }
 
 impl Workspace {
+    fn geometry_of(&self, id: Id) -> Option<(GeometryNodes, std::sync::Arc<Graph>)> {
+        let text = self.document.get(id)?.components.get(COMPONENT)?;
+        let nodes: GeometryNodes = text.into_rust().ok()?;
+        let graphs = self.live.app.world.resource::<Assets<Graph>>();
+        let graph = graphs.get_shared(graphs.find(&nodes.file)?)?;
+        Some((nodes, graph))
+    }
+
+    /// The curves of an object that the Inspector shows too, by their names.
+    pub fn geometry_curves(&self, id: Id) -> Vec<(String, Curve)> {
+        let Some((nodes, graph)) = self.geometry_of(id) else {
+            return Vec::new();
+        };
+        let curves = graph.variables.iter().filter(|variable| is_curve(variable));
+        curves
+            .filter_map(|variable| match value_of(variable, &nodes)? {
+                (_, Property::Curve(curve), is_own) if variable.shown || is_own => {
+                    Some((variable.name.clone(), curve))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Changes one of them for this object.
+    pub fn change_geometry_curve(&mut self, id: Id, name: &str, change: impl FnOnce(&mut Curve)) {
+        let Some((mut nodes, graph)) = self.geometry_of(id) else {
+            return;
+        };
+        let Some(variable) = graph.variable(name) else {
+            return;
+        };
+        let Some((usual, Property::Curve(mut curve), _)) = value_of(variable, &nodes) else {
+            return;
+        };
+        change(&mut curve);
+        store(variable, &mut nodes, &usual, Property::Curve(curve));
+        self.set_geometry(id, &nodes);
+    }
+
+    fn set_geometry(&mut self, id: Id, nodes: &GeometryNodes) {
+        match RawValue::from_rust(nodes) {
+            Ok(text) => self.document.edit(id, |node| {
+                node.components.insert(COMPONENT.into(), text);
+            }),
+            Err(error) => log::error!("`{COMPONENT}`: {error}"),
+        }
+    }
+
     pub fn geometry_inspector(&mut self, ui: &mut Ui, id: Id, text: &RawValue) {
         let before: GeometryNodes = match text.into_rust() {
             Ok(nodes) => nodes,
@@ -86,12 +135,7 @@ impl Workspace {
             None => note(ui, "Choose the file that builds the model."),
         }
         if nodes != before {
-            match RawValue::from_rust(&nodes) {
-                Ok(text) => self.document.edit(id, |node| {
-                    node.components.insert(COMPONENT.into(), text);
-                }),
-                Err(error) => log::error!("`{COMPONENT}`: {error}"),
-            }
+            self.set_geometry(id, &nodes);
         }
     }
 
@@ -122,7 +166,7 @@ impl Workspace {
         for (index, variables) in kinds.enumerate() {
             if is_curve(variables[0]) {
                 for variable in variables {
-                    ui.push_id(&variable.name, |ui| self.curve(ui, variable, nodes));
+                    ui.push_id(&variable.name, |ui| self.curve(ui, id, variable, nodes));
                 }
                 continue;
             }
@@ -195,7 +239,7 @@ impl Workspace {
     }
 
     /// A curve: its places below each other.
-    fn curve(&mut self, ui: &mut Ui, variable: &Variable, nodes: &mut GeometryNodes) {
+    fn curve(&mut self, ui: &mut Ui, id: Id, variable: &Variable, nodes: &mut GeometryNodes) {
         let Some((usual, value, is_own)) = value_of(variable, nodes) else {
             return;
         };
@@ -238,7 +282,8 @@ impl Workspace {
                 });
             });
         });
-        self.places(ui, name, &mut curve);
+        let chosen = self.path_points.chosen_in(id, name);
+        self.places(ui, name, chosen, &mut curve);
         ui.add_space(3.0);
         let value = match reset {
             true => usual.clone(),
@@ -247,7 +292,8 @@ impl Workspace {
         store(variable, nodes, &usual, value);
     }
 
-    fn places(&mut self, ui: &mut Ui, name: &str, curve: &mut Curve) {
+    /// `chosen` is the place whose point is chosen in the scene.
+    fn places(&mut self, ui: &mut Ui, name: &str, chosen: Option<usize>, curve: &mut Curve) {
         if curve.points.is_empty() {
             note(ui, "No places yet. Add some with +");
             return;
@@ -257,8 +303,12 @@ impl Workspace {
         let gap = 4.0;
         ui.spacing_mut().item_spacing.y = gap;
         let row = ui.spacing().interact_size.y;
-        egui::ScrollArea::vertical()
-            .max_height((row + gap) * PLACES as f32)
+        let mut area = egui::ScrollArea::vertical();
+        if let Some(index) = chosen.filter(|_| self.path_points.take_new()) {
+            let above = index.saturating_sub(PLACES / 2);
+            area = area.vertical_scroll_offset((row + gap) * above as f32);
+        }
+        area.max_height((row + gap) * PLACES as f32)
             .auto_shrink([false, true])
             .show_rows(ui, row, curve.points.len(), |ui, range| {
                 for index in range {
@@ -282,6 +332,11 @@ impl Workspace {
                                 place_field(ui, &mut curve.points[index]);
                             });
                             let rect = field.response.rect;
+                            if chosen == Some(index) {
+                                let line = egui::Stroke::new(1.5, YELLOW);
+                                let inside = egui::StrokeKind::Inside;
+                                ui.painter().rect_stroke(rect, 4.0, line, inside);
+                            }
                             self.spots.push((format!("place {name} {index}"), rect));
                         });
                     });

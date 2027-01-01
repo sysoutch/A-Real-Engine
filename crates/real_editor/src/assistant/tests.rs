@@ -27,6 +27,7 @@ impl Drop for Folder {
     }
 }
 
+mod geometry;
 mod input;
 mod nodes;
 

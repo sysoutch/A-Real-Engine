@@ -228,6 +228,7 @@ impl Workspace {
             snap,
             screen: &screen,
             selection: &selection,
+            point: None,
         };
         let hover = response.hover_pos();
         let brushing = editing && self.brush_ground(ui, &response, &screen, navigating);
@@ -241,7 +242,9 @@ impl Workspace {
                     && !navigating
                     && self.interface_in_scene(ui, &response, frame, &screen, on_handle)
             });
-        if editing && !brushing {
+        // The arrows of a chosen point take the place of those of its object.
+        let has_handles = editing && !self.path_points.has_arrows();
+        if has_handles && !brushing {
             if response.drag_started_by(PointerButton::Primary) && !navigating {
                 if let Some(origin) = origin {
                     self.gizmo.grab(&setup, &self.document, origin);
@@ -258,7 +261,7 @@ impl Workspace {
 
         let clicked = response.clicked() && !brushing;
         if let (true, Some(at)) = (clicked, response.interact_pointer_pos()) {
-            let on_handle = editing && self.gizmo.is_over(&setup, &self.document, at);
+            let on_handle = has_handles && self.gizmo.is_over(&setup, &self.document, at);
             if !on_handle {
                 let live = match &mut self.play {
                     Some(play) => &mut play.live,

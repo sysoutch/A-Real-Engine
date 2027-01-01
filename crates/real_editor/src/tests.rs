@@ -1050,12 +1050,94 @@ fn points_of_a_path_are_moved_added_and_deleted_with_the_mouse() {
     robot.wait(1);
     assert_eq!(points(&mut robot), moved);
     assert_eq!(robot.workspace().selection, [id]);
-    assert!(!robot.workspace().delete_path_point());
     robot.workspace().undo();
     robot.workspace().undo();
     robot.workspace().undo();
     robot.wait(1);
     assert_eq!(points(&mut robot), before);
+}
+
+#[test]
+fn points_of_a_geometry_curve_are_moved_raised_added_and_deleted_with_the_mouse() {
+    use real_geometry::from_markdown;
+    let folder = Folder::new("curves");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let steps = "## Variables\n- where: curve = [[-3, 0, 0], [0, 0, 0], [3, 0, 0]], shown\n\
+        - secret: curve = [[0, 0, 0], [0, 5, 0]]\n\n## Steps\n- result(shape: tube(curve: where))";
+    let name = "models/pipe.geometry.ron";
+    let graph = from_markdown(steps).unwrap().graph;
+    let workspace = robot.workspace();
+    workspace.project.write(name, graph.write()).unwrap();
+    workspace.refresh();
+    let kind = real_runtime::AssetKind::Geometry;
+    workspace.drop_asset(kind, name, Vec3::new(1.0, 0.5, 0.0), None);
+    robot.wait(2);
+    let id = robot.workspace().selection[0];
+    let camera = &mut robot.workspace().camera;
+    camera.turn_to(0.0, -0.7);
+    camera.look_at(Vec3::ZERO, 3.5);
+    robot.wait(1);
+    let points = |robot: &mut Robot| {
+        let curves = robot.workspace().geometry_curves(id);
+        assert_eq!(curves.len(), 1, "the other one is not shown");
+        curves[0].1.points.clone()
+    };
+    let seen = |robot: &mut Robot, local: Vec3| {
+        let workspace = robot.workspace();
+        let at = workspace.document.world_matrix(id).transform_point3(local);
+        let screen = workspace.camera.screen(workspace.view_rect);
+        (screen.project(at).unwrap(), screen.unit_at(at))
+    };
+    let before = points(&mut robot);
+
+    // Dragged, a point keeps its height.
+    let (from, _) = seen(&mut robot, before[1]);
+    robot.drag(from, from + egui::vec2(40.0, 60.0));
+    let moved = points(&mut robot);
+    assert!(moved[1].z > 0.5 && moved[1].x > 0.2, "{moved:?}");
+    assert!(moved[1].y.abs() < 1e-3, "{moved:?}");
+    assert_eq!((moved[0], moved[2]), (before[0], before[2]));
+
+    // Now it has arrows. The one upwards raises only this point.
+    assert!(robot.workspace().path_points.has_arrows());
+    let (_, unit) = seen(&mut robot, moved[1]);
+    let (arrow, _) = seen(&mut robot, moved[1] + Vec3::Y * unit * 60.0);
+    robot.drag(arrow, arrow + egui::vec2(0.0, -50.0));
+    let raised = points(&mut robot);
+    assert!(raised[1].y > 0.5, "{raised:?}");
+    assert!((raised[1] - moved[1]).with_y(0.0).length() < 1e-3);
+    let place = robot.workspace().document.get(id).unwrap();
+    let place = place.transform().unwrap().translation;
+    assert_eq!(place, Vec3::new(1.0, 0.5, 0.0), "the object stays");
+
+    // A plus beyond the end, and one between two points.
+    let (plus, _) = seen(&mut robot, raised[2] + (raised[2] - raised[1]) * 0.5);
+    robot.drag(plus, plus + egui::vec2(20.0, 0.0));
+    let longer = points(&mut robot);
+    assert_eq!(longer.len(), 4);
+    assert_eq!(longer[..3], raised[..]);
+    let (plus, _) = seen(&mut robot, longer[0].midpoint(longer[1]));
+    robot.drag(plus, plus + egui::vec2(0.0, 20.0));
+    let more = points(&mut robot);
+    assert_eq!((more.len(), more[0], more[2]), (5, longer[0], longer[1]));
+
+    // Delete keeps two points, and never takes the object.
+    let (last, _) = seen(&mut robot, more[4]);
+    robot.click(last);
+    for left in [4, 3, 2, 2, 2] {
+        robot.press(egui::Key::Delete, egui::Modifiers::NONE);
+        robot.wait(1);
+        assert_eq!(points(&mut robot), more[..left]);
+    }
+    robot.workspace().undo();
+    robot.wait(1);
+    assert_eq!(points(&mut robot), more[..3]);
+
+    robot.press(egui::Key::Escape, egui::Modifiers::NONE);
+    assert!(!robot.workspace().path_points.has_arrows());
+    assert_eq!(robot.workspace().selection, [id]);
 }
 
 /// A graph is dragged into the scene, selected by its picture and shown while

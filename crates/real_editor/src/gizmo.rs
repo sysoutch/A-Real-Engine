@@ -90,13 +90,18 @@ pub struct Setup<'a> {
     pub snap: Snap,
     pub screen: &'a Screen,
     pub selection: &'a [Id],
+    /// The handles are for a single point at the place of this matrix, and not
+    /// for the selection. See [`Gizmo::movement`].
+    pub point: Option<Mat4>,
 }
 
 impl Setup<'_> {
     fn frame(&self, document: &Document) -> Option<Frame> {
-        let id = *self.selection.last()?;
-        document.get(id)?;
-        let world = document.world_matrix(id);
+        let world = match (self.point, self.selection.last()) {
+            (Some(point), _) => point,
+            (None, Some(&id)) if document.get(id).is_some() => document.world_matrix(id),
+            _ => return None,
+        };
         let pivot = world.w_axis.truncate();
         let local = self.local || self.tool == Tool::Scale;
         let axis = |column: Vec4, fallback: Vec3| {
@@ -246,6 +251,14 @@ impl Gizmo {
 
     pub fn release(&mut self) {
         self.drag = None;
+    }
+
+    /// How far a point was pulled since [`Self::grab`].
+    pub fn movement(&self, setup: &Setup, pointer: Pos2) -> Option<Vec3> {
+        match self.drag.as_ref()?.change(setup, pointer)? {
+            Change::Move(movement) => Some(movement).filter(|movement| movement.is_finite()),
+            Change::Rotate(_) | Change::Scale(_) => None,
+        }
     }
 
     /// Applies the movement since [`Self::grab`].
