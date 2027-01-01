@@ -3,6 +3,18 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Large scenes are faster, and the front page is in groups
+
+- Taskitty 121. Measured with the example `stress` (trees and barrels up to the horizon, 1920 by 1080): the mirror images and the processor's preparation cost the most, not what the graphics card
+  draws. So culling on the card (REND-35) would gain little there, and something else was done: the models of a world are read once for the mirror images and the picture, the flat mirror only collects what its part of the
+  picture can show, what neither shows nor shades is left out at the start, and each pair of mesh and material is prepared once.
+- Old and new by turns: High 86 to 90 ms before, 52 to 54 ms now. Medium 39 to 40 ms before, 30 to 31 ms now. Both programs had stopwatches in them, which are gone again.
+- Checked: the tests and Clippy of `real_engine`. Pictures before and after: `stress`, the landscape and Coin rush are the same, in Quiet room 3 pixels differ a little. Not checked: browsers, a weaker computer, and the
+  tests of the other crates.
+- Still slow there: reading the models (about 11 ms) and choosing among them (about 6 ms per view).
+- Taskitty 427. The website's front page has its features in groups with buttons (models, nature, light, 2D, movement, whole games) and all games in one place. New on it: geometry nodes, day and weather, beams of light,
+  depth of field, the library, three.js, cameras, input. What only the next version has is marked `<!-- from 0.7.0 -->`, and `update.mjs` takes the mark out once that version is released.
+
 ## 2027-01-01: A page that shows how far tests and builds are
 
 - Taskitty 425. `tools/progress/run.mjs` runs the full test run, the tests of some crates, the games in Chrome or a build for browsers step by step, and writes what it reads of their output for the page

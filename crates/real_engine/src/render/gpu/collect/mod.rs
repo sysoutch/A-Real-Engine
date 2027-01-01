@@ -7,8 +7,8 @@ mod solid;
 
 use super::*;
 use flat::merge;
-pub(super) use scene::layers_of;
 use scene::{largest_scale, Scene, Seer};
+pub(super) use scene::{layers_of, ReadModels};
 use solid::Solid;
 
 /// How much larger than its mesh something is taken to be when bones, wind or
@@ -22,6 +22,9 @@ pub(super) const LARGE: f32 = 700.0;
 /// How many of the same large mesh are drawn in pieces. More of them see
 /// nearly every piece anyway.
 pub(super) const FEW: usize = 4;
+
+/// Left, top, width and height in pixels, or all of it.
+pub(super) type Part = Option<(u32, u32, u32, u32)>;
 
 /// What is the same for all cameras of a picture.
 struct Shared<'a> {
@@ -39,6 +42,8 @@ struct Shared<'a> {
     culling: Culling,
     /// Draws the surroundings of the camera for reflections, small and plain.
     around: bool,
+    /// Only this part of the picture is wanted.
+    part: Part,
     versions: Versions<'a>,
     /// Leaves out what is behind something else.
     hiding: bool,
@@ -120,20 +125,25 @@ impl Renderer {
         (size, window): ((u32, u32), Option<(u32, u32)>),
         (eye, grid): (Option<&Eye>, Option<PixelGrid>),
         // Draws the surroundings of the camera for reflections, small and plain.
-        around: bool,
+        aside: Option<Part>,
         instances: &mut Vec<Instance>,
         bones: &mut Vec<Vec4>,
     ) -> Vec<View> {
-        let mut scene = Scene::read(world, eye, grid);
+        let kept_models = self.read_models.take();
+        let around = aside.is_some();
+        let mut scene = Scene::read(world, kept_models, eye, grid);
         if !around {
             let kept = self.kept_rays.get_mut();
             kept.expect("no one stopped halfway").next_picture();
         }
         let world = &*world;
         scene.place_bones(world, bones);
-        self.prepare_scene(world, &mut scene);
+        let has_water = self.prepare_scene(world, &mut scene);
         let surroundings = Surroundings {
-            waters: self.waters_in(world, &scene),
+            waters: match has_water {
+                true => self.waters_in(world, &scene),
+                false => Vec::new(),
+            },
             presences: std::mem::take(&mut scene.presences),
         };
 
@@ -167,6 +177,7 @@ impl Renderer {
             allowed: allowed(world),
             culling,
             around,
+            part: aside.flatten(),
             versions,
             hiding: !around && culling.hidden && !versions.wireframe && hidden.is_worth_it(),
             has_relief,
@@ -198,19 +209,38 @@ impl Renderer {
         self.kept = kept;
         self.sun_maps = sun_maps;
         self.make_steps(world, &missing);
+        // The picture itself comes last.
+        self.read_models = around.then(|| scene.keep());
         views
     }
 
-    /// Sends the meshes, materials and images that the scene shows.
-    fn prepare_scene(&mut self, world: &World, scene: &mut Scene) {
+    /// Sends the meshes, materials and images that the scene shows. Returns whether any of it
+    /// is water.
+    fn prepare_scene(&mut self, world: &World, scene: &mut Scene) -> bool {
         let versions = Versions::new(world);
         for inputs in self.materials.values_mut().flat_map(|m| &mut m.inputs) {
             inputs.used = 1;
             inputs.by_values.clear();
         }
-        // Many objects share a material, so each is looked at once.
+        // Many objects share a mesh and a material, so each pair is looked at once.
         let mut ready: BTreeSet<u32> = BTreeSet::new();
+        let mut pairs: FxHashSet<[u32; 4]> = FxHashSet::default();
+        let mut last = None;
+        let mut has_water = false;
         for model in &mut scene.models {
+            model.variants = [0; 2];
+            let low = model
+                .low_poly
+                .map(|low| (low.mesh.index, low.material.index));
+            let (low_mesh, low_material) = low.unwrap_or((u32::MAX, u32::MAX));
+            let MeshRenderer { mesh, material } = model.renderer;
+            let pair = [mesh.index, material.index, low_mesh, low_material];
+            let is_known = last.replace(pair) == Some(pair) || !pairs.insert(pair);
+            if is_known && model.values.is_none() {
+                continue;
+            }
+            let shown = versions.materials.get(material);
+            has_water |= shown.is_some_and(|material| material.surface == Surface::Water);
             self.prepare_mesh(world, versions.shown(&model.renderer));
             let values = model.values.as_ref();
             let index = model.renderer.material.index;
@@ -255,6 +285,7 @@ impl Renderer {
         for (block, ..) in &scene.tiles {
             self.prepare_tiles(world, block);
         }
+        has_water
     }
 
     fn waters_in(&self, world: &World, scene: &Scene) -> Vec<Water> {
@@ -395,7 +426,10 @@ impl Shared<'_> {
             position,
             forward,
             clip: globals.view_proj,
-            seen: Frustum::new(globals.view_proj),
+            seen: match self.part {
+                Some(part) => Frustum::of_part(globals.view_proj, part, size),
+                None => Frustum::new(globals.view_proj),
+            },
             maps,
             shadows,
             plants: (globals.plants.x, globals.detail.z),

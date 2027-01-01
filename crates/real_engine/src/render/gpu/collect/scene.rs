@@ -3,6 +3,7 @@
 use super::*;
 use crate::render::joined::{Joined, Whole};
 use crate::render::views::From as ViewFrom;
+use bevy_ecs::change_detection::Tick;
 
 /// A camera with its place, its own light, and which layers it sees.
 pub(super) type Seer = (Camera, Mat4, Option<PlainLight>, u32);
@@ -17,6 +18,9 @@ pub(super) struct Scene {
     pub hiding: Vec<Hiding>,
     /// The bones of some of the models.
     skinned: Skinned,
+    /// How many of the models are in the world. The rest are sprites that face this camera.
+    plain: usize,
+    of: (WorldId, Tick, u32),
     /// What plants and water react to, with a radius each.
     pub presences: Vec<Vec4>,
     /// Sprites with how far back they stand, their place and their layers.
@@ -42,10 +46,35 @@ fn read_hiding(world: &mut World) -> Vec<Hiding> {
     hiding.collect()
 }
 
-/// The bones of models, by the numbers of those.
-type Skinned = Vec<(usize, Vec<Option<Entity>>)>;
+/// The bones of models, by the numbers of those, and where the models are without them.
+type Skinned = Vec<(usize, Mat4, Vec<Option<Entity>>)>;
+
+/// The models of a world, kept from the mirror images to the picture that shows them: reading
+/// them takes long when there are many.
+pub(in crate::render::gpu) struct ReadModels {
+    models: Vec<Model>,
+    skinned: Skinned,
+    /// For which layers of which world, and when.
+    of: (WorldId, Tick, u32),
+}
+
+impl ReadModels {
+    /// The kept ones if nothing could have changed since.
+    fn again(kept: Option<Self>, world: &mut World, seen_layers: u32) -> Self {
+        let of = (world.id(), world.read_change_tick(), seen_layers);
+        kept.filter(|kept| kept.of == of).unwrap_or_else(|| {
+            let (models, skinned) = read_models(world, seen_layers);
+            Self {
+                models,
+                skinned,
+                of,
+            }
+        })
+    }
+}
 
 fn read_models(world: &mut World, seen_layers: u32) -> (Vec<Model>, Skinned) {
+    let blends = world.query::<&EdgeBlend>().iter(world).next().is_some();
     let mut skinned = Vec::new();
     let mut models: Vec<Model> = Vec::new();
     type Shown<'a> = (
@@ -62,7 +91,7 @@ fn read_models(world: &mut World, seen_layers: u32) -> (Vec<Model>, Skinned) {
             Option<&'a FullShadow>,
             Option<&'a AllTriangles>,
             Option<&'a AlwaysDrawn>,
-            Has<Whole>,
+            (Has<Whole>, Has<Generated>),
         ),
         Option<&'a Layers>,
         (Option<&'a DrawOrder>, Option<&'a DrawTurn>),
@@ -75,7 +104,7 @@ fn read_models(world: &mut World, seen_layers: u32) -> (Vec<Model>, Skinned) {
         bones,
         values,
         tint,
-        (no_shadow, only_shadow, full_shadow, exact, always, joined),
+        (no_shadow, only_shadow, full_shadow, exact, always, (joined, generated)),
         layers,
         (order, turn),
     ) in world
@@ -86,7 +115,7 @@ fn read_models(world: &mut World, seen_layers: u32) -> (Vec<Model>, Skinned) {
             continue;
         }
         if let Some(bones) = bones {
-            skinned.push((models.len(), bones.entities.clone()));
+            skinned.push((models.len(), transform.0, bones.entities.clone()));
         }
         models.push(Model {
             renderer: *renderer,
@@ -107,7 +136,11 @@ fn read_models(world: &mut World, seen_layers: u32) -> (Vec<Model>, Skinned) {
                 order.map_or(0, |order| order.0),
                 turn.map_or(0, |turn| turn.0),
             ),
-            object: object_of(world, entity, bones.is_some()),
+            // Looking through everything above it is slow, and only these can find something.
+            object: match blends || generated {
+                true => object_of(world, entity, bones.is_some()),
+                false => object_numbers(entity, own_blend(bones.is_some())),
+            },
             picked: None,
         });
     }
@@ -207,7 +240,12 @@ fn add_standing(
 }
 
 impl Scene {
-    pub fn read(world: &mut World, eye: Option<&Eye>, grid: Option<PixelGrid>) -> Self {
+    pub fn read(
+        world: &mut World,
+        kept: Option<ReadModels>,
+        eye: Option<&Eye>,
+        grid: Option<PixelGrid>,
+    ) -> Self {
         // With its own light, and which layers it sees.
         let mut cameras: Vec<(Camera, Mat4, Option<PlainLight>, u32)> = match eye {
             Some(eye) => vec![(eye.camera, eye.transform, None, eye.layers)],
@@ -256,7 +294,12 @@ impl Scene {
                 (lamp, shines_for(layers))
             })
             .collect();
-        let (mut models, skinned) = read_models(world, seen_layers);
+        let ReadModels {
+            mut models,
+            skinned,
+            of,
+        } = ReadModels::again(kept, world, seen_layers);
+        let plain = models.len();
         if let Some((camera, eye, ..)) = cameras.first() {
             let sun = suns
                 .first()
@@ -310,6 +353,8 @@ impl Scene {
             models,
             hiding: read_hiding(world),
             skinned,
+            plain,
+            of,
             presences,
             sprites,
             tiles,
@@ -319,8 +364,20 @@ impl Scene {
 
     /// Puts the matrices of all bones into one list.
     pub fn place_bones(&mut self, world: &World, bones: &mut Vec<Vec4>) {
-        for (index, entities) in std::mem::take(&mut self.skinned) {
-            place_bones(world, &mut self.models[index], &entities, bones);
+        for (index, place, entities) in &self.skinned {
+            let model = &mut self.models[*index];
+            (model.matrix, model.bones) = (*place, None);
+            place_bones(world, model, entities, bones);
+        }
+    }
+
+    /// What the next view of the same picture does not have to read again.
+    pub fn keep(mut self) -> ReadModels {
+        self.models.truncate(self.plain);
+        ReadModels {
+            models: self.models,
+            skinned: self.skinned,
+            of: self.of,
         }
     }
 }
@@ -344,7 +401,7 @@ pub(super) fn is_block(world: &World, entity: Entity) -> bool {
 /// 1, and how much it blends into others.
 pub(super) fn object_of(world: &World, entity: Entity, has_bones: bool) -> Vec3 {
     let mut next = Some(entity);
-    let (mut root, mut amount) = (entity, if has_bones { 0.0 } else { 1.0 });
+    let (mut root, mut amount) = (entity, own_blend(has_bones));
     while let Some(above) = next {
         if let Some(blend) = world.get::<EdgeBlend>(above) {
             (root, amount) = (above, blend.amount.clamp(0.0, 1.0));
@@ -356,6 +413,18 @@ pub(super) fn object_of(world: &World, entity: Entity, has_bones: bool) -> Vec3 
             root = parent;
         }
     }
+    object_numbers(root, amount)
+}
+
+/// How much something blends into others if nobody says.
+fn own_blend(has_bones: bool) -> f32 {
+    match has_bones {
+        true => 0.0,
+        false => 1.0,
+    }
+}
+
+fn object_numbers(root: Entity, amount: f32) -> Vec3 {
     // Zero means nothing is there. Two things would need to be 65535 apart to
     // be taken for one.
     let number = root.index_u32() % 0xFFFF + 1;

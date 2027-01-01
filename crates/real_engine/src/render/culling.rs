@@ -27,6 +27,21 @@ impl Frustum {
         }))
     }
 
+    /// Only what shows in a part of a picture of this size: left, top, width and height.
+    pub fn of_part(clip: Mat4, part: (u32, u32, u32, u32), size: (u32, u32)) -> Self {
+        let (left, top, wide, high) = part;
+        let along = |pixel: u32, all: u32| pixel as f32 / all.max(1) as f32 * 2.0 - 1.0;
+        let (from, to) = (along(left, size.0), along(left + wide, size.0));
+        // Pixels are counted from the top.
+        let (high_y, low_y) = (-along(top, size.1), -along(top + high, size.1));
+        // Moves and stretches that part over the whole picture.
+        let stretch = |from: f32, to: f32| 2.0 / (to - from).max(1e-6);
+        let (x, y) = (stretch(from, to), stretch(low_y, high_y));
+        let shift = Vec4::new(-from * x - 1.0, -low_y * y - 1.0, 0.0, 1.0);
+        let zoom = Mat4::from_cols(Vec4::X * x, Vec4::Y * y, Vec4::Z, shift);
+        Self::new(zoom * clip)
+    }
+
     /// Whether any part of a ball can be inside.
     pub fn touches(&self, center: Vec3, radius: f32) -> bool {
         self.0
@@ -575,6 +590,19 @@ impl Hidden {
 mod tests {
     use super::*;
     use crate::render::Camera;
+
+    #[test]
+    fn a_part_of_a_picture_sees_only_what_is_in_it() {
+        let clip = glam::camera::rh::proj::directx::perspective(1.0, 1.0, 0.1, 100.0);
+        // The quarter at the top on the right.
+        let part = Frustum::of_part(clip, (50, 0, 50, 50), (100, 100));
+        let sees = |x: f32, y: f32| part.touches(Vec3::new(x, y, -10.0), 0.1);
+        assert!(sees(2.0, 2.0));
+        assert!(!sees(-2.0, 2.0) && !sees(2.0, -2.0) && !sees(8.0, 2.0));
+        let whole = Frustum::of_part(clip, (0, 0, 100, 100), (100, 100));
+        assert!(whole.touches(Vec3::new(-2.0, -2.0, -10.0), 0.1));
+        assert!(!whole.touches(Vec3::new(8.0, 0.0, -10.0), 0.1));
+    }
 
     #[test]
     fn only_what_a_camera_can_see_touches_its_frustum() {

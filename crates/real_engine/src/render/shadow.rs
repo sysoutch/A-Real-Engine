@@ -1,7 +1,7 @@
 //! The shadows of the sun: where its maps lie, from sharp ones close to the
 //! camera to wide ones far away, and which of them have to be drawn anew.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Vec2, Vec3, Vec3Swizzles, Vec4};
@@ -178,7 +178,7 @@ struct State {
 pub(super) struct Kept {
     picture: u64,
     /// The first and the last picture that something was in, as it is.
-    seen: HashMap<u64, (u64, u64)>,
+    seen: FxHashMap<u64, (u64, u64)>,
     states: [State; MAX_CASCADES],
     turn: Mat4,
     maps: Vec<(Vec2, f32)>,

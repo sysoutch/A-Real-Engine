@@ -3,6 +3,9 @@
 use super::scene::Hiding;
 use super::*;
 
+/// The room of what bones move, more than anything else gets.
+const MOST_ROOM: f32 = MOVING_ROOM * 2.0;
+
 /// The models that a camera sees, sorted by how they are drawn.
 pub(super) struct Solid {
     /// Those that show reflections come last. The last number is for plants, how many
@@ -152,8 +155,39 @@ impl Shared<'_> {
         mesh
     }
 
+    /// Whether neither it nor its shadow can be seen, taken from a ball that is larger than any
+    /// room it may need to move. Most things of a large world end here.
+    fn is_far_off(
+        &self,
+        sight: &Sight,
+        model: &Model,
+        renderer: &MeshRenderer,
+        material: &Material,
+    ) -> bool {
+        let Some(shape) = self.renderer.meshes.get(&self.versions.shown(renderer)) else {
+            return false;
+        };
+        // Simpler versions are made before something comes into view.
+        let waits = self.culling.steps
+            && shape.steps.is_none()
+            && matches!(material.surface, Surface::Lit | Surface::Toon);
+        if model.always || waits {
+            return false;
+        }
+        let center = model.matrix.transform_point3(shape.center);
+        let radius = shape.radius * largest_scale(&model.matrix) * MOST_ROOM
+            + MOVING_MARGIN * (MOST_ROOM - 1.0);
+        let maps = &sight.maps;
+        let shades = sight.shadows && model.shades && !self.around;
+        let may_shade = || {
+            let place = maps.place(center);
+            (0..maps.len()).any(|map| maps.holds(map, place, radius))
+        };
+        (model.unseen || !sight.seen.touches(center, radius)) && !(shades && may_shade())
+    }
+
     /// A model with everything that decides how it is drawn, or nothing if it is not
-    /// loaded yet.
+    /// loaded yet or nobody sees it.
     fn candidate(
         &self,
         work: &mut Work,
@@ -173,6 +207,9 @@ impl Shared<'_> {
             return None;
         }
         let material = self.materials.get(renderer.material)?;
+        if self.is_far_off(sight, model, renderer, material) {
+            return None;
+        }
         let instance = Instance {
             model: *matrix,
             color: model.tint,
@@ -219,7 +256,7 @@ impl Shared<'_> {
                 let scale = largest_scale(matrix);
                 let room = match (model.bones.is_some(), material.surface) {
                     _ if model.always => ROOM_EVERYWHERE,
-                    (true, _) => MOVING_ROOM * 2.0,
+                    (true, _) => MOST_ROOM,
                     (_, Surface::Grass | Surface::Water) => MOVING_ROOM,
                     _ if look.bends() => MOVING_ROOM,
                     _ => 1.0,
@@ -273,7 +310,8 @@ impl Shared<'_> {
     fn sort_out(&self, work: &mut Work, sight: &Sight, candidates: Vec<Candidate>) -> Solid {
         let gpu = self.renderer;
         let maps = &sight.maps;
-        let mut batches: BTreeMap<BatchKey, Batch> = BTreeMap::new();
+        // Finding the right one among them is faster in this map. They are put in order below.
+        let mut batches: FxHashMap<BatchKey, Batch> = FxHashMap::default();
         let mut casters: Vec<Caster> = Vec::new();
         let mut blended = Vec::new();
         let mut glass = false;
@@ -363,7 +401,7 @@ impl Shared<'_> {
             }
         }
         Solid {
-            batches,
+            batches: batches.into_iter().collect(),
             casters,
             blended,
             glass,

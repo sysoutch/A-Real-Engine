@@ -272,14 +272,7 @@ impl Renderer {
         let mut instances = Vec::new();
         let mut bones = Vec::new();
         let seen = (eye, grid);
-        let mut views = self.collect(
-            world,
-            (size, sharp),
-            seen,
-            false,
-            &mut instances,
-            &mut bones,
-        );
+        let mut views = self.collect(world, (size, sharp), seen, None, &mut instances, &mut bones);
         if let Some(grid) = grid {
             let corner = grid.corner.as_vec2();
             for view in &mut views {

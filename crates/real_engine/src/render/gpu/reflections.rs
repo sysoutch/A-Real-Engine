@@ -173,6 +173,7 @@ impl Renderer {
         let Some(mut around) = self.around.take() else {
             return;
         };
+        self.read_models = None;
         let mut next = around.sides.next(place);
         if all {
             next = Some(0);
@@ -366,7 +367,7 @@ impl Renderer {
             world,
             (size, None),
             (Some(&aside.eye), None),
-            true,
+            Some(aside.only),
             &mut instances,
             &mut bones,
         );
@@ -508,8 +509,8 @@ impl Renderer {
         canvas.slot = Some(slot);
 
         let stats = &mut self.around_stats;
-        stats.passes += 3;
-        for (draws, times) in [(&view.opaque, 2), (&view.blended, 1)] {
+        stats.passes += 2 + view.depth as u32;
+        for (draws, times) in [(&view.opaque, 1 + view.depth as u32), (&view.blended, 1)] {
             for draw in draws {
                 let count = draw.instances.len() as u32;
                 let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));

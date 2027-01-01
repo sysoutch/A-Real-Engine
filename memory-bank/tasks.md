@@ -106,7 +106,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-53 Players choose the graphics library, and scripts can start a game again (Taskitty 412)
 - [x] REND-54 Draw on a thread of its own while the next step of the game is worked out (Taskitty 413)
   - [x] REND-34 Many lamps: 256 in one picture instead of 8, sorted into slices of the space around the camera
-  - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
+  - [x] REND-35 Large scenes: measured (Taskitty 121). Culling on the graphics card is not worth it, the processor's share was made smaller instead
   - [x] REND-37 A quick first start with WebGL: smaller programs for the ground and the water (Taskitty 154)
   - [x] REND-38 2D lights that keep their result while nothing moves (Taskitty 152)
   - [x] REND-39 Cheaper programs for Low, for weak computers (Taskitty 161)

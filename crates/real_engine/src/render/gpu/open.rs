@@ -483,6 +483,7 @@ impl Renderer {
             around: None,
             mirror: None,
             flats: HashMap::new(),
+            read_models: None,
             size: (1, 1),
             mirrors_for: None,
             sun_maps: None,

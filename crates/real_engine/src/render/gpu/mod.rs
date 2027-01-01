@@ -51,7 +51,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::world::WorldId;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
@@ -198,6 +198,8 @@ pub struct Renderer {
     mirror: Option<Mirror>,
     /// The flat sides of what mirrors, by mesh, with its version.
     flats: HashMap<u32, (u64, Vec<mirror::Flat>)>,
+    /// What the mirror images have read of the world, for the picture after them.
+    read_models: Option<collect::ReadModels>,
     /// The size of the last picture.
     size: (u32, u32),
     /// The camera of the last picture, if something in it shows mirror images.
