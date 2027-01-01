@@ -45,6 +45,12 @@ fn an_assistant_builds_a_model_of_geometry_nodes() {
     }
     assert_eq!(std::fs::read_to_string(folder.0.join(file)).unwrap(), now);
 
+    // A file that cannot be read any more can still be replaced.
+    std::fs::write(folder.0.join(file), "broken").unwrap();
+    let whole = json!({ "file": "fence", "markdown": markdown });
+    hands.ok("geometry_from_markdown", whole);
+    assert_eq!(hands.ok("geometry_get", json!({ "file": "fence" })), shown);
+
     // The same name without saying so makes a second one.
     let answer = hands.ok("geometry_from_markdown", json!({ "markdown": EXAMPLE }));
     assert!(answer.starts_with("Made models/fence 2"), "{answer}");

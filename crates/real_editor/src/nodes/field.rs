@@ -3,8 +3,9 @@
 use egui::{vec2, Align2, Color32, DragValue, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 use real_particles::presets;
 use real_runtime::AssetKind;
-use real_script::nodes::{Input, Kind, Names, Node, Socket, Usual};
+use real_script::nodes::{Input, Names, Node};
 
+use super::language::{Kind, Socket, Usual};
 use super::{color_of, icon_of_kind};
 use crate::icons;
 use crate::inspector::{name_axis, readable, AXES};
@@ -265,10 +266,12 @@ pub fn show(
     let mut value = before.clone();
     let hint = match &socket.usual {
         Usual::Missing => "missing",
+        // What each place has of its own, as long as nothing else is given.
+        Usual::Here(own) => own,
         _ => "",
     };
     match (&socket.names, socket.kind) {
-        (Names::None | Names::Icon, Kind::Text) if socket.name == "color" => {
+        (Names::None | Names::Icon, Kind::Text) if socket.is_color => {
             let mut color = match &value {
                 Some(Input::Text(text)) => of_hex(text),
                 _ => Color32::WHITE,
@@ -298,7 +301,16 @@ pub fn show(
             let is_fixed = matches!(names, Names::Choices(_) | Names::Component);
             let empty = if hint.is_empty() { "none" } else { "choose…" };
             let all = || offered(workspace, names);
-            if let Some(chosen) = chooser(ui, rect, zoom, &words, empty, is_fixed, all) {
+            let shown = match socket.has_whole_names {
+                true => file_label(&words),
+                false => words,
+            };
+            if let Some(mut chosen) = chooser(ui, rect, zoom, &shown, empty, is_fixed, all) {
+                if socket.has_whole_names {
+                    let mut all = workspace.names.materials.iter();
+                    let whole = all.find(|name| file_label(name) == chosen);
+                    chosen = whole.cloned().unwrap_or(chosen);
+                }
                 value = Some(Input::Text(chosen));
             }
         }
@@ -465,6 +477,7 @@ pub fn show(
             }
         }
         (_, Kind::Event | Kind::List | Kind::Table) => {}
+        (_, Kind::Shape | Kind::Curve | Kind::Points) => {}
     }
     if value == before {
         return Answer::Nothing;
@@ -482,7 +495,8 @@ pub fn show(
 }
 
 pub fn kind_of(input: &Input) -> Kind {
-    input.data().map_or(Kind::Any, |data| Kind::of(&data))
+    let kind = |data| real_script::nodes::Kind::of(&data).into();
+    input.data().map_or(Kind::Any, kind)
 }
 
 /// Most settings that can be left out are 1 as long as they are.

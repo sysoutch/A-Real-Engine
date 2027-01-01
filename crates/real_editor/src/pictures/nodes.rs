@@ -410,6 +410,13 @@ fn sizes(robot: &mut Robot, folder: &Path) -> Done {
         let add = robot.spot("add node")?;
         robot.wait(12);
         robot.save_picture(&folder.join(format!("20-{}.png", size.0)))?;
+        if let Some(menu) = robot.workspace().spot("view menu") {
+            robot.click(menu.center());
+            robot.wait(12);
+            robot.save_picture(&folder.join(format!("20-{}-menu.png", size.0)))?;
+            robot.press(Key::Escape, Modifiers::NONE);
+            robot.wait(3);
+        }
         robot.click(add);
         robot.wait(20);
         robot.save_picture(&folder.join(format!("21-{}-list.png", size.0)))?;

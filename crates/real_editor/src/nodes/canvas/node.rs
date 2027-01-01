@@ -4,7 +4,9 @@ use super::page::align_entries;
 use super::{Do, Play, View, BODY_FILL, FIELDS_FROM, GROUND, NAMES_FROM};
 use crate::icons;
 use crate::nodes::field::{self, Answer};
+use crate::nodes::language::{Catalogue, Definition, Kind};
 use crate::nodes::palette::name_of_way;
+use crate::nodes::preview::Words;
 use crate::nodes::shape::{is_connected, Shape, HEADER, NAME, ROW};
 use crate::nodes::{color_of, of_group, Drag, End, Page};
 use crate::theme::*;
@@ -15,8 +17,7 @@ use egui::{
     pos2, vec2, Align2, Color32, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
 use real_script::nodes::{
-    write_value, Catalogue, Definition, Input, Kind, Node, NodeId, CALL, CHANGE, FIRE, FUNCTION,
-    GET, SET, THEN,
+    write_value, Input, Node, NodeId, CALL, CHANGE, FIRE, FUNCTION, GET, SET, THEN,
 };
 use real_script::Data;
 use std::cell::RefCell;
@@ -47,11 +48,30 @@ fn flow_pin(painter: &egui::Painter, at: Pos2, zoom: f32, color: Color32, is_ful
     painter.add(egui::Shape::convex_polygon(points, fill, line));
 }
 
-fn value_pin(painter: &egui::Painter, at: Pos2, zoom: f32, kind: Kind, is_full: bool, lit: f32) {
+/// `varies` is for values that can differ for each place of a shape.
+fn value_pin(
+    painter: &egui::Painter,
+    at: Pos2,
+    zoom: f32,
+    (kind, varies): (Kind, bool),
+    is_full: bool,
+    lit: f32,
+) {
     let color = mix(color_of(kind), GROUND, 1.0 - lit);
     let fill = if is_full { color } else { BODY_FILL };
     let line = Stroke::new((1.8 * zoom).max(1.0), color);
     match kind {
+        _ if varies => {
+            let arm = 6.4 * zoom;
+            let corners = [
+                vec2(0.0, -arm),
+                vec2(arm, 0.0),
+                vec2(0.0, arm),
+                vec2(-arm, 0.0),
+            ];
+            let corners = corners.map(|by| at + by).to_vec();
+            painter.add(egui::Shape::convex_polygon(corners, fill, line));
+        }
         Kind::List | Kind::Table => {
             let rect = Rect::from_center_size(at, Vec2::splat(10.0 * zoom));
             painter.rect(rect, 2.0 * zoom, fill, line, StrokeKind::Middle);
@@ -71,6 +91,9 @@ pub(super) struct Look<'a> {
     /// What is wrong, which is drawn above all nodes.
     pub(super) notes: &'a RefCell<Vec<(Rect, String, Color32)>>,
     pub(super) play: Option<&'a Play>,
+    /// What came out of the nodes, and what is only said in tooltips.
+    pub(super) words: &'a Words,
+    pub(super) hidden: &'a Words,
 }
 
 pub(super) fn node_ui(
@@ -432,7 +455,13 @@ pub(super) fn sockets(
         };
         match page.kind_of(end) {
             None => flow_pin(&painter, middle, size, mix(GROUND, TEXT, bright), is_full),
-            Some(kind) => value_pin(&painter, middle, size, kind, is_full, bright),
+            Some(kind) => {
+                let varies = match end {
+                    End::Input(_, index) => known.inputs[index].each,
+                    end => page.varies(Some(end)),
+                };
+                value_pin(&painter, middle, size, (kind, varies), is_full, bright);
+            }
         }
         workspace.spots.push((socket_spot(end, known), reach));
         if names && !shape.is_slim && !label.is_empty() {
@@ -516,9 +545,17 @@ pub(super) fn sockets(
         }
         if page.drag == Drag::None {
             let kind = page.kind_of(end);
-            let value = match (end, look.play) {
-                (End::Output(_, index), Some(play)) => play.words.get(&(id, index)),
+            let value = match end {
+                End::Output(_, index) => {
+                    let shown = look.words.get(&(id, index));
+                    shown.or_else(|| look.hidden.get(&(id, index)))
+                }
                 _ => None,
+            };
+            let varies = page.varies(Some(end));
+            let each = match end {
+                End::Input(_, index) => known.inputs[index].each,
+                _ => false,
             };
             response.on_hover_ui(|ui| {
                 ui.set_max_width(260.0);
@@ -530,7 +567,17 @@ pub(super) fn sockets(
                             ui.label(egui::RichText::new(&label).font(medium(BODY)));
                         }
                         ui.label(egui::RichText::new(words).color(color));
+                        if each {
+                            let words =
+                                "It can also differ for each place of a shape, as in wires \
+                                         made of dashes";
+                            ui.label(words);
+                        }
+                        if varies {
+                            ui.label("It differs for each place of a shape");
+                        }
                         match end {
+                            End::Input(..) if !can_be_typed(kind) => "Drag a wire here",
                             End::Input(..) => "Drag a wire here, or type a value",
                             _ => "Drag to where this value is needed",
                         }
@@ -539,7 +586,7 @@ pub(super) fn sockets(
                     (None, _) => "Drag to what comes next",
                 };
                 ui.label(egui::RichText::new(words).color(WEAK));
-                if let Some(value) = value {
+                if let Some(value) = value.filter(|_| !varies) {
                     ui.label(egui::RichText::new(format!("Now: {value}")).color(YELLOW));
                 }
             });
@@ -628,12 +675,9 @@ pub(super) fn sockets(
         }
     }
 
-    // What the outputs last held.
-    let Some(play) = look.play else {
-        return;
-    };
+    // What the outputs hold.
     for (index, point) in shape.outputs.iter().enumerate() {
-        let Some(words) = play.words.get(&(id, index)) else {
+        let Some(words) = look.words.get(&(id, index)) else {
             continue;
         };
         let color = color_of(known.outputs[index].kind);
@@ -651,6 +695,11 @@ pub(super) fn sockets(
         );
         painter.galley(rect.min + vec2(5.0, 1.5) * zoom, words, color);
     }
+}
+
+/// Everything else only comes out of other nodes.
+fn can_be_typed(kind: Kind) -> bool {
+    !matches!(kind, Kind::Shape | Kind::Curve | Kind::Points)
 }
 
 /// A value beside its socket, where there is not much room.

@@ -8,6 +8,7 @@ use real_script::nodes::{
     Section, EXAMPLE,
 };
 
+use super::language::Catalogue as All;
 use super::*;
 
 /// What was typed or pasted and is not in the graph yet.
@@ -19,7 +20,7 @@ pub struct Draft {
 
 /// The nodes inside of each frame.
 fn sections(graph: &Graph, catalogue: &Catalogue) -> Vec<Section> {
-    let known = definitions(graph, catalogue);
+    let known = known_of(graph, catalogue);
     let shapes = shapes(graph, &known, &BTreeSet::new(), &shape::Measure::about());
     let frames = graph.frames.iter().map(|frame| {
         let rect = Rect::from_min_size(frame.at.into(), frame.size.into());
@@ -60,11 +61,61 @@ pub fn read_markdown(text: &str, catalogue: &Catalogue) -> Result<FromMarkdown, 
     Ok(made)
 }
 
+/// A script or a model as Markdown.
+pub(super) fn write(sheet: &Sheet, all: &All, file: &str) -> String {
+    if let Some(script) = all.script() {
+        return write_markdown(sheet, script, file);
+    }
+    real_geometry::to_markdown(&sheet.model(), &file_label(file)).unwrap_or_else(|circle| {
+        let circle = circle.iter().filter_map(|id| sheet.nodes.get(id));
+        let circle: Vec<&str> = circle.map(|node| &*node.kind).collect();
+        format!(
+            "<!-- These nodes need each other, so they have no order: {} -->\n",
+            circle.join(", ")
+        )
+    })
+}
+
+/// The problems of a text, or what it describes.
+fn read(text: &str, all: &All) -> Result<Sheet, Vec<Problem>> {
+    if let Some(script) = all.script() {
+        return read_markdown(text, script).map(|made| made.graph.into());
+    }
+    match real_geometry::from_markdown(text) {
+        Ok(made) => Ok(tidy_model(made.graph).into()),
+        Err(problems) => {
+            let problems = problems.into_iter();
+            let problems = problems.map(|one| Problem {
+                line: one.line,
+                text: one.text,
+            });
+            Err(problems.collect())
+        }
+    }
+}
+
+/// What an AI has to know, with the nodes as they are now.
+fn for_an_ai(all: &All, now: Option<&str>) -> String {
+    if let Some(script) = all.script() {
+        return instructions(script, now.unwrap_or(EXAMPLE));
+    }
+    let mut text = real_geometry::instructions("");
+    if let Some(now) = now {
+        text += &format!("\n# The model as it is now\n\n```markdown\n{now}\n```\n");
+    }
+    text
+}
+
 /// The place in a text where a line begins, in letters.
 fn start_of_line(text: &str, line: usize) -> usize {
     let before = text.split_inclusive('\n').take(line.saturating_sub(1));
     before.map(|line| line.chars().count()).sum()
 }
+
+const MODEL_HINT: &str =
+    "1.  Press \"Copy for an AI\" above. It copies how such a model is written.\n\
+2.  Paste that into the AI of your choice, and say what the model should look like.\n\
+3.  Paste its answer here, and press \"Make nodes\".";
 
 const HINT: &str = "1.  Press \"Copy for an AI\" above. It copies how such a script is written.\n\
 2.  Paste that into the AI of your choice, and say what the script should do.\n\
@@ -77,10 +128,11 @@ impl Nodes {
         ui: &mut Ui,
         rect: Rect,
         file: &str,
-        catalogue: &Catalogue,
+        catalogue: &All,
     ) {
+        let is_model = Language::of(file) == Language::Model;
         self.draft = self.draft.take().filter(|draft| draft.file == file);
-        let is_empty = self.pages[file].graph == Graph::default();
+        let is_empty = self.pages[file].graph.is_empty();
         let mut text = match &self.draft {
             Some(draft) => draft.text.clone(),
             None if is_empty => String::new(),
@@ -96,17 +148,28 @@ impl Nodes {
             .id_salt("markdown bar");
         ui.scope_builder(builder.layout(row), |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            let hint = "Copy how such a script is written, with all nodes, for an AI of your \
-                        choice. What this script does now is in it as well";
+            let hint = match is_model {
+                true => {
+                    "Copy how such a model is written, with all nodes, for an AI of your choice. \
+                     This model as it is now is in it as well"
+                }
+                false => {
+                    "Copy how such a script is written, with all nodes, for an AI of your choice. \
+                     What this script does now is in it as well"
+                }
+            };
             let button = Tool::new(icons::ROBOT, hint)
                 .color(BLUE)
                 .text("Copy for an AI");
             let button = button.raised().show(ui);
             workspace.spots.push(("copy for an ai".into(), button.rect));
             if button.clicked() {
-                let example = if is_empty { EXAMPLE } else { &*text };
-                ui.ctx().copy_text(instructions(catalogue, example));
-                workspace.say("Copied. Give it to an AI, and say what the script should do");
+                let now = (!is_empty).then_some(&*text);
+                ui.ctx().copy_text(for_an_ai(catalogue, now));
+                workspace.say(match is_model {
+                    true => "Copied. Give it to an AI, and say what the model should look like",
+                    false => "Copied. Give it to an AI, and say what the script should do",
+                });
             }
             let Some(draft) = &self.draft else {
                 return;
@@ -126,10 +189,10 @@ impl Nodes {
             }
         });
         if makes {
-            if let Ok(made) = read_markdown(&text, catalogue) {
-                let count = made.graph.nodes.len();
-                let done = self.change(workspace, file, |graph| {
-                    *graph = made.graph;
+            if let Ok(made) = read(&text, catalogue) {
+                let count = made.nodes.len();
+                let done = self.change_sheet(workspace, file, |sheet| {
+                    *sheet = made;
                     Ok(())
                 });
                 match done {
@@ -196,7 +259,9 @@ impl Nodes {
                 let edit = egui::TextEdit::multiline(&mut text)
                     .id(id)
                     .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(12, 8)))
-                    .hint_text(egui::RichText::new(HINT).color(WEAK))
+                    .hint_text(
+                        egui::RichText::new(if is_model { MODEL_HINT } else { HINT }).color(WEAK),
+                    )
                     .lock_focus(true)
                     .desired_width(f32::INFINITY)
                     .min_size(body.size() - egui::vec2(4.0, 4.0))
@@ -206,7 +271,7 @@ impl Nodes {
                     .spots
                     .push(("markdown".into(), output.response.rect.intersect(body)));
                 if output.response.changed() {
-                    let problems = from_markdown(&text, catalogue).err();
+                    let problems = read(&text, catalogue).err();
                     self.draft = Some(Draft {
                         file: file.into(),
                         problems: problems.unwrap_or_default(),

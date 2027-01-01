@@ -144,6 +144,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::NewScene(..) => "the name of a new scene",
         Dialog::NewScript(..) => "the name of a new script",
         Dialog::NewShader(..) => "the name of a new shader",
+        Dialog::NewGeometry(..) => "the name of new geometry nodes",
         Dialog::Recover(_) => "whether to bring back unsaved work from the last time",
         Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",

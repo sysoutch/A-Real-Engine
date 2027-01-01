@@ -134,8 +134,14 @@ pub fn from_markdown(context: &mut Context, arguments: &Value) -> Answer {
             workspace.free_name(FOLDER, name, GEOMETRY_END)
         }
     };
-    workspace.project.write(&file, made.graph.write())?;
-    workspace.refresh();
+    // With places, so that the graph can be read in the tab Nodes too.
+    let graph = crate::nodes::tidy_model(made.graph.clone());
+    if is_new {
+        workspace.project.write(&file, graph.write())?;
+        workspace.refresh();
+    } else {
+        workspace.change_model(&file, graph)?;
+    }
     let verb = if is_new { "Made" } else { "Changed" };
     let mut answer = format!("{verb} {file}.\n{size}{}", listed(&made.graph, &found));
     if is_new {

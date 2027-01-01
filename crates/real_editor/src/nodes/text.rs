@@ -3,8 +3,10 @@
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, Rect, Ui};
-use real_script::nodes::{to_text, Catalogue, Graph, TextLanguage};
+use real_script::nodes::{to_text, TextLanguage};
 
+use super::language::Catalogue;
+use super::sheet::{Language, Sheet};
 use super::Nodes;
 use crate::icons;
 use crate::theme::*;
@@ -37,7 +39,7 @@ impl View {
 /// The last text, which is written anew only when the graph changes.
 #[derive(Default)]
 pub struct Written {
-    of: Option<(Graph, View, String)>,
+    of: Option<(Sheet, View, String)>,
     pub text: String,
 }
 
@@ -157,8 +159,10 @@ impl Nodes {
         if !is_same {
             let name = file_label(file);
             self.written.text = match view {
-                View::Code(language) => to_text(graph, catalogue, &name, language),
-                View::Markdown => super::write_markdown(graph, catalogue, file),
+                View::Code(language) => catalogue.script().map_or(String::new(), |script| {
+                    to_text(graph.script(), script, &name, language)
+                }),
+                View::Markdown => super::markdown::write(graph, catalogue, file),
             };
             self.written.of = Some((graph.clone(), view, file.into()));
         }
@@ -173,7 +177,14 @@ impl Nodes {
         let builder = egui::UiBuilder::new().max_rect(head.shrink2(egui::vec2(6.0, 2.0)));
         ui.scope_builder(builder.layout(row), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            for one in View::ALL {
+            let is_model = Language::of(file) == Language::Model;
+            if is_model {
+                // There is no other language for them.
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new(View::Markdown.name()).font(medium(BODY)));
+                ui.add_space(6.0);
+            }
+            for one in View::ALL.into_iter().filter(|_| !is_model) {
                 let button = Tool::new("", "").text(one.name()).on(one == view).show(ui);
                 workspace
                     .spots

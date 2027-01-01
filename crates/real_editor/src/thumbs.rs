@@ -178,6 +178,7 @@ impl Workspace {
     /// Forgets the small world, because its assets are out of date.
     pub fn renew_thumbs(&mut self) {
         self.thumbs.world = None;
+        self.nodes.preview.renew();
     }
 
     /// Makes the pictures of everything that can have a shader file again.

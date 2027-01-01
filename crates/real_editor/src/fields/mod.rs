@@ -19,6 +19,7 @@ use real_script::{
 };
 
 pub use self::follow::follow;
+pub(crate) use self::geometry::color_field;
 use crate::document::{Document, Id};
 use crate::icons;
 use crate::inspector::{self, readable};

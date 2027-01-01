@@ -10,18 +10,19 @@ use node::{mistake_line, node_ui, short_value, Look};
 use wires::{drag_target, loose_wire, wires};
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
 use egui::{
     vec2, Color32, CursorIcon, Id, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
 use real_engine::prelude::Time;
 use real_runtime::AssetKind;
-use real_script::nodes::{
-    Catalogue, Input, Kind, Node, NodeId, NodeWatch, Variable, Wire, CALL, CHANGE, FIRE, GET, SET,
-};
+use real_script::nodes::{Input, Node, NodeId, NodeWatch, Wire, CALL, CHANGE, FIRE, GET, SET};
 
 use super::field;
+use super::language::{Catalogue, Kind};
+use super::preview::Words;
+use super::sheet::Language;
 use super::side::{DraggedFunction, DraggedVariable};
 use super::{
     color_of, derive, grid, Drag, End, Fit, Nodes, Page, READABLE_ZOOM, USUAL_ZOOM, ZOOMS,
@@ -117,8 +118,6 @@ pub enum Align {
 struct Play {
     now: f64,
     watch: NodeWatch,
-    /// The values as words, only of nodes in view.
-    words: HashMap<(NodeId, usize), String>,
 }
 
 impl Play {
@@ -160,6 +159,7 @@ impl Page {
             if self.scale() < FIELDS_FROM {
                 self.zoom = USUAL_ZOOM;
             }
+            self.pan += self.aside / self.scale();
         }
     }
 }
@@ -193,22 +193,48 @@ impl Nodes {
         let ground = ui.interact(rect, ui.scope_id().with("ground"), Sense::click_and_drag());
         workspace.spots.push(("graph".into(), rect));
 
+        // The picture of a model should not hide its nodes.
+        let model = match Language::of(file) {
+            Language::Model => self.preview_place(rect),
+            Language::Script => None,
+        };
+        // Beside or below the picture, wherever there is more room.
+        let free = |all: Rect, least: f32| {
+            let Some(model) = model else {
+                return rect;
+            };
+            let left = rect.with_max_x(model.left());
+            let below = rect.with_min_y(model.bottom());
+            let scale = |room: Rect| {
+                let parts = room.size() / all.size().max(vec2(1.0, 1.0));
+                // Nothing is shown larger than it is.
+                parts.min_elem().min(1.0)
+            };
+            match scale(below) > scale(left).max(least) {
+                true => below,
+                false => left,
+            }
+        };
         let page = self.pages.get_mut(file).expect("it is open");
         derive(page, catalogue, ui.ctx());
+        page.aside = model.map_or(Vec2::ZERO, |model| {
+            rect.center() - rect.with_max_x(model.left()).center()
+        });
         if let Some(node) = self.wanted.take() {
             page.show(node);
         }
         let fit = std::mem::replace(&mut page.fit, Fit::Keep);
         if fit != Fit::Keep {
             let all = page.bounds().unwrap_or(Rect::ZERO).expand(30.0);
+            let least = if fit == Fit::Begin { READABLE_ZOOM } else { 0 };
+            let free = free(all, if least > 0 { ZOOMS[least] } else { 0.0 });
             let room = |zoom: usize| {
-                let room = rect.size() / ZOOMS[zoom];
+                let room = free.size() / ZOOMS[zoom];
                 room.x >= all.width() && room.y >= all.height()
             };
-            let least = if fit == Fit::Begin { READABLE_ZOOM } else { 0 };
             let zoom = (least..=USUAL_ZOOM).rev().find(|zoom| room(*zoom));
             page.zoom = zoom.unwrap_or(least);
-            let half = rect.size() * 0.5 / page.scale();
+            let half = free.size() * 0.5 / page.scale();
             // From the upper left if there is not enough room.
             page.pan = match zoom {
                 Some(_) => all.center().to_vec2(),
@@ -217,6 +243,7 @@ impl Nodes {
                     all.center().min(begin).to_vec2()
                 }
             };
+            page.pan += (rect.center() - free.center()) / page.scale();
         }
         self.move_view(ui, rect, file);
         let page = self.pages.get_mut(file).expect("it is open");
@@ -228,7 +255,8 @@ impl Nodes {
         paint_ground(ui, view);
 
         let mut play = None;
-        if let Some(game) = &mut workspace.play {
+        let is_script = page.graph.language == Language::Script;
+        if let Some(game) = workspace.play.as_mut().filter(|_| is_script) {
             let world = &mut game.live.app.world;
             let now = world
                 .get_resource::<Time>()
@@ -237,7 +265,6 @@ impl Nodes {
                 play = Some(Play {
                     now,
                     watch: std::mem::take(&mut watch),
-                    words: HashMap::new(),
                 });
             }
         }
@@ -246,6 +273,9 @@ impl Nodes {
         let hovered = wires(ui, page, view, &ground, play.as_ref());
         let is_failed = self.failure.clone();
         let notes = RefCell::default();
+        let mut words_of = Words::new();
+        // Known, but only shown when one looks for it.
+        let mut hidden = Words::new();
         let mut order: Vec<NodeId> = page.graph.nodes.keys().copied().collect();
         order.sort_by_key(|id| page.selection.contains(id));
         let target = drag_target(ui, page, view);
@@ -257,19 +287,25 @@ impl Nodes {
             if !place.expand(60.0).intersects(rect) {
                 continue;
             }
-            if let (Some(play), Some(game)) = (&mut play, &workspace.play) {
+            if let (Some(play), Some(game)) = (&play, &workspace.play) {
                 if view.zoom >= FIELDS_FROM {
                     let count = page.shapes[&id].outputs.len();
                     for index in 0..count {
                         if let Some(value) = play.watch.values.get(&(id, index)) {
-                            let mut words = short_value(&game.live.app.world, value);
-                            if let Some((end, _)) = words.char_indices().nth(22) {
-                                words.truncate(end);
-                                words.push('…');
-                            }
-                            play.words.insert((id, index), words);
+                            let words = short_value(&game.live.app.world, value);
+                            let words = shortened(words);
+                            words_of.insert((id, index), words);
                         }
                     }
+                }
+            }
+            let shows_values = self.preview.shows_values || page.selection.contains(&id);
+            if !is_script && view.zoom >= FIELDS_FROM {
+                let all = self.preview.words_of(id).enumerate();
+                let all = all.map(|(index, words)| ((id, index), shortened(words)));
+                match shows_values {
+                    true => words_of.extend(all),
+                    false => hidden.extend(all),
                 }
             }
             let failure = is_failed.as_ref().filter(|failure| failure.node == id);
@@ -281,6 +317,8 @@ impl Nodes {
                 failure,
                 notes: &notes,
                 play: play.as_ref(),
+                words: &words_of,
+                hidden: &hidden,
             };
             node_ui(ui, workspace, page, id, &look, catalogue, &mut tasks);
         }
@@ -367,6 +405,9 @@ impl Nodes {
         self.drops(ui, workspace, rect, file, catalogue);
         self.overview(ui, workspace, rect, file);
         self.zoom_buttons(ui, rect, file);
+        if !is_script {
+            self.preview_ui(ui, workspace, rect, file, catalogue);
+        }
         for task in tasks {
             self.perform(workspace, ui, file, task);
         }
@@ -376,9 +417,15 @@ impl Nodes {
 
     /// The wheel, and dragging with the middle or the right button.
     fn move_view(&mut self, ui: &Ui, rect: Rect, file: &str) {
+        let model = match Language::of(file) {
+            Language::Model => self.preview.rect,
+            Language::Script => Rect::NOTHING,
+        };
         let page = self.pages.get_mut(file).expect("it is open");
         let zoom = page.scale();
-        if ui.rect_contains_pointer(rect) {
+        let mouse = ui.ctx().pointer_latest_pos();
+        let is_at_model = mouse.is_some_and(|mouse| model.contains(mouse));
+        if ui.rect_contains_pointer(rect) && !is_at_model {
             let mut lines = 0.0;
             let mut by = Vec2::ZERO;
             ui.input(|input| {
@@ -434,7 +481,9 @@ impl Nodes {
         });
         let begin = ui.input(|input| input.pointer.press_origin());
         let is_here = begin.is_some_and(|begin| {
-            rect.contains(begin) && ui.ctx().layer_id_at(begin) == Some(ui.layer_id())
+            rect.contains(begin)
+                && !model.contains(begin)
+                && ui.ctx().layer_id_at(begin) == Some(ui.layer_id())
         });
         if is_moving && is_here {
             page.pan -= by / page.scale();
@@ -598,10 +647,7 @@ impl Nodes {
                     kind => kind,
                 };
                 let name = page.graph.free_name(&socket.label.to_lowercase(), false);
-                let mut variable = Variable::new(name.clone(), kind);
-                variable.usual = value.property();
-                variable.shown = true;
-                page.graph.variables.push(variable);
+                page.graph.add_variable(&name, kind, &value);
                 let at = page.end(End::Input(id, index)).unwrap_or_default();
                 let node = Node {
                     kind: GET.into(),
@@ -643,6 +689,7 @@ impl Nodes {
         let view = self.pages.get(file).map(|page| (page.pan, page.scale()));
         let (pan, zoom) = view.expect("it is open");
         let view = View { rect, pan, zoom };
+        let is_script = Language::of(file) == Language::Script;
         let over = context
             .pointer_latest_pos()
             .filter(|at| ui.rect_contains_pointer(rect) && rect.contains(*at));
@@ -663,6 +710,8 @@ impl Nodes {
                 if let Some(asset) = egui::DragAndDrop::take_payload::<DraggedAsset>(&context) {
                     let name = file_label(&asset.1);
                     let found = match asset.0 {
+                        AssetKind::Material if !is_script => Some(("material", "material")),
+                        _ if !is_script => None,
                         AssetKind::Sound => Some(("audio.play", "sound")),
                         AssetKind::Prefab => Some(("spawn", "what")),
                         AssetKind::Scene => Some(("scene.load", "name")),
@@ -675,12 +724,22 @@ impl Nodes {
                         Some(texts.find(|one| one.kind == Kind::Text)?.name.clone())
                     };
                     match found.and_then(|(kind, _)| Some((kind, input(kind)?))) {
+                        Some((kind, input)) if !is_script => {
+                            page.add_kind(kind, &input, asset.1.clone(), place, catalogue);
+                        }
                         Some((kind, input)) => page.add_kind(kind, &input, name, place, catalogue),
-                        None => workspace.say("Sounds, prefabs and scenes can be dropped here"),
+                        None if is_script => {
+                            workspace.say("Sounds, prefabs and scenes can be dropped here");
+                        }
+                        None => workspace.say("Materials can be dropped here"),
                     }
                 }
                 if let Some(nodes) = egui::DragAndDrop::take_payload::<DraggedNodes>(&context) {
-                    for (index, id) in nodes.0.iter().enumerate() {
+                    if !is_script {
+                        workspace.say("Models do not know the objects of a scene");
+                    }
+                    let nodes = nodes.0.iter().filter(|_| is_script);
+                    for (index, id) in nodes.enumerate() {
                         if let Some(object) = workspace.document.get(*id) {
                             let at = place + vec2(0.0, 90.0 * index as f32);
                             page.add_kind("find", "name", object.name.clone(), at, catalogue);
@@ -697,8 +756,18 @@ impl Nodes {
                     page.selection = [id].into();
                 }
                 if let Some(name) = egui::DragAndDrop::take_payload::<DraggedVariable>(&context) {
-                    self.dropped = Some((name.0.clone(), at));
-                    return;
+                    if is_script {
+                        self.dropped = Some((name.0.clone(), at));
+                        return;
+                    }
+                    // Nodes of models only read them.
+                    let node = Node {
+                        kind: GET.into(),
+                        of: name.0.clone(),
+                        ..Node::default()
+                    };
+                    let id = page.add(node, place, None, None, catalogue);
+                    page.selection = [id].into();
                 }
             }
         }
@@ -717,19 +786,20 @@ impl Nodes {
         let shown = area.show(&context, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_width(190.0);
-                let color = color_of(variable.kind);
+                let kind = Kind::from(variable.kind);
+                let color = color_of(kind);
                 if widgets::entry(ui, icons::EXPORT, color, &format!("Get {name}")) {
                     chosen = Some(GET);
                 }
                 if widgets::entry(ui, icons::PENCIL_SIMPLE, color, &format!("Set {name}")) {
                     chosen = Some(SET);
                 }
-                if variable.kind == Kind::Number
+                if kind == Kind::Number
                     && widgets::entry(ui, icons::PLUS_MINUS, color, &format!("Change {name} by"))
                 {
                     chosen = Some(CHANGE);
                 }
-                if variable.kind == Kind::Event
+                if kind == Kind::Event
                     && widgets::entry(ui, icons::LIGHTNING, color, &format!("Fire {name}"))
                 {
                     chosen = Some(FIRE);
@@ -756,6 +826,15 @@ impl Nodes {
             self.dropped = None;
         }
     }
+}
+
+/// Values beside nodes have little room.
+fn shortened(mut words: String) -> String {
+    if let Some((end, _)) = words.char_indices().nth(22) {
+        words.truncate(end);
+        words.push('…');
+    }
+    words
 }
 
 pub(super) fn select_all(ui: &Ui, id: Id, length: usize) {

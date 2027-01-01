@@ -5,10 +5,12 @@ use std::sync::Arc;
 
 use egui::{vec2, Align2, Context, Id, Key, Pos2, Rect, Sense, Vec2};
 use real_script::nodes::{
-    readable, Catalogue, Definition, Function, Graph, Input, Kind, Node, NodeId, Variable, CALL,
-    CHANGE, FIRE, FUNCTION, GET, GIVE_BACK, SET, THEN,
+    readable, Function, Input, Node, NodeId, CALL, CHANGE, FIRE, FUNCTION, GET, GIVE_BACK, SET,
+    THEN,
 };
 
+use super::language::{Catalogue, Definition, Kind};
+use super::sheet::{Language, Sheet};
 use super::{canvas, grid, of_group, End, Nodes, Page};
 use crate::icons;
 use crate::theme::*;
@@ -120,17 +122,49 @@ const ALSO: &[(&str, &str)] = &[
         "input.direction",
         "wasd arrow keys walk move stick joystick",
     ),
+    ("box", "cube block"),
+    ("ball", "sphere icosphere round"),
+    ("cylinder", "cone pipe column"),
+    ("ring", "torus donut"),
+    ("plane", "quad floor sheet"),
+    ("join shapes", "union merge combine boolean"),
+    ("transform", "position rotate scale translate"),
+    ("put on ground", "drop bottom floor"),
+    ("noise", "displace perlin rough"),
+    ("push", "inflate offset fatten"),
+    ("bevel", "chamfer round edges"),
+    ("subdivide", "subdivision surface detail"),
+    ("weld", "merge by distance vertices"),
+    ("measure", "bounding box size"),
+    ("result", "output finished model"),
+    ("tube", "curve to mesh pipe cable"),
+    ("sweep", "curve to mesh profile loft"),
+    ("extrude", "solidify pull up"),
+    ("points along", "curve to points resample"),
+    ("place copies", "instance on points duplicate array"),
+    ("scatter", "distribute points on faces random"),
+    ("vary points", "random jitter"),
+    ("row", "line array copies"),
+    ("paint", "color vertex"),
+    ("shade", "smooth flat normals"),
+    ("lay picture", "uv map texture"),
+    ("pick", "switch if else choose"),
 ];
 
-fn offers(graph: &Graph, catalogue: &Catalogue) -> Vec<Offer> {
+fn offers(graph: &Sheet, catalogue: &Catalogue) -> Vec<Offer> {
     let of = |kind: &str, of: &str| Node {
         kind: kind.into(),
         of: of.into(),
         ..Node::default()
     };
     let mut nodes: Vec<Node> = catalogue.iter().map(|one| of(&one.kind, "")).collect();
-    for Variable { name, kind, .. } in &graph.variables {
-        nodes.extend([GET, SET].map(|what| of(what, name)));
+    for (name, kind) in &graph.variable_kinds() {
+        nodes.push(of(GET, name));
+        if graph.language == Language::Model {
+            // Each object gives them their values, and no node changes them.
+            continue;
+        }
+        nodes.push(of(SET, name));
         if *kind == Kind::Number {
             nodes.push(of(CHANGE, name));
         }
@@ -164,19 +198,32 @@ fn offers(graph: &Graph, catalogue: &Catalogue) -> Vec<Offer> {
 }
 
 /// The first socket of a new node that a loose end fits to.
-fn partner(from: End, kind: Option<Kind>, definition: &Definition) -> Option<usize> {
+fn partner(
+    from: End,
+    kind: Option<Kind>,
+    definition: &Definition,
+    language: Language,
+) -> Option<usize> {
     match (from, kind) {
         (End::Leave(..), _) => definition.acts.then_some(0),
         (End::Enter(_), _) => (!definition.flows.is_empty()).then_some(0),
         (End::Output(..), Some(kind)) => {
             let sockets = definition.inputs.iter();
             let exact = sockets.clone().position(|one| one.kind == kind);
-            exact.or_else(|| sockets.clone().position(|one| kind.fits(one.kind)))
+            exact.or_else(|| {
+                sockets
+                    .clone()
+                    .position(|one| kind.fits(one.kind, language))
+            })
         }
         (End::Input(..), Some(kind)) => {
             let sockets = definition.outputs.iter();
             let exact = sockets.clone().position(|one| one.kind == kind);
-            exact.or_else(|| sockets.clone().position(|one| one.kind.fits(kind)))
+            exact.or_else(|| {
+                sockets
+                    .clone()
+                    .position(|one| one.kind.fits(kind, language))
+            })
         }
         _ => None,
     }
@@ -215,7 +262,7 @@ impl Nodes {
     pub fn open_palette(&mut self, corner: Pos2, from: Option<End>) {
         let open = match self.palette.take() {
             Some(old) => old.open,
-            None => vec!["Events".into(), "Flow".into()],
+            None => ["Events", "Flow", "Shapes"].map(String::from).into(),
         };
         self.palette = Some(Palette {
             at: self.place_at(corner),
@@ -240,9 +287,10 @@ impl Nodes {
         };
         let page = self.pages.get_mut(file).expect("it is open");
         let kind = palette.from.and_then(|from| page.kind_of(from));
+        let language = page.graph.language;
         let mut offers = offers(&page.graph, catalogue);
         if let Some(from) = palette.from {
-            offers.retain(|offer| partner(from, kind, &offer.definition).is_some());
+            offers.retain(|offer| partner(from, kind, &offer.definition, language).is_some());
         }
         let is_searching = !palette.search.trim().is_empty();
         let mut lines: Vec<Line> = Vec::new();
@@ -259,13 +307,26 @@ impl Nodes {
             });
             lines.extend(found.into_iter().map(|(_, offer)| Line::Offer(offer)));
         } else {
+            // Those of models are in order already, after the variables.
+            let mut groups: Vec<&str> = vec!["Variables"];
+            if language == Language::Model {
+                for one in catalogue.iter() {
+                    if groups.last() != Some(&&*one.group) {
+                        groups.push(&one.group);
+                    }
+                }
+            }
             offers.sort_by_key(|offer| {
-                let place = ORDER.iter().position(|one| *one == offer.group);
+                let order: &[&str] = match language {
+                    Language::Script => &ORDER,
+                    Language::Model => &groups,
+                };
+                let place = order.iter().position(|one| *one == offer.group);
                 (
-                    place.unwrap_or(ORDER.len()),
+                    place.unwrap_or(usize::MAX),
                     offer.group.clone(),
                     // The most useful ones come first where there is an order.
-                    real_script::nodes::usual_place(&offer.node.kind),
+                    catalogue.place(&offer.node.kind),
                     offer.title.clone(),
                 )
             });
@@ -472,6 +533,7 @@ fn with_a(kind: Kind) -> String {
         Kind::Any | Kind::Text | Kind::Flag => kind.name().into(),
         Kind::Object => "an object".into(),
         Kind::Event => "an event".into(),
+        Kind::Points => kind.name().into(),
         kind => format!("a {}", kind.name()),
     }
 }
@@ -490,7 +552,7 @@ impl Page {
         let definition = catalogue.define(&self.graph, &node).ok();
         let id = self.graph.add(node);
         if let (Some(from), Some(definition)) = (from, definition) {
-            if let Some(index) = partner(from, kind, &definition) {
+            if let Some(index) = partner(from, kind, &definition, self.graph.language) {
                 let socket = definition.inputs.get(index);
                 let output = definition.outputs.get(index);
                 let nodes = &mut self.graph.nodes;

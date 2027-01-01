@@ -8,6 +8,10 @@ use egui::epaint::CubicBezierShape;
 use egui::{vec2, Color32, CursorIcon, Pos2, Rect, Response, Stroke, Ui, Vec2};
 use real_script::nodes::{NodeId, Wire};
 
+/// Wires whose value differs for each place are drawn in pieces of this length.
+const DASH: f32 = 7.0;
+const GAP: f32 = 5.0;
+
 /// The curve between two sockets.
 fn curve(from: Pos2, to: Pos2, zoom: f32) -> [Pos2; 4] {
     let across = (to.x - from.x).abs() * 0.5;
@@ -130,9 +134,15 @@ pub(super) fn wires(
         }
         let stroke = Stroke::new(width, color);
         let clear = Color32::TRANSPARENT;
-        painter.add(CubicBezierShape::from_points_stroke(
-            *points, false, clear, stroke,
-        ));
+        let whole = CubicBezierShape::from_points_stroke(*points, false, clear, stroke);
+        if page.varies(line.from) {
+            // It carries another value for each place.
+            let line = whole.flatten(None);
+            let (dash, gap) = (DASH * zoom.max(0.45), GAP * zoom.max(0.45));
+            painter.extend(egui::Shape::dashed_line(&line, stroke, dash, gap));
+        } else {
+            painter.add(whole);
+        }
         if glow > 0.0 && is_flow {
             let now = play.map_or(0.0, |play| play.now);
             let length = points[0].distance(points[3]) / zoom;

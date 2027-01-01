@@ -15,6 +15,7 @@ mod flat;
 mod flying;
 mod garage;
 mod geometry;
+mod geometry_nodes;
 mod ground;
 mod hub;
 mod hybrid;
@@ -565,6 +566,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "input" => input::tour(&mut robot, folder),
         "fields" => fields::tour(&mut robot, folder),
         "geometry" => geometry::tour(&mut robot, folder),
+        "geometry nodes" => geometry_nodes::tour(&mut robot, folder),
         "nodes" => nodes::tour(&mut robot, folder),
         "nodes export" => by_mouse::exports(&mut robot, folder),
         "nodes game" => by_mouse::tour(&mut robot, folder),

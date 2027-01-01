@@ -4,10 +4,12 @@ use std::collections::BTreeMap;
 
 use egui::{vec2, Align2, Color32, CursorIcon, DragValue, Rect, Sense, Ui};
 use real_script::nodes::{
-    shown_of, usual_of, variables_of, write_value, Function, Kind, Node, Variable, FUNCTION,
+    shown_of, usual_of, variables_of, write_value, Function, Node, Variable, FUNCTION,
 };
 use real_script::Property;
 
+use super::language::Kind;
+use super::sheet::Language;
 use super::{color_of, icon_of_kind, Nodes, Page};
 use crate::icons;
 use crate::inspector::{axis_field, readable};
@@ -16,6 +18,18 @@ use crate::widgets::{self, Tool};
 use crate::workspace::Workspace;
 
 pub const WIDTH: f32 = 216.0;
+/// What a variable of a script can hold.
+const KINDS: [Kind; 9] = [
+    Kind::Number,
+    Kind::Text,
+    Kind::Flag,
+    Kind::Place,
+    Kind::Object,
+    Kind::List,
+    Kind::Table,
+    Kind::Event,
+    Kind::Any,
+];
 const LINE_HEIGHT: f32 = 28.0;
 
 /// A variable that is dragged onto the graph, by its name.
@@ -98,7 +112,7 @@ fn new_name() -> egui::Id {
 }
 
 /// A name that only counts once it is finished, because others follow it.
-fn name_field(ui: &mut Ui, id: egui::Id, name: &str) -> Option<String> {
+pub(super) fn name_field(ui: &mut Ui, id: egui::Id, name: &str) -> Option<String> {
     let mut text: String = ui.data(|data| data.get_temp(id)).unwrap_or(name.into());
     let field = egui::TextEdit::singleline(&mut text)
         .id(id.with("field"))
@@ -118,23 +132,13 @@ fn name_field(ui: &mut Ui, id: egui::Id, name: &str) -> Option<String> {
     (response.lost_focus() && !text.is_empty() && text != name).then(|| text.to_string())
 }
 
-fn kind_field(
+pub(super) fn kind_field(
     ui: &mut Ui,
     id: impl std::hash::Hash + std::fmt::Debug,
     kind: Kind,
+    all: &[Kind],
     width: f32,
 ) -> Option<Kind> {
-    const ALL: [Kind; 9] = [
-        Kind::Number,
-        Kind::Text,
-        Kind::Flag,
-        Kind::Place,
-        Kind::Object,
-        Kind::List,
-        Kind::Table,
-        Kind::Event,
-        Kind::Any,
-    ];
     let name =
         |kind: Kind| widgets::label(icon_of_kind(kind), color_of(kind), &readable(kind.name()));
     let mut chosen = None;
@@ -142,7 +146,7 @@ fn kind_field(
         .width(width)
         .selected_text(name(kind))
         .show_ui(ui, |ui| {
-            for one in ALL {
+            for &one in all {
                 if ui.selectable_label(one == kind, name(one)).clicked() && one != kind {
                     chosen = Some(one);
                 }
@@ -151,13 +155,13 @@ fn kind_field(
     chosen
 }
 
-fn caption(ui: &mut Ui, text: &str) {
+pub(super) fn caption(ui: &mut Ui, text: &str) {
     ui.add_space(3.0);
     ui.label(egui::RichText::new(text).size(SMALL).color(WEAK));
 }
 
 /// Does not ask first, because everything can be undone.
-fn remove(ui: &mut Ui, count: usize) -> bool {
+pub(super) fn remove(ui: &mut Ui, count: usize) -> bool {
     ui.add_space(5.0);
     let hint = match count {
         0 => "Nothing uses it".to_string(),
@@ -170,7 +174,7 @@ fn remove(ui: &mut Ui, count: usize) -> bool {
 
 impl Page {
     /// The nodes about a variable or a function.
-    fn users(&self, name: &str, is_function: bool) -> Vec<u32> {
+    pub(super) fn users(&self, name: &str, is_function: bool) -> Vec<u32> {
         let about = |node: &Node| match is_function {
             true => real_script::nodes::is_about_function(&node.kind),
             false => real_script::nodes::is_about_variable(&node.kind),
@@ -191,7 +195,8 @@ impl Page {
             self.touch();
         }
         caption(ui, "Kind");
-        if let Some(kind) = kind_field(ui, id.with("kind"), variable.kind, 176.0) {
+        let chosen = kind_field(ui, id.with("kind"), variable.kind.into(), &KINDS, 176.0);
+        if let Some(kind) = chosen.and_then(Kind::of_script) {
             let one = &mut self.graph.variables[index];
             one.kind = kind;
             one.usual = usual_of(kind);
@@ -241,8 +246,8 @@ impl Page {
                 let words = "Show in the inspector";
                 let label = egui::Label::new(words).sense(Sense::click());
                 let hint = match one.kind {
-                    Kind::Object => "Which object it is can be chosen there",
-                    Kind::Event => "What it calls can be chosen there",
+                    real_script::nodes::Kind::Object => "Which object it is can be chosen there",
+                    real_script::nodes::Kind::Event => "What it calls can be chosen there",
                     _ => "Every object can have its own first value there",
                 };
                 if ui.add(label).on_hover_text(hint).clicked() {
@@ -296,7 +301,8 @@ impl Page {
                         }
                     }
                 });
-                if let Some(kind) = kind_field(ui, id.with("kind"), *kind, 56.0) {
+                let chosen = kind_field(ui, id.with("kind"), (*kind).into(), &KINDS, 56.0);
+                if let Some(kind) = chosen.and_then(Kind::of_script) {
                     self.graph.functions[index].takes[number].1 = kind;
                     self.touch();
                 }
@@ -321,7 +327,9 @@ impl Page {
             let name = names
                 .find(|name| function.takes.iter().all(|one| one.0 != *name))
                 .expect("numbers never run out");
-            self.graph.functions[index].takes.push((name, Kind::Number));
+            self.graph.functions[index]
+                .takes
+                .push((name, real_script::nodes::Kind::Number));
             self.touch();
         }
         ui.add_space(4.0);
@@ -335,11 +343,12 @@ impl Page {
             }
         });
         if gives != function.gives.is_some() {
-            self.graph.functions[index].gives = gives.then_some(Kind::Number);
+            self.graph.functions[index].gives = gives.then_some(real_script::nodes::Kind::Number);
             self.touch();
         }
         if let Some(kind) = function.gives {
-            if let Some(kind) = kind_field(ui, id.with("gives"), kind, 176.0) {
+            let chosen = kind_field(ui, id.with("gives"), kind.into(), &KINDS, 176.0);
+            if let Some(kind) = chosen.and_then(Kind::of_script) {
                 self.graph.functions[index].gives = Some(kind);
                 self.touch();
             }
@@ -401,6 +410,56 @@ impl Page {
     }
 }
 
+impl Page {
+    /// The variables of a model.
+    fn values_list(&mut self, ui: &mut Ui, workspace: &mut Workspace) {
+        let add = "Add a variable, which every object with this model can set";
+        if heading(ui, workspace, icons::ARCHIVE, LIME, "Variables", add) {
+            let name = self.graph.free_name("variable", false);
+            let first = real_script::nodes::Input::Number(1.0);
+            self.graph.add_variable(&name, Kind::Number, &first);
+            self.chosen = Some((false, name));
+            self.touch();
+            ui.data_mut(|data| data.insert_temp(new_name(), true));
+        }
+        for index in 0..self.graph.values.len() {
+            let Some(variable) = self.graph.values.get(index).cloned() else {
+                break;
+            };
+            let is_open = self.chosen == Some((false, variable.name.clone()));
+            let look = Look {
+                icon: icon_of_kind(variable.kind.into()),
+                color: color_of(variable.kind.into()),
+                name: &variable.name,
+                more: &super::values::in_words(&variable),
+                is_open,
+                is_shown: variable.shown,
+            };
+            let (answer, rect) = row(ui, &look);
+            workspace
+                .spots
+                .push((format!("variable {}", variable.name), rect));
+            match answer {
+                Row::Clicked if is_open => self.chosen = None,
+                Row::Clicked => self.chosen = Some((false, variable.name.clone())),
+                Row::Dragged => {
+                    let payload = DraggedVariable(variable.name.clone());
+                    egui::DragAndDrop::set_payload(ui.ctx(), payload);
+                }
+                Row::Nothing => {}
+            }
+            if is_open {
+                details(ui, |ui| self.value_settings(ui, index, workspace));
+            }
+        }
+        if self.graph.values.is_empty() {
+            let words = "Sizes, colors and more that every object with this model can set";
+            empty(ui, words);
+        }
+        ui.add_space(12.0);
+    }
+}
+
 impl Nodes {
     pub(super) fn side(&mut self, ui: &mut Ui, rect: Rect, file: &str, workspace: &mut Workspace) {
         ui.painter().rect_filled(rect, 0.0, BACKGROUND);
@@ -429,10 +488,15 @@ impl Nodes {
             .show(ui, |ui| {
                 ui.set_width(rect.width());
                 ui.spacing_mut().item_spacing.y = 0.0;
+                if page.graph.language == Language::Model {
+                    page.values_list(ui, workspace);
+                    return;
+                }
                 let add = "Add a variable, which keeps a value for its object";
                 if heading(ui, workspace, icons::ARCHIVE, LIME, "Variables", add) {
                     let name = page.graph.free_name("variable", false);
-                    let mut variable = Variable::new(name.clone(), Kind::Number);
+                    let mut variable =
+                        Variable::new(name.clone(), real_script::nodes::Kind::Number);
                     variable.shown = true;
                     page.graph.variables.push(variable);
                     page.chosen = Some((false, name));
@@ -455,8 +519,8 @@ impl Nodes {
                     let first = first.unwrap_or_default();
                     let more = now.get(&variable.name).unwrap_or(&first);
                     let look = Look {
-                        icon: icon_of_kind(variable.kind),
-                        color: color_of(variable.kind),
+                        icon: icon_of_kind(variable.kind.into()),
+                        color: color_of(variable.kind.into()),
                         name: &variable.name,
                         more,
                         is_open,

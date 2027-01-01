@@ -188,14 +188,15 @@ fn look(level: Level) -> (&'static str, Color32) {
     }
 }
 
-/// The script and the node that a message is about, as in
+/// The script or model and the node that a message is about, as in
 /// `scripts/door.nodes.ron: Position (node 3): there is no object`.
 fn node_of(text: &str) -> Option<(String, u32)> {
     let (file, rest) = text.split_once(": ")?;
     let (_, rest) = rest.split_once(" (node ")?;
     let (node, _) = rest.split_once(')')?;
-    let is_script = file.ends_with(real_runtime::NODES_END);
-    is_script.then_some((file.into(), node.parse().ok()?))
+    let has_nodes = [real_runtime::NODES_END, real_runtime::GEOMETRY_END];
+    let has_nodes = has_nodes.iter().any(|end| file.ends_with(end));
+    has_nodes.then_some((file.into(), node.parse().ok()?))
 }
 
 /// The script that a message begins with, as in `scripts/door.lua:12: attempt to call nil`.

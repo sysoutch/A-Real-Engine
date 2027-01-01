@@ -97,6 +97,8 @@ pub enum Dialog {
     /// Asks for the name of a new shader file, for this material if there is
     /// one.
     NewShader(String, Option<String>),
+    /// Asks for the name of new geometry nodes, for this object if there is one.
+    NewGeometry(String, Option<Id>),
     Recover(Box<Recovery>),
     /// Asks what to export the game for.
     Export,
@@ -313,7 +315,8 @@ pub struct Workspace {
     pub element_drag: Option<Drag>,
     pub picker: Picker,
     pub lines: Vec<Line>,
-    pub views: [View; 2],
+    /// The scene, the game, and the model of the open geometry nodes.
+    pub views: [View; 3],
 
     pub angles: Angles,
     pub rename: Option<(Id, String)>,
@@ -455,7 +458,7 @@ impl Workspace {
             element_drag: None,
             picker: Picker::default(),
             lines: Vec::new(),
-            views: [View::default(); 2],
+            views: [View::default(); 3],
             angles: Angles::default(),
             rename: None,
             collapsed: HashSet::new(),

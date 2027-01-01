@@ -124,6 +124,7 @@ written as in a scene file, which is RON:
   answers with the rules and every node, and read one with `geometry_get`. Use it for what follows a line or repeats, such as
   fences, railings, stairs, pipes and towers, and for shapes that should stay easy to change. Give what differs from place to
   place a variable with `, shown`. The user drags the points of its curves in the scene, so leave curves as variables.
+  The user sees and changes the same graph in the tab Nodes, beside the model that it builds. So read it with `geometry_get` again before you change it.
 - Things for games are built in and need no model file: "Crate", "Chest", "Barrel", "Metal drum", "Rock",
   "Grass block", "Snow block", "Earth platform", "Stone platform", "Wooden platform", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
   "Jetty" and "Domino". Look there before building a model. Change the component `Prop` (kind, seed, size,

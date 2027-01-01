@@ -163,10 +163,17 @@ The component `GeometryNodes { file, material, settings }` is in `crates/real_ru
 - **Tools for assistants** (`crates/real_editor/src/assistant/geometry.rs`): `geometry_from_markdown` (the rules and all nodes without `markdown`) and `geometry_get`. A graph that has serious mistakes or does not
   build is not written, because undo does not reach files. A file is only replaced when it is named.
 
+- **The tab Nodes shows both kinds of files** (`crates/real_editor/src/nodes`). `Sheet` is a graph of either kind: it holds the nodes and frames as the type of `real_script`, because both files look the
+  same, and the variables of a model beside them. `language.rs` has one `Catalogue` for both, with the kinds, sockets and mistakes that the tab needs, so that no other file asks which kind it is unless it
+  really differs: no white arrows, no functions, only `get` for variables, and Markdown as the only text. Tools and tests keep using the types of `real_script`.
+- **The model beside the graph** (`nodes/preview.rs`) is worked out in the background, one at a time, for all nodes, also those that lead nowhere yet. It has a small world of its own and is only drawn again when
+  something changed. Pills show what came out of each node. Mistakes that only show while building are added to those of the check.
+- Every change is written at once, and shown on all objects. What others write into the file becomes one step that can be undone. Graphs without places get some when they are opened.
+
 Not there yet: setting values from scripts, "Turn into a model" for graphs that never change, a simple version for the low-poly look.
 
 ## Later
 
-- The editor's tab, a guide of its own (a part of `docs/models.md` for now), and starter graphs in the library.
+- A guide of its own (a part of `docs/models.md` for now), and starter graphs in the library.
 - Values stored for each face or corner, models of the project as input, groups of nodes to use again.
 - Cutting shapes out of each other, rounding with an own profile, collision shapes, simplified versions for the distance.

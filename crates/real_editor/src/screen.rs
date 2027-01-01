@@ -55,7 +55,7 @@ impl Images {
 pub struct Screen {
     panels: egui_wgpu::Renderer,
     images: Images,
-    pictures: [Picture; 2],
+    pictures: [Picture; 3],
     /// Small pictures of assets, and the project they belong to.
     thumbs: Vec<egui::TextureId>,
     thumbs_of: Option<std::path::PathBuf>,
@@ -139,7 +139,7 @@ impl Screen {
     pub fn new(renderer: &Renderer) -> Self {
         let device = renderer.device();
         let mut panels = egui_wgpu::Renderer::new(device, renderer.format(), Default::default());
-        let pictures = [(); 2].map(|()| {
+        let pictures = [(); 3].map(|()| {
             let view = make_view(renderer, (1, 1));
             Picture {
                 id: panels.register_native_texture(device, &view, wgpu::FilterMode::Linear),
@@ -196,7 +196,8 @@ impl Screen {
                 if wanted.0 == 0 || wanted.1 == 0 {
                     continue;
                 }
-                if picture.size != wanted {
+                let is_new = picture.size != wanted;
+                if is_new {
                     picture.size = wanted;
                     picture.view = make_view(renderer, wanted);
                     self.panels.update_egui_texture_from_wgpu_texture(
@@ -206,7 +207,14 @@ impl Screen {
                         picture.id,
                     );
                 }
-                workspace.render(index, renderer, &picture.view, wanted);
+                if index != crate::nodes::MODEL_VIEW {
+                    workspace.render(index, renderer, &picture.view, wanted);
+                } else if is_new || workspace.model_is_old(wanted) {
+                    // It stands still most of the time.
+                    workspace.render_model(renderer, &picture.view, wanted);
+                } else {
+                    continue;
+                }
                 self.is_waiting |= renderer.is_waiting();
             }
         }

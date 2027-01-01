@@ -33,13 +33,14 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 19] = [
+const PARTS: [(&str, Part); 20] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
     ("visual-scripting", super::nodes_guide::pictures),
     ("rust", rust),
     ("models", models),
+    ("geometry-nodes", geometry_nodes),
     ("objects", objects),
     ("shaders", shaders),
     ("2d", two_d),
@@ -866,6 +867,37 @@ fn walking(robot: &mut Robot, folder: &Path) -> Done {
     super::walking::look(robot);
     robot.wait(90);
     robot.save_picture(&folder.join("walkable.png"))
+}
+
+/// Stairs in the tab Nodes: a graph that is small enough to read.
+fn geometry_nodes(robot: &mut Robot, folder: &Path) -> Done {
+    const STAIRS: &str = r##"# Stairs
+
+## Variables
+- steps: number = 9, shown: "How many steps there are"
+- color: text = "#a5683a", shown
+
+## Steps
+- places = row(count: steps, step: [0, 0.18, -0.3])
+- step = bevel(shape: box(size: [1.4, 0.14, 0.36]), width: 0.03)
+- stairs = place copies(points: places, shape_1: step)
+- result(shape: paint(shape: stairs, color: color))
+"##;
+    let recipe = Recipe::new("Stairs", Kind::ThreeD, Game::Empty);
+    robot.make(folder, &recipe)?;
+    robot.tool("geometry_from_markdown", json!({ "markdown": STAIRS }))?;
+    robot.workspace().open_nodes("models/stairs.geometry.ron");
+    let room = crate::alone::Room::Window;
+    robot.workspace().give_room(room, Some(Tab::Nodes));
+    robot.wait(SETTLE);
+    let fit = robot.workspace().spot("graph").ok_or("no graph")?;
+    robot.point(fit.left_bottom() + egui::vec2(260.0, -30.0));
+    robot.press(egui::Key::F, egui::Modifiers::NONE);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("stairs.png"))?;
+    robot.workspace().give_room(crate::alone::Room::Panel, None);
+    robot.wait(2);
+    Ok(())
 }
 
 fn models(robot: &mut Robot, folder: &Path) -> Done {

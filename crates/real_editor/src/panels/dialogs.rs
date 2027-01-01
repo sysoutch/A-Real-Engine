@@ -119,6 +119,17 @@ impl Workspace {
                         }
                     }
                 }
+                Dialog::NewGeometry(name, owner) => {
+                    let icon = icons::of_asset(AssetKind::Geometry);
+                    match ask_name(ui, (icon, CYAN, "New geometry nodes"), name, |_| {}) {
+                        Answer::Waiting => true,
+                        Answer::Cancelled => false,
+                        Answer::Name(name) => {
+                            self.new_geometry(&name, *owner);
+                            false
+                        }
+                    }
+                }
                 Dialog::Worlds => crate::via::show(ui, self),
                 Dialog::Sprite => crate::sprites::show(ui, self),
                 Dialog::FakeScene => crate::sprites::scene::show(ui, self),

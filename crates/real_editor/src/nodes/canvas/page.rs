@@ -2,11 +2,12 @@
 
 use super::{Align, FRAME_TITLE};
 use crate::icons;
+use crate::nodes::language::{Catalogue, Kind};
 use crate::nodes::{grid, End, Page};
 use crate::theme::*;
 use crate::widgets;
 use egui::{pos2, Pos2, Rect, Ui, Vec2};
-use real_script::nodes::{Catalogue, Frame, Input, Kind, Node, NodeId, Wire};
+use real_script::nodes::{Frame, Input, Node, NodeId, Wire};
 
 impl Page {
     /// Where an end is in the graph.
@@ -32,6 +33,14 @@ impl Page {
         }
     }
 
+    /// Whether an output gives another value for each place of a shape.
+    pub(super) fn varies(&self, end: Option<End>) -> bool {
+        match end {
+            Some(End::Output(id, _)) => self.varying.contains(&id),
+            _ => false,
+        }
+    }
+
     /// Whether a wire could go from one end to the other.
     pub(super) fn fits(&self, one: End, other: End) -> bool {
         if one.node() == other.node() {
@@ -45,7 +54,7 @@ impl Page {
         match (from, to) {
             (End::Leave(..), End::Enter(_)) => true,
             (End::Output(..), End::Input(..)) => match (self.kind_of(from), self.kind_of(to)) {
-                (Some(from), Some(to)) => from.fits(to),
+                (Some(from), Some(to)) => from.fits(to, self.graph.language),
                 _ => false,
             },
             _ => false,
@@ -118,7 +127,7 @@ impl Page {
     }
 
     /// Everything there is, in the graph.
-    pub(super) fn bounds(&self) -> Option<Rect> {
+    pub(in crate::nodes) fn bounds(&self) -> Option<Rect> {
         let nodes = self.graph.nodes.keys().filter_map(|id| self.node_rect(*id));
         let frames = self.graph.frames.iter();
         let frames = frames.map(|frame| Rect::from_min_size(frame.at.into(), frame.size.into()));

@@ -1,5 +1,6 @@
-//! The tab for scripts made of nodes: a graph to draw on, a list of what the
-//! script holds, and the same script as text.
+//! The tab for nodes, which make scripts and models: a graph to draw on, a list
+//! of what it holds, and the same as text. Models are also shown as they are
+//! built.
 //!
 //! Every change is written to the file at once, like in the other lists of the
 //! editor, and reaches a running game with it. So there is nothing to save, and
@@ -7,12 +8,17 @@
 
 mod canvas;
 mod field;
+mod language;
 mod markdown;
+mod model;
 mod palette;
+mod preview;
 mod shape;
+mod sheet;
 mod side;
 mod text;
 mod tidy;
+mod values;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -21,19 +27,24 @@ use bevy_ecs::prelude::{Entity, World};
 use egui::{Color32, Context, Event, Key, Modifiers, Rect, Ui, Vec2};
 use real_runtime::AssetKind;
 use real_script::nodes::{
-    definitions, failure_of, mistakes, Catalogue, Definition, Failure, Graph, Kind, Mistake,
-    NodeId, NodeWatch, TextLanguage, Wire,
+    failure_of, Catalogue, Failure, Graph, Mistake, NodeId, NodeWatch, TextLanguage, Wire,
 };
 use real_script::{ScriptApi, ScriptFiles, Scripts};
 
+use self::canvas::GROUND;
+use self::language::{known_of, Kind, Known};
 pub use self::markdown::{read_markdown, write_markdown};
+pub use self::model::tidy_model;
 pub use self::palette::Palette;
+use self::preview::Preview;
+pub use self::preview::VIEW as MODEL_VIEW;
 use self::shape::Shape;
+use self::sheet::{Language, Sheet};
 use crate::icons;
 use crate::live::Shows;
 use crate::theme::*;
 use crate::widgets::{self, Tool};
-use crate::workspace::{file_label, Tab, Workspace};
+use crate::workspace::{file_label, Dialog, Tab, Workspace};
 
 const UNDO_STEPS: usize = 200;
 /// Typed changes reach the file after this many seconds without another one.
@@ -69,6 +80,9 @@ pub fn color_of(kind: Kind) -> Color32 {
         Kind::Table => CYAN,
         Kind::Event => ERROR,
         Kind::Any => GRAY,
+        Kind::Shape => CYAN,
+        Kind::Curve => LIME,
+        Kind::Points => PURPLE,
     }
 }
 
@@ -83,6 +97,9 @@ pub fn icon_of_kind(kind: Kind) -> &'static str {
         Kind::Table => icons::TABLE,
         Kind::Event => icons::LIGHTNING,
         Kind::Any => icons::ASTERISK,
+        Kind::Shape => icons::CUBE,
+        Kind::Curve => icons::PATH,
+        Kind::Points => icons::DOTS_NINE,
     }
 }
 
@@ -119,6 +136,12 @@ pub fn of_group(group: &str) -> (&'static str, Color32) {
         "Ground" => (icons::MOUNTAINS, GREEN),
         "Tiles" => (icons::GRID_FOUR, LIME),
         "Finding a way" => (icons::PATH, APRICOT),
+        "Shapes" => (icons::CUBE, CYAN),
+        "Change a shape" => (icons::WRENCH, BLUE),
+        "Curves" => (icons::PATH, LIME),
+        "Points and copies" => (icons::DOTS_NINE, PURPLE),
+        "For each place" => (icons::SHAPES, APRICOT),
+        "Look" => (icons::PALETTE, PINK),
         _ => (icons::GEAR, GRAY),
     }
 }
@@ -165,12 +188,18 @@ enum Drag {
     Corner(usize),
 }
 
-/// A script that is open.
+/// A script or a model that is open.
 pub struct Page {
-    pub graph: Graph,
-    committed: Graph,
-    undo: Vec<Graph>,
-    redo: Vec<Graph>,
+    pub graph: Sheet,
+    committed: Sheet,
+    undo: Vec<Sheet>,
+    redo: Vec<Sheet>,
+    /// The file as it was read or written last.
+    source: String,
+    /// How far the middle is from that of the part that nothing covers.
+    aside: egui::Vec2,
+    /// When the file of a model was changed last.
+    stamp: Option<crate::workspace::Stamp>,
     /// Why the file cannot be read.
     problem: Option<String>,
     /// The place in the graph that is in the middle of the view.
@@ -193,7 +222,9 @@ pub struct Page {
 
     // What follows from the graph.
     is_stale: bool,
-    known: BTreeMap<NodeId, Arc<Definition>>,
+    known: Known,
+    /// Nodes whose values differ for each place of a shape.
+    varying: BTreeSet<NodeId>,
     mistakes: Vec<Mistake>,
     shapes: BTreeMap<NodeId, Shape>,
     wires: Vec<Wire>,
@@ -202,16 +233,19 @@ pub struct Page {
 }
 
 impl Page {
-    fn new(text: &str) -> Self {
-        let (graph, problem) = match Graph::read(text) {
+    fn new(text: &str, language: Language) -> Self {
+        let (graph, problem) = match model::read(text, language) {
             Ok(graph) => (graph, None),
-            Err(problem) => (Graph::default(), Some(problem)),
+            Err(problem) => (Sheet::empty(language), Some(problem)),
         };
         Self {
             committed: graph.clone(),
             graph,
             undo: Vec::new(),
             redo: Vec::new(),
+            source: text.into(),
+            aside: egui::Vec2::ZERO,
+            stamp: None,
             problem,
             pan: Vec2::ZERO,
             zoom: USUAL_ZOOM,
@@ -226,6 +260,7 @@ impl Page {
             touched: None,
             is_stale: true,
             known: BTreeMap::new(),
+            varying: BTreeSet::new(),
             mistakes: Vec::new(),
             shapes: BTreeMap::new(),
             wires: Vec::new(),
@@ -261,6 +296,27 @@ impl Page {
         ZOOMS[self.zoom]
     }
 
+    /// Takes over what somebody else wrote into the file.
+    fn follow(&mut self, text: &str) {
+        if self.source == text {
+            return;
+        }
+        self.source = text.into();
+        match model::read(text, self.graph.language) {
+            Ok(graph) if graph == self.committed => self.problem = None,
+            Ok(graph) => {
+                let before = std::mem::replace(&mut self.committed, graph.clone());
+                self.undo.push(before);
+                self.redo.clear();
+                self.graph = graph;
+                self.problem = None;
+                self.touched = None;
+                self.is_stale = true;
+            }
+            Err(problem) => self.problem = Some(problem),
+        }
+    }
+
     /// Forgets what is selected but no longer there.
     fn tidy(&mut self) {
         let graph = &self.graph;
@@ -275,14 +331,17 @@ impl Page {
             .take()
             .filter(|(is_function, name)| match is_function {
                 true => graph.function(name).is_some(),
-                false => graph.variable(name).is_some(),
+                false => graph.has_variable(name),
             });
     }
 }
 
-/// What the editor keeps for all scripts made of nodes.
+/// What the editor keeps for all scripts and models made of nodes.
 pub struct Nodes {
     catalogue: Option<Arc<Catalogue>>,
+    /// The same nodes as the tab needs them, and those of models.
+    scripts: Option<Arc<language::Catalogue>>,
+    models: Option<Arc<language::Catalogue>>,
     /// The one that is shown.
     pub file: Option<String>,
     pages: BTreeMap<String, Page>,
@@ -292,6 +351,8 @@ pub struct Nodes {
     /// Shows the script as text beside the graph.
     text: Option<text::View>,
     written: text::Written,
+    /// The model as it is built.
+    pub preview: Preview,
     draft: Option<markdown::Draft>,
     is_map_hidden: bool,
     is_side_hidden: bool,
@@ -323,12 +384,15 @@ impl Default for Nodes {
     fn default() -> Self {
         Self {
             catalogue: None,
+            scripts: None,
+            models: None,
             file: None,
             pages: BTreeMap::new(),
             version: 0,
             palette: None,
             text: None,
             written: Default::default(),
+            preview: Default::default(),
             draft: None,
             is_map_hidden: false,
             is_side_hidden: false,
@@ -352,6 +416,17 @@ impl Nodes {
             .clone()
     }
 
+    /// The nodes that fit into a file.
+    fn all(&mut self, workspace: &Workspace, language: Language) -> Arc<language::Catalogue> {
+        let make = || Arc::new(language::Catalogue::of_models());
+        if language == Language::Model {
+            return self.models.get_or_insert_with(make).clone();
+        }
+        let scripts = self.catalogue(workspace);
+        let make = || Arc::new(language::Catalogue::of_scripts(scripts));
+        self.scripts.get_or_insert_with(make).clone()
+    }
+
     /// Whether keys belong to the graph and not to the scene.
     pub fn takes_keys(&self) -> bool {
         self.has_keys && self.file.is_some()
@@ -359,8 +434,19 @@ impl Nodes {
 
     fn page(&mut self, workspace: &Workspace, file: &str) -> Option<&mut Page> {
         if !self.pages.contains_key(file) {
-            let files = workspace.live.app.world.resource::<ScriptFiles>();
-            let page = Page::new(files.text(file)?);
+            let language = Language::of(file);
+            let page = match language {
+                Language::Script => {
+                    let files = workspace.live.app.world.resource::<ScriptFiles>();
+                    Page::new(files.text(file)?, language)
+                }
+                Language::Model => {
+                    let text = std::fs::read_to_string(workspace.project.path(file)).ok()?;
+                    let mut page = Page::new(&text, language);
+                    page.stamp = workspace.stamps.get(file).copied();
+                    page
+                }
+            };
             self.pages.insert(file.into(), page);
         }
         self.pages.get_mut(file)
@@ -368,33 +454,21 @@ impl Nodes {
 
     /// Takes over what other programs and assistants changed.
     fn look(&mut self, workspace: &Workspace) {
+        self.look_at_models(workspace);
         let files = workspace.live.app.world.resource::<ScriptFiles>();
         if files.version() == self.version {
             return;
         }
         self.version = files.version();
-        self.pages.retain(|name, _| files.text(name).is_some());
+        let is_there =
+            |name: &str| Language::of(name) == Language::Model || files.text(name).is_some();
+        self.pages.retain(|name, _| is_there(name));
         for (name, page) in &mut self.pages {
-            let text = &**files.text(name).expect("the others are gone");
-            if page.problem.is_none() && page.committed.write() == text {
-                continue;
-            }
-            match Graph::read(text) {
-                Ok(graph) if graph == page.committed => page.problem = None,
-                Ok(graph) => {
-                    page.undo
-                        .push(std::mem::replace(&mut page.committed, graph.clone()));
-                    page.redo.clear();
-                    page.graph = graph;
-                    page.problem = None;
-                    page.touched = None;
-                    page.is_stale = true;
-                }
-                Err(problem) => page.problem = Some(problem),
+            if let Some(text) = files.text(name) {
+                page.follow(text);
             }
         }
-        let file = self.file.take();
-        self.file = file.filter(|file| files.text(file).is_some());
+        self.file = self.file.take().filter(|file| is_there(file));
     }
 
     /// Makes what was changed a step of the history, and writes the file.
@@ -412,8 +486,7 @@ impl Nodes {
             page.undo.remove(0);
         }
         page.redo.clear();
-        let text = page.graph.write();
-        workspace.write_nodes(file, &text);
+        self.write(workspace, file);
     }
 
     pub fn step_back(&mut self, workspace: &mut Workspace, forward: bool) {
@@ -434,8 +507,20 @@ impl Nodes {
         to.push(std::mem::replace(&mut page.committed, graph.clone()));
         page.graph = graph;
         page.is_stale = true;
+        self.write(workspace, &file);
+    }
+
+    /// Brings an open page into its file, and the file into the editor.
+    fn write(&mut self, workspace: &mut Workspace, file: &str) {
+        let Some(page) = self.pages.get_mut(file) else {
+            return;
+        };
         let text = page.graph.write();
-        workspace.write_nodes(&file, &text);
+        match page.graph.language {
+            Language::Script => workspace.write_nodes(file, &text),
+            Language::Model => workspace.write_model(file, &text),
+        }
+        page.source = text;
     }
 
     /// Changes a script from outside of the tab, as one step of its history.
@@ -445,11 +530,20 @@ impl Nodes {
         file: &str,
         change: impl FnOnce(&mut Graph) -> Result<R, String>,
     ) -> Result<R, String> {
+        self.change_sheet(workspace, file, |sheet| change(sheet.script_mut()))
+    }
+
+    fn change_sheet<R>(
+        &mut self,
+        workspace: &mut Workspace,
+        file: &str,
+        change: impl FnOnce(&mut Sheet) -> Result<R, String>,
+    ) -> Result<R, String> {
         self.look(workspace);
         self.commit(workspace, file);
         let page = self
             .page(workspace, file)
-            .ok_or_else(|| format!("there is no script made of nodes named {file}"))?;
+            .ok_or_else(|| format!("there is no file made of nodes named {file}"))?;
         if let Some(problem) = &page.problem {
             return Err(format!("{file} cannot be read: {problem}"));
         }
@@ -478,9 +572,17 @@ impl Nodes {
         let Some(page) = self.file.as_ref().and_then(|file| self.pages.get_mut(file)) else {
             return;
         };
-        let part = match Graph::read(text) {
-            Ok(part) if !(part.nodes.is_empty() && part.frames.is_empty()) => part,
-            _ => return workspace.say("The clipboard does not contain nodes"),
+        let is_full = |part: &Sheet| !(part.nodes.is_empty() && part.frames.is_empty());
+        let language = page.graph.language;
+        let part = match Sheet::read(text, language).ok().filter(is_full) {
+            Some(part) if page.graph.understands(&part) => part,
+            _ => {
+                return workspace.say(match (language, other_language(text, language)) {
+                    (_, false) => "The clipboard does not contain nodes",
+                    (Language::Script, true) => "These are nodes of a model, not of a script",
+                    (Language::Model, true) => "These are nodes of a script, not of a model",
+                })
+            }
         };
         let places = part.nodes.values().map(|node| node.at);
         let places = places.chain(part.frames.iter().map(|frame| frame.at));
@@ -656,12 +758,21 @@ impl Nodes {
             self.nothing_open(workspace, ui);
             return;
         };
-        let catalogue = self.catalogue(workspace);
+        let language = Language::of(&file);
+        let catalogue = self.all(workspace, language);
         if self.page(workspace, &file).is_none() {
             self.file = None;
             return;
         }
-        let players = self.watch(workspace, &file);
+        let is_model = language == Language::Model;
+        let players = match is_model {
+            true => Vec::new(),
+            false => self.watch(workspace, &file),
+        };
+        if is_model {
+            self.failure = None;
+            self.build(workspace, ui.ctx(), &file);
+        }
         self.bar(workspace, ui, &file, &players);
         if let Some(problem) = &self.pages[&file].problem {
             let words = format!("This file cannot be read.\n{problem}");
@@ -680,6 +791,10 @@ impl Nodes {
             let width = width.min(middle.width() - 36.0);
             let place = middle.with_min_x(middle.right() - width);
             middle.max.x = place.left() - 1.0;
+            let view = match is_model {
+                true => text::View::Markdown,
+                false => view,
+            };
             self.text_ui(workspace, ui, place, &file, &catalogue, view);
         }
         self.rect = middle;
@@ -725,12 +840,22 @@ impl Nodes {
         }
     }
 
-    /// The scripts made of nodes that the project has.
+    /// The scripts and models made of nodes that the project has.
     fn files(workspace: &Workspace) -> Vec<String> {
         let assets = workspace.assets.iter();
-        let scripts = assets.filter(|(kind, _)| *kind == AssetKind::Script);
-        let nodes = scripts.filter(|(_, name)| real_script::is_nodes(name));
+        let nodes = assets.filter(|(kind, name)| match kind {
+            AssetKind::Script => real_script::is_nodes(name),
+            kind => *kind == AssetKind::Geometry,
+        });
         nodes.map(|(_, name)| name.clone()).collect()
+    }
+
+    fn ask_for_script(workspace: &mut Workspace, owner: Option<crate::document::Id>) {
+        let name = owner
+            .and_then(|id| workspace.document.get(id))
+            .map_or("new script".into(), |node| node.name.to_lowercase());
+        let language = crate::scripts::ScriptLanguage::Nodes;
+        workspace.dialog = Some(Dialog::NewScript(name, owner, language));
     }
 
     fn nothing_open(&mut self, workspace: &mut Workspace, ui: &mut Ui) {
@@ -738,7 +863,7 @@ impl Nodes {
         ui.painter().rect_filled(room, 0.0, canvas::GROUND);
         let width = room.width().min(470.0) - 24.0;
         let files = Self::files(workspace);
-        let height = 190.0 + files.len().min(6) as f32 * 32.0;
+        let height = 236.0 + files.len().min(6) as f32 * 32.0;
         let place = Rect::from_center_size(room.center(), egui::vec2(width, height));
         let place = place.intersect(room);
         let column = egui::Layout::top_down(egui::Align::Center);
@@ -750,25 +875,29 @@ impl Nodes {
                     .color(YELLOW),
             );
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("Scripts made of nodes").font(medium(17.0)));
+            ui.label(egui::RichText::new("Scripts and models made of nodes").font(medium(17.0)));
             ui.add_space(2.0);
-            let words = "Connect what happens with the mouse, without writing code.";
+            let words = "Connect with the mouse what happens in the game, or how a model is built.";
             ui.label(egui::RichText::new(words).color(WEAK));
             ui.add_space(12.0);
             let button = widgets::primary(ui, icons::PLUS_CIRCLE, "New node script", true);
             workspace.spots.push(("new nodes".into(), button.rect));
             if button.clicked() {
                 let owner = workspace.selection.last().copied();
-                let language = crate::scripts::ScriptLanguage::Nodes;
-                let name = owner
-                    .and_then(|id| workspace.document.get(id))
-                    .map_or("new script".into(), |node| node.name.to_lowercase());
-                workspace.dialog = Some(crate::workspace::Dialog::NewScript(name, owner, language));
+                Self::ask_for_script(workspace, owner);
+            }
+            ui.add_space(4.0);
+            let button = widgets::secondary(ui, icons::CUBE, "New geometry nodes");
+            let button = button.on_hover_text("A model that is built by nodes");
+            workspace.spots.push(("new geometry".into(), button.rect));
+            if button.clicked() {
+                workspace.ask_for_geometry(None);
             }
             ui.add_space(10.0);
             egui::ScrollArea::vertical().show(ui, |ui| {
                 for file in files {
-                    let words = widgets::label(icons::GRAPH, YELLOW, &file_label(&file));
+                    let (icon, color) = look_of(&file);
+                    let words = widgets::label(icon, color, &file_label(&file));
                     let button = egui::Button::new(words).min_size(egui::vec2(width, 28.0));
                     if ui.add(button).on_hover_text(&file).clicked() {
                         self.file = Some(file);
@@ -797,30 +926,39 @@ impl Nodes {
                 ui.set_height(widgets::SMALLER);
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let room = ui.available_rect_before_wrap();
-                let hint = "Variables and functions of this script";
+                let is_model = Language::of(file) == Language::Model;
+                let hint = match is_model {
+                    true => "Variables of this model",
+                    false => "Variables and functions of this script",
+                };
                 let button = Tool::new(icons::SIDEBAR_SIMPLE, hint).on(!self.is_side_hidden);
                 if button.show(ui).clicked() {
                     self.is_side_hidden = !self.is_side_hidden;
                 }
                 let name = file_label(file);
-                let button = Tool::new(icons::GRAPH, file).color(YELLOW).text(&name);
+                let (icon, color) = look_of(file);
+                let shown = match name.char_indices().nth(SHORT_NAME) {
+                    Some((end, _)) if width < NARROW => format!("{}…", &name[..end]),
+                    _ => name,
+                };
+                let button = Tool::new(icon, file).color(color).text(&shown);
                 let mut open = None;
-                button.menu(ui, |ui| {
+                let button = button.menu(ui, |ui| {
                     for other in Self::files(workspace) {
-                        if widgets::entry(ui, icons::GRAPH, YELLOW, &file_label(&other)) {
+                        let (icon, color) = look_of(&other);
+                        if widgets::entry(ui, icon, color, &file_label(&other)) {
                             open = Some(other);
                         }
                     }
                     ui.separator();
                     if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "New node script…") {
-                        let language = crate::scripts::ScriptLanguage::Nodes;
-                        workspace.dialog = Some(crate::workspace::Dialog::NewScript(
-                            "new script".into(),
-                            None,
-                            language,
-                        ));
+                        Self::ask_for_script(workspace, None);
+                    }
+                    if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "New geometry nodes…") {
+                        workspace.ask_for_geometry(None);
                     }
                 });
+                workspace.spots.push(("node files".into(), button.rect));
                 if let Some(open) = open {
                     self.commit(workspace, file);
                     self.file = Some(open);
@@ -850,19 +988,21 @@ impl Nodes {
                 if redo.show(ui).clicked() {
                     self.step_back(workspace, true);
                 }
-                widgets::divider(ui, widgets::SMALLER);
                 let page = self.pages.get_mut(file).expect("it is open");
-                if Tool::new(icons::CORNERS_OUT, "Show everything (F)")
-                    .show(ui)
-                    .clicked()
-                {
-                    page.fit = Fit::All;
-                }
-                let hint = "Put the selected nodes in order, or all of them (T)";
-                let button = Tool::new(icons::BROOM, hint).show(ui);
-                workspace.spots.push(("tidy nodes".into(), button.rect));
-                if button.clicked() {
-                    page.tidy_up();
+                if width >= NARROW {
+                    widgets::divider(ui, widgets::SMALLER);
+                    if Tool::new(icons::CORNERS_OUT, "Show everything (F)")
+                        .show(ui)
+                        .clicked()
+                    {
+                        page.fit = Fit::All;
+                    }
+                    let hint = "Put the selected nodes in order, or all of them (T)";
+                    let button = Tool::new(icons::BROOM, hint).show(ui);
+                    workspace.spots.push(("tidy nodes".into(), button.rect));
+                    if button.clicked() {
+                        page.tidy_up();
+                    }
                 }
                 if width >= 480.0 {
                     let many = page.selection.len() > 1;
@@ -882,9 +1022,24 @@ impl Nodes {
                 let row = room.with_min_x(ui.min_rect().right() + 8.0);
                 widgets::at_right(ui, "nodes right", row, |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    self.play_state(workspace, ui, players, width);
+                    match is_model {
+                        true => self.model_tools(workspace, ui, file, width),
+                        false => {
+                            self.play_state(workspace, ui, players, width);
+                            if width < NARROW {
+                                let button = Tool::new(icons::CORNERS_OUT, "View and order");
+                                let button = button.menu(ui, |ui| self.view_entries(ui, file));
+                                workspace.spots.push(("view menu".into(), button.rect));
+                            }
+                        }
+                    }
                     self.mistakes_pill(workspace, ui, file, width);
-                    let hint = "See the same script as Lua or JavaScript, or let an AI write it as Markdown";
+                    let hint = match is_model {
+                        true => "See the same model as Markdown, or let an AI write it",
+                        false => {
+                            "See the same script as Lua or JavaScript, or let an AI write it as Markdown"
+                        }
+                    };
                     let button = Tool::new(icons::CODE, hint).text(words("As text", 700.0));
                     let button = button.on(self.text.is_some()).show(ui);
                     workspace.spots.push(("nodes as text".into(), button.rect));
@@ -897,6 +1052,17 @@ impl Nodes {
                 });
             });
         });
+    }
+
+    /// What the bar has no room for in narrow windows.
+    fn view_entries(&mut self, ui: &mut Ui, file: &str) {
+        let page = self.pages.get_mut(file).expect("it is open");
+        if widgets::entry(ui, icons::CORNERS_OUT, BLUE, "Show everything") {
+            page.fit = Fit::All;
+        }
+        if widgets::entry(ui, icons::BROOM, APRICOT, "Put in order") {
+            page.tidy_up();
+        }
     }
 
     /// Which object of the running game is watched.
@@ -957,6 +1123,12 @@ impl Nodes {
                     format!("{title}: {}", first.text),
                 )
             }
+            (None, None) if page.problem.is_some() => (
+                icons::WARNING,
+                WARN,
+                "Not readable".into(),
+                "This file cannot be read".into(),
+            ),
             (None, None) => (
                 icons::CHECK_CIRCLE,
                 GOOD,
@@ -992,7 +1164,7 @@ pub fn grid(value: f32) -> f32 {
 }
 
 impl Workspace {
-    /// Shows a script made of nodes.
+    /// Shows a script or a model made of nodes.
     pub fn open_nodes(&mut self, file: &str) {
         self.nodes.file = Some(file.into());
         self.nodes.watched = None;
@@ -1070,9 +1242,31 @@ impl Workspace {
     }
 }
 
+/// Below this width the bar keeps some of its buttons in a menu, and names
+/// that are longer than this are cut.
+const NARROW: f32 = 400.0;
+const SHORT_NAME: usize = 9;
+
+/// The sign of a file.
+fn look_of(file: &str) -> (&'static str, Color32) {
+    match Language::of(file) {
+        Language::Script => (icons::GRAPH, YELLOW),
+        Language::Model => (icons::CUBE, CYAN),
+    }
+}
+
+/// Whether a text has the nodes of the other language.
+fn other_language(text: &str, language: Language) -> bool {
+    let other = match language {
+        Language::Script => Language::Model,
+        Language::Model => Language::Script,
+    };
+    Sheet::read(text, other).is_ok_and(|part| !part.nodes.is_empty())
+}
+
 fn shapes(
     graph: &Graph,
-    known: &BTreeMap<NodeId, Arc<Definition>>,
+    known: &Known,
     unfolded: &BTreeSet<NodeId>,
     measure: &shape::Measure,
 ) -> BTreeMap<NodeId, Shape> {
@@ -1086,7 +1280,7 @@ fn shapes(
 
 /// Puts nodes in order without a window. Nothing stands for all of them.
 pub fn tidy_graph(graph: &mut Graph, catalogue: &Catalogue, ids: Option<&BTreeSet<NodeId>>) {
-    let known = definitions(graph, catalogue);
+    let known = known_of(graph, catalogue);
     let shapes = shapes(graph, &known, &BTreeSet::new(), &shape::Measure::about());
     let all = graph.nodes.keys().copied().collect();
     tidy::tidy(graph, &known, &shapes, ids.unwrap_or(&all));
@@ -1123,7 +1317,7 @@ pub fn frame_around(
     index: usize,
     ids: &BTreeSet<NodeId>,
 ) {
-    let known = definitions(graph, catalogue);
+    let known = known_of(graph, catalogue);
     let measure = shape::Measure::about();
     let shapes = shapes(graph, &known, &BTreeSet::new(), &measure);
     let rects = ids.iter().filter_map(|id| {
@@ -1149,12 +1343,13 @@ pub fn players(world: &mut World, file: &str) -> Vec<(Entity, String)> {
 }
 
 /// What follows from a graph that was changed.
-fn derive(page: &mut Page, catalogue: &Catalogue, context: &Context) {
+fn derive(page: &mut Page, catalogue: &language::Catalogue, context: &Context) {
     if !std::mem::take(&mut page.is_stale) {
         return;
     }
-    page.known = definitions(&page.graph, catalogue);
-    page.mistakes = mistakes(&page.graph, catalogue);
+    page.known = catalogue.definitions(&page.graph);
+    page.mistakes = catalogue.mistakes(&page.graph);
+    page.varying = catalogue.varying(&page.graph);
     page.wires = page.graph.wires();
     let measure = shape::Measure::new(context);
     page.shapes = shapes(&page.graph, &page.known, &page.unfolded, &measure);
@@ -1163,7 +1358,7 @@ fn derive(page: &mut Page, catalogue: &Catalogue, context: &Context) {
 
 #[cfg(test)]
 mod tests {
-    use real_script::nodes::{from_markdown, to_markdown, to_text, Section};
+    use real_script::nodes::{from_markdown, to_markdown, to_text, Kind, Section};
 
     use super::*;
 

@@ -2,6 +2,9 @@
 
 use super::{select_all, Do, View, BODY_FILL, FRAMES, FRAME_TITLE, GROUND};
 use crate::icons;
+use crate::nodes::language::Catalogue;
+use crate::nodes::model::BEGINS;
+use crate::nodes::sheet::Language;
 use crate::nodes::{of_group, Drag, Nodes, Page, USUAL_ZOOM, ZOOMS};
 use crate::theme::*;
 use crate::widgets::{self, Tool};
@@ -9,7 +12,7 @@ use crate::workspace::Workspace;
 use egui::{
     pos2, vec2, Color32, CursorIcon, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
-use real_script::nodes::{Catalogue, Node};
+use real_script::nodes::Node;
 
 impl Nodes {
     /// What a new, empty script offers.
@@ -26,8 +29,22 @@ impl Nodes {
         let column = egui::Layout::top_down(egui::Align::Center);
         let builder = egui::UiBuilder::new().max_rect(place).layout(column);
         ui.scope_builder(builder, |ui| {
-            ui.label(egui::RichText::new("When should something happen?").font(medium(16.0)));
+            let is_model = Language::of(file) == Language::Model;
+            let words = match is_model {
+                true => "What should the model begin with?",
+                false => "When should something happen?",
+            };
+            ui.label(egui::RichText::new(words).font(medium(16.0)));
             ui.add_space(8.0);
+            for begin in BEGINS.iter().filter(|_| is_model) {
+                let words = widgets::label(begin.icon, CYAN, begin.text);
+                let button = egui::Button::new(words).min_size(vec2(230.0, 30.0));
+                let button = ui.add(button);
+                workspace.spots.push((begin.text.into(), button.rect));
+                if button.clicked() {
+                    self.begin_model(file, begin);
+                }
+            }
             let begins = [
                 ("on start", icons::PLAY, "When the game starts"),
                 ("on frame", icons::ARROWS_CLOCKWISE, "In every picture"),
@@ -39,7 +56,7 @@ impl Nodes {
                 ("on key", icons::KEYBOARD, "When a key is pressed"),
             ];
             for (kind, icon, text) in begins {
-                if catalogue.get(kind).is_none() {
+                if is_model || catalogue.get(kind).is_none() {
                     continue;
                 }
                 let words = widgets::label(icon, ERROR, text);
@@ -57,7 +74,10 @@ impl Nodes {
                 }
             }
             ui.add_space(8.0);
-            let words = "Then drag from the white arrow of a node to say what comes next.";
+            let words = match is_model {
+                true => "Then drag from the dot at the right of a node to add the next one.",
+                false => "Then drag from the white arrow of a node to say what comes next.",
+            };
             ui.label(egui::RichText::new(words).size(SMALL).color(WEAK));
             ui.add_space(8.0);
             let words = widgets::label(icons::ROBOT, BLUE, "Let an AI write it");

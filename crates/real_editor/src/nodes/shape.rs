@@ -1,8 +1,9 @@
 //! How large a node is and where its sockets are, at the usual size.
 
 use egui::{pos2, vec2, Context, Pos2, Vec2};
-use real_script::nodes::{Definition, Input, Kind, Node, Socket, Usual, THEN};
+use real_script::nodes::{Input, Node, THEN};
 
+use super::language::{Definition, Kind, Socket, Usual};
 use crate::theme::*;
 
 pub const HEADER: f32 = 28.0;
@@ -71,6 +72,7 @@ pub fn field_width(socket: &Socket) -> f32 {
         Kind::Any => 104.0,
         Kind::Object => 96.0,
         Kind::List | Kind::Table | Kind::Event => 0.0,
+        Kind::Shape | Kind::Curve | Kind::Points => 0.0,
     }
 }
 
@@ -83,7 +85,10 @@ fn is_extra(definition: &Definition, socket: &Socket) -> bool {
     let is_extra = |socket: &Socket| socket.usual == Usual::Nothing;
     let count = definition.inputs.iter().filter(|one| is_extra(one)).count();
     // Those that take several values of the same rank show all of them.
-    let is_even = matches!(&*definition.kind, "list" | "send" | "change place" | "pick");
+    let is_even = matches!(
+        &*definition.kind,
+        "list" | "send" | "change place" | "pick" | "join shapes" | "place copies"
+    );
     is_extra(socket) && count >= FOLD_FROM && !is_even
 }
 

@@ -2,12 +2,12 @@
 //! gives values stands below, left of who needs it.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use egui::{Rect, Vec2};
-use real_script::nodes::{Definition, Graph, Input, NodeId};
+use real_script::nodes::{Graph, Input, NodeId};
 
 use super::grid;
+use super::language::Known;
 use super::shape::Shape;
 
 const ACROSS: f32 = 60.0;
@@ -18,8 +18,6 @@ const ROWS: f32 = 40.0;
 /// Values stand a little lower than what happens, and below its wires.
 const BELOW_FLOW: f32 = 30.0;
 const BELOW_WIRE: f32 = 16.0;
-
-type Known = BTreeMap<NodeId, Arc<Definition>>;
 
 struct Tidy<'a> {
     graph: &'a Graph,

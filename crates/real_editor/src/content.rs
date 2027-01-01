@@ -152,6 +152,10 @@ impl Workspace {
             if widgets::entry(ui, icons::CUBE, PURPLE, "New model…") {
                 self.open_new_model(None);
             }
+            let geometry = icons::of_asset(AssetKind::Geometry);
+            if widgets::entry(ui, geometry, CYAN, "New geometry nodes…") {
+                self.ask_for_geometry(None);
+            }
             if widgets::entry(ui, icons::CODE, YELLOW, "New script…") {
                 let language = self.usual_language();
                 self.dialog = Some(Dialog::NewScript("new script".into(), None, language));
@@ -378,7 +382,8 @@ impl Workspace {
             AssetKind::Sprite => "\nDouble-click changes it. Drag it into the scene",
             AssetKind::Shader => "\nDrag it onto an object. Double-click opens it",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
-            AssetKind::Tilemap | AssetKind::Geometry => "\nDrag it into the scene",
+            AssetKind::Tilemap => "\nDrag it into the scene",
+            AssetKind::Geometry => "\nDrag it into the scene, or double click to edit its nodes",
             AssetKind::Tileset => {
                 "\nDouble-click changes it. Drag it into the scene to paint with it"
             }
@@ -401,6 +406,7 @@ impl Workspace {
         match kind {
             AssetKind::Scene => self.go(Next::Scene(name.into())),
             AssetKind::Script | AssetKind::Shader => self.open_script(name),
+            AssetKind::Geometry => self.open_nodes(name),
             AssetKind::Prefab => self.run(Action::EditPrefab(name.into())),
             AssetKind::Sprite => self.open_sprite(Some(name)),
             AssetKind::Texture => self.open_texture(Some(name)),
@@ -414,7 +420,11 @@ impl Workspace {
         ui.set_min_width(180.0);
         let opens = matches!(
             kind,
-            AssetKind::Scene | AssetKind::Script | AssetKind::Shader | AssetKind::Input
+            AssetKind::Scene
+                | AssetKind::Script
+                | AssetKind::Shader
+                | AssetKind::Input
+                | AssetKind::Geometry
         );
         if opens && widgets::entry(ui, icons::ARROW_SQUARE_OUT, GRAY, "Open") {
             self.open_asset(kind, name);
@@ -444,6 +454,11 @@ impl Workspace {
                 }
                 if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "Put into the scene") {
                     self.place_sprite(name, None);
+                }
+            }
+            AssetKind::Geometry => {
+                if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "Put into the scene") {
+                    self.place_geometry(name);
                 }
             }
             AssetKind::Tileset => {

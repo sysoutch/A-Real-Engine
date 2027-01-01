@@ -1829,6 +1829,7 @@ fn tool_of_dialog(dialog: &Dialog) -> Option<&'static str> {
         Dialog::NewScene(..) => Some("scene_new"),
         // An assistant writes the file itself.
         Dialog::NewScript(..) | Dialog::NewShader(..) => Some("project_files"),
+        Dialog::NewGeometry(..) => Some("geometry_from_markdown"),
         Dialog::Export | Dialog::Exported(_) => Some("project_export"),
         Dialog::Worlds => Some("world_build"),
         Dialog::Sprite => Some("sprite_set"),
@@ -1862,6 +1863,7 @@ fn assistants_reach_what_the_menus_reach() {
     let dialogs = [
         Dialog::NewScene(String::new(), None),
         Dialog::NewShader(String::new(), None),
+        Dialog::NewGeometry(String::new(), None),
         Dialog::Export,
         Dialog::Worlds,
         Dialog::Sprite,

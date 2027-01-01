@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Geometry nodes are connected with the mouse
+
+- Taskitty 345, EDIT-26. The tab Nodes opens geometry nodes too: a graph to connect, a list of variables with their first values, and the model beside it, which is built while one works. It can be turned, made larger, hidden, and can show what the selected node makes. Pills show what came out of each node, and wires made of dashes carry values that differ for each place.
+- New ones come from Add in the Assets tab, the Inspector and the tab itself, which offers a few beginnings. "To the scene" puts the model in front of the camera. As text shows it as Markdown, and takes what an AI wrote.
+- What an assistant or another program writes shows up in the open tab, and can be undone there. Models that an assistant makes get their nodes put in order.
+- In narrow windows the last buttons of the bar were cut off, for scripts too. They are in a menu now.
+- Looked at with the mouse and keys (`--shot <folder> "geometry nodes"`): from nothing to a model, values, curves, mistakes, a file that cannot be read, undo, pasting nodes of the other kind, four window sizes. The pictures of script nodes look as before.
+- Not checked: Linux, very large models in the picture, dropping a material onto the graph.
+
 ## 2027-01-01: Curves of geometry nodes are shaped in the scene
 
 - Taskitty 345, EDIT-26. The points of a curve can be dragged in the Scene tab, added with a plus and taken away with Delete. A chosen point has arrows, also upwards, and its row in the Inspector is marked.

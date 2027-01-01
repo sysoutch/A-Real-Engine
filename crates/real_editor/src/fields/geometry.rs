@@ -32,7 +32,7 @@ fn note(ui: &mut Ui, words: &str) {
     ui.add(egui::Label::new(words).wrap());
 }
 
-fn color_field(ui: &mut Ui, text: &mut String) {
+pub(crate) fn color_field(ui: &mut Ui, text: &mut String) {
     let known = Color32::from_hex(text).ok();
     let color = known.unwrap_or(Color32::WHITE);
     let mut parts = [color.r(), color.g(), color.b()];
@@ -120,7 +120,22 @@ impl Workspace {
             inspector::pick_name(ui, "geometry material", materials, &mut nodes.material);
             ui.end_row();
         });
-        self.material_link(ui, id, COMPONENT);
+        ui.horizontal(|ui| {
+            self.material_link(ui, id, COMPONENT);
+            let has_file = self.names.geometry.contains(&nodes.file);
+            let (icon, color, words) = match has_file {
+                true => (icons::GRAPH, CYAN, "Edit nodes"),
+                false => (icons::PLUS, GOOD, "New geometry nodes"),
+            };
+            let button = ui.button(widgets::label(icon, color, words));
+            self.spots.push(("edit geometry".into(), button.rect));
+            if button.clicked() {
+                match has_file {
+                    true => self.open_nodes(&nodes.file),
+                    false => self.ask_for_geometry(Some(id)),
+                }
+            }
+        });
         let graphs = self.live.app.world.resource::<Assets<Graph>>();
         let graph = graphs.find(&nodes.file);
         match graph.and_then(|graph| graphs.get_shared(graph)) {
@@ -130,7 +145,10 @@ impl Workspace {
                 ui.add(egui::Label::new(RichText::new(words).color(ERROR)).wrap());
             }
             None if self.names.geometry.is_empty() => {
-                note(ui, "This project has no geometry nodes yet.");
+                note(
+                    ui,
+                    "This project has no geometry nodes yet. Make the first ones above.",
+                );
             }
             None => note(ui, "Choose the file that builds the model."),
         }

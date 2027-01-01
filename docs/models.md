@@ -75,18 +75,36 @@ railing, a pipe, a tower. Such a list of connected steps is called a **node grap
 building a model with it is called **procedural modeling**: change one value, and the whole
 model is built again to fit.
 
-1. Ask your assistant for it: "Make a fence of geometry nodes whose path and height I can
-   change." It uses the tool `geometry_from_markdown` and puts the file into `models`, such
-   as `fence.geometry.ron`.
-2. Drag the file from the Assets tab into the scene, as often as you like. The Inspector
-   shows its values, and every object keeps its own.
-3. A **curve** is a line through points. Choose the object to see its points in the scene:
-   drag one to move it level, or drag a plus to add one. Click a point for arrows, which also
-   move it up and down. **Delete** takes the chosen point away, and **Esc**
-   lets go of it.
+![Stairs in the Nodes tab](https://arealengine.com/img/docs/geometry-nodes.webp "How stairs are built: a step, a row of places, and a copy on each")
 
-There is no window to connect the steps with the mouse yet. Add the component
-**Mesh Collider** to make such a model solid.
+1. In the Assets tab choose **Add**, then **New geometry nodes…**, and give it a name. It
+   opens in the **Nodes** tab, which offers a few shapes to begin with.
+2. Drag from the dot at the right of a node to add the next step. The list only offers what
+   fits there. What arrives at the node **Result** is the finished model.
+3. Watch the model beside the graph: drag to turn it, and use the wheel to come closer. The
+   button with the pointer shows what the selected node makes instead. That helps to
+   find the step where something goes wrong.
+4. Values that objects should be able to change are **variables**: add them at the left with
+   the plus, or right-click a socket. With **Show in the inspector** every
+   object can have its own.
+5. Choose **To the scene**, or drag the file from the Assets tab into the scene, as often as
+   you like.
+
+A wire made of dashes carries a value that differs for each place of a shape, such as noise
+that makes a ball into a rock. Everything is written into the file at once, and **Ctrl+Z**
+takes a step back.
+
+An assistant can do all of it for you: "Make a fence of geometry nodes whose path and
+height I can change." It uses the tool `geometry_from_markdown` and puts the file into
+`models`, such as `fence.geometry.ron`. Without an assistant in the editor, choose
+**As text** in the Nodes tab, copy the description for the AI of your choice, and paste
+its answer there.
+
+A **curve** is a line through points. Choose the object to see its points in the scene:
+drag one to move it level, or drag a plus to add one. Click a point for arrows, which also
+move it up and down. **Delete** takes the chosen point away, and **Esc** lets go of it.
+
+Add the component **Mesh Collider** to make such a model solid.
 
 ### With an AI model in URage Now
 
