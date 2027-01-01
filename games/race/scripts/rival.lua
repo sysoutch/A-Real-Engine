@@ -65,9 +65,7 @@ function Rival:room(right)
 end
 
 function Rival:back(at)
-	local place, way = self.race:ahead(at, 3)
-	self.entity:look_at(self.entity.position + way)
-	self.entity:teleport(place + vec(0, 1.2, 0))
+	self.race:put_on_road(self.entity, at)
 	self.stuck = 0
 end
 

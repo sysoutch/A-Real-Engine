@@ -314,6 +314,75 @@ fn drive(world: &mut World) {
 mod tests {
     use super::*;
 
+    /// From the road into the pond, where it is shallow and where it is deep.
+    #[test]
+    fn the_lake_gives_cars_back_where_they_left_the_road() {
+        const SHALLOW: Vec3 = Vec3::new(-5.0, -1.3, -3.0);
+        const DEEP: Vec3 = Vec3::new(-7.0, -1.9, -4.0);
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        game(&mut app);
+        let run = |app: &mut App, seconds: f32| {
+            (0..(seconds / crate::STEP) as u32).for_each(|_| app.tick(crate::STEP));
+        };
+        let player = |app: &mut App, to: Option<Vec3>| {
+            let mut cars = app.world.query::<(&Name, &mut Transform)>();
+            let mut cars = cars.iter_mut(&mut app.world);
+            let (_, mut car) = (cars.find(|(name, _)| name.as_str() == "Player")).unwrap();
+            car.translation = to.unwrap_or(car.translation);
+            car.translation
+        };
+        // After the lights, on two sides of the pond.
+        run(&mut app, 4.0);
+        for road in [Vec3::new(-22.0, 0.8, 0.0), Vec3::new(1.0, 0.8, 6.0)] {
+            for water in [SHALLOW, DEEP] {
+                player(&mut app, Some(road));
+                run(&mut app, 0.5);
+                player(&mut app, Some(water));
+                // Held there, as a car on the slope of the shore stands.
+                for _ in 0..120 {
+                    if player(&mut app, None).distance(water) < 2.0 {
+                        player(&mut app, Some(water));
+                    }
+                    app.tick(crate::STEP);
+                }
+                let back = player(&mut app, None);
+                let away = (back - road).length();
+                assert!(away < 6.0, "from {water} to {back}, not {road}");
+            }
+        }
+    }
+
+    /// Its nose then hangs on the far shore, and only its tail is under water.
+    #[test]
+    fn who_drives_into_the_lake_is_back_on_the_road() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        game(&mut app);
+        let (mut left, mut wet) = (Vec3::ZERO, false);
+        for frame in 0..(9.0 / crate::STEP) as u32 {
+            let mut cars = app.world.query::<(&Name, &GlobalTransform, &Velocity)>();
+            let car = (cars.iter(&app.world)).find(|(name, ..)| name.as_str() == "Player");
+            let car = car.expect("there is a player").1 .0;
+            let place = car.w_axis.truncate();
+            wet |= place.y < -0.9;
+            // After the lights, across the grass.
+            if frame as f32 * crate::STEP < 4.0 {
+                left = place;
+            }
+            let to = car.inverse().transform_point3(Vec3::new(-5.0, 0.0, -2.0));
+            let steer = if wet { 0.0 } else { to.x.atan2(-to.z) * 2.0 };
+            let mut input = app.world.resource_mut::<Input>();
+            input.set_pad_axis(GamepadAxis::LeftStickX, steer.clamp(-1.0, 1.0));
+            input.set_key(KeyCode::KeyW, frame > 0 && !wet);
+            app.tick(crate::STEP);
+            if frame as f32 * crate::STEP > 8.5 {
+                let away = (place - left).length();
+                assert!(wet && away < 8.0, "it left at {left} and is at {place}");
+            }
+        }
+    }
+
     #[test]
     fn the_race_can_be_driven_to_its_end() {
         let mut app = App::new();

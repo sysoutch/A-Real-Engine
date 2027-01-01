@@ -9,7 +9,7 @@
 **New projects**
 - Start from a finished game: a race, a landscape, digging, melting rock, an ASCII game and more, with all scenes and scripts to change
 - The realistic room is a starter project for games in first person
-- Cars of the kart starter come back on land after they drove into water
+- Cars of the kart starter come back on land after they drove into water, also where it is shallow. In the race they come back onto the road
 
 **Day, night and weather**
 - New 3D scenes start as light as it is outside your window. Switch between morning, day, evening and night with one click

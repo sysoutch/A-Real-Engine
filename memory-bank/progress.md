@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: The lake of the race gives every car back
+
+- Taskitty 421. A car at the shore of the pond, with its tail under water, stayed there: only deep water counted. Now standing in the water counts too, also with one end, in the starter game Kart (all languages) and in Race.
+  In Race the player comes back onto the road where the car left it (`put_on_road` of `race.lua`, also used by the opponents), so the lake is no shortcut.
+- Checked: tests with a deep and a shallow place and the shore, in every language for the starter game, and a race to its end. Pictures of a drive into the lake and back on the road.
+- The browser builds of Race are still the old ones: build and upload it before the next release.
+
 ## 2027-01-01: Relays, and players who do not see each other's address
 
 - Taskitty 420. A relay (TURN) passes a match on between players who cannot reach each other directly. With `relay_only` in the project ("Relay only" in the editor) or in the options of `net.host` and `net.join`,

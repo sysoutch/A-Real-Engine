@@ -2,6 +2,8 @@
 // slides. This only tells it what the player wants. A "Car" inside it shows
 // its wheels where they really are.
 const DEEP = 0.4; // meters of water above the middle of the car
+const SLOW = 1; // meters per second: a car that stands in the water does not get out
+const ENDS = 2; // meters from its middle to its nose and its tail
 const DRY = 1; // meters above the water that count as land
 const APART = 0.5; // seconds between two places on land that it keeps
 const KEPT = 3; // it goes back to the oldest of so many, well before the shore
@@ -12,7 +14,7 @@ export default class Kart extends Script {
 	active = true; // garage.ts turns this off while the player chooses
 	twoD = false; // seen from above in a 2D game
 	lowest = -10; // further down, the car has fallen off the world
-	sinks = 0.8; // seconds in deep water until it is back on land
+	sinks = 0.8; // seconds in the water until it is back on land
 	private home!: Spot;
 	private land: Spot[] = [];
 	private since = 0;
@@ -39,8 +41,12 @@ export default class Kart extends Script {
 		const { entity } = this;
 		const place = entity.position;
 		const waterAt = water.height(place);
-		if (waterAt !== null && place.y < waterAt - DEEP) {
-			if (this.wet === 0) particles.play("splash", vec(place.x, waterAt, place.z), { scale: 2 });
+		const deep = waterAt !== null && place.y < waterAt - DEEP;
+		// On the shore, its tail can be under water while its middle is not.
+		const lowest = place.y - Math.abs(entity.forward.y) * ENDS;
+		const stands = waterAt !== null && lowest < waterAt && Math.abs(entity.carSpeed) < SLOW;
+		if (deep || stands) {
+			if (deep && this.wet === 0) particles.play("splash", vec(place.x, waterAt, place.z), { scale: 2 });
 			this.wet += dt;
 		} else {
 			this.wet = 0;
