@@ -146,6 +146,17 @@ pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     robot.point(egui::pos2(800.0, 5.0));
     robot.wait(20);
     robot.save_picture(&name("5-lobby"))?;
+    // Without a lobby, it says what is missing.
+    let at = robot.spot("relay only")?;
+    robot.click(at);
+    robot.wait(20);
+    robot.save_picture(&name("6-relay-only"))?;
+    if !robot.workspace().project.settings.relay_only {
+        return Err("\"Relay only\" cannot be ticked".into());
+    }
+    robot.size = PANEL_SIZES[0];
+    robot.wait(20);
+    robot.save_picture(&name("7-relay-only-narrow"))?;
     robot.editor.workspace = None;
     std::fs::remove_dir_all(&project).map_err(|error| error.to_string())
 }

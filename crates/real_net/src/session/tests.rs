@@ -14,6 +14,7 @@ fn joining(lobby: &str, name: &str) -> Joining {
         lobby: lobby.into(),
         game: "test".into(),
         name: name.into(),
+        relay_only: false,
     }
 }
 

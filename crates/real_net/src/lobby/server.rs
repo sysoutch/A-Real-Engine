@@ -16,6 +16,8 @@ use tungstenite::{
     accept_hdr_with_config, Error, HandshakeError, Message, ServerHandshake, WebSocket,
 };
 
+use crate::link::Relay;
+
 use super::{tidy_code, Ask, Say, CODE_LENGTH, LARGEST_TEXT, LETTERS};
 
 /// How long everything rests when nobody says anything.
@@ -31,11 +33,33 @@ const USUAL_RATE: f32 = 20.0;
 const MOST_AT_ONCE: f32 = 100.0;
 const LONGEST_NAME: usize = 100;
 
+/// How long a login for the relay is good. A match has to end before it.
+const LOGIN_LASTS: Duration = Duration::from_secs(24 * 60 * 60);
+/// A host that waits for long gets a new one with the next guest.
+const LOGIN_GETS_OLD: Duration = Duration::from_secs(60 * 60);
+
+/// A relay that knows the same secret, such as coturn with `use-auth-secret`.
+#[derive(Clone)]
+pub struct RelayServer {
+    /// Such as `turn:turn.example.com:3478`.
+    pub urls: Vec<String>,
+    pub secret: String,
+}
+
+impl std::fmt::Debug for RelayServer {
+    fn fmt(&self, to: &mut std::fmt::Formatter) -> std::fmt::Result {
+        // Secrets do not belong into logs.
+        write!(to, "RelayServer({:?})", self.urls)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct LobbySettings {
     pub address: SocketAddr,
     /// Told to players: servers that say which address they have outside.
     pub servers: Vec<String>,
+    /// For players who cannot reach each other directly, or do not want to.
+    pub relay: Option<RelayServer>,
     /// Only these games, or all if empty.
     pub games: Vec<String>,
     pub most_connections: usize,
@@ -50,6 +74,7 @@ impl LobbySettings {
         Self {
             address,
             servers: Vec::new(),
+            relay: None,
             games: Vec::new(),
             most_connections: 2000,
             most_from_one_address: 40,
@@ -154,6 +179,8 @@ struct Visitor {
     address: IpAddr,
     role: Role,
     since: Instant,
+    /// When it got a login for the relay.
+    login: Instant,
     pinged: Instant,
     heard: Instant,
     /// How many texts it may still send now.
@@ -238,6 +265,7 @@ impl Hall {
             address,
             role: Role::Nobody,
             since: now,
+            login: now,
             pinged: now,
             heard: now,
             may: MOST_AT_ONCE,
@@ -445,8 +473,7 @@ impl Hall {
                 };
                 self.rooms.insert(code.clone(), room);
                 self.take_role(id, Role::Host { code: code.clone() });
-                let servers = self.settings.servers.clone();
-                self.say(id, &Say::Hosting { code, servers });
+                self.say_hosting(id, code);
             }
             (Ask::Join { game, code }, Role::Nobody) => {
                 let code = match tidy_code(&code) {
@@ -471,9 +498,15 @@ impl Hall {
                 };
                 room.guests.push(id);
                 let host = room.host;
-                self.take_role(id, Role::Guest { code });
+                let role = Role::Guest { code: code.clone() };
+                self.take_role(id, role);
                 let servers = self.settings.servers.clone();
-                self.say(id, &Say::Joined { servers });
+                let relays = self.relays(id);
+                self.say(id, &Say::Joined { servers, relays });
+                let is_old = |host: &Visitor| host.login.elapsed() > LOGIN_GETS_OLD;
+                if self.settings.relay.is_some() && self.visitors.get(&host).is_some_and(is_old) {
+                    self.say_hosting(host, code);
+                }
                 self.say(host, &Say::Guest(id));
             }
             (Ask::Pass { to, note }, Role::Host { code }) => {
@@ -524,6 +557,32 @@ impl Hall {
         });
         let newest = open.max_by_key(|(_, room)| room.host);
         newest.map(|(code, _)| code.clone()).unwrap_or_default()
+    }
+
+    /// A login for somebody, if there is a relay.
+    fn relays(&self, id: u32) -> Vec<Relay> {
+        let relay = self.settings.relay.iter();
+        relay
+            .map(|relay| {
+                Relay::for_a_while(&relay.urls, &relay.secret, &id.to_string(), LOGIN_LASTS)
+            })
+            .collect()
+    }
+
+    fn say_hosting(&mut self, id: u32, code: String) {
+        if let Some(visitor) = self.visitors.get_mut(&id) {
+            visitor.login = Instant::now();
+        }
+        let servers = self.settings.servers.clone();
+        let relays = self.relays(id);
+        self.say(
+            id,
+            &Say::Hosting {
+                code,
+                servers,
+                relays,
+            },
+        );
     }
 
     fn take_role(&mut self, id: u32, role: Role) {

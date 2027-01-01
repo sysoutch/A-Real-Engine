@@ -2,6 +2,7 @@
 // (crates/real_net/src/lobby/mod.rs): the host gets a code, others join with it, and the
 // lobby passes their first messages on. Then they talk directly, and it has nothing to do.
 import { DurableObject } from 'cloudflare:workers';
+import { Relays } from './relays.js';
 
 // Letters and digits that nobody mistakes for others.
 const LETTERS = 'ACDEFGHJKLMNPQRTUVWXY34679';
@@ -17,6 +18,8 @@ const TIME_TO_JOIN_MS = 60_000;
 // Texts per second, and how many at once.
 const USUAL_RATE = 20;
 const MOST_AT_ONCE = 100;
+// A host that waits for long gets a new login for the relay with the next guest.
+const LOGIN_GETS_OLD_MS = 60 * 60_000;
 const MOST_CONNECTIONS = 2000;
 const MOST_FROM_ONE_ADDRESS = 40;
 const DONE = 1000;
@@ -39,6 +42,7 @@ export class Lobby extends DurableObject {
     super(ctx, env);
     this.servers = words(env.STUN, ' ');
     this.games = words(env.GAMES, ',');
+    this.relays = new Relays(env);
     // Who is here, by number: { socket, id, address, since, role, code, … }. Everything but
     // the socket is also attached to the socket, because the lobby forgets its memory while
     // it rests. The sockets stay open meanwhile, and resting costs nothing.
@@ -131,28 +135,51 @@ export class Lobby extends DurableObject {
     return rate.may < 0;
   }
 
-  host(visitor, { game, guests, code }) {
+  async host(visitor, { game, guests, code }) {
     if (visitor.role || typeof game !== 'string' || !isNumber(guests, MOST_GUESTS)) return this.nonsense(visitor);
     if (game.length > LONGEST_NAME || (this.games.length && !this.games.includes(game))) {
       return this.refuse(visitor, 'this lobby is for other games');
     }
+    const relays = await this.relays.get();
+    // While it waited, this one may have left or said something else.
+    if (!this.visitors.has(visitor.id)) return;
+    if (visitor.role) return this.nonsense(visitor);
     // The code from before, after the way to the lobby broke.
     const own = isCode(code) && !this.hosts.has(code) ? code : this.newCode();
     this.keep(visitor, { role: 'host', code: own, game, most: guests, isOpen: true, since: Date.now() });
-    this.say(visitor, { hosting: { code: own, servers: this.servers } });
+    this.sayHosting(visitor, relays);
   }
 
-  async join(visitor, { game, code }) {
-    if (visitor.role || typeof game !== 'string' || typeof code !== 'string') return this.nonsense(visitor);
+  sayHosting(host, relays) {
+    this.keep(host, { login: Date.now() });
+    this.say(host, { hosting: { code: host.code, servers: this.servers, ...relays } });
+  }
+
+  // The game that somebody wants to join, or why that does not work.
+  find(visitor, { game, code }) {
     const tidy = tidyCode(code);
     const host = tidy ? this.hosts.get(tidy) : this.nearby(game, visitor.address);
     const why = !host ? (tidy ? 'there is no game with this code' : 'there is no open game nearby')
       : host.game !== game ? 'this code belongs to another game'
         : !host.isOpen ? 'this game lets nobody in now'
           : this.guestsOf(host).length >= host.most ? 'this game is full' : null;
+    return { host, why };
+  }
+
+  async join(visitor, ask) {
+    const isSense = () => !visitor.role && typeof ask.game === 'string' && typeof ask.code === 'string';
+    if (!isSense()) return this.nonsense(visitor);
+    const early = this.find(visitor, ask);
+    if (early.why) return this.refuse(visitor, early.why);
+    const relays = await this.relays.get();
+    // While it waited, this one may have left, and the game may be full.
+    if (!this.visitors.has(visitor.id)) return;
+    if (!isSense()) return this.nonsense(visitor);
+    const { host, why } = this.find(visitor, ask);
     if (why) return this.refuse(visitor, why);
     this.keep(visitor, { role: 'guest', code: host.code, since: Date.now() });
-    this.say(visitor, { joined: { servers: this.servers } });
+    this.say(visitor, { joined: { servers: this.servers, ...relays } });
+    if (relays.relays && Date.now() - host.login > LOGIN_GETS_OLD_MS) this.sayHosting(host, relays);
     this.say(host, { guest: visitor.id });
     await this.wakeIn(TIME_TO_JOIN_MS);
   }

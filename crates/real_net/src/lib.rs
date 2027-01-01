@@ -12,6 +12,6 @@ pub mod lobby;
 pub mod session;
 pub mod socket;
 
-pub use link::{ChannelKind, Link, LinkEvent, Trouble};
+pub use link::{ChannelKind, Link, LinkEvent, Relay, Trouble, Ways};
 pub use session::{Joining, Player, PlayerId, Session, SessionEvent, State};
 pub use socket::{Socket, SocketEvent};

@@ -93,13 +93,13 @@ fn begin_and_end(api: &mut ScriptApi) {
     api.function(
         "net.host",
         "[options]",
-        "Opens this game for others, who join with a code. This computer is the host then and decides what happens. Once it is open, `on_net(\"hosting\", 1, code)` tells the code. Options: `name` of this player, `players` that can take part (8), and `lobby`, the address of the server where players find each other, if it is not that of the project's settings. Without any, this computer is the lobby, for players in the same network",
+        "Opens this game for others, who join with a code. This computer is the host then and decides what happens. Once it is open, `on_net(\"hosting\", 1, code)` tells the code. Options: `name` of this player, `players` that can take part (8), `lobby`, the address of the server where players find each other, if it is not that of the project's settings, and `relay_only`, whether everything goes over a relay (TURN), so that others never learn the address of this computer. Usually that is as in the project's settings, and the lobby has to hand out a relay. Without any lobby, this computer is the lobby, for players in the same network",
         |world, args| {
             let options = args.options(0)?;
             let settings = world.resource::<NetSettings>().clone();
             let lobby = options.text("lobby")?;
             let most = options.number("players", USUAL_PLAYERS)?.clamp(1.0, MOST_PLAYERS);
-            let joining = Net::joining(&settings, lobby, options.text("name")?);
+            let joining = Net::joining(&settings, lobby, options.text("name")?, options.flag("relay_only", settings.relay_only)?);
             #[cfg(not(target_arch = "wasm32"))]
             if lobby.unwrap_or(&settings.lobby).is_empty() {
                 with(world, |_, net| net.open_lobby());
@@ -111,11 +111,11 @@ fn begin_and_end(api: &mut ScriptApi) {
     .function(
         "net.join",
         "[code], [options]",
-        "Joins the game of somebody else, whose scene is shown then. `on_net(\"joined\", player)` tells when that is done, and `on_net(\"ended\", 0, reason)` if it does not work. Without a code, it is the newest open game in the same network. Options: `name` of this player and `lobby`, as in net.host. Without a server, `lobby` is the address of the host, which `net.address()` says there",
+        "Joins the game of somebody else, whose scene is shown then. `on_net(\"joined\", player)` tells when that is done, and `on_net(\"ended\", 0, reason)` if it does not work. Without a code, it is the newest open game in the same network. Options: `name` of this player, `lobby` and `relay_only`, as in net.host. Without a server, `lobby` is the address of the host, which `net.address()` says there",
         |world, args| {
             let options = args.options(1)?;
             let settings = world.resource::<NetSettings>().clone();
-            let joining = Net::joining(&settings, options.text("lobby")?, options.text("name")?);
+            let joining = Net::joining(&settings, options.text("lobby")?, options.text("name")?, options.flag("relay_only", settings.relay_only)?);
             let code = args.maybe_text(0)?.unwrap_or_default();
             begin(world, Session::join(joining, code));
             Ok(())

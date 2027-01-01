@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Relays, and players who do not see each other's address
+
+- Taskitty 420. A relay (TURN) passes a match on between players who cannot reach each other directly. With `relay_only` in the project ("Relay only" in the editor) or in the options of `net.host` and `net.join`,
+  everything goes over it and no address of a computer is told. Without a relay such a match ends with the reason, never in a direct way.
+- On computers the client is our own (`real_net/src/link/turn.rs`, over UDP), browsers bring theirs. Lobbies hand out logins that end after a day: `real_lobby --turn` for coturn, and the one for Cloudflare with a TURN key.
+  Older games and lobbies still understand each other. Pages of three.js can use relays too (`iceServers`, `iceTransportPolicy`).
+- CHECKED_HERE
+- Not checked: a real relay at Cloudflare or coturn, two computers, Firefox and Safari.
+- Left: relays over TCP and TLS for exported programs, for networks that block UDP. Browsers do that already.
+
 ## 2027-01-01: Still shadows are ready with the first picture
 
 - On a slow computer (GitHub's Linux check) the second picture of a game could wait for the program that copies the shadows of still things. The first picture waits for it now, as for everything else it needs.

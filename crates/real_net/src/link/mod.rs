@@ -7,7 +7,11 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod secrets;
+#[cfg(not(target_arch = "wasm32"))]
 mod stun;
+#[cfg(not(target_arch = "wasm32"))]
+mod turn;
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(not(target_arch = "wasm32"))]
@@ -20,10 +24,77 @@ mod tests;
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 /// The largest message that all browsers take.
 pub const LARGEST_MESSAGE: usize = 64 << 10;
 /// The largest one that can be sent, to those that take it.
 pub const LARGEST_SENT: usize = 256 << 10;
+
+/// Why there is no connection if it may only go over a relay.
+pub const NO_RELAY: &str = "this game only connects through a relay, and its lobby has none";
+#[cfg(target_arch = "wasm32")]
+const SILENT_RELAY: &str = "the relay cannot be reached";
+
+/// Servers that pass everything on between two players (TURN), and the login for
+/// them, which is only good for a while.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Relay {
+    /// All of the same relay, such as `turn:turn.example.com:3478?transport=udp`.
+    pub urls: Vec<String>,
+    pub username: String,
+    pub credential: String,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Relay {
+    /// A login that ends by itself, for a relay that knows the same secret, such as
+    /// coturn with `use-auth-secret`.
+    pub fn for_a_while(urls: &[String], secret: &str, name: &str, time: Duration) -> Self {
+        let now = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default();
+        let username = format!("{}:{name}", (now + time).as_secs());
+        let signature = secrets::sign(secret.as_bytes(), &[username.as_bytes()]);
+        Self {
+            urls: urls.to_vec(),
+            username,
+            credential: base64::encode(signature),
+        }
+    }
+}
+
+/// How two players may find a way to each other.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ways {
+    /// Those that tell the address outside, such as `stun:stun.example.com:3478`.
+    pub servers: Vec<String>,
+    pub relays: Vec<Relay>,
+    /// Everything goes over a relay, and the other player never learns an
+    /// address of this computer.
+    pub relay_only: bool,
+}
+
+/// Whether a candidate is a place at a relay.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn is_relayed(candidate: &str) -> bool {
+    candidate.contains(" typ relay")
+}
+
+/// A candidate without the address from which the relay was asked. Some browsers
+/// tell it along.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn without_origin(candidate: &str) -> String {
+    let mut words: Vec<&str> = candidate.split(' ').collect();
+    for at in 1..words.len() {
+        match words[at - 1] {
+            "raddr" => words[at] = "0.0.0.0",
+            "rport" => words[at] = "0",
+            _ => {}
+        }
+    }
+    words.join(" ")
+}
 
 /// How messages of a channel travel.
 #[derive(Debug, Clone, PartialEq, Eq)]

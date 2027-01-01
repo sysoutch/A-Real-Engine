@@ -496,11 +496,11 @@ public static class Net
     /// open, <see cref="Script.OnNet"/> tells the code. Without a lobby here or in the project's settings, this computer is
     /// the lobby, for players in the same network.
     /// </summary>
-    public static void Host(string name = null, int? players = null, string lobby = null) =>
-        Internal.Host.Function("net.host", Engine.Options(("name", name), ("players", (float?)players), ("lobby", lobby)));
+    public static void Host(string name = null, int? players = null, string lobby = null, bool? relayOnly = null) =>
+        Internal.Host.Function("net.host", Engine.Options(("name", name), ("players", (float?)players), ("lobby", lobby), ("relay_only", relayOnly)));
     /// <summary>Joins the game of somebody else, whose scene is shown then. Without a code, it is the newest open game in the same network.</summary>
-    public static void Join(string code = null, string name = null, string lobby = null) =>
-        Internal.Host.Function("net.join", code, Engine.Options(("name", name), ("lobby", lobby)));
+    public static void Join(string code = null, string name = null, string lobby = null, bool? relayOnly = null) =>
+        Internal.Host.Function("net.join", code, Engine.Options(("name", name), ("lobby", lobby), ("relay_only", relayOnly)));
     /// <summary>Ends playing together from this side. If this computer is the host, it ends for all.</summary>
     public static void Leave() => Internal.Host.Function("net.leave");
     /// <summary>"off", "connecting", "hosting" or "joined".</summary>

@@ -13,7 +13,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use web_time::Instant;
 
-use crate::link::{ChannelKind, Link, LinkEvent, Trouble, LARGEST_MESSAGE};
+use crate::link::{ChannelKind, Link, LinkEvent, Relay, Trouble, Ways, LARGEST_MESSAGE, NO_RELAY};
 use crate::lobby::{tidy_code, Ask, Note, Say};
 use crate::socket::{Socket, SocketEvent};
 
@@ -59,6 +59,9 @@ pub struct Joining {
     pub game: String,
     /// The name of this player.
     pub name: String,
+    /// Nobody learns the address of this computer, because everything goes over
+    /// a relay. Without one it does not work.
+    pub relay_only: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,7 +172,7 @@ pub struct Session {
     /// When to try the lobby again.
     again: Option<Instant>,
     code: String,
-    servers: Vec<String>,
+    ways: Ways,
     most: u8,
     is_open: bool,
     me: PlayerId,
@@ -203,6 +206,10 @@ impl Session {
 
     fn new(joining: Joining, is_host: bool, code: String) -> Self {
         let now = Instant::now();
+        let ways = Ways {
+            relay_only: joining.relay_only,
+            ..Default::default()
+        };
         Self {
             lobby: Some(Socket::open(&joining.lobby)),
             joining,
@@ -210,7 +217,7 @@ impl Session {
             state: State::Connecting,
             again: None,
             code,
-            servers: Vec::new(),
+            ways,
             most: 0,
             is_open: true,
             me: if is_host { HOST } else { 0 },
@@ -389,8 +396,14 @@ impl Session {
 
     fn heard(&mut self, say: Say) {
         match say {
-            Say::Hosting { code, servers } if self.is_host => {
-                self.servers = servers;
+            Say::Hosting {
+                code,
+                servers,
+                relays,
+            } if self.is_host => {
+                if !self.know_ways(servers, relays) {
+                    return;
+                }
                 if !self.is_open {
                     self.ask(&Ask::Open(false));
                 }
@@ -401,8 +414,11 @@ impl Session {
                 self.state = State::Hosting;
                 self.events.push_back(SessionEvent::Hosting(code));
             }
-            Say::Joined { servers } if !self.is_host => {
-                let link = Link::new(&servers);
+            Say::Joined { servers, relays } if !self.is_host => {
+                if !self.know_ways(servers, relays) {
+                    return;
+                }
+                let link = Link::new(&self.ways);
                 link.trouble(self.trouble);
                 self.others = vec![Other::new(link, 0)];
             }
@@ -412,7 +428,7 @@ impl Session {
                     self.ask(&Ask::Forget { guest, why });
                     return;
                 }
-                let link = Link::new(&self.servers);
+                let link = Link::new(&self.ways);
                 link.trouble(self.trouble);
                 link.offer(&[ChannelKind::quick(QUICK), ChannelKind::sure(SURE)]);
                 self.others.push(Other::new(link, guest));
@@ -439,6 +455,18 @@ impl Session {
             },
             _ => {}
         }
+    }
+
+    /// What the lobby says about servers. Returns whether it is enough to begin.
+    fn know_ways(&mut self, servers: Vec<String>, relays: Vec<Relay>) -> bool {
+        self.ways.servers = servers;
+        self.ways.relays = relays;
+        let is_missing = self.ways.relay_only && self.ways.relays.is_empty();
+        if is_missing && self.state == State::Connecting {
+            self.end(NO_RELAY);
+            return false;
+        }
+        true
     }
 
     fn hear_others(&mut self) {

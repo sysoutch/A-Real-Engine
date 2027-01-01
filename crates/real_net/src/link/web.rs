@@ -14,7 +14,9 @@ use web_sys::{
     RtcSessionDescriptionInit,
 };
 
-use super::{ChannelKind, LinkEvent, Trouble};
+use super::{
+    is_relayed, without_origin, ChannelKind, LinkEvent, Trouble, Ways, NO_RELAY, SILENT_RELAY,
+};
 
 const PAGE_CLOSES: &str = "pagehide";
 
@@ -29,6 +31,9 @@ struct Inner {
     /// Addresses of the other side that came before its description.
     early: RefCell<Vec<String>>,
     is_described: RefCell<bool>,
+    /// Only over a relay, and whether one gave an address.
+    relay_only: bool,
+    has_relay: RefCell<bool>,
     /// Says goodbye when the page is closed.
     page_closes: RefCell<Option<js_sys::Function>>,
     /// They live as long as the connection.
@@ -165,9 +170,14 @@ impl Inner {
 }
 
 impl Link {
-    /// `servers` are those that tell the address outside, such as `stun:stun.example.com:3478`.
-    pub fn new(servers: &[String]) -> Self {
-        match Self::open(servers) {
+    pub fn new(ways: &Ways) -> Self {
+        if ways.relay_only && ways.relays.is_empty() {
+            return Self {
+                inner: None,
+                problem: Some(NO_RELAY.into()),
+            };
+        }
+        match Self::open(ways) {
             Ok(inner) => Self {
                 inner: Some(inner),
                 problem: None,
@@ -179,30 +189,57 @@ impl Link {
         }
     }
 
-    fn open(servers: &[String]) -> Result<Rc<Inner>, JsValue> {
+    fn open(ways: &Ways) -> Result<Rc<Inner>, JsValue> {
         let settings = RtcConfiguration::new();
         let list = Array::new();
-        for server in servers {
+        for server in &ways.servers {
             let one = Object::new();
             Reflect::set(&one, &"urls".into(), &server.into())?;
             list.push(&one);
         }
+        for relay in &ways.relays {
+            let one = Object::new();
+            let urls: Array = relay.urls.iter().map(JsValue::from).collect();
+            Reflect::set(&one, &"urls".into(), &urls)?;
+            Reflect::set(&one, &"username".into(), &relay.username.as_str().into())?;
+            Reflect::set(
+                &one,
+                &"credential".into(),
+                &relay.credential.as_str().into(),
+            )?;
+            list.push(&one);
+        }
         settings.set_ice_servers(&list);
+        if ways.relay_only {
+            Reflect::set(&settings, &"iceTransportPolicy".into(), &"relay".into())?;
+        }
         let inner = Rc::new(Inner {
             peer: RtcPeerConnection::new_with_configuration(&settings)?,
             channels: RefCell::default(),
             events: RefCell::default(),
             early: RefCell::default(),
             is_described: RefCell::default(),
+            relay_only: ways.relay_only,
+            has_relay: RefCell::default(),
             page_closes: RefCell::default(),
             listeners: RefCell::default(),
         });
         let found = inner.listen(|inner, event: RtcPeerConnectionIceEvent| {
-            if let Some(candidate) = event.candidate() {
-                let text = candidate.candidate();
-                if !text.is_empty() {
-                    inner.tell(LinkEvent::Candidate(text));
+            let text = event.candidate().map(|candidate| candidate.candidate());
+            match text.filter(|text| !text.is_empty()) {
+                Some(text) if inner.relay_only => {
+                    // The browser keeps to it already. This makes sure.
+                    if is_relayed(&text) {
+                        *inner.has_relay.borrow_mut() = true;
+                        inner.tell(LinkEvent::Candidate(without_origin(&text)));
+                    }
                 }
+                Some(text) => inner.tell(LinkEvent::Candidate(text)),
+                // There are no more.
+                None if inner.relay_only && !*inner.has_relay.borrow() => {
+                    inner.tell(LinkEvent::Closed(SILENT_RELAY.into()));
+                }
+                None => {}
             }
         });
         inner.peer.set_onicecandidate(Some(&found));

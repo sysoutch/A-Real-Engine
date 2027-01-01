@@ -4249,6 +4249,8 @@ dependencies = [
 name = "real_net"
 version = "0.7.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64",
  "js-sys",
  "log",
  "rustls",

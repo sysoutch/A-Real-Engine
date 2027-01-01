@@ -14,7 +14,8 @@ use str0m::channel::{ChannelConfig, ChannelId, Reliability};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcError};
 
-use super::{stun, ChannelKind, LinkEvent, Trouble, LARGEST_SENT};
+use super::turn::{Heard, Turn};
+use super::{stun, ChannelKind, LinkEvent, Trouble, Ways, LARGEST_SENT, NO_RELAY};
 
 /// The longest sleep of the thread. Whoever wants something wakes it up.
 const LONGEST_WAIT: Duration = Duration::from_millis(100);
@@ -24,6 +25,8 @@ const TIME_TO_CONNECT: Duration = Duration::from_secs(20);
 /// The answer of a server that tells the address outside may get lost.
 const ASK_AGAIN: Duration = Duration::from_millis(500);
 const MOST_QUESTIONS: u32 = 5;
+/// Of servers that tell the address outside, and of relays.
+const USUAL_PORT: u16 = 3478;
 /// What waits in a sure channel, at most. Beyond it the other side is too slow.
 const MOST_WAITING: usize = 16 << 20;
 /// What the library holds itself until it arrived. A larger message would never
@@ -67,8 +70,7 @@ pub struct Link {
 }
 
 impl Link {
-    /// `servers` are those that tell the address outside, such as `stun:stun.example.com:3478`.
-    pub fn new(servers: &[String]) -> Self {
+    pub fn new(ways: &Ways) -> Self {
         let (wishes, wished) = channel();
         let (sender, events) = channel();
         let load = Arc::new(Load::default());
@@ -91,12 +93,13 @@ impl Link {
         link.bell = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
             .ok()
             .map(|bell| (bell, home));
-        let servers = servers.to_vec();
+        let ways = ways.clone();
         std::thread::Builder::new()
             .name("link".into())
             .spawn(move || {
                 let mut run = Run::new(socket, port, wished, sender, load);
-                let end = run.go(&servers);
+                let end = run.go(&ways);
+                run.leave_relays();
                 run.events.send(LinkEvent::Closed(end)).ok();
             })
             .expect("no thread for a connection");
@@ -198,11 +201,22 @@ struct Channel {
     waiting: VecDeque<(bool, Vec<u8>)>,
 }
 
+/// Where a packet goes.
+#[derive(Clone, Copy)]
+enum Way {
+    Direct(SocketAddr),
+    /// Over the relay where this side has this place.
+    Relay {
+        place: SocketAddr,
+        to: SocketAddr,
+    },
+}
+
 /// Packets that a bad network holds up.
 #[derive(Default)]
 struct Slow {
     trouble: Trouble,
-    packets: Vec<(Instant, SocketAddr, Vec<u8>)>,
+    packets: Vec<(Instant, Way, Vec<u8>)>,
     chance: u32,
 }
 
@@ -237,6 +251,8 @@ struct Run {
     channels: HashMap<ChannelId, Channel>,
     pending: Option<SdpPendingOffer>,
     questions: Vec<Question>,
+    relays: Vec<Turn>,
+    relay_only: bool,
     slow: Slow,
     began: Option<Instant>,
 }
@@ -269,6 +285,8 @@ impl Run {
             channels: HashMap::new(),
             pending: None,
             questions: Vec::new(),
+            relays: Vec::new(),
+            relay_only: false,
             slow: Slow {
                 chance: u32::from(port),
                 ..Default::default()
@@ -277,7 +295,20 @@ impl Run {
         }
     }
 
-    fn go(&mut self, servers: &[String]) -> End {
+    fn go(&mut self, ways: &Ways) -> End {
+        self.relay_only = ways.relay_only;
+        if !self.relay_only {
+            self.look_around(&ways.servers);
+        }
+        self.ask_relays(ways);
+        if self.relay_only && self.relays.is_empty() {
+            return NO_RELAY.into();
+        }
+        self.run()
+    }
+
+    /// Finds the addresses under which others reach this side directly.
+    fn look_around(&mut self, servers: &[String]) {
         for ip in own_addresses() {
             let home = SocketAddr::from((ip, self.port));
             self.homes.push(home);
@@ -286,6 +317,9 @@ impl Run {
             }
         }
         self.ask(servers);
+    }
+
+    fn run(&mut self) -> End {
         let mut packet = vec![0; LARGEST_PACKET];
         loop {
             // Everything that goes into it is followed by all that comes out.
@@ -308,6 +342,9 @@ impl Run {
                 Err(TryRecvError::Empty) => {}
             }
             self.ask_again();
+            if let Err(problem) = self.tend_relays() {
+                return problem;
+            }
             let next = self.send_slow().map_or(next, |slow| next.min(slow));
             if let Some(began) = self.began {
                 if !self.rtc.is_connected() && began.elapsed() > TIME_TO_CONNECT {
@@ -347,10 +384,36 @@ impl Run {
             Ok((0, _)) => return Ok(()),
             Ok((length, source)) => {
                 let bytes = &packet[..length];
-                if self.is_answer(bytes, source) {
-                    return Ok(());
-                }
-                let destination = self.home_for(source);
+                let relay = self.relays.iter().position(|relay| relay.server == source);
+                let heard = relay.map_or(Heard::Other, |at| {
+                    self.relays[at].hear(bytes, Instant::now())
+                });
+                let (source, destination, bytes) = match (heard, relay) {
+                    (Heard::From(from, bytes), Some(at)) => {
+                        let Some(place) = self.relays[at].place() else {
+                            return Ok(());
+                        };
+                        (from, place, bytes)
+                    }
+                    (Heard::Ready(place), _) => {
+                        let home = own_addresses()[0];
+                        if let Ok(candidate) =
+                            Candidate::relayed(place, (home, self.port).into(), "udp")
+                        {
+                            self.found(candidate);
+                        }
+                        return Ok(());
+                    }
+                    (Heard::Failed(why), Some(at)) => return self.lose_relay(at, why),
+                    (Heard::Other, _) => {
+                        // Nobody but the relay has to know this address.
+                        if self.relay_only || self.is_answer(bytes, source) {
+                            return Ok(());
+                        }
+                        (source, self.home_for(source), bytes)
+                    }
+                    _ => return Ok(()),
+                };
                 match Receive::new(Protocol::Udp, source, destination, bytes) {
                     Ok(receive) => Input::Receive(Instant::now(), receive),
                     // Anyone can send anything to an open port.
@@ -384,13 +447,21 @@ impl Run {
                         return Ok(next);
                     }
                 }
-                Output::Transmit(packet) => self.transmit(packet.destination, &packet.contents),
+                Output::Transmit(packet) => {
+                    let (from, to) = (packet.source, packet.destination);
+                    let is_relayed = |relay: &Turn| relay.place() == Some(from);
+                    if self.relays.iter().any(is_relayed) {
+                        self.transmit(Way::Relay { place: from, to }, &packet.contents);
+                    } else if !self.relay_only {
+                        self.transmit(Way::Direct(to), &packet.contents);
+                    }
+                }
                 Output::Event(event) => self.happened(event)?,
             }
         }
     }
 
-    fn transmit(&mut self, to: SocketAddr, bytes: &[u8]) {
+    fn transmit(&mut self, way: Way, bytes: &[u8]) {
         let Trouble {
             delay,
             jitter,
@@ -402,26 +473,90 @@ impl Run {
         let delay = delay + jitter.mul_f32(self.slow.chance());
         match delay.is_zero() {
             // What does not arrive is sent again where that matters.
-            true => drop(self.socket.send_to(bytes, to)),
+            true => self.send_by(way, bytes),
             false => self
                 .slow
                 .packets
-                .push((Instant::now() + delay, to, bytes.to_vec())),
+                .push((Instant::now() + delay, way, bytes.to_vec())),
+        }
+    }
+
+    fn send_by(&mut self, way: Way, bytes: &[u8]) {
+        match way {
+            Way::Direct(to) => drop(self.socket.send_to(bytes, to)),
+            Way::Relay { place, to } => {
+                let relays = self.relays.iter_mut();
+                for relay in relays.filter(|relay| relay.place() == Some(place)) {
+                    relay.send(to, bytes, Instant::now());
+                    Self::empty(&self.socket, relay);
+                }
+            }
+        }
+    }
+
+    /// Sends what is there for a relay.
+    fn empty(socket: &UdpSocket, relay: &mut Turn) {
+        while let Some(packet) = relay.next() {
+            socket.send_to(&packet, relay.server).ok();
+        }
+    }
+
+    /// Asks every relay that takes packets like these (UDP) for a place.
+    fn ask_relays(&mut self, ways: &Ways) {
+        for relay in &ways.relays {
+            let place = relay.urls.iter().find_map(|url| {
+                let place = url.strip_prefix("turn:")?;
+                (!place.contains("transport=tcp")).then_some(place)
+            });
+            let Some(server) = place.and_then(|place| address_of(place)) else {
+                log::warn!("a relay cannot be used here: {:?}", relay.urls);
+                continue;
+            };
+            self.relays.push(Turn::new(server, relay, Instant::now()));
+        }
+    }
+
+    fn tend_relays(&mut self) -> Result<(), End> {
+        let mut at = 0;
+        while at < self.relays.len() {
+            let relay = &mut self.relays[at];
+            let end = relay.go_on(Instant::now());
+            Self::empty(&self.socket, relay);
+            match end {
+                Some(why) => self.lose_relay(at, why)?,
+                None => at += 1,
+            }
+        }
+        Ok(())
+    }
+
+    /// A direct way may still be there.
+    fn lose_relay(&mut self, at: usize, why: String) -> Result<(), End> {
+        log::warn!("{why}");
+        self.relays.remove(at);
+        match self.relay_only && self.relays.is_empty() {
+            true => Err(why),
+            false => Ok(()),
+        }
+    }
+
+    fn leave_relays(&mut self) {
+        for relay in &mut self.relays {
+            relay.close();
+            Self::empty(&self.socket, relay);
         }
     }
 
     /// Sends what was held up long enough. Returns when the next one is due.
     fn send_slow(&mut self) -> Option<Instant> {
         let now = Instant::now();
-        let socket = &self.socket;
-        self.slow.packets.sort_by_key(|(at, ..)| *at);
-        self.slow.packets.retain(|(at, to, bytes)| {
-            let waits = *at > now;
-            if !waits {
-                socket.send_to(bytes, to).ok();
-            }
-            waits
-        });
+        let mut packets = std::mem::take(&mut self.slow.packets);
+        packets.sort_by_key(|(at, ..)| *at);
+        let due = packets.partition_point(|(at, ..)| *at <= now);
+        for (_, way, bytes) in packets.drain(..due) {
+            self.send_by(way, &bytes);
+        }
+        self.slow.packets = packets;
         self.slow.packets.first().map(|(at, ..)| *at)
     }
 
@@ -609,13 +744,7 @@ impl Run {
             let Some(place) = server.strip_prefix("stun:") else {
                 continue;
             };
-            let place = place.split('?').next().unwrap_or(place);
-            let known = match place.contains(':') {
-                true => place.to_socket_addrs(),
-                false => (place, 3478).to_socket_addrs(),
-            };
-            let address = known.ok().and_then(|mut all| all.find(SocketAddr::is_ipv4));
-            let Some(server) = address else {
+            let Some(server) = address_of(place) else {
                 log::warn!("{server} is not known here");
                 continue;
             };
@@ -675,6 +804,16 @@ impl Run {
         }
         true
     }
+}
+
+/// Where a server is, such as `turn.example.com:3478?transport=udp`.
+fn address_of(place: &str) -> Option<SocketAddr> {
+    let place = place.split('?').next().unwrap_or(place);
+    let known = match place.contains(':') {
+        true => place.to_socket_addrs(),
+        false => (place, USUAL_PORT).to_socket_addrs(),
+    };
+    known.ok()?.find(SocketAddr::is_ipv4)
 }
 
 fn told(problem: RtcError) -> End {

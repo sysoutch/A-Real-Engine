@@ -5,9 +5,11 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod server;
 #[cfg(not(target_arch = "wasm32"))]
-pub use server::{Lobby, LobbySettings};
+pub use server::{Lobby, LobbySettings, RelayServer};
 
 use serde::{Deserialize, Serialize};
+
+use crate::link::Relay;
 
 /// Where a lobby listens if nobody says otherwise.
 pub const USUAL_PORT: u16 = 7780;
@@ -69,13 +71,18 @@ pub enum Ask {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Say {
-    /// The room is there. `servers` tell players their address outside.
+    /// The room is there. `servers` tell players their address outside, and `relays`
+    /// pass on what cannot go directly. It comes again when the login for them gets old.
     Hosting {
         code: String,
         servers: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        relays: Vec<Relay>,
     },
     Joined {
         servers: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        relays: Vec<Relay>,
     },
     /// Somebody wants to join.
     Guest(u32),

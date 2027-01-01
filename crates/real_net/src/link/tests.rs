@@ -13,7 +13,7 @@ struct Pair {
 
 impl Pair {
     fn new(trouble: Trouble) -> Self {
-        let links = [Link::new(&[]), Link::new(&[])];
+        let links = [Link::new(&Ways::default()), Link::new(&Ways::default())];
         links.iter().for_each(|link| link.trouble(trouble));
         links[0].offer(&[ChannelKind::quick("state"), ChannelKind::sure("events")]);
         Self {
@@ -58,6 +58,16 @@ fn both_open(heard: &[Vec<LinkEvent>; 2]) -> bool {
     heard
         .iter()
         .all(|one| has(one, "state") && has(one, "events"))
+}
+
+#[test]
+fn a_candidate_tells_nothing_about_the_computer() {
+    let text = "candidate:1 1 udp 41 203.0.113.9 5000 typ relay raddr 192.168.1.20 rport 61000 generation 0";
+    assert!(is_relayed(text));
+    assert_eq!(
+        without_origin(text),
+        "candidate:1 1 udp 41 203.0.113.9 5000 typ relay raddr 0.0.0.0 rport 0 generation 0"
+    );
 }
 
 #[test]

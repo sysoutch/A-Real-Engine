@@ -8,6 +8,10 @@
   "vars": {
     // Tell players which address their home has outside. Several are separated by spaces.
     "STUN": "stun:stun.cloudflare.com:3478",
+    // Relays (TURN) for players who cannot reach each other directly, and for "Relay only":
+    // the ID of a TURN key from the dashboard, under Realtime. Its secret belongs to Cloudflare only:
+    // npx wrangler secret put TURN_KEY_API_TOKEN
+    "TURN_KEY_ID": "",
     // Only for these games, by the name in the project's settings, separated by commas. Empty for all.
     "GAMES": ""
   }

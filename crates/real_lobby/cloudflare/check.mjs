@@ -53,12 +53,18 @@ const refused = async (what, player, why) => {
   same(`${what}, and the connection ends`, await player.next(), 'closed');
 };
 
-const [ada, { code, servers }] = await host();
+const [ada, { code, servers, relays }] = await host();
 same('a host gets a code', /^[A-Z0-9]{5}$/.test(code), true);
 same('and servers for its address outside', Array.isArray(servers), true);
 
+// With a relay, everybody gets a login for it. Without one, nobody hears of it.
+const isLogin = ({ urls, username, credential }) => urls.every((url) => /^turns?:/.test(url)) && username && credential;
+same(relays ? 'and a login for the relay' : 'no relay is set up', (relays ?? []).every(isLogin), true);
+const withoutLogins = ({ joined }) => ({ joined: { servers: joined?.servers, relays: joined?.relays?.every(isLogin) } });
+const joined = withoutLogins({ joined: { servers, relays } });
+
 const ben = await join(` ${code.toLowerCase()} `);
-same('a guest joins, however the code is written', await ben.next(), { joined: { servers } });
+same('a guest joins, however the code is written', withoutLogins(await ben.next()), joined);
 const { guest } = await ada.next();
 same('the host hears of it', guest > 0, true);
 await ada.say({ pass: { to: guest, note: { offer: 'hello' } } });
@@ -70,7 +76,7 @@ await refused('a full game', await join(code), 'this game is full');
 await ada.say({ forget: { guest } });
 same('a connected guest is let go', await ben.next(), 'closed');
 const cat = await join('');
-same('without a code, a game in the same home', await cat.next(), { joined: { servers } });
+same('without a code, a game in the same home', withoutLogins(await cat.next()), joined);
 const other = (await ada.next()).guest;
 cat.socket.close();
 same('a guest that leaves', await ada.next(), { gone: other });

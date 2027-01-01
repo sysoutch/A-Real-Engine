@@ -41,6 +41,7 @@ impl Workspace {
         live.app.insert_resource(NetSettings {
             game: self.project.settings.name.clone(),
             lobby: self.project.settings.lobby.clone(),
+            relay_only: self.project.settings.relay_only,
             trouble: self.company.trouble(),
         });
         self.play = Some(Play {

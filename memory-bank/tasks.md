@@ -35,7 +35,7 @@ Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
 4. **JavaScript and TypeScript scripts** (GAME-13), done.
 5. **Custom shaders** (REND-15), done.
 6. **Bottlefield slice** (DEMO-4).
-7. **Networking** in Bottlefield's shape: done, see `networking.md`. Left are relays, our own lobby and a try over the internet.
+7. **Networking** in Bottlefield's shape: done, see `networking.md`. Relays and "Relay only" are there (420). Left are our own lobby and a try over the internet.
 
 After that, when a game needs it: impostors and baked light (REND-24), phones.
 

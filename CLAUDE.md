@@ -203,7 +203,8 @@ cargo fmt --check
 - Playing together over the network: `cargo run --example coin_party -- --tour <folder>` lets two players meet in one program, and
   `cargo run --bin real_editor -- --shot <folder> company` (needs `real_player`, so build `real_runtime` first) plays from the editor with a second window. `python games/tools/coin_party/build.py` writes the
   scene. Pictures of the guide: `docs_pictures.py multiplayer`. `real_lobby` is the server where players find each other, and `crates/real_lobby/cloudflare` the same for Cloudflare Workers: change both together, and
-  `node crates/real_lobby/cloudflare/check.mjs <address>` asks either of them everything.
+  `node crates/real_lobby/cloudflare/check.mjs <address>` asks either of them everything. Relays (TURN) and "Relay only": the client for computers is `crates/real_net/src/link/turn.rs`, the example `relay` of `real_net`
+  is a relay for tests, and `node web/relay.mjs <pictures>` lets games in Chrome and on the computer meet over it and looks for leaked addresses.
   `three_play` takes a second project with its plays at the end, for two players of a page.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.

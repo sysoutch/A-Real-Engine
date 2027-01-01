@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 #[cfg(not(target_arch = "wasm32"))]
 use real_net::fetch::{Fetch, Request};
-use real_net::{ChannelKind, Link, LinkEvent, Socket, SocketEvent};
+use real_net::{ChannelKind, Link, LinkEvent, Relay, Socket, SocketEvent, Ways};
 
 use super::three::Numbers;
 #[cfg(not(target_arch = "wasm32"))]
@@ -151,8 +151,20 @@ pub(super) fn command(data: &[Data]) -> Result<Data, String> {
     with(|wires| match text(0) {
         "link" => {
             let servers = list(data.get(1)).filter_map(as_text).map(str::to_string);
-            let servers: Vec<String> = servers.collect();
-            wires.add(|| Wire::Link(Link::new(&servers)))
+            let relays = list(data.get(2)).filter_map(|relay| {
+                let mut words = list(Some(relay)).filter_map(as_text).map(str::to_string);
+                Some(Relay {
+                    username: words.next()?,
+                    credential: words.next()?,
+                    urls: words.collect(),
+                })
+            });
+            let ways = Ways {
+                servers: servers.collect(),
+                relays: relays.collect(),
+                relay_only: matches!(data.get(3), Some(Data::Bool(true))),
+            };
+            wires.add(|| Wire::Link(Link::new(&ways)))
         }
         "socket" => wires.add(|| Wire::Socket(Socket::open(text(1)))),
         #[cfg(not(target_arch = "wasm32"))]

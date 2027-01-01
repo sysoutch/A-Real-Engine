@@ -245,6 +245,38 @@ fn a_game_is_the_same_for_two_players() {
     );
 }
 
+/// The project decides, and a script can say otherwise for one match.
+#[test]
+fn a_game_only_goes_over_a_relay_if_it_shall() {
+    const HEARS: &str = r#"
+function It:on_net(what, player, text) save.write("heard", what .. ": " .. text) end
+"#;
+    let lobby = Lobby::start(LobbySettings::new(([127, 0, 0, 1], 0).into())).unwrap();
+    let why = "ended: this game only connects through a relay, and its lobby has none";
+    for (project, option, should) in [
+        (true, "", why),
+        (true, ", relay_only = false", "hosting: "),
+        (false, "", "hosting: "),
+        (false, ", relay_only = true", why),
+    ] {
+        let mut app = game("nobody", "");
+        app.insert_resource(NetSettings {
+            relay_only: project,
+            ..Default::default()
+        });
+        let host = format!(
+            "net.host({{ lobby = \"{}\"{option} }})\nend{HEARS}function It:stop()",
+            lobby.address()
+        );
+        run("relay", &mut app, &host);
+        wait("it says how it went", &mut [&mut app], |apps| {
+            !saved(apps[0], "heard").is_empty()
+        });
+        let heard = saved(&mut app, "heard");
+        assert!(heard.starts_with(should), "{project} {option}: {heard}");
+    }
+}
+
 #[test]
 fn addresses_can_be_short() {
     assert_eq!(whole_address(""), "ws://127.0.0.1:7780");

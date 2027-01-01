@@ -87,6 +87,8 @@ pub struct NetSettings {
     pub game: String,
     /// Empty for one on the computer of the host.
     pub lobby: String,
+    /// Everything goes over a relay, so that no player learns the address of another one.
+    pub relay_only: bool,
     /// A bad network to try.
     pub trouble: Option<NetTrouble>,
 }
@@ -223,8 +225,14 @@ impl Net {
         matches!(state, Some(State::Hosting | State::Joined))
     }
 
-    fn joining(settings: &NetSettings, lobby: Option<&str>, name: Option<&str>) -> Joining {
+    fn joining(
+        settings: &NetSettings,
+        lobby: Option<&str>,
+        name: Option<&str>,
+        relay_only: bool,
+    ) -> Joining {
         Joining {
+            relay_only,
             lobby: whole_address(lobby.unwrap_or(&settings.lobby)),
             game: settings.game.clone(),
             name: name.unwrap_or_default().into(),

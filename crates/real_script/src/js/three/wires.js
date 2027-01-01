@@ -367,10 +367,13 @@ export function connections({ Target, PageEvent, Query }) {
     signalingState = "stable";
     localDescription = null;
     remoteDescription = null;
-    constructor({ iceServers = [] } = {}) {
+    constructor({ iceServers = [], iceTransportPolicy = "all" } = {}) {
       super();
       const servers = iceServers.flatMap(({ urls }) => urls).filter((address) => /^stuns?:/.test(address));
-      const hidden = { _id: tell("link", servers), _channels: new Map(), _candidates: [], _waiting: [], _made: null };
+      const relays = iceServers.map(({ urls, username = "", credential = "" }) =>
+        [String(username), String(credential), ...[urls].flat().filter((address) => /^turns?:/.test(address))]);
+      const ways = [servers, relays.filter((relay) => relay.length > 2), iceTransportPolicy === "relay"];
+      const hidden = { _id: tell("link", ...ways), _channels: new Map(), _candidates: [], _waiting: [], _made: null };
       for (const [name, value] of Object.entries(hidden)) Object.defineProperty(this, name, { value, writable: true });
       wires.set(this._id, { owner: $engine.owner(), hear: (news) => this._hears(news), look: () => this._looks() });
     }

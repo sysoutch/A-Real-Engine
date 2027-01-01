@@ -191,12 +191,13 @@ npm run deploy
 The last command prints an address such as `https://game-lobby.your-name.workers.dev`. Write it into the field **Lobby** with
 `wss://` instead of `https://`.
 
-Two settings are in `wrangler.jsonc`. After a change, run `npm run deploy` again:
+Three settings are in `wrangler.jsonc`. After a change, run `npm run deploy` again:
 
 | Setting | What it does |
 | --- | --- |
 | `GAMES` | Only these games may use the lobby, by the name in the project's settings. Fill it in before you show your game to others |
 | `STUN` | The servers that tell players their address outside (**STUN**). Cloudflare's own is there already, and free |
+| `TURN_KEY_ID` | The relay for players who cannot or shall not connect directly, see [Relays](#relays-and-hidden-addresses) |
 
 ### Tips
 
@@ -209,7 +210,7 @@ Two settings are in `wrangler.jsonc`. After a change, run `npm run deploy` again
   domains of the Worker. You can move it elsewhere later, and the games that people already have still find it.
 - **Several games, or one large one:** everything after the address is a lobby of its own, such as `wss://lobby.example.com/my-game`.
 - **Put it online again at any time.** Connections to the lobby break for a moment then. Hosts come back by themselves and keep their code.
-- **No secrets in the game.** The lobby needs no key or password. If you add something that does, keep it at Cloudflare with
+- **No secrets in the game.** What the lobby has to keep to itself, such as the key of a relay, lies at Cloudflare with
   `npx wrangler secret put NAME`, never in the project: anybody can look into an exported game.
 
 How the browser shooter Bottlefield does the same without the engine, with the code for your own web game, is in
@@ -228,13 +229,64 @@ A **STUN** server tells players which address their home has outside. You can ru
 coturn, or use one that others offer. Put a web server with a certificate in front of the lobby, so that the address begins with
 `wss://`: pages with `https://` may not talk to anything else. Start `real_lobby` with `--behind-proxy` then.
 
+## Relays and hidden addresses
+
+Normally the game goes directly from player to player. That is fast and costs nothing, but has two sides:
+
+- Players see each other's **network address** (IP). It says roughly where somebody lives, and a sore loser can attack it.
+- Some networks, such as those of companies and some phones, let nobody through directly.
+
+A **relay** (**TURN**) solves both. It is a server in between that passes everything on. It cannot read or change it, because the
+connection is encrypted from player to player. The way gets a little longer, so messages take a little more time, and whoever runs the relay pays for the traffic.
+
+There are two ways to use one:
+
+- **Only where it is needed.** Once the lobby knows a relay, players who cannot reach each other directly use it by themselves. You have to change nothing in the game.
+- **Always.** Tick **Relay only** below the field Lobby in the settings of the project. Then no player ever learns the address of another one.
+  If the lobby has no relay, the game does not connect at all, and `on_net` hears `"ended"` with the reason. It never goes back to a direct way in secret.
+
+A script can choose it for one match, for example from a menu with "Hide my address":
+
+```lua
+net.host({ name = "Ada", relay_only = true })
+net.join(code, { name = "Ben", relay_only = true })
+```
+
+Each player only hides their own address this way. If all shall be hidden, all have to choose it, and the setting of the project does that.
+
+### A relay from Cloudflare
+
+Cloudflare runs relays all over the world. What goes through them costs money, so look at the
+[current prices](https://developers.cloudflare.com/realtime/turn/) first. In Cloudflare's dashboard, open **Realtime** and then **TURN Server**, and create a key.
+Write its ID into `TURN_KEY_ID` in `wrangler.jsonc`. Its secret is shown only once. Give it to the lobby, and put the lobby online again:
+
+```
+npx wrangler secret put TURN_KEY_API_TOKEN
+npm run deploy
+```
+
+`npm run check -- wss://game-lobby.your-name.workers.dev` then says "and a login for the relay". The lobby gives every player a login that ends after a day, so nobody can keep it.
+Fill in `GAMES` too, so that others do not use your relay for their games.
+
+### A relay on your own server
+
+[coturn](https://github.com/coturn/coturn) is a free relay. Turn on `use-auth-secret` in its settings, and choose a long `static-auth-secret`. Tell the lobby the same
+secret in the variable `TURN_SECRET`, and where the relay is:
+
+```
+real_lobby --stun stun:turn.example.com:3478 --turn "turn:turn.example.com:3478?transport=udp" --turn "turn:turn.example.com:3478?transport=tcp"
+```
+
+Exported programs for Windows and Linux reach a relay over UDP only, browsers also over TCP and TLS. So keep UDP among the ways.
+
 ## What to know
 
 - When the host leaves, the game is over for all. Say so in `on_net`, where `"ended"` brings the reason.
-- Some networks, such as those of companies and some phones, let nobody through directly. Their players cannot take part yet: relays (**TURN**) are not supported.
+- Some networks, such as those of companies and some phones, let nobody through directly. Their players need a [relay](#relays-and-hidden-addresses).
 - Friends will play fair, strangers may not. With **Moved by: Player** a changed game can put its figure anywhere. Let the host move and check what matters.
 - The connection is always encrypted, and nothing that arrives is run as code.
-- Players see the network address of whom they play with, as in every game that goes directly from player to player.
+- Players see the network address of whom they play with, as in every game that goes directly from player to player. **Relay only** hides it.
+  The lobby and the relay still see it, as every server does.
 
 Every function is in [Script functions](script-api.md). Pages written for three.js use what
 browsers have instead: `WebSocket`, `RTCPeerConnection` and `fetch`, see [Games written for three.js](threejs.md).

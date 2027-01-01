@@ -97,9 +97,9 @@ for how to write scripts. Arguments in brackets can be left out.
 - `nav.ready()`: Whether everything is worked out. After changes, that takes a moment, and until then figures walk by what was there before
 - `net.address()`: The address of this computer in its own network, such as "192.168.1.20". Others there can join with it as `lobby`. Empty in browsers
 - `net.code()`: The code with which others join, or empty text
-- `net.host([options])`: Opens this game for others, who join with a code. This computer is the host then and decides what happens. Once it is open, `on_net("hosting", 1, code)` tells the code. Options: `name` of this player, `players` that can take part (8), and `lobby`, the address of the server where players find each other, if it is not that of the project's settings. Without any, this computer is the lobby, for players in the same network
+- `net.host([options])`: Opens this game for others, who join with a code. This computer is the host then and decides what happens. Once it is open, `on_net("hosting", 1, code)` tells the code. Options: `name` of this player, `players` that can take part (8), `lobby`, the address of the server where players find each other, if it is not that of the project's settings, and `relay_only`, whether everything goes over a relay (TURN), so that others never learn the address of this computer. Usually that is as in the project's settings, and the lobby has to hand out a relay. Without any lobby, this computer is the lobby, for players in the same network
 - `net.is_host()`: Whether this computer decides what happens: that of the host, and always while nobody plays together. So a game can be written once for both
-- `net.join([code], [options])`: Joins the game of somebody else, whose scene is shown then. `on_net("joined", player)` tells when that is done, and `on_net("ended", 0, reason)` if it does not work. Without a code, it is the newest open game in the same network. Options: `name` of this player and `lobby`, as in net.host. Without a server, `lobby` is the address of the host, which `net.address()` says there
+- `net.join([code], [options])`: Joins the game of somebody else, whose scene is shown then. `on_net("joined", player)` tells when that is done, and `on_net("ended", 0, reason)` if it does not work. Without a code, it is the newest open game in the same network. Options: `name` of this player, `lobby` and `relay_only`, as in net.host. Without a server, `lobby` is the address of the host, which `net.address()` says there
 - `net.kick(player, [reason])`: Sends a player away. Only the host can do that
 - `net.leave()`: Ends playing together from this side. If this computer is the host, it ends for all
 - `net.player()`: The number of the player at this computer. The host is 1, also while nobody plays together
@@ -377,9 +377,9 @@ nav.ray(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; h
 nav.ready(): boolean
 net.address(): string
 net.code(): string
-net.host(options?: { name?: string; players?: number; lobby?: string }): void
+net.host(options?: { name?: string; players?: number; lobby?: string; relay_only?: boolean }): void
 net.isHost(): boolean
-net.join(code?: string | null, options?: { name?: string; lobby?: string }): void
+net.join(code?: string | null, options?: { name?: string; lobby?: string; relay_only?: boolean }): void
 net.kick(player: number, reason?: string): void
 net.leave(): void
 net.player(): number

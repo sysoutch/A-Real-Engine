@@ -150,6 +150,10 @@ pub struct ProjectSettings {
     /// `wss://lobby.example.com`. Empty for a lobby on the computer of the host.
     #[serde(default)]
     pub lobby: String,
+    /// Players only connect over a relay (TURN), which the lobby has to name. Then
+    /// nobody learns the network address of another player.
+    #[serde(default)]
+    pub relay_only: bool,
     /// The colors, corners and fonts of all ready-made parts of the interface.
     pub theme: ThemeFile,
 }
@@ -192,6 +196,7 @@ impl Default for ProjectSettings {
             platforms: vec![Platform::Desktop],
             input: String::new(),
             lobby: String::new(),
+            relay_only: false,
             theme: ThemeFile::default(),
         }
     }
@@ -724,6 +729,7 @@ pub(crate) fn add_all(
     app.insert_resource(crate::NetSettings {
         game: settings.name.clone(),
         lobby: settings.lobby.clone(),
+        relay_only: settings.relay_only,
         trouble: None,
     });
     // Browsers should not prepare water and ice for a game that has none.

@@ -102,6 +102,18 @@ impl Workspace {
             let field = ui.add(field).on_hover_text(hint);
             self.spots.push(("lobby".into(), field.rect));
             ui.end_row();
+            inspector::name(ui, "Relay only");
+            let hint = "Players connect through a server in between, a relay (TURN), instead of directly. So nobody learns the network address (IP) of another player. The lobby has to hand out a relay, as the guide Playing together shows. A script can choose it for one match with relay_only in net.host and net.join.";
+            ui.horizontal(|ui| {
+                let check = widgets::check(ui, &mut settings.relay_only).on_hover_text(hint);
+                self.spots.push(("relay only".into(), check.rect));
+                if settings.relay_only && settings.lobby.trim().is_empty() {
+                    let note = RichText::new("Needs a lobby with a relay").size(12.0);
+                    let note = egui::Label::new(note.color(WEAK)).wrap();
+                    ui.add(note).on_hover_text(hint);
+                }
+            });
+            ui.end_row();
             inspector::name(ui, "2D game");
             widgets::check(ui, &mut settings.two_d);
             ui.end_row();
