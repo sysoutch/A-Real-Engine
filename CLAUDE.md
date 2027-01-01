@@ -184,6 +184,7 @@ cargo fmt --check
   its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows
   accepts, and the game is then black. For a build that is not on the website, start
   the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
+- The choice of WebGPU or WebGL with a restart: `node web/choice.mjs <folder>` plays a small game with the newest `dist/web_player` in Chrome.
 - When the graphics card is taken away: `node web/lost.mjs [address] [folder] [games]` does it to games on the "website" server in Chrome. In a window,
   `REAL_GRAPHICS_LOSE=400` takes it away from debug builds every 400 pictures, and the third time within a minute they give up.
 - Never start several games, demos, editors or browsers with games at once, also not for

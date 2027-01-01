@@ -7,6 +7,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 - On a slow computer (GitHub's Linux check) the second picture of a game could wait for the program that copies the shadows of still things. The first picture waits for it now, as for everything else it needs.
   Checked: the tests of `real_engine` and Clippy on Windows. Linux shows it after the next push.
+- Taskitty 415. All games for browsers and the web player built anew, and played in Chrome with WebGPU and WebGL: all good. `node web/choice.mjs <pictures>` is new: a small game chooses WebGPU or WebGL,
+  starts again and is opened again, and the choice counts each time. The page `places` (moved places of images, GAME-37) looks the same with both. In a Chrome that never saw them, its large shaders take about
+  two seconds with WebGPU, and the things appear then. Not checked: Firefox, Safari, phones. Nothing uploaded.
 - `web/check.mjs` plays games without touch controls of their own with the keyboard when they are not on the website's page (Platformer).
 
 ## 2027-01-01: Pictures of one sprite all have the same detail
