@@ -99,7 +99,7 @@ cargo clippy --workspace --all-targets
 cargo fmt --check
 ```
 
-- The same with a page that shows how far it is: `node tools/progress/run.mjs full`, also `crates <name ...>`, `games [name ...]` (in Chrome) and `build [name ...]`.
+- The same with a page that shows how far it is: `node tools/progress/run.mjs full`, also `crates <name ...>`, `games [name ...]` (in Chrome) `build [name ...]` and `web` (all games for browsers).
   The page is `target/progress/index.html` (in the `target` folder that Cargo uses). A browser needs no server for it, the app's Browser pane does: "progress" in `.claude/launch.json`.
 - Pictures of the editor: `cargo run --bin real_editor -- --shot <folder>`
 - Pictures of a demo: `cargo run --example coin_rush -- --shot <folder>`

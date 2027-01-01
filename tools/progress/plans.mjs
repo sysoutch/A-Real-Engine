@@ -5,6 +5,10 @@ import { join } from "node:path";
 const PORT = 8095;
 const FIRST_CHROME = 9451;
 const GAME_MINUTES = 4;
+const WEB_GAMES = [
+  "coin_rush", "platformer", "glyph_mine", "hybrid", "meltdown", "gem_digger", "car_maker", "ship_maker",
+  "sky_garden", "race", "custom_shaders", "coin_party", "crate_crash", "quiet_room", "knockdown",
+];
 
 const cargo = (name, about, ...args) => ({ name, about, command: ["cargo", ...args], kind: "cargo" });
 const testing = (which) => [
@@ -56,6 +60,22 @@ export const plans = {
         steps: names.length
           ? names.map((name) => step(name, "Compiles the game for browsers, as small as possible", "-Example", name, "-Package", "real_demos"))
           : [step("Player", "Compiles the player that exported games bring along", "-Player")],
+      };
+    },
+  },
+  web: {
+    help: "web                       builds all games for browsers and the player for exported games",
+    make: (_, { root }) => {
+      const script = join(root, "web", "build.ps1");
+      // Only as a command does PowerShell read a list of names.
+      const step = (name, about, rest) => ({ name, about, command: ["pwsh", "-NoProfile", "-Command", `& '${script}' ${rest}`], kind: "cargo" });
+      return {
+        title: "All games for browsers",
+        steps: [
+          step("Games", "Compiles the games for browsers, several at once", `-Example ${WEB_GAMES.join(",")} -Package real_demos`),
+          step("Landscape", "Compiles the example of water, grass and snow", "-Example shaders"),
+          step("Player", "Compiles the player that exported games bring along", "-Player"),
+        ],
       };
     },
   },
