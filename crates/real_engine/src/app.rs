@@ -73,6 +73,7 @@ impl App {
         world.init_resource::<WindowConfig>();
         world.init_resource::<WindowState>();
         world.init_resource::<crate::pace::FrameRate>();
+        world.init_resource::<crate::graphics_choice::GraphicsChoice>();
         world.init_resource::<Environment>();
         world.init_resource::<Billboards>();
         world.init_resource::<Lines>();

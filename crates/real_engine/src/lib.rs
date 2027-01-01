@@ -8,6 +8,7 @@ pub mod cells;
 pub mod clock;
 mod comeback;
 pub mod dice;
+pub mod graphics_choice;
 pub mod input;
 mod logging;
 #[cfg(target_arch = "wasm32")]
@@ -43,6 +44,7 @@ pub mod prelude {
     pub use crate::app::{App, AppExit, EngineSet, Stage};
     pub use crate::assets::{Assets, Handle};
     pub use crate::clock::LocalTime;
+    pub use crate::graphics_choice::GraphicsChoice;
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::pace::FrameRate;
     pub use crate::render::{

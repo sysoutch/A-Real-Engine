@@ -501,6 +501,20 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<FrameRate>().free = !args.flag(0)?;
         Ok(())
     })
+    .function("quality.graphics", "", "The graphics library that draws the game now: `\"vulkan\"`, `\"directx\"`, `\"opengl\"` or `\"metal\"`, in browsers `\"webgpu\"` or `\"webgl\"`. Empty while the game plays in the editor", |world, _| {
+        Ok(world.resource::<GraphicsChoice>().running)
+    })
+    .function("quality.graphics_choices", "", "The graphics libraries that a player can choose from here, for a line in the game's settings: on Windows `\"auto\"`, `\"vulkan\"`, `\"directx\"` and `\"opengl\"`, in browsers `\"webgpu\"` and `\"webgl\"`. Empty where there is no choice, as in the editor", |world, _| {
+        let offered = world.resource::<GraphicsChoice>().offered;
+        Ok(offered.iter().map(|one| one.to_string()).collect::<Vec<String>>())
+    })
+    .function("quality.wanted_graphics", "", "The graphics library that was asked for with `quality.set_graphics`. Until the game starts again, `quality.graphics` can be another", |world, _| {
+        Ok(world.resource::<GraphicsChoice>().wanted)
+    })
+    .function("quality.set_graphics", "name", "Asks for one of `quality.graphics_choices`. It is kept and counts from the next start on, so offer `restart()` with it. If it does not work on the computer, the game starts with another one and forgets the wish", |world, args| {
+        let name = args.text(0)?.trim().to_lowercase();
+        world.resource_mut::<GraphicsChoice>().want(&name)
+    })
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {
         Ok(world.resource::<Quality>().auto_tune)
     })
@@ -530,6 +544,10 @@ fn game(api: &mut ScriptApi) {
     })
     .function("quit", "", "Ends the game", |world, _| {
         world.resource_mut::<AppExit>().0 = true;
+        Ok(())
+    })
+    .function("restart", "", "Ends the game and starts it again, for settings that only count from the start on. In a browser the page loads anew. Does nothing in the editor", |world, _| {
+        world.resource_mut::<GraphicsChoice>().restart = true;
         Ok(())
     })
     .function("find", "name", "The object with this name, or nil", |world, args| {

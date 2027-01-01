@@ -10,6 +10,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `find_with(component)`: A list of all objects that have a component, such as `"Camera"`
 - `platform()`: What the game runs on: `"windows"`, `"macos"`, `"linux"`, `"android"`, `"ios"` or `"web"`
 - `quit()`: Ends the game
+- `restart()`: Ends the game and starts it again, for settings that only count from the start on. In a browser the page loads anew. Does nothing in the editor
 - `spawn(what, [position], [rotation])`: Adds an object: the name of a prefab, or a table of components such as `{ name = "Box", MeshRenderer = {} }`
 - `actions.controls(action, [player])`: The keys and buttons of an action, as this player has them: a list of tables with `control`, `text` for the screen, `part`, `schemes` and `changed`
 - `actions.devices([player])`: Connected devices, or those that one player uses: a list of tables with `id`, `kind`, such as `"gamepad"`, and `name`
@@ -117,6 +118,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
 - `quality.frame_limit()`: How many pictures a second the game draws at most, 0 for as many as the display shows
 - `quality.get()`: How much the picture may cost on this computer: `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`
+- `quality.graphics()`: The graphics library that draws the game now: `"vulkan"`, `"directx"`, `"opengl"` or `"metal"`, in browsers `"webgpu"` or `"webgl"`. Empty while the game plays in the editor
+- `quality.graphics_choices()`: The graphics libraries that a player can choose from here, for a line in the game's settings: on Windows `"auto"`, `"vulkan"`, `"directx"` and `"opengl"`, in browsers `"webgpu"` and `"webgl"`. Empty where there is no choice, as in the editor
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.is_resting()`: Whether a script said that the game is paused, with `quality.set_resting`
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
@@ -124,6 +127,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.resolution()`: How much of the window's width and height is drawn now: 1 is all of it. Texts and buttons are always drawn in full
 - `quality.set(name)`: Changes the quality to `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `quality.set_frame_limit(most)`: Draws at most about so many pictures a second, such as 30, 60 or 120: the nearest rate at which each stays on the display equally long, so 72 at 144 Hz. Saves power and keeps a computer or phone cool. 0 is as many as the display shows, or as the computer can after `quality.set_wait_for_display(false)`. The project's settings say what a game starts with
+- `quality.set_graphics(name)`: Asks for one of `quality.graphics_choices`. It is kept and counts from the next start on, so offer `restart()` with it. If it does not work on the computer, the game starts with another one and forgets the wish
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.set_paused_frame_limit(most)`: Draws at most so many pictures a second while the game is paused, such as 30: after `time.set_speed(0)`, or while `quality.set_resting(true)` counts. A still picture behind a menu needs no more, and the computer stays cool. 0 is as many as otherwise
 - `quality.set_resolution(share)`: Draws so much of the window's width and height, from 0.25 to 2: `0.5` is faster and softer, `1` is every pixel, and `2` draws twice as many each way and shrinks them, which smooths everything (known as *supersampling*) and costs the most. 0 goes with the quality again
@@ -131,6 +135,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.set_wait_for_display(on)`: With `false`, pictures are shown at once instead of waiting for the display (V-Sync off): as many as the computer can, up to the frame limit, and the mouse is answered sooner. Fast movement can then show a horizontal tear. Browsers always wait
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `quality.wait_for_display()`: Whether each picture waits for the display to begin its next turn, known as *vertical sync* or V-Sync
+- `quality.wanted_graphics()`: The graphics library that was asked for with `quality.set_graphics`. Until the game starts again, `quality.graphics` can be another
 - `save.read(name)`: What save.write kept under this name, or nil
 - `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
 - `scene.add(name, [position])`: Adds everything in another scene to this one, which goes on, and gives a list of its objects that are in no other. The sky stays that of this scene. Their scripts start with the next picture
@@ -285,6 +290,7 @@ findAll(name: string): Entity[]
 findWith(component: string): Entity[]
 platform(): "windows" | "macos" | "linux" | "android" | "ios" | "web"
 quit(): void
+restart(): void
 spawn(what: string | ({ name?: string } & Record<string, unknown>), position?: Vector | null, rotation?: Vector | null): Entity
 actions.controls(action: string, player?: number | null): { control: string; text: string; part?: string; schemes: string[]; changed: boolean }[]
 actions.devices(player?: number | null): { id: number; kind: string; name: string }[]
@@ -392,6 +398,8 @@ physics.sweep(what: number | Vector, place: Vector, direction: Vector, options?:
 quality.auto(on: boolean): void
 quality.frameLimit(): number
 quality.get(): "lowest" | "low" | "medium" | "high" | "ultra"
+quality.graphics(): string
+quality.graphicsChoices(): string[]
 quality.isAuto(): boolean
 quality.isResting(): boolean
 quality.part(part: QualityPart): QualityDetail
@@ -399,6 +407,7 @@ quality.pausedFrameLimit(): number
 quality.resolution(): number
 quality.set(name: "lowest" | "low" | "medium" | "high" | "ultra"): void
 quality.setFrameLimit(most: number): void
+quality.setGraphics(name: string): void
 quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
 quality.setPausedFrameLimit(most: number): void
 quality.setResolution(share: number): void
@@ -406,6 +415,7 @@ quality.setResting(on: boolean): void
 quality.setWaitForDisplay(on: boolean): void
 quality.textures(size: "auto" | "full" | "half" | "quarter"): void
 quality.waitForDisplay(): boolean
+quality.wantedGraphics(): string
 save.read(name: string): any
 save.write(name: string, value: unknown): void
 scene.add(name: string, position?: Vector | null): Entity[]

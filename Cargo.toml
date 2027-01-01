@@ -106,7 +106,7 @@ urlencoding = "2.1"
 v8 = "158.1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Document", "DomRect", "Element", "Event", "EventTarget", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "MediaQueryList", "MouseEvent", "PointerEvent", "Window"] }
+web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Document", "DomRect", "Element", "Event", "EventTarget", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Location", "MediaQueryList", "MouseEvent", "PointerEvent", "Storage", "Window"] }
 console_error_panic_hook = "0.1"
 console_log = "1.0"
 web-time = "1.1"

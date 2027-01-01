@@ -436,6 +436,7 @@ const TITLES: &[(&str, &str)] = &[
     ("physics.sweep", "Move a ball until it hits"),
     ("platform", "What it runs on"),
     ("quit", "End the game"),
+    ("restart", "Start the game again"),
     ("save.read", "Read what was saved"),
     ("save.write", "Save a value"),
     ("scene.load", "Go to a scene"),

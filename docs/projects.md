@@ -210,6 +210,25 @@ quality.set_frame_limit(0) -- as many as the computer can
 
 Movement does not depend on it, as long as scripts use `dt`, the time since the last picture.
 
+Keep a settings menu out of the limit for paused games: if it opens over a paused match that rests at 30 pictures
+a second, no setting seems to change anything.
+
+### Let players choose the graphics library
+
+A game is drawn through a *graphics library*: Vulkan, DirectX 12 or OpenGL on Windows, WebGPU or WebGL in browsers.
+The engine picks one that works, and tries the next if a driver fails. Players whose computer does better with another one
+can choose it in your settings. A program can only change it when it starts, so offer to start again:
+
+```lua
+quality.graphics()         -- what draws now, such as "vulkan"
+quality.graphics_choices() -- what one can choose here, empty where there is no choice
+quality.set_graphics("directx")
+restart()                  -- ends the game and starts it again
+```
+
+The choice is kept for the next starts. If it does not work on that computer, the game starts with another one and forgets it.
+In the editor there is no choice, because the game shares its window.
+
 The editor saves power as well: it draws at full speed while you work, less often when you
 do not touch anything, and hardly at all while another window is in front.
 

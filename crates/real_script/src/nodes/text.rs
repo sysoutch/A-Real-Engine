@@ -93,6 +93,7 @@ const TAKEN: &[&str] = &[
     "quality",
     "quit",
     "repeat",
+    "restart",
     "return",
     "same",
     "save",

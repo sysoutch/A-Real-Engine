@@ -18,7 +18,10 @@
   // Such as ?quality=high. Without it, phones start low.
   const quality = new URLSearchParams(location.search).get("quality");
   if (quality) document.documentElement.dataset.quality = quality;
-  if (new URLSearchParams(location.search).has("webgl")) {
+  // A game can ask for it too, in its settings. A browser may refuse to keep anything.
+  let wanted = null;
+  try { wanted = localStorage.getItem("a-real-engine.graphics"); } catch {}
+  if (wanted === "webgl" || new URLSearchParams(location.search).has("webgl")) {
     Object.defineProperty(navigator, "gpu", { value: undefined });
   }
   const status = document.getElementById("status");

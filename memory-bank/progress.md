@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Players choose the graphics library
+
+- Taskitty 412, Bottlefield 3823. `quality.graphics_choices()`, `graphics()`, `wanted_graphics()`, `set_graphics(name)` and `restart()` in all script languages (`graphics_choice.rs`). On computers: automatic, Vulkan, DirectX 12, OpenGL.
+  In browsers: WebGPU or WebGL. The choice is kept and counts from the next start. One that does not work on the computer is given up (`starting.rs`). `restart()` closes the window and starts the program again, or loads the page anew.
+- Bottlefield's settings show how fast the game runs, and a paused match no longer rests at 30 pictures a second under them: before, nothing that one set there seemed to change anything. V-Sync always switched at once.
+- "Graphics: Low" in Bottlefield was as fast as Ultra, because the processor sets the pace there. It now also takes the game's own savings for the processor. Yard, 16 drinks, 2540 by 1300, RTX 3090, ten changes back and forth:
+  5.6 ms instead of 6.0 (180 and 165 pictures a second). Of a step with 32 drinks, 3.5 ms are the game, 1.6 ms handing the scene to the engine, and then 2 ms drawing, one after the other.
+- Looked at in a window: all of it, and the restart from Vulkan to DirectX 12. Not checked: the choice in a browser, Linux, a library that fails in a real window (only in a test).
+
 ## 2027-01-01: Paused games draw less, and more of the picture can be set
 
 - Taskitty 410. Paused games draw at most 30 pictures a second in new projects: "While paused" in the project settings (`most_frames_in_pause`), `quality.set_paused_frame_limit`. It counts once time has stood still for a quarter of a second, so short stops do not stutter. Games that pause in their own way, such as three.js pages, say so with `quality.set_resting(true)`. Bottlefield in a match at 180, paused at 30, and 180 again after going on.

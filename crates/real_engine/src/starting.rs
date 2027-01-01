@@ -19,6 +19,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use crate::graphics_choice::AUTO;
+
 /// Tells the second process which way to go, as a place in [`WAYS`].
 const CHOSEN: &str = "REAL_GRAPHICS_TRY";
 /// What a program ends with that could not start and said why.
@@ -41,6 +43,9 @@ const WAYS: [(&str, wgpu::Backends); 4] = [
     ("OpenGL", wgpu::Backends::GL),
 ];
 
+/// The names that scripts use for the ways, without the second try of the first one.
+const NAMES: [(&str, usize); 3] = [("vulkan", 0), ("directx", 2), ("opengl", 3)];
+
 struct Start {
     way: usize,
     files: Files,
@@ -49,6 +54,8 @@ struct Start {
 
 static START: OnceLock<Start> = OnceLock::new();
 static FAILED: OnceLock<String> = OnceLock::new();
+/// The game asked to be started again once its window is closed.
+static AGAIN: AtomicBool = AtomicBool::new(false);
 /// Whether it came as far as the graphics card.
 static ASKED: AtomicBool = AtomicBool::new(false);
 static PICTURES: AtomicU32 = AtomicU32::new(0);
@@ -59,6 +66,26 @@ pub(crate) fn allowed() -> wgpu::Backends {
     START
         .get()
         .map_or(wgpu::Backends::all(), |start| WAYS[start.way].1)
+}
+
+/// The graphics library that the player asked for, or `auto`. `None` where one cannot choose.
+pub(crate) fn wanted() -> Option<&'static str> {
+    let wish = START.get()?.files.wish();
+    let name = NAMES.iter().find(|(_, way)| Some(*way) == wish);
+    Some(name.map_or(AUTO, |(name, _)| name))
+}
+
+/// Starts with this one from the next time on, if it works.
+pub(crate) fn want(name: &str) {
+    if let Some(start) = START.get() {
+        let way = NAMES.iter().find(|(known, _)| *known == name);
+        start.files.set_wish(way.map(|(_, way)| *way));
+    }
+}
+
+/// Once the window is closed, the program starts again.
+pub(crate) fn start_again_after_this() {
+    AGAIN.store(true, Ordering::Relaxed);
 }
 
 /// A picture is on the screen.
@@ -167,6 +194,29 @@ impl Files {
         }
     }
 
+    /// The way that the player asked for.
+    fn wish(&self) -> Option<usize> {
+        let text = read_to_string(self.path(" graphics wish.txt")?).ok()?;
+        WAYS.iter().position(|way| way.0 == text.trim())
+    }
+
+    fn set_wish(&self, way: Option<usize>) {
+        let (Some(folder), Some(path)) = (&self.folder, self.path(" graphics wish.txt")) else {
+            return;
+        };
+        match way {
+            Some(way) => {
+                create_dir_all(folder).ok();
+                write(path, WAYS[way].0).ok();
+            }
+            None => {
+                std::fs::remove_file(path).ok();
+                // What worked with the wish is not what works best.
+                self.forget();
+            }
+        }
+    }
+
     fn wait(&self) -> Wait {
         let read = || {
             let text = read_to_string(self.path(" graphics again.txt")?).ok()?;
@@ -237,6 +287,12 @@ impl Files {
             let others = all.clone().filter(move |way| *way != first);
             [first].into_iter().chain(others)
         };
+        if let Some(wish) = self.wish() {
+            return match self.last() {
+                Some((way, true)) if way == wish => Err(wish),
+                _ => Ok(first(wish).collect()),
+            };
+        }
         match self.last() {
             Some((way, true)) if is_slower(way) && self.is_due(way) => {
                 // If it fails, back to what worked.
@@ -375,7 +431,14 @@ fn finish(result: Result<(), String>) -> Result<(), String> {
     result.and_then(|()| match FAILED.get() {
         Some(problem) => Err(problem.clone()),
         None => Ok(()),
-    })
+    })?;
+    if AGAIN.load(Ordering::Relaxed) {
+        let program = std::env::current_exe().map_err(|error| error.to_string())?;
+        let arguments = std::env::args_os().skip(1);
+        let started = Command::new(program).args(arguments).spawn();
+        let_come_forward(&started.map_err(|error| error.to_string())?);
+    }
+    Ok(())
 }
 
 /// Starts the program again and again until it shows something.
@@ -408,6 +471,10 @@ fn watch(
         let code = ended.code().unwrap_or_default();
         let text = format!("{name} ended with {code} (0x{code:X})");
         files.report(&text);
+        if files.wish() == Some(way) {
+            // It would fail each time.
+            files.set_wish(None);
+        }
         writeln!(problems, "{text}").ok();
     }
     let report = files.path(" report.txt").unwrap_or_default();
@@ -504,6 +571,35 @@ mod tests {
             ..files
         };
         assert_eq!(newer.last(), None);
+        std::fs::remove_dir_all(folder).ok();
+    }
+
+    #[test]
+    fn a_wish_goes_first_as_long_as_it_works() {
+        let folder = std::env::temp_dir().join(format!("real-wish-{}", std::process::id()));
+        let files = Files {
+            folder: Some(folder.clone()),
+            name: "test".into(),
+            version: "1".into(),
+        };
+        files.remember(0, "works");
+        files.set_wish(Some(2));
+        assert_eq!(files.order(), Ok(vec![2, 0, 1, 3]));
+        files.remember(2, "works");
+        for _ in 0..20 {
+            assert_eq!(files.order(), Err(2), "nothing else is tried in between");
+        }
+        // Later its driver fails. Another one works, and the wish is given up.
+        files.remember(2, "tried");
+        let ends = |code: &str| Command::new("cmd").args(["/c", "exit", code]).spawn();
+        let result = watch(&files, &files.order().unwrap(), |way| {
+            ends(if way == 2 { "1" } else { "0" })
+        });
+        assert_eq!((result, files.wish()), (Ok(()), None));
+        files.set_wish(Some(3));
+        files.remember(3, "works");
+        files.set_wish(None);
+        assert_eq!(files.order(), Ok(vec![0, 1, 2, 3]), "as at first");
         std::fs::remove_dir_all(folder).ok();
     }
 

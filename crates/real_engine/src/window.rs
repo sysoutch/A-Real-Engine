@@ -9,6 +9,7 @@ use glam::Vec2;
 use wasm_bindgen::JsCast;
 use web_time::Instant;
 
+use crate::graphics_choice::GraphicsChoice;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::pace::wait_for_display;
 #[cfg(target_arch = "wasm32")]
@@ -830,6 +831,9 @@ impl Runner {
                 }
                 #[cfg(target_arch = "wasm32")]
                 tell_page("data-graphics", &graphics.0.device().adapter_info().name);
+                let backend = graphics.0.device().adapter_info().backend;
+                let mut choice = self.app.world.resource_mut::<GraphicsChoice>();
+                choice.opened(backend);
                 self.graphics = Some(graphics);
                 self.last_frame = Instant::now();
             }
@@ -903,6 +907,25 @@ impl Runner {
         self.draw();
         self.apply_window_state();
         self.done |= self.app.should_exit();
+        self.keep_graphics_choice();
+    }
+
+    /// A game may ask for another graphics library, and to start again with it.
+    fn keep_graphics_choice(&mut self) {
+        let mut choice = self.app.world.resource_mut::<GraphicsChoice>();
+        choice.keep();
+        if !std::mem::take(&mut choice.restart) {
+            return;
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(window) = web_sys::window() {
+            let _ = window.location().reload();
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            crate::starting::start_again_after_this();
+            self.done = true;
+        }
     }
 
     /// How long there is until the next picture. `None` once it is time for it, which is

@@ -864,7 +864,9 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   for the display (V-Sync off), and scripts change it with `quality.set_wait_for_display(false)`.
   Projects from before have no limit until they are set. For a menu, scripts have
   `quality.frame_limit()` and `quality.set_frame_limit(120)`. A game that pauses while its time goes on, such as a three.js page, calls
-  `quality.set_resting(true)`. Never count frames for time:
+  `quality.set_resting(true)`. Not while the settings are open, or changes there seem to do nothing. Players choose the graphics
+  library (Vulkan, DirectX 12, OpenGL, WebGPU, WebGL) from `quality.graphics_choices()` with `quality.set_graphics(name)`. It
+  counts after `restart()`, so ask first. Never count frames for time:
   use `dt`.
 - In a phone's browser the game fills the screen from the first touch on, without the
   address bar. `full_screen_on_phones: false` in `project_settings` turns that off.

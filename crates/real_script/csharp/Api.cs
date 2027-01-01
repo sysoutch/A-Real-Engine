@@ -30,6 +30,8 @@ public static class Engine
     public static string Platform() => Host.Function("platform").Text;
     /// <summary>Ends the game.</summary>
     public static void Quit() => Host.Function("quit");
+    /// <summary>Ends the game and starts it again, for settings that only count from the start on. In a browser the page loads anew. Does nothing in the editor.</summary>
+    public static void Restart() => Host.Function("restart");
 
     /// <summary>Adds an object from a prefab or model.</summary>
     public static Entity Spawn(string prefab, Vector? position = null, Vector? rotation = null) =>
@@ -331,6 +333,14 @@ public static class Quality
     public static bool WaitForDisplay() => Host.Function("quality.wait_for_display").Bool;
     /// <summary>With false, pictures are shown at once instead of waiting for the display (V-Sync off): as many as the computer can, up to the frame limit. Fast movement can then show a horizontal tear. Browsers always wait.</summary>
     public static void SetWaitForDisplay(bool on) => Host.Function("quality.set_wait_for_display", on);
+    /// <summary>The graphics library that draws the game now: "vulkan", "directx", "opengl" or "metal", in browsers "webgpu" or "webgl". Empty in the editor.</summary>
+    public static string Graphics() => Host.Function("quality.graphics").Text;
+    /// <summary>The graphics libraries that a player can choose from here. Empty where there is no choice, as in the editor.</summary>
+    public static string[] GraphicsChoices() => Host.Function("quality.graphics_choices").List.Select(one => one.Text).ToArray();
+    /// <summary>The graphics library that was asked for with SetGraphics. Until the game starts again, Graphics can be another.</summary>
+    public static string WantedGraphics() => Host.Function("quality.wanted_graphics").Text;
+    /// <summary>Asks for one of GraphicsChoices. It is kept and counts from the next start on, so offer Restart() with it.</summary>
+    public static void SetGraphics(string name) => Host.Function("quality.set_graphics", name);
     /// <summary>Whether the quality steps down by itself.</summary>
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }
