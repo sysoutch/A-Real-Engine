@@ -507,6 +507,7 @@ const TITLES: &[(&str, &str)] = &[
     ("object:fade", "Fade"),
     ("object:fly", "Fly a plane"),
     ("object:get", "All of a component"),
+    ("object:get_geometry", "Value of geometry nodes"),
     ("object:get_shader", "Value of a shader"),
     ("object:keep", "Keep in the next scene"),
     ("object:look_at", "Look at a place"),
@@ -517,6 +518,7 @@ const TITLES: &[(&str, &str)] = &[
     ("object:remove", "Remove a component"),
     ("object:set", "Change a component"),
     ("object:set_force", "Push all the time"),
+    ("object:set_geometry", "Set value of geometry nodes"),
     ("object:set_shader", "Set value of a shader"),
     ("object:variable", "Variable of another"),
     ("object:set_variable", "Set variable of another"),
@@ -705,6 +707,7 @@ const MEMBERS: &[(&str, &[&str])] = &[
     ),
     ("Particles", &["emit"]),
     ("Materials", &["get_shader", "set_shader"]),
+    ("Geometry nodes", &["get_geometry", "set_geometry"]),
     ("Components", &["get", "set", "remove"]),
     (
         "Vehicles",

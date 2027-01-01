@@ -234,6 +234,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
 - `object:fly(throttle, pitch, roll, [yaw], [flaps], [brake])`: Flies an object with PlanePhysics until it is told otherwise. The throttle goes from 0 to 1, pitch from -1, nose down, to 1, nose up, and roll and yaw, the rudder, from -1, left, to 1, right. Flaps go from 0, in, to 1, out. Roll and yaw also steer on the ground, where the brake works
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:get_geometry(name)`: A variable of the object's geometry nodes: its own value, or else that of the file. A curve is a list of vectors
 - `object:get_off()`: Ends what `ride` started, beside the animal
 - `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:hear_action([action], [player])`: From now on the scripts of the object hear when players use an action, or any: `on_perform(action, value, player)` when it did what it is for, and `on_action(action, phase, value, player)` with the phases `"started"`, `"performed"` and `"canceled"`. Asking twice changes nothing. The component HearsActions does the same
@@ -252,6 +253,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:ride(animal)`: Sits down on an object with `Mount`, such as a horse. The velocity that a script sets for the rider then moves the animal, until `get_off`
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
+- `object:set_geometry(name, [value])`: Changes a variable of the object's geometry nodes, only for this object: `object:set_geometry("height", 2)`. Takes a number, text, true or false, a vector, or for a curve a list of vectors. Without a value it is as in the file again. The model is built in the background and shows a moment later
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
 - `object:set_variable(name, [value])`: Changes a variable of a script made of nodes on the object: `door:set_variable("is open", true)`
 - `object:share(name, value)`: Keeps a value of an object the same for all players, such as its health, also for those who join later. The host and the player that the object belongs to can change it. `object:shared(name)` reads it
@@ -498,6 +500,7 @@ object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
 object.fly(throttle: number, pitch: number, roll: number, yaw?: number, flaps?: number, brake?: boolean): void
 object.get(component: string): any
+object.getGeometry(name: string): any
 object.getOff(): void
 object.getShader(name: string): number | Vector | number[] | null
 object.hearAction(action?: string | null, player?: number | null): void
@@ -516,6 +519,7 @@ object.remove(component: string): void
 object.ride(animal: Entity): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
+object.setGeometry(name: string, value?: number | string | boolean | Vector | Vector[] | null): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
 object.setVariable(name: string, value?: any): void
 object.share(name: string, value: any): void

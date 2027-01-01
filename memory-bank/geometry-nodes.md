@@ -170,7 +170,9 @@ The component `GeometryNodes { file, material, settings }` is in `crates/real_ru
   something changed. Pills show what came out of each node. Mistakes that only show while building are added to those of the check.
 - Every change is written at once, and shown on all objects. What others write into the file becomes one step that can be undone. Graphs without places get some when they are opened.
 
-Not there yet: setting values from scripts, "Turn into a model" for graphs that never change, a simple version for the low-poly look.
+Scripts use `set_geometry` and `get_geometry` of an object (`crates/real_runtime/src/geometry/values.rs`). Up to four models are built in the background at once, one for each object, and the newest that is done shows.
+
+Not there yet: "Turn into a model" for graphs that never change, a simple version for the low-poly look.
 
 ## Later
 

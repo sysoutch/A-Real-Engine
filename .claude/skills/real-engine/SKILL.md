@@ -120,6 +120,9 @@ written as in a scene file, which is RON:
 - A file that ends in `.geometry.ron` is a graph of geometry nodes, which builds a model, such as a fence along a curve.
   The component `GeometryNodes` shows it: `(file: "models/fence.geometry.ron", material: "default", settings: {"length": Number(8.0)})`.
   `settings` gives the variables of the graph other values for this object: `Number`, `Bool`, `Text`, `Vector` or `Curve((points: [...]))`.
+  Scripts change them while the game runs: `entity:set_geometry("height", 2)`, without a value it is as in the file again, and
+  `entity:get_geometry("height")`. A curve is a list of vectors, a color is text. Use this for what changes its form, such as something
+  that grows or reaches to a place, and `scale` for what only gets larger.
   Add `MeshCollider` to make it solid. Write such a graph with `geometry_from_markdown`: call it without `markdown` first, which
   answers with the rules and every node, and read one with `geometry_get`. Use it for what follows a line or repeats, such as
   fences, railings, stairs, pipes and towers, and for shapes that should stay easy to change. Give what differs from place to

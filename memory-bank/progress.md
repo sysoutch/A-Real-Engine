@@ -3,6 +3,12 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Scripts change geometry nodes
+
+- Taskitty 405. `object:set_geometry(name, value)` and `object:get_geometry(name)` in Lua, JavaScript, TypeScript, C# and script nodes: numbers, text, yes or no, places and curves as lists of places. Mistakes name the variables there are.
+- A value that changed in every frame never showed until it stood still, because what was built was always out of date by then. Now the newest that is done shows on the way, and objects take turns. It was the same while a slider was pulled in the editor.
+- An object that a script makes has its own values from the first picture.
+
 ## 2027-01-01: Geometry nodes are connected with the mouse
 
 - Taskitty 345, EDIT-26. The tab Nodes opens geometry nodes too: a graph to connect, a list of variables with their first values, and the model beside it, which is built while one works. It can be turned, made larger, hidden, and can show what the selected node makes. Pills show what came out of each node, and wires made of dashes carry values that differ for each place.

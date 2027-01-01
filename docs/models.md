@@ -106,6 +106,33 @@ move it up and down. **Delete** takes the chosen point away, and **Esc** lets go
 
 Add the component **Mesh Collider** to make such a model solid.
 
+Scripts change the variables of an object while the game runs, such as a fence that grows
+or a bridge that follows its builder:
+
+```lua
+function Fence:update(dt)
+    self.height = math.min(self.height + dt, 2)
+    self.entity:set_geometry("height", self.height)
+end
+```
+
+```typescript
+fence.setGeometry("wood", "#3fae2a");
+fence.setGeometry("path", [vec(0, 0, 0), vec(4, 0, 1)]);  // a curve is a list of places
+fence.setGeometry("height");                              // as in the file again
+const height = fence.getGeometry("height");
+```
+
+In C#, these are `Entity.SetGeometry("height", 2)` and `Entity.GetGeometry("height").Number`,
+and nodes for scripts have both under **Geometry nodes**. The names are those of the
+variables in the Nodes tab, also of ones that are not shown in the inspector.
+
+The new model is built in the background, so the game does not wait for it: it shows a
+moment later, and large ones follow in larger steps. An object that a script has just made
+with `spawn` has the right values from the first picture. To stretch something evenly, change its `scale`
+instead, which costs nothing. And with a **Mesh Collider**, physics has to learn the new form
+each time, so change large solid models now and then, and not in every frame.
+
 ### With an AI model in URage Now
 
 URage Now is a program of its own that makes pictures and 3D models on your

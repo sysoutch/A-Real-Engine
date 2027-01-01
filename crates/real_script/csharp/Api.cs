@@ -794,6 +794,11 @@ public sealed class Entity : IEquatable<Entity>
     /// <summary>A value of the shader file that the object's material names. Two or four numbers are a List.</summary>
     public Data GetShader(string name) => Method("get_shader", name);
 
+    /// <summary>Changes a variable of the object's geometry nodes, only for this object: <c>SetGeometry("height", 2)</c>. A curve takes a list of vectors: <c>SetGeometry("path", new[] { a, b })</c>. Without a value it is as in the file again. The model is built in the background and shows a moment later.</summary>
+    public void SetGeometry(string name, object value = null) => Method("set_geometry", name, Data.Of(value));
+    /// <summary>A variable of the object's geometry nodes: its own value, or else that of the file. A curve is a list of vectors: <c>GetGeometry("path")[0].Vector</c>.</summary>
+    public Data GetGeometry(string name) => Method("get_geometry", name);
+
     /// <summary>A variable of a script made of nodes on this object: <c>Variable("points")</c>. A default Data if none has it.</summary>
     public Data Variable(string name) => Method("variable", name);
     /// <summary>Changes a variable of a script made of nodes on this object.</summary>

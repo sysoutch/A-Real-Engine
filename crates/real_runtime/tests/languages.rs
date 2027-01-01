@@ -248,3 +248,139 @@ fn scripts_for_other_engines_do_not_compile() {
     assert!(told.contains("! scripts/Guest.cs:1: "), "{told}");
     assert!(told.contains("CS0246"), "{told}");
 }
+
+/// A model of geometry nodes takes new values, and tells them.
+#[test]
+fn values_of_geometry_nodes_change_in_every_language() {
+    const FENCE: &str = "
+## Variables
+- height: number = 1
+- wood: text = \"#8a5a2b\"
+- open: yes or no = false
+- size: place = [1, 1, 1]
+- path: curve = [[0, 0, 0], [1, 0, 0]]
+
+## Steps
+- post = box(size: size * height)
+- result(shape: paint(shape: join shapes(shape_1: post, shape_2: tube(curve: path)), color: wood))
+";
+    let lua = r##"
+        local T = {}
+        function T:start()
+            local fence = find("Fence")
+            assert(fence:get_geometry("height") == 3 and fence:get_geometry("open") == false)
+            fence:set_geometry("height", 2)
+            fence:set_geometry("wood", "#ffffff")
+            fence:set_geometry("open", true)
+            fence:set_geometry("size", vec(1, 2, 1))
+            fence:set_geometry("path", { vec(0, 0, 0), vec(0, 0, 5) })
+            assert(fence:get_geometry("height") == 2 and fence:get_geometry("open"))
+            assert(fence:get_geometry("size").y == 2 and fence:get_geometry("path")[2].z == 5)
+            fence:set_geometry("wood")
+            assert(fence:get_geometry("wood") == "#8a5a2b")
+            local function wrong(what, ...)
+                local good, error = pcall(fence.set_geometry, fence, ...)
+                assert(not good and tostring(error):find(what, 1, true), tostring(error))
+            end
+            wrong("there is no variable `hight`, only `height`", "hight", 1)
+            wrong("`height`: this value has to be a number, not text", "height", "2")
+            wrong("`height`: this value has to be a number, not a number without an end", "height", 1 / 0)
+            wrong("`path`: this value has to be a list of vectors", "path", { 1, 2 })
+            assert(not pcall(self.entity.get_geometry, self.entity, "height"))
+            print("right")
+        end
+        return T
+    "##;
+    let typescript = r##"
+        export default class T extends Script {
+            start() {
+                const fence = find("Fence")!;
+                if (fence.getGeometry("height") !== 3) throw new Error("before");
+                fence.setGeometry("height", 2);
+                fence.setGeometry("wood", "#ffffff");
+                fence.setGeometry("open", true);
+                fence.setGeometry("size", vec(1, 2, 1));
+                fence.setGeometry("path", [vec(0, 0, 0), vec(0, 0, 5)]);
+                fence.setGeometry("wood");
+                const path: Vector[] = fence.getGeometry("path");
+                if (path.length !== 2 || path[1].z !== 5) throw new Error("path");
+                if (fence.getGeometry("wood") !== "#8a5a2b") throw new Error("wood");
+                print("right");
+            }
+        }
+    "##;
+    let csharp = r##"
+        public class T : Script
+        {
+            public override void Start()
+            {
+                var fence = Find("Fence");
+                var good = fence.GetGeometry("height").Number == 3;
+                fence.SetGeometry("height", 2);
+                fence.SetGeometry("wood", "#ffffff");
+                fence.SetGeometry("open", true);
+                fence.SetGeometry("size", new Vector(1, 2, 1));
+                fence.SetGeometry("path", new[] { Vector.Zero, new Vector(0, 0, 5) });
+                fence.SetGeometry("wood");
+                good &= fence.GetGeometry("open").Bool && fence.GetGeometry("size").Vector.Y == 2;
+                good &= fence.GetGeometry("path")[1].Vector.Z == 5 && fence.GetGeometry("wood").Text == "#8a5a2b";
+                Print(good ? "right" : "wrong");
+            }
+        }
+    "##;
+    let steps = "
+## Steps
+- on start
+  - fence = find(name: \"Fence\")
+  - fence:set_geometry(name: \"height\", value: 2)
+  - fence:set_geometry(name: \"open\", value: true)
+  - fence:set_geometry(name: \"size\", value: [1, 2, 1])
+  - fence:set_geometry(name: \"path\", value: list([0, 0, 0], [0, 0, 5]))
+  - print(value: \"right\")
+";
+    let catalogue = {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(real_runtime::plugin);
+        real_script::nodes::Catalogue::new(app.world.resource::<real_script::ScriptApi>())
+    };
+    let steps = real_script::nodes::from_markdown(steps, &catalogue).unwrap();
+    let steps = steps.graph.write();
+    for (name, text) in [
+        ("t.lua", lua),
+        ("t.ts", typescript),
+        ("T.cs", csharp),
+        ("t.nodes.ron", &*steps),
+    ] {
+        let scene = r#"(version: 1, entities: [
+            (name: Some("Fence"), components: {
+                "GeometryNodes": (file: "fence.geometry.ron", settings: {"height": Number(3.0)}),
+            }),
+            (name: Some("Test"), components: { "Transform": () }),
+        ])"#;
+        let Some(mut game) = Game::new(&[(name, text)], scene) else {
+            return;
+        };
+        let world = &mut game.0.world;
+        let graph = real_geometry::from_markdown(FENCE).unwrap().graph;
+        let mut graphs = world.resource_mut::<Assets<real_geometry::Graph>>();
+        graphs.add_named("fence.geometry.ron", graph);
+        game.play(0.1);
+        let (test, fence) = (game.find("Test"), game.find("Fence"));
+        let script = real_script::Script::new(format!("scripts/{name}"));
+        let scripts = real_script::Scripts(vec![script]);
+        game.0.world.entity_mut(test).insert(scripts);
+        assert_eq!(game.play(0.1), ["right"], "{name}");
+        // And the model is another one: 2 by 4 by 2 meters, with a tube of 5.
+        let world = &game.0.world;
+        let parts = world.get::<Children>(fence).unwrap();
+        let shown = world.get::<MeshRenderer>(parts[0]).unwrap();
+        let mesh = world.resource::<Assets<Mesh>>().get(shown.mesh).unwrap();
+        let most = |axis: usize| {
+            let places = mesh.vertices.iter().map(|vertex| vertex.position[axis]);
+            places.fold(0.0_f32, f32::max)
+        };
+        assert!((most(1) - 2.0).abs() < 0.01, "{name}: {}", most(1));
+        assert!((most(2) - 5.0).abs() < 0.01, "{name}: {}", most(2));
+    }
+}

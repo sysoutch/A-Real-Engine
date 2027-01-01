@@ -173,6 +173,7 @@ fn the_same_values_share_a_model_and_unused_meshes_are_used_again() {
 #[test]
 fn a_change_is_built_in_the_background() {
     let (mut app, table) = app();
+    app.tick(0.0);
     set(&mut app, table, 8.0);
     assert!(refresh_geometry(&mut app.world, false));
     // The old one stays until then.
@@ -183,6 +184,48 @@ fn a_change_is_built_in_the_background() {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(shown(&app, table), both(8.0));
+}
+
+/// Shows what is built in the background, as a game with a window does.
+fn frame(app: &mut App) {
+    refresh_geometry(&mut app.world, false);
+    std::thread::sleep(std::time::Duration::from_millis(1));
+}
+
+#[test]
+fn values_that_change_all_the_time_show_on_the_way() {
+    let (mut app, table) = app();
+    let nodes = app.world.get::<GeometryNodes>(table).unwrap().clone();
+    let all: Vec<Entity> = (0..MOST_WAITING * 2)
+        .map(|_| app.world.spawn(nodes.clone()).id())
+        .collect();
+    app.world.flush();
+    frame(&mut app);
+    let started = web_time::Instant::now();
+    let mut width = 10.0;
+    // Nobody waits for the others, and nobody has to stand still.
+    while !all.iter().all(|one| shown(&app, *one).1 > 30.0) {
+        assert!(started.elapsed().as_secs() < 20, "some never came");
+        for one in &all {
+            width += 0.25;
+            set(&mut app, *one, width);
+        }
+        frame(&mut app);
+    }
+    let now = shown(&app, table);
+    assert_eq!(now, both(6.0));
+}
+
+#[test]
+fn a_new_object_never_shows_with_the_usual_values() {
+    let (mut app, table) = app();
+    frame(&mut app);
+    let nodes = app.world.get::<GeometryNodes>(table).unwrap().clone();
+    let new = app.world.spawn(nodes).id();
+    app.world.flush();
+    set(&mut app, new, 9.0);
+    refresh_geometry(&mut app.world, false);
+    assert_eq!(shown(&app, new), both(9.0));
 }
 
 #[test]

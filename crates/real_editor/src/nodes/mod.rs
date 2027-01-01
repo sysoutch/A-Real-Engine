@@ -136,7 +136,7 @@ pub fn of_group(group: &str) -> (&'static str, Color32) {
         "Ground" => (icons::MOUNTAINS, GREEN),
         "Tiles" => (icons::GRID_FOUR, LIME),
         "Finding a way" => (icons::PATH, APRICOT),
-        "Shapes" => (icons::CUBE, CYAN),
+        "Shapes" | "Geometry nodes" => (icons::CUBE, CYAN),
         "Change a shape" => (icons::WRENCH, BLUE),
         "Curves" => (icons::PATH, LIME),
         "Points and copies" => (icons::DOTS_NINE, PURPLE),

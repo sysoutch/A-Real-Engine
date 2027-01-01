@@ -13,6 +13,7 @@ use real_engine::prelude::*;
 use real_engine::render::Uploads;
 use real_geometry::{Cache, Catalogue, Graph, Mistake, Part, Settings};
 use real_scene::{Hint, Registry};
+use real_script::ScriptApi;
 use serde::{Deserialize, Serialize};
 
 use crate::MeshCollider;
@@ -23,6 +24,9 @@ const SPARE: usize = 24;
 /// How long building may take in each frame, in milliseconds. Only browsers do
 /// it between frames, and always finish the model they began.
 const BUILD_FOR: f32 = 4.0;
+/// So many models wait to be built at once. With more, they would be out of
+/// date when it is their turn.
+const MOST_WAITING: usize = 4;
 /// What no node gave a material, on an object that has none either.
 const PLAIN: &str = "default";
 
@@ -82,6 +86,7 @@ type Built = Result<Vec<Part>, String>;
 
 /// A model that is built in the background.
 struct Job {
+    entity: Entity,
     recipe: Recipe,
     file: String,
     graph: Arc<Graph>,
@@ -97,11 +102,16 @@ impl Task for Job {
     }
 }
 
-/// Only the functions here use the worker, one at a time. The lock is for its
+/// Only the functions here use the worker. The lock is for its
 /// tasks, which cannot be shared.
 #[derive(Resource, Default)]
 struct Builder {
     worker: Mutex<Worker<Job>>,
+    /// What is on its way, and for which objects.
+    waiting: Vec<(Entity, Recipe)>,
+    /// The object whose turn was last. The ones after it come first, so that
+    /// one that changes all the time does not keep the others from theirs.
+    last: Option<Entity>,
     cache: Arc<Mutex<Cache>>,
 }
 
@@ -113,6 +123,8 @@ struct Shown {
     material: String,
     /// Materials that were not there. They may still come.
     missing: Vec<String>,
+    /// It was there when a frame was drawn.
+    was_drawn: bool,
 }
 
 pub(crate) fn plugin(app: &mut App) {
@@ -124,6 +136,7 @@ pub(crate) fn plugin(app: &mut App) {
         .register::<GeometryNodes>("GeometryNodes")
         .hint("GeometryNodes.file", Hint::Geometry)
         .hint("GeometryNodes.material", Hint::Material);
+    values::register(&mut app.world.resource_mut::<ScriptApi>());
     app.add_systems(Stage::PostUpdate, follow.before(EngineSet::Transforms));
 }
 
@@ -140,14 +153,24 @@ pub fn refresh_geometry(world: &mut World, at_once: bool) -> bool {
     collect(world);
     let mut all = world
         .query_filtered::<(Entity, &GeometryNodes, Option<&Shown>), Or<(With<Disabled>, Without<Disabled>)>>();
-    let outdated: Vec<Entity> = all
+    let mut outdated: Vec<Entity> = all
         .iter(world)
         .filter(|(_, nodes, shown)| !shown.is_some_and(|shown| shown.is_current(world, nodes)))
         .map(|(entity, ..)| entity)
         .collect();
+    outdated.sort_unstable();
+    let last = world.resource::<Builder>().last;
+    let next = outdated.partition_point(|entity| Some(*entity) <= last);
+    outdated.rotate_left(next);
     let mut is_waiting = false;
     for entity in outdated {
         is_waiting |= !bring(world, entity, at_once);
+    }
+    let mut all = world.query_filtered::<&mut Shown, Allow<Disabled>>();
+    for mut shown in all.iter_mut(world) {
+        if !shown.was_drawn {
+            shown.was_drawn = true;
+        }
     }
     is_waiting
 }
@@ -218,6 +241,7 @@ fn bring(world: &mut World, entity: Entity, at_once: bool) -> bool {
             model: None,
             material: nodes.material,
             missing: Vec::new(),
+            was_drawn: false,
         });
         return true;
     };
@@ -233,20 +257,27 @@ fn bring(world: &mut World, entity: Entity, at_once: bool) -> bool {
         return true;
     }
     let shown = world.get::<Shown>(entity);
-    let has_model = shown.is_some_and(|shown| shown.model.is_some());
+    // A script may set its values right after it made the object. Nobody should
+    // see it with the usual ones first.
+    let can_wait = shown.is_some_and(|shown| shown.model.is_some() && shown.was_drawn);
     let mut builder = world.resource_mut::<Builder>();
-    if at_once || !has_model {
+    if at_once || !can_wait {
         let built = build(&builder.cache, &nodes.file, &graph, &recipe.settings);
         let model = keep(world, recipe, built);
         show(world, entity, model, nodes.material);
         return true;
     }
     let cache = builder.cache.clone();
-    let worker = builder.worker.get_mut();
-    let worker = worker.unwrap_or_else(PoisonError::into_inner);
-    // One at a time: until it is done, the values may have changed again.
-    if worker.waiting() == 0 {
+    // One for each object: until it is done, the values may have changed again.
+    let mut waiting = builder.waiting.iter();
+    let is_coming = waiting.any(|(other, same)| *other == entity || *same == recipe);
+    if !is_coming && builder.waiting.len() < MOST_WAITING {
+        builder.waiting.push((entity, recipe.clone()));
+        builder.last = Some(entity);
+        let worker = builder.worker.get_mut();
+        let worker = worker.unwrap_or_else(PoisonError::into_inner);
         worker.add(Job {
+            entity,
             recipe,
             file: nodes.file,
             graph,
@@ -267,9 +298,23 @@ fn collect(world: &mut World) {
     }
     for done in worker.collect(BUILD_FOR) {
         let job = done.task;
+        let mut builder = world.resource_mut::<Builder>();
+        builder.waiting.retain(|(entity, _)| *entity != job.entity);
         let broken = || Err(format!("{}: the model could not be built", job.file));
         let built = job.built.unwrap_or_else(broken);
-        keep(world, job.recipe, built);
+        let model = keep(world, job.recipe, built);
+        // Values that change in every frame are always ahead of what is built.
+        // So the newest there is shows, and not only the one that is wanted.
+        let Some(nodes) = world.get::<GeometryNodes>(job.entity) else {
+            continue;
+        };
+        let shown = world.get::<Shown>(job.entity);
+        let is_current = shown.is_some_and(|shown| shown.is_current(world, nodes));
+        let graphs = world.resource::<Assets<Graph>>();
+        if !is_current && graphs.find(&nodes.file) == Some(model.recipe.graph) {
+            let material = nodes.material.clone();
+            show(world, job.entity, model, material);
+        }
     }
 }
 
@@ -389,10 +434,14 @@ fn show(world: &mut World, entity: Entity, model: Arc<Model>, material: String) 
         }
         make_solid_again(world, entity);
     }
+    let was_drawn = world
+        .get::<Shown>(entity)
+        .is_some_and(|shown| shown.was_drawn);
     world.entity_mut(entity).insert(Shown {
         model: Some(model),
         material,
         missing,
+        was_drawn,
     });
 }
 
@@ -409,3 +458,4 @@ fn make_solid_again(world: &mut World, entity: Entity) {
 
 #[cfg(test)]
 mod tests;
+mod values;
