@@ -2127,3 +2127,65 @@ fn ground_keeps_its_look_when_it_gets_wet() {
         assert_eq!(turf(one), turf(&wet), "the simple ground was shown");
     }
 }
+
+/// An interface over a world with few pixels has those of the window.
+#[test]
+fn an_interface_stays_sharp_while_the_world_has_few_pixels() {
+    const OVER: u32 = 2;
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    square(&mut app, 4.0, plain(Vec3::new(0.0, 0.0, 1.0)));
+    // One unit is one pixel of the window.
+    app.world.spawn((
+        Camera {
+            order: 5,
+            clear: None,
+            sky: false,
+            on_window: true,
+            projection: Projection::Orthographic {
+                height: SIZE as f32,
+                near: 0.1,
+                far: 100.0,
+            },
+            ..Camera::perspective()
+        },
+        Transform::from_xyz(0.0, 0.0, 10.0),
+        Layers(OVER),
+    ));
+    let middle = SIZE as f32 / 2.0;
+    let mut add = |x: f32, width: f32, color: Vec4| {
+        let sprite = Sprite {
+            size: Vec2::new(width, 40.0),
+            color,
+            unlit: true,
+            ..Sprite::default()
+        };
+        let place = Transform::from_xyz(x + width / 2.0 - middle, 0.0, 0.0);
+        app.world.spawn((sprite, place, Layers(OVER)));
+    };
+    // A line of one pixel beside the blue square, and a veil over part of that.
+    add(10.0, 1.0, Vec4::ONE);
+    add(60.0, 8.0, Vec4::new(1.0, 0.0, 0.0, 0.5));
+    for antialiasing in [Detail::Off, Detail::Low, Detail::High] {
+        let mut quality = Quality::default();
+        quality.set_part(QualityPart::Antialiasing, Some(antialiasing));
+        quality.set_resolution(Some(0.4));
+        app.world.insert_resource(quality);
+        let image = picture(&mut renderer, &mut app);
+        let [before, line, after] = [9, 10, 11].map(|x| pixel(&image, x, SIZE / 2)[0]);
+        assert!(line > 250, "{antialiasing:?}: the line is {line}");
+        assert!(
+            before < 40 && after < 40,
+            "{antialiasing:?}: beside it are {before} and {after}"
+        );
+        let [red, _, blue] = pixel(&image, 64, SIZE / 2);
+        assert!(
+            (90..230).contains(&red) && (90..230).contains(&blue),
+            "{antialiasing:?}: the veil is {red} and {blue}"
+        );
+        let [red, _, blue] = pixel(&image, 74, SIZE / 2);
+        assert!(red < 20 && blue > 200, "the world is there: {red}, {blue}");
+    }
+}

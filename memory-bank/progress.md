@@ -3,6 +3,17 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Paused games draw less, and more of the picture can be set
+
+- Taskitty 410. Paused games draw at most 30 pictures a second in new projects: "While paused" in the project settings (`most_frames_in_pause`), `quality.set_paused_frame_limit`. It counts once time has stood still for a quarter of a second, so short stops do not stutter. Games that pause in their own way, such as three.js pages, say so with `quality.set_resting(true)`. Bottlefield in a match at 180, paused at 30, and 180 again after going on.
+- Bottlefield 3821, 3822: `quality.set_resolution(share)` from 0.25 to 2. For three.js pages `GTAOPass` and `SSAOPass` use the engine's ambient occlusion, and `scene.userData.edgeBlend` softens where things meet.
+- Fixed for three.js pages: how far shadows reach was measured from what the sun looks at. Where a page lets the area of its shadows follow the camera, a smaller area did not help. Now it counts from the middle of that area.
+- Looked at in Bottlefield: every quality setting from one place, shadows and contact shadows, soft edges on grass, resolution, antialiasing.
+- Taskitty 411. The interface of a three.js page, drawn with an `OrthographicCamera` over the world, stays sharp at any resolution (`Camera::on_window`, `render/gpu/on_window.rs`). The world is made to fit first, and the interface is drawn over it at the size of the window.
+  Small pictures that a game draws into images, such as the portrait in Bottlefield, keep all their pixels too. Large ones, such as the view through a portal, go with the resolution.
+  The interface is still drawn into the smaller picture with ASCII, in pixel art, while its programs are being made, and when something copies the screen with the interface in it.
+- Not checked: browsers, Linux, phones.
+
 ## 2027-01-01: Scripts change geometry nodes
 
 - Taskitty 405. `object:set_geometry(name, value)` and `object:get_geometry(name)` in Lua, JavaScript, TypeScript, C# and script nodes: numbers, text, yes or no, places and curves as lists of places. Mistakes name the variables there are.

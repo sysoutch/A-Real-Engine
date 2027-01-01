@@ -65,6 +65,8 @@ pub(super) struct View {
     /// Something shows what is behind it, moved.
     pub(super) glass: bool,
     pub(super) under_water: bool,
+    /// Drawn at the size of the window, after the last step of the picture.
+    pub(super) on_window: bool,
     pub(super) opaque: Vec<Draw>,
     pub(super) blended: Vec<Draw>,
 }

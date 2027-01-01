@@ -9,7 +9,7 @@ use real_engine::app::App;
 use real_engine::front;
 use real_engine::input::Input;
 use real_engine::pace::{even_rate, wait_for_display, Pacer, Steady};
-use real_engine::prelude::{FrameRate, Vec2};
+use real_engine::prelude::{FrameRate, Time, Vec2};
 use real_engine::render::{Renderer, WindowSurface};
 use real_engine::{refresh_rate, set_cursor_lock, Comeback, Gamepads, Step};
 use winit::event::{DeviceEvent, ElementState, WindowEvent};
@@ -344,7 +344,8 @@ impl Shell {
         if let Some(play) = play.filter(|play| !play.paused) {
             // As often as the finished game would.
             let limit = play.live.app.world.resource::<FrameRate>();
-            let most = limit.now(self.focused || assistant::is_watched()) as f32;
+            let time = play.live.app.world.resource::<Time>();
+            let most = limit.now(self.focused || assistant::is_watched(), time) as f32;
             return even_rate(most, self.display);
         }
         // A window behind others is still looked at while an assistant works

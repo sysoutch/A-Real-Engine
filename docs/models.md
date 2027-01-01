@@ -306,7 +306,9 @@ the full picture there too, and only get smaller if the phone is too slow. **Det
 there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`, and `quality.resolution()` tells how
-much of the width and height is drawn.
+much of the width and height is drawn. `quality.set_resolution(0.7)` chooses that freely, from a
+quarter to twice the window: more than 1 is drawn larger and shrunk, which smooths everything
+(*supersampling*). 0 goes with the quality again.
 
 **Details** next to it sets each part of the picture on its own: resolution,
 antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow,

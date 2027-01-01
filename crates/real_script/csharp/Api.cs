@@ -311,12 +311,22 @@ public static class Quality
     public static string Part(string part) => Host.Function("quality.part", part).Text;
     /// <summary>Sets one part of the picture on its own, such as "shadows" to "low". With "auto" it goes with the quality again.</summary>
     public static void SetPart(string part, string name) => Host.Function("quality.set_part", part, name);
-    /// <summary>How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full.</summary>
+    /// <summary>How much of the window's width and height is drawn now: 1 is all of it. Texts and buttons are always drawn in full.</summary>
     public static float Resolution() => Host.Function("quality.resolution").Number;
+    /// <summary>Draws so much of the window's width and height, 0.25 to 2. More than 1 smooths everything, 0 goes with the quality again.</summary>
+    public static void SetResolution(float share) => Host.Function("quality.set_resolution", share);
     /// <summary>How many pictures a second the game draws at most, 0 for as many as the display shows.</summary>
     public static int FrameLimit() => (int)Host.Function("quality.frame_limit").Number;
     /// <summary>Draws at most so many pictures a second, such as 30, 60 or 120. Saves power and keeps a computer or phone cool. 0 is as many as the display shows.</summary>
     public static void SetFrameLimit(int most) => Host.Function("quality.set_frame_limit", most);
+    /// <summary>How many pictures a second a paused game draws at most, 0 for as many as otherwise.</summary>
+    public static int PausedFrameLimit() => (int)Host.Function("quality.paused_frame_limit").Number;
+    /// <summary>Draws at most so many pictures a second while the game is paused, such as 30. 0 is as many as otherwise.</summary>
+    public static void SetPausedFrameLimit(int most) => Host.Function("quality.set_paused_frame_limit", most);
+    /// <summary>Whether a script said that the game is paused, with SetResting.</summary>
+    public static bool IsResting() => Host.Function("quality.is_resting").Bool;
+    /// <summary>Tells the engine that the game is paused though its time goes on. Then the limit for paused games counts.</summary>
+    public static void SetResting(bool on) => Host.Function("quality.set_resting", on);
     /// <summary>Whether each picture waits for the display to begin its next turn, known as vertical sync or V-Sync.</summary>
     public static bool WaitForDisplay() => Host.Function("quality.wait_for_display").Bool;
     /// <summary>With false, pictures are shown at once instead of waiting for the display (V-Sync off): as many as the computer can, up to the frame limit. Fast movement can then show a horizontal tear. Browsers always wait.</summary>

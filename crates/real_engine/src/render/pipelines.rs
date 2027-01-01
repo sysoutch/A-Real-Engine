@@ -392,6 +392,8 @@ pub(super) enum Pipeline {
     /// Changes the finished picture: the look of the environment, and what
     /// being under water does.
     Finish,
+    /// The same at the start of a pass that goes on with an interface.
+    Below,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -933,7 +935,9 @@ impl Maker {
             Pipeline::Seams => (&self.plain, Buffers::None, "vs_sky", Some("fs_seams")),
             Pipeline::Lines => (&self.plain, Buffers::Line, "vs_line", Some("fs_line")),
             Pipeline::Around => (&self.plain, Buffers::None, "vs_sky", Some("fs_around")),
-            Pipeline::Finish => (&self.main, Buffers::None, "vs_sky", Some("fs_finish")),
+            Pipeline::Finish | Pipeline::Below => {
+                (&self.main, Buffers::None, "vs_sky", Some("fs_finish"))
+            }
             Pipeline::Air => (&self.main, Buffers::None, "vs_sky", Some("fs_air")),
             Pipeline::Meter => (&self.main, Buffers::None, "vs_sky", Some("fs_meter")),
             Pipeline::Bloom(step) => (
@@ -1237,7 +1241,9 @@ impl Maker {
                     true => DEPTH,
                     false => DEPTH_STENCIL,
                 },
-                depth_write_enabled: Some((solid || covers) && pipeline != Pipeline::Sky),
+                depth_write_enabled: Some(
+                    (solid || covers) && !matches!(pipeline, Pipeline::Sky | Pipeline::Below),
+                ),
                 depth_compare: Some(match pipeline {
                     // Things that mirror are drawn twice, at the same depth.
                     Pipeline::Mesh(look) if look.on_top => wgpu::CompareFunction::Always,
@@ -1450,6 +1456,23 @@ impl Pipelines {
     /// Whether there is a program for this, or one that is known to be wrong.
     pub fn has(&self, pipeline: Pipeline) -> bool {
         self.made.contains_key(&self.key(pipeline))
+    }
+
+    /// The same for one kind of picture, whichever is drawn now.
+    pub fn has_for(&self, pipeline: Pipeline, light: bool) -> bool {
+        let (pipeline, _) = self.key(pipeline);
+        let light = light && pipeline.is_in_scene();
+        self.made.contains_key(&(pipeline, light))
+    }
+
+    /// Chooses the kind of picture without making anything for it.
+    pub fn draw_light(&mut self, light: bool) {
+        self.light = light;
+    }
+
+    /// Whether a picture waits for every program that it needs.
+    pub fn waits_for_all(&self) -> bool {
+        self.later.is_none() && self.beside.until.is_none()
     }
 
     /// Whether threads make new programs while pictures go on.

@@ -157,6 +157,12 @@ impl Workspace {
             let slow = &mut settings.most_frames_in_background;
             frames(ui, "frames behind", slow, &limits, hint);
             ui.end_row();
+            inspector::name(ui, "While paused");
+            let hint = "The same while the game is paused, which is when its time stands still. A still picture behind a menu needs no more, and the computer stays cool. A game that pauses in its own way says so with quality.set_resting, and quality.set_paused_frame_limit changes the limit.";
+            let limits = [15, 30, 60, 0];
+            let paused = &mut settings.most_frames_in_pause;
+            frames(ui, "frames paused", paused, &limits, hint);
+            ui.end_row();
             inspector::name(ui, "Automatic quality");
             widgets::check(ui, &mut settings.auto_quality).on_hover_text(
                 "The exported game gets a smaller and then a simpler picture by itself where a computer or phone cannot keep up. A script can change it with quality.auto.",

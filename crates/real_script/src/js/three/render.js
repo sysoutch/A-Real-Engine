@@ -847,6 +847,13 @@ function sendNumbers(sent, program) {
 const seenFrom = new Matrix4();
 const turned = new Matrix4();
 const point = new Vector3();
+/** Where the middle of what a sun shades lies, as high as what it looks at. Pages let this area follow their
+ * camera, with a sun that stays where it is. */
+function middleOfShadows({ left, right, top, bottom }, matrix, from, to) {
+  const aside = new Vector3((left + right) / 2, (top + bottom) / 2, 0).applyMatrix4(matrix).sub(from);
+  const down = to.y - from.y;
+  return aside.addScaledVector(point.subVectors(to, from), down ? -aside.y / down : 0).add(to);
+}
 /** Where things are that moved, as lists with room for more. */
 const places = { count: 0, ids: new Uint32Array(256), matrices: new Float32Array(256 * 16) };
 const flags = { ids: [], values: [] };
@@ -1142,7 +1149,7 @@ function lightsOf(lights, view) {
         continue;
       }
       const { camera } = light.shadow;
-      sun = { far: Math.max(Math.abs(camera.right - camera.left), Math.abs(camera.top - camera.bottom)), to: to.clone() };
+      sun = { far: Math.max(Math.abs(camera.right - camera.left), Math.abs(camera.top - camera.bottom)), middle: middleOfShadows(camera, matrix, from, to) };
       all.push({ kind: "sun", matrix, color, strength: intensity, shadows: view.shadows && light.castShadow });
       continue;
     }
@@ -1244,7 +1251,7 @@ function sendScene(view, light) {
   const stretched = shot.aspect / view.aspect;
   if (Math.abs(stretched - 1) > MOST_ROUNDED) matrix.multiply(new Matrix4().makeScale(stretched, 1, 1));
   if (sun) {
-    const away = point.setFromMatrixPosition(camera.matrixWorld).distanceTo(sun.to);
+    const away = point.setFromMatrixPosition(camera.matrixWorld).distanceTo(sun.middle);
     fields.shadow_distance = Math.round(Math.min(300, Math.max(8, camera.isOrthographicCamera ? (shot.far ?? 100) : Math.min(away, 100) + sun.far * 0.7)));
   }
   fields.near_plane = nearPlaneOf(camera);
@@ -1253,6 +1260,8 @@ function sendScene(view, light) {
     sky_light: scene.backgroundIntensity ?? 1,
     exposure: view.film ? renderer.toneMappingExposure : 1, film: view.film, mirrored: environment ? 1 : 0, around: around && flat(around), horizon: edge && flat(edge), lowest: lowest && flat(lowest), above: flat(above), below: flat(below),
     ...(view.layer === SCREEN ? renderer._effects : {}),
+    // The engine's own way to soften where things meet, in meters.
+    edge_blend: scene.userData?.edgeBlend || 0,
   });
   if (view.sky) {
     // Blue at noon, orange close to the horizon, dark below it.
@@ -1610,7 +1619,7 @@ export class WebGLRenderer {
     this._ratio = 1;
     this._clear = new Color(0x000000);
     this._alpha = options.alpha ? 0 : 1;
-    /** Bloom, from the passes of an EffectComposer. */
+    /** Bloom and ambient occlusion, from the passes of an EffectComposer. */
     this._effects = {};
     this._target = null;
     this.coordinateSystem = WebGLCoordinateSystem;

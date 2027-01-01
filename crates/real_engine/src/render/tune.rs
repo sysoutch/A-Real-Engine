@@ -5,7 +5,7 @@
 
 use bevy_ecs::prelude::*;
 
-use super::{Camera, Projection, Quality, QualityPart};
+use super::{Camera, Projection, Quality};
 use crate::pace::FrameRate;
 use crate::time::Time;
 use crate::window::WindowState;
@@ -237,7 +237,7 @@ pub(crate) fn tune_quality(
     mut quality: ResMut<Quality>,
     mut watched: Local<Option<Watched>>,
 ) {
-    let chosen = quality.own_part(QualityPart::Resolution).is_some();
+    let chosen = quality.has_own_resolution();
     let deep =
         |camera: &Camera| camera.sky || matches!(camera.projection, Projection::Perspective { .. });
     let flat = !cameras.is_empty() && !cameras.iter().any(deep);
@@ -258,7 +258,8 @@ pub(crate) fn tune_quality(
         *watched = None;
         return;
     }
-    if !window.focused && rate.in_background > 0 {
+    let in_pause = rate.in_pause > 0 && rate.is_paused(&time);
+    if in_pause || !window.focused && rate.in_background > 0 {
         // Slow on purpose.
         return;
     }

@@ -7,6 +7,8 @@ use std::time::Duration;
 use bevy_ecs::prelude::Resource;
 use web_time::Instant;
 
+use crate::time::Time;
+
 /// How many pictures a second a game draws at most. 0 is as many as the display
 /// shows, or as the computer can with `free`. Can be changed while the game runs.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -15,6 +17,11 @@ pub struct FrameRate {
     /// The same while another window is in front. In a browser this has no
     /// effect, because browsers stop hidden pages themselves.
     pub in_background: u32,
+    /// The same while the game is paused: its time stands still, or a script said so
+    /// with `rests`. A still picture behind a menu needs no more.
+    pub in_pause: u32,
+    /// The game paused itself, though its time goes on for the engine.
+    pub rests: bool,
     /// Pictures are shown as soon as they are ready, also in the middle of a turn of the
     /// display. That is as fast as the computer can, and the mouse is answered sooner, but
     /// fast movement can show a horizontal tear. Browsers always wait for the display.
@@ -22,13 +29,24 @@ pub struct FrameRate {
 }
 
 impl FrameRate {
-    /// What counts now. 0 is no limit.
-    pub fn now(&self, in_front: bool) -> u32 {
-        match (in_front, self.most, self.in_background) {
-            (true, most, _) | (false, most, 0) => most,
-            (false, 0, behind) => behind,
-            (false, most, behind) => most.min(behind),
-        }
+    /// What counts now: the lowest limit that applies. 0 is no limit.
+    pub fn now(&self, in_front: bool, time: &Time) -> u32 {
+        let behind = if in_front { 0 } else { self.in_background };
+        let paused = if self.is_paused(time) {
+            self.in_pause
+        } else {
+            0
+        };
+        let limits = [self.most, behind, paused];
+        limits
+            .into_iter()
+            .filter(|most| *most > 0)
+            .min()
+            .unwrap_or(0)
+    }
+
+    pub fn is_paused(&self, time: &Time) -> bool {
+        self.rests || time.stands_still()
     }
 }
 
@@ -294,12 +312,38 @@ mod tests {
             in_background: 15,
             ..Default::default()
         };
-        assert_eq!((rate.now(true), rate.now(false)), (60, 15));
-        assert_eq!(FrameRate::default().now(false), 0);
+        let time = Time::default();
+        assert_eq!((rate.now(true, &time), rate.now(false, &time)), (60, 15));
+        assert_eq!(FrameRate::default().now(false, &time), 0);
         let always = FrameRate {
             in_background: 0,
             ..rate
         };
-        assert_eq!(always.now(false), 60);
+        assert_eq!(always.now(false, &time), 60);
+    }
+
+    #[test]
+    fn a_paused_game_slows_down_but_not_for_a_short_stop() {
+        let rate = FrameRate {
+            in_pause: 30,
+            ..Default::default()
+        };
+        let mut time = Time::default();
+        time.scale = 0.0;
+        // A blow that stops everything for a moment.
+        time.begin_frame(0.1);
+        assert_eq!(rate.now(true, &time), 0);
+        (0..3).for_each(|_| time.begin_frame(0.1));
+        assert_eq!(rate.now(true, &time), 30);
+        time.scale = 1.0;
+        time.begin_frame(0.1);
+        assert_eq!(rate.now(true, &time), 0);
+        // One that pauses itself, at once. A lower limit stays.
+        let rests = FrameRate {
+            rests: true,
+            most: 20,
+            ..rate
+        };
+        assert_eq!(rests.now(true, &time), 20);
     }
 }

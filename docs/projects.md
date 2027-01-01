@@ -181,6 +181,9 @@ with sensible limits. They are in the settings of the project:
   which every picture stays on the screen equally long (*frame pacing*), so that movement
   looks even: 72 on a screen with 144 Hz, 60 on one with 60 or 120 Hz.
 - **In the background**: at most 15 while another window is in front. The game goes on.
+- **While paused**: at most 30 while the time of the game stands still, such as after
+  `time.set_speed(0)` for a pause menu. A still picture needs no more. Stops shorter than a moment, such
+  as that of a heavy blow, do not count.
 - **Automatic quality**: where a computer or phone cannot keep up, the exported game draws
   a smaller picture, and then a simpler one.
 
@@ -189,7 +192,11 @@ the player decide, in every language:
 
 ```lua
 quality.set_frame_limit(120) -- 0 is as many as the screen shows
+quality.set_paused_frame_limit(30) -- the same while the game is paused
 ```
+
+Some games pause in their own way, and their time goes on for the engine: a page made with three.js, or a
+match over the network behind a menu. They say so with `quality.set_resting(true)`, and with `false` when it goes on.
 
 Each picture waits until the screen begins its next turn, known as *vertical sync* or V-Sync. In games where every
 moment counts, players like to turn that off with **Wait for the display**, or from a script. Then the exported game draws

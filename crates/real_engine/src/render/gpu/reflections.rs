@@ -364,7 +364,7 @@ impl Renderer {
         let (mut instances, mut bones) = (Vec::new(), Vec::new());
         let mut views = self.collect(
             world,
-            size,
+            (size, None),
             (Some(&aside.eye), None),
             true,
             &mut instances,

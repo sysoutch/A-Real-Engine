@@ -588,7 +588,7 @@ not in the world. They have no `position` of the world.
   `ultra`, or sets single parts such as `shadows` and `water`. Look at a level once on `low`:
   it still has to be readable. Set it back afterwards. It is not saved with the project.
 - Players choose for themselves. Give a game a settings menu with `quality.set("low")`,
-  `quality.set_part("shadows", "off")`, `quality.textures("half")` and `quality.auto(true)`,
+  `quality.set_part("shadows", "off")`, `quality.set_resolution(0.7)`, `quality.textures("half")` and `quality.auto(true)`,
   which makes the picture cheaper by itself while a game is slow.
 - The engine does by itself: simpler versions of models far away, leaving out what is behind
   something else or outside of the picture, drawing equal things together, joining
@@ -858,12 +858,13 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   scripts that import `three`. Browsers always compile JavaScript, and **Play** in the editor never does.
 - Where scripts bring shaders (`three`), playing writes `shaders.list` into the project. An exported game builds those
   shaders while its menu is open, so visit each level once in **Play** before `project_export`. Leave the file in the project.
-- New projects draw at most about 60 pictures a second (72 on a 144 Hz screen, so that each stays equally long), 15 while another window is in front, and
-  get a cheaper picture by themselves on slow computers: `most_frames`,
-  `most_frames_in_background` (0 is no limit) and `auto_quality` in `project_settings`. With `free_frames` they do not wait
+- New projects draw at most about 60 pictures a second (72 on a 144 Hz screen, so that each stays equally long), 15 while another window is in front,
+  30 while paused (after `time.set_speed(0)`), and get a cheaper picture by themselves on slow computers: `most_frames`,
+  `most_frames_in_background`, `most_frames_in_pause` (0 is no limit) and `auto_quality` in `project_settings`. With `free_frames` they do not wait
   for the display (V-Sync off), and scripts change it with `quality.set_wait_for_display(false)`.
   Projects from before have no limit until they are set. For a menu, scripts have
-  `quality.frame_limit()` and `quality.set_frame_limit(120)`. Never count frames for time:
+  `quality.frame_limit()` and `quality.set_frame_limit(120)`. A game that pauses while its time goes on, such as a three.js page, calls
+  `quality.set_resting(true)`. Never count frames for time:
   use `dt`.
 - In a phone's browser the game fills the screen from the first touch on, without the
   address bar. `full_screen_on_phones: false` in `project_settings` turns that off.

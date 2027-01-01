@@ -8,6 +8,7 @@ mod frame;
 mod images;
 mod materials;
 mod meshes;
+mod on_window;
 mod open;
 mod passes;
 mod programs;
@@ -63,6 +64,7 @@ use draws::*;
 use images::*;
 use materials::*;
 use meshes::*;
+use on_window::*;
 use open::*;
 use programs::*;
 use reflections::*;
@@ -137,6 +139,9 @@ pub struct Renderer {
     unseen_to_warm: Vec<(Pipeline, bool)>,
     /// Pictures since what is unseen was looked through.
     since_unseen: u32,
+    /// For cameras that draw at the size of the window, and whether their programs are there.
+    on_window: Option<WindowTargets>,
+    on_window_ready: bool,
     /// Pictures since one was drawn in the pixels of a [`PixelGrid`].
     since_grid: u32,
     /// See [`Self::is_waiting`].

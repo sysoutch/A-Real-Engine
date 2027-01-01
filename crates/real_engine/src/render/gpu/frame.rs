@@ -16,6 +16,10 @@ pub(super) const LETTER_NEAR: f32 = 0.75;
 /// its large ones do, so that not everything is made anew each time.
 const GRID_KEPT: u32 = 8;
 
+/// Pictures that a game draws into images, such as the face of a player in the interface,
+/// get at least so many pixels across whatever the resolution is. Fewer would save nothing.
+const PICTURE_KEPT: u32 = 400;
+
 /// Looks at the world without needing a camera in it, for tools.
 pub struct Eye<'a> {
     pub camera: Camera,
@@ -201,9 +205,25 @@ impl Renderer {
             None => self.wanted_copies(world),
         };
 
+        let orders: Vec<i32> = copies.iter().map(|(.., copy)| copy.before).collect();
+        let on_window = eye.is_none()
+            && grid.is_none()
+            && size != window
+            && self.may_draw_on_window(world, &orders);
+        let ready = self.on_window_ready || self.pipelines.waits_for_all();
+        let sharp = (on_window && ready).then_some(window);
+
         let mut instances = Vec::new();
         let mut bones = Vec::new();
-        let mut views = self.collect(world, size, (eye, grid), false, &mut instances, &mut bones);
+        let seen = (eye, grid);
+        let mut views = self.collect(
+            world,
+            (size, sharp),
+            seen,
+            false,
+            &mut instances,
+            &mut bones,
+        );
         if let Some(grid) = grid {
             let corner = grid.corner.as_vec2();
             for view in &mut views {
@@ -235,10 +255,21 @@ impl Renderer {
         self.pipelines.grow(&self.device, features);
         self.pipelines.set_light(&self.device, light);
         for view in &mut views {
-            view.globals.detail.w = light as u32 as f32;
+            view.globals.detail.w = (light && !view.on_window) as u32 as f32;
         }
         self.warm_programs(world_now, &quality);
-        self.prepare_draws(world_now, &views);
+        let below = views.iter().position(|view| view.on_window);
+        let below = below.unwrap_or(views.len());
+        self.prepare_draws(world_now, &views[..below]);
+        if below < views.len() {
+            self.pipelines.draw_light(false);
+            self.prepare_draws(world_now, &views[below..]);
+            self.pipelines.prepare(&self.device, Pipeline::Below);
+            self.pipelines.draw_light(light);
+        } else if on_window {
+            let first = views.iter().position(|view| view.camera.on_window);
+            self.prepare_on_window(&views[first.unwrap_or(views.len())..]);
+        }
         self.show_reflections(world_now, eye, size, &mut views, &instances);
         let finish = Asked {
             eye,
@@ -251,7 +282,14 @@ impl Renderer {
         // Half of a picture would look broken.
         self.waiting = self.pipelines.is_missing(&self.device);
         let left_out = match self.pipelines.is_leaving_out() {
-            true => self.leave_out(&mut views),
+            true => {
+                let (world_views, over) = views.split_at_mut(below);
+                let count = self.leave_out(world_views);
+                self.pipelines.draw_light(false);
+                let count = count + self.leave_out(over);
+                self.pipelines.draw_light(light);
+                count
+            }
             false => 0,
         };
         let target = match self.waiting {
@@ -271,6 +309,11 @@ impl Renderer {
         self.send_instances(&instances);
         self.send_views(&views);
         self.fit_targets(size, light, views.len());
+        if below < views.len() {
+            self.fit_window_targets(window);
+        } else if !on_window {
+            self.on_window = None;
+        }
         let targets = &self.targets[self.targets.len() - 1];
         // The picture goes through one more step when a camera is under water.
         let picture = match finish {
@@ -278,7 +321,7 @@ impl Renderer {
             None => target,
         };
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        for (index, (view, slot)) in views.iter().zip(&self.views).enumerate() {
+        for (index, (view, slot)) in views[..below].iter().zip(&self.views).enumerate() {
             let next = views.get(index + 1).map(|next| next.camera.order);
             let due = copies.iter().filter(|(.., copy)| {
                 copy.before > view.camera.order && next.is_none_or(|next| copy.before <= next)
@@ -322,7 +365,22 @@ impl Renderer {
         }
         if let Some(finish) = &finish {
             let passed = views[finish.view].globals.lens.w;
-            self.draw_finish(&mut encoder, finish, targets, target, passed);
+            let fits = below == views.len();
+            self.draw_finish(
+                &mut encoder,
+                finish,
+                targets,
+                fits.then_some(target),
+                passed,
+            );
+            if !fits {
+                let over: Vec<_> = views.iter().zip(&self.views).skip(below).collect();
+                let globals = &self.views[finish.view].groups().early;
+                let step = (&targets.resolved_group, globals);
+                self.pipelines.draw_light(false);
+                self.draw_on_window(&mut encoder, step, &over, target, lines);
+                self.pipelines.draw_light(light);
+            }
         }
         if !overlay.is_empty() {
             self.overlay.draw(&mut encoder, target, overlay, |image| {
@@ -363,6 +421,8 @@ impl Renderer {
             self.samples = samples;
             self.pipelines.set_samples(self.samples);
             self.targets.clear();
+            self.on_window = None;
+            self.on_window_ready = false;
             // The programs of all materials follow, one per frame.
             self.warmed = 0;
             self.unseen.clear();
@@ -376,9 +436,12 @@ impl Renderer {
     /// end.
     fn inner_size(&self, window: (u32, u32), quality: &Quality) -> (u32, u32) {
         let largest = self.largest_image as f32;
-        let scale = quality
-            .render_scale()
-            .min(largest / window.0.max(window.1).max(1) as f32);
+        let across = window.0.max(window.1).max(1) as f32;
+        let least = match self.is_picture {
+            true => (PICTURE_KEPT as f32 / across).min(1.0),
+            false => 0.0,
+        };
+        let scale = quality.render_scale().max(least).min(largest / across);
         match scale == 1.0 {
             true => window,
             false => (
@@ -681,7 +744,13 @@ impl Renderer {
         }
     }
 
-    fn draw_stage(&self, pass: &mut wgpu::RenderPass, view: &View, stage: Stage, lines: u32) {
+    pub(super) fn draw_stage(
+        &self,
+        pass: &mut wgpu::RenderPass,
+        view: &View,
+        stage: Stage,
+        lines: u32,
+    ) {
         match stage {
             Stage::Plain => {
                 if view.sky {
@@ -726,14 +795,15 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         finish: &Finish,
         targets: &Targets,
-        target: &wgpu::TextureView,
+        // None leaves out the very last step.
+        target: Option<&wgpu::TextureView>,
         passed: f32,
     ) {
         let globals = &self.views[finish.view].groups().early;
         let [(first, first_group), (second, second_group)] = &targets.bloom;
         // The glow: what is bright, spread sideways, then up and down. The
         // last step always runs and adds the result to the picture.
-        let mut steps = vec![(Pipeline::Finish, target, &targets.resolved_group)];
+        let mut steps = Vec::new();
         if finish.meters {
             self.draw_meter(encoder, globals, targets, passed);
         }
@@ -746,9 +816,9 @@ impl Renderer {
                 ),
                 (Pipeline::Bloom(BloomStep::Across), second, first_group),
                 (Pipeline::Bloom(BloomStep::Down), first, second_group),
-                (Pipeline::Finish, target, &targets.resolved_group),
             ];
         }
+        steps.extend(target.map(|target| (Pipeline::Finish, target, &targets.resolved_group)));
         if finish.airs {
             steps.insert(0, (Pipeline::Air, &targets.air, &targets.resolved_alone));
         }

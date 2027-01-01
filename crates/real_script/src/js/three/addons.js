@@ -727,6 +727,35 @@ export class UnrealBloomPass extends Pass {
     Object.assign(this, { resolution, strength, radius, threshold });
   }
 }
+/** Ambient occlusion: corners and what stands on something get darker there. The engine works it out for the whole
+ * picture, so its samples and how it is smoothed are the engine's own. */
+class ShadePass extends Pass {
+  constructor(scene, camera, width, height) {
+    super();
+    Object.assign(this, { scene, camera, width, height });
+  }
+  setPixelRatio() {}
+}
+export class GTAOPass extends ShadePass {
+  constructor(scene, camera, width = 512, height = 512, parameters, ways) {
+    super(scene, camera, width, height);
+    Object.assign(this, { output: GTAOPass.OUTPUT.Default, blendIntensity: 1, _ways: { radius: 0.25, scale: 1 } });
+    if (ways) this.updateGtaoMaterial(ways);
+  }
+  updateGtaoMaterial(ways) { Object.assign(this._ways, ways); }
+  updatePdMaterial() {}
+  setSceneClipBox() {}
+  get _shade() { return { strength: this.blendIntensity * this._ways.scale, radius: this._ways.radius }; }
+}
+GTAOPass.OUTPUT = { Off: -1, Default: 0, Diffuse: 1, Depth: 2, Normal: 3, AO: 4, Denoise: 5 };
+export class SSAOPass extends ShadePass {
+  constructor(scene, camera, width, height, kernelSize = 32) {
+    super(scene, camera, width, height);
+    Object.assign(this, { kernelSize, kernelRadius: 8, minDistance: 0.005, maxDistance: 0.1, output: SSAOPass.OUTPUT.Default });
+  }
+  get _shade() { return { strength: 1, radius: this.kernelRadius }; }
+}
+SSAOPass.OUTPUT = { Default: 0, SSAO: 1, Blur: 2, Depth: 3, Normal: 4 };
 export class OutputPass extends Pass {}
 export class ClearPass extends Pass {}
 export class CopyPass extends Pass {}
@@ -746,9 +775,7 @@ export const SMAAPass = without("SMAAPass");
 export const FXAAPass = without("FXAAPass");
 export const SSAARenderPass = without("SSAARenderPass");
 export const TAARenderPass = without("TAARenderPass");
-export const SSAOPass = without("SSAOPass");
 export const SAOPass = without("SAOPass");
-export const GTAOPass = without("GTAOPass");
 export const FilmPass = without("FilmPass");
 export const GlitchPass = without("GlitchPass");
 export const BokehPass = without("BokehPass");
@@ -772,7 +799,11 @@ export class EffectComposer {
     const { renderer } = this;
     const on = this.passes.filter((pass) => pass.enabled);
     const bloom = on.find((pass) => pass instanceof UnrealBloomPass);
-    renderer._effects = bloom ? { bloom: Math.min(2, bloom.strength * 0.5), bloom_from: bloom.threshold } : {};
+    const shade = on.find((pass) => pass instanceof ShadePass)?._shade;
+    renderer._effects = {
+      ...(bloom && { bloom: Math.min(2, bloom.strength * 0.5), bloom_from: bloom.threshold }),
+      ...(shade && { shade: Math.min(1, Math.max(0, shade.strength)), shade_radius: shade.radius }),
+    };
     const { autoClear } = renderer;
     on.filter((pass) => pass instanceof RenderPass).forEach((pass, i) => {
       renderer.autoClear = i === 0 || pass.clear;

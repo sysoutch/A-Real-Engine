@@ -32,6 +32,8 @@ struct Shared<'a> {
     materials: &'a Assets<Material>,
     meshes: &'a Assets<Mesh>,
     size: (u32, u32),
+    /// The first camera that draws at the size of the window, and that size.
+    on_window: Option<(usize, (u32, u32))>,
     quality: Quality,
     allowed: Environment,
     culling: Culling,
@@ -114,7 +116,8 @@ impl Renderer {
     pub(super) fn collect(
         &mut self,
         world: &mut World,
-        size: (u32, u32),
+        // The size of the picture, and that of the window if cameras may draw at that.
+        (size, window): ((u32, u32), Option<(u32, u32)>),
         (eye, grid): (Option<&Eye>, Option<PixelGrid>),
         // Draws the surroundings of the camera for reflections, small and plain.
         around: bool,
@@ -144,6 +147,13 @@ impl Renderer {
             kept.begin();
         }
         let versions = Versions::new(world);
+        // Something has to lie below.
+        let over = |(camera, ..): &Seer| camera.on_window && camera.clear.is_none();
+        let first = scene
+            .cameras
+            .iter()
+            .position(over)
+            .filter(|first| *first > 0);
         let shared = Shared {
             renderer: self,
             world,
@@ -152,6 +162,7 @@ impl Renderer {
             materials: world.resource(),
             meshes: world.resource(),
             size,
+            on_window: first.zip(window),
             quality: quality_of(world),
             allowed: allowed(world),
             culling,
@@ -321,6 +332,8 @@ impl Shared<'_> {
     /// Everything that one camera draws.
     fn view(&self, work: &mut Work, index: usize, seer: &Seer) -> View {
         let (camera, transform, own_light, sees) = seer;
+        let on_window = self.on_window.filter(|(first, _)| index >= *first);
+        let size = on_window.map_or(self.size, |(_, window)| window);
         let (around, allowed, quality) = (self.around, &self.allowed, &self.quality);
         let shines = |layers: &u32| layers & sees != 0;
         let sun = self.scene.suns.iter().find(|(_, layers)| shines(layers));
@@ -349,7 +362,7 @@ impl Shared<'_> {
         }
         let mut globals = self.renderer.globals(
             self.world,
-            self.size,
+            size,
             (camera, *transform, own_light.as_ref()),
             sun,
             shadows.then_some(&maps),
@@ -367,13 +380,13 @@ impl Shared<'_> {
         } else if index < LIT_VIEWS {
             let flat = &self.scene.flat;
             self.renderer
-                .light_sprites(&mut globals, flat, (camera, *transform), self.size, index);
+                .light_sprites(&mut globals, flat, (camera, *transform), size, index);
         }
         let (unit, far_is_small) = match camera.projection {
             Projection::Perspective { fov_y, .. } => {
-                (self.size.1 as f32 * 0.5 / (fov_y * 0.5).tan(), true)
+                (size.1 as f32 * 0.5 / (fov_y * 0.5).tan(), true)
             }
-            Projection::Orthographic { height, .. } => (self.size.1 as f32 / height, false),
+            Projection::Orthographic { height, .. } => (size.1 as f32 / height, false),
         };
         let sight = Sight {
             camera,
@@ -416,7 +429,9 @@ impl Shared<'_> {
             && (!waters.is_empty() || opaque.iter().any(|draw| draw.late));
         let glass = glass && quality.level > QualityLevel::Low && !around;
         // Glass shows what is behind it for any camera, such as those of pages.
-        let depth = (camera.sky || glass)
+        // There is none of the picture that is made to fit already.
+        let depth = on_window.is_none()
+            && (camera.sky || glass)
             && camera.near_plane.is_none()
             && !opaque.is_empty()
             && (occlusion
@@ -445,6 +460,7 @@ impl Shared<'_> {
             water: !waters.is_empty(),
             glass: depth && glass,
             occlusion: depth && occlusion,
+            on_window: on_window.is_some(),
             under_water: camera.sky && globals.counts.w > 0.5,
             globals,
             lamps,

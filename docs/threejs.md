@@ -68,6 +68,8 @@ its vectors.
   clips, filters and all ways to mix colors
 - **Pictures drawn into textures** with `WebGLRenderTarget`, for screens, mirrors
   and portals, and more cameras on top of the first one (`autoClear = false`)
+- **Sharp menus**: what an `OrthographicCamera` draws on top of the world, such as a score or a
+  menu, has the full resolution of the window, even if the world is drawn with less to be faster
 - **Order**: `renderOrder` and `depthTest: false`
 - **Light**: ambient, hemisphere, directional, point and spot lights, and shadows
 - **Movement**: `AnimationMixer`, clips, characters with bones, and curves
@@ -76,7 +78,9 @@ its vectors.
 - **Add-ons**: `GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils`,
   `RoundedBoxGeometry`, `RoomEnvironment`, `Sky`, `Octree`, `Capsule`, the
   controls Orbit, Map, Fly, FirstPerson, PointerLock and Drag, and
-  `EffectComposer` with `UnrealBloomPass`
+  `EffectComposer` with `UnrealBloomPass`, and `GTAOPass` or `SSAOPass` for darker corners
+  (*ambient occlusion*). `scene.userData.edgeBlend = 0.1` lets things melt into the ground
+  they stand on, over so many meters: that is the engine's own
 
 Files are looked for in the project: `loader.load("models/hero.glb")` is
 `models/hero.glb` in its folder.
@@ -266,7 +270,7 @@ The editor's console says so when a page uses something that has no effect here.
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.
-- **Effects** besides bloom are missing. So are `CubeCamera` and `clipIntersection`.
+- **Effects** besides bloom and ambient occlusion are missing. So are `CubeCamera` and `clipIntersection`.
 - **Loops over every pixel** or millions of numbers take much longer on computers
   and phones than in a browser, because scripts are not compiled there. Paint
   such images once and load them, or let a [worker](#work-beside-the-game) do it. A page may take up to a minute to begin.

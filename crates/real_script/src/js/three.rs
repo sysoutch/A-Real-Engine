@@ -214,6 +214,8 @@ pub(super) struct Shown {
     skies: HashMap<u32, u64>,
     /// What the scene had before.
     before: Option<Environment>,
+    /// What the page made of it: its ambient occlusion and its blended edges.
+    edges: (f32, f32),
 }
 
 fn shown(world: &mut World) -> Mut<'_, Shown> {
@@ -1248,6 +1250,7 @@ fn scene(world: &mut World, fields: &Fields) {
     }
     let environment = world.resource::<Environment>().clone();
     let (environment, light) = surroundings(world, fields, environment);
+    shown(world).edges = (environment.ambient_occlusion, environment.edge_blend);
     world.insert_resource(environment);
     world.insert_resource(light);
 }
@@ -1273,6 +1276,7 @@ fn camera_of(fields: &Fields) -> Camera {
         clear: Some(fields.vector("background").extend(alpha)),
         sky: fields.flag("sky"),
         near_plane: planes(&fields.numbers("near_plane")).first().copied(),
+        on_window: false,
         pixels_per_meter: 0.0,
     }
 }
@@ -1326,8 +1330,9 @@ fn surroundings(
     }
     environment.fog_density = fields.number("density", 0.0);
     environment.ambient = fields.number("mirrored", 0.0);
-    environment.ambient_occlusion = 0.0;
-    environment.edge_blend = 0.0;
+    environment.ambient_occlusion = fields.number("shade", 0.0);
+    environment.ambient_occlusion_radius = fields.number("shade_radius", 0.25);
+    environment.edge_blend = fields.number("edge_blend", 0.0);
     // Things in three.js mirror their surroundings, never each other.
     environment.reflections = false;
     environment.shadow_distance = fields.number("shadow_distance", 60.0);
@@ -1369,11 +1374,14 @@ fn over(world: &mut World, fields: &Fields) {
     let Some(layer) = fields.id("layer") else {
         return;
     };
+    let flat = camera_of(fields);
     let camera = Camera {
         order: fields.number("order", 2.0) as i32,
         clear: None,
         sky: false,
-        ..camera_of(fields)
+        // Mostly an interface, whose letters would be hard to read with few pixels.
+        on_window: matches!(flat.projection, Projection::Orthographic { .. }),
+        ..flat
     };
     let place = FixedMatrix(fields.matrix("camera"));
     let parts = (camera, place, Layers(layer), OwnLight(light_of(fields)));
@@ -1994,7 +2002,7 @@ fn leave(world: &mut World) {
     // A new scene has brought its own already.
     if let Some(before) = old.before {
         let mut environment = world.resource_mut::<Environment>();
-        if environment.ambient_occlusion == 0.0 && environment.edge_blend == 0.0 {
+        if (environment.ambient_occlusion, environment.edge_blend) == old.edges {
             *environment = before;
         }
     }

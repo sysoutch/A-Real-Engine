@@ -119,6 +119,11 @@ pub struct Camera {
     /// scene are left out then. For the numbers see [`Material::cuts`].
     #[serde(skip)]
     pub near_plane: Option<Vec4>,
+    /// Draws at the size of the window, whatever the resolution of the picture is, so that
+    /// an interface stays sharp. So do all cameras that come after it. Only for cameras
+    /// without a background that lie over others.
+    #[serde(skip)]
+    pub on_window: bool,
     /// For pixel art, how many of its pixels are a meter. An orthographic camera then draws
     /// one pixel for each of them and enlarges the picture by a whole number, so that all
     /// pixels are equally large in any window. `height` is met as closely as that allows.
@@ -185,6 +190,7 @@ impl Camera {
             clear: Some(Vec4::new(0.0, 0.0, 0.0, 1.0)),
             sky: true,
             near_plane: None,
+            on_window: false,
             pixels_per_meter: 0.0,
         }
     }
@@ -200,6 +206,7 @@ impl Camera {
             clear: Some(srgb(0.1, 0.11, 0.14)),
             sky: false,
             near_plane: None,
+            on_window: false,
             pixels_per_meter: 0.0,
         }
     }
@@ -1887,6 +1894,10 @@ pub struct Quality {
     /// way round, a weak phone would stand still before anything steps down.
     #[serde(skip)]
     pub starts_low: bool,
+    /// The share of the window's width and height that is drawn, in place of what
+    /// [`QualityPart::Resolution`] says, see [`Quality::set_resolution`].
+    #[serde(skip)]
+    pub own_resolution: Option<f32>,
     /// Only flat pictures are on the screen, as in a 2D game. They cost little
     /// and show every lost pixel, so they are drawn in full on every level. The
     /// engine finds this out from the cameras.
@@ -1904,6 +1915,7 @@ impl Default for Quality {
             auto_tune: false,
             auto_resolution: 1.0,
             starts_low: false,
+            own_resolution: None,
             flat: false,
             textures: TextureSize::Auto,
         }
@@ -1915,6 +1927,9 @@ impl Quality {
     pub const SLOWEST: f32 = 50.0;
     /// Seconds that it watches before it decides.
     pub const PATIENCE: f32 = 3.0;
+    /// The least and the most of the window's width and height that can be drawn.
+    pub const SMALLEST: f32 = 0.25;
+    pub const LARGEST: f32 = 2.0;
 
     /// What the scene asks for, cut down to what this level allows.
     pub fn limit(&self, environment: &Environment) -> Environment {
@@ -1989,6 +2004,9 @@ impl Quality {
 
     /// How much of the window's width and height is drawn now, 0 to 1.
     pub fn resolution(&self) -> f32 {
+        if let Some(share) = self.own_resolution {
+            return share;
+        }
         let share = match self.part(QualityPart::Resolution) {
             Detail::Off | Detail::Low => 0.5,
             Detail::Medium => 0.75,
@@ -1998,6 +2016,18 @@ impl Quality {
             true => share * self.auto_resolution,
             false => share,
         }
+    }
+
+    /// Draws so much of the window's width and height, from [`Quality::SMALLEST`] to
+    /// [`Quality::LARGEST`]. More than 1 is drawn larger and shrunk, which smooths
+    /// everything (*supersampling*). `None` goes with the quality again.
+    pub fn set_resolution(&mut self, share: Option<f32>) {
+        self.own_resolution = share.map(|share| share.clamp(Self::SMALLEST, Self::LARGEST));
+    }
+
+    /// Whether the size of the picture was chosen, so that nothing else may change it.
+    pub fn has_own_resolution(&self) -> bool {
+        self.own_resolution.is_some() || self.own_part(QualityPart::Resolution).is_some()
     }
 
     /// How large the picture is drawn, next to the window. It is stretched or
@@ -2234,6 +2264,13 @@ mod tests {
         assert!((quality.render_scale() - 0.8).abs() < 0.001);
         quality.flat = false;
         quality.set_part(QualityPart::Resolution, Some(Detail::High));
+        assert_eq!(quality.render_scale(), 1.0);
+        // A share of its own goes before all of that, and never beyond what is sensible.
+        quality.set_resolution(Some(1.5));
+        assert_eq!(quality.render_scale(), 1.5);
+        quality.set_resolution(Some(9.0));
+        assert_eq!(quality.render_scale(), Quality::LARGEST);
+        quality.set_resolution(None);
         assert_eq!(quality.render_scale(), 1.0);
         // Stepping down keeps the antialiasing. On a phone it is the cheap one.
         assert_eq!(quality.part(QualityPart::Antialiasing), Detail::High);

@@ -45,6 +45,43 @@ fn compile_prepares_without_showing() {
     assert_eq!(shown.iter(&app.world).count(), 0);
 }
 
+/// Dark corners, edges that melt into the ground, and a sun whose shadows follow the camera.
+#[test]
+fn the_engine_shades_corners_and_follows_the_sun() {
+    let (app, _) = run(
+        r#"
+        import * as THREE from "three";
+        import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+        import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+        const renderer = new THREE.WebGLRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+        renderer.shadowMap.enabled = true;
+        // Far from what the sun looks at, with a small area of shadows around the camera.
+        camera.position.set(100, 0, 0);
+        const sun = new THREE.DirectionalLight();
+        sun.position.set(0, 50, 0.01);
+        sun.castShadow = true;
+        Object.assign(sun.shadow.camera, { left: 90, right: 110, top: 10, bottom: -10 });
+        scene.add(sun, new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()));
+        scene.userData.edgeBlend = 0.2;
+        const shade = new GTAOPass(), picture = new EffectComposer(renderer);
+        shade.blendIntensity = 0.5;
+        shade.updateGtaoMaterial({ radius: 0.75 });
+        picture.addPass(shade);
+        picture.render();
+        renderer.render(scene, camera);
+        "#,
+        2,
+    );
+    let now = app.world.resource::<Environment>();
+    assert_eq!((now.ambient_occlusion, now.edge_blend), (0.5, 0.2));
+    assert_eq!(now.ambient_occlusion_radius, 0.75);
+    assert!(
+        (10.0..20.0).contains(&now.shadow_distance),
+        "{}",
+        now.shadow_distance
+    );
+}
+
 /// A loading picture stays until nothing is left out any more.
 #[test]
 fn compile_async_waits_for_what_is_missing() {

@@ -465,14 +465,33 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<Quality>().set_part(part, detail);
         Ok(())
     })
-    .function("quality.resolution", "", "How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full", |world, _| {
+    .function("quality.resolution", "", "How much of the window's width and height is drawn now: 1 is all of it. Texts and buttons are always drawn in full", |world, _| {
         Ok(world.resource::<Quality>().resolution())
+    })
+    .function("quality.set_resolution", "share", "Draws so much of the window's width and height, from 0.25 to 2: `0.5` is faster and softer, `1` is every pixel, and `2` draws twice as many each way and shrinks them, which smooths everything (known as *supersampling*) and costs the most. 0 goes with the quality again", |world, args| {
+        let share = args.number(0)?;
+        world.resource_mut::<Quality>().set_resolution((share > 0.0).then_some(share));
+        Ok(())
     })
     .function("quality.frame_limit", "", "How many pictures a second the game draws at most, 0 for as many as the display shows", |world, _| {
         Ok(world.resource::<FrameRate>().most as f32)
     })
     .function("quality.set_frame_limit", "most", "Draws at most about so many pictures a second, such as 30, 60 or 120: the nearest rate at which each stays on the display equally long, so 72 at 144 Hz. Saves power and keeps a computer or phone cool. 0 is as many as the display shows, or as the computer can after `quality.set_wait_for_display(false)`. The project's settings say what a game starts with", |world, args| {
         world.resource_mut::<FrameRate>().most = args.number(0)?.clamp(0.0, 1000.0).round() as u32;
+        Ok(())
+    })
+    .function("quality.paused_frame_limit", "", "How many pictures a second a paused game draws at most, 0 for as many as otherwise", |world, _| {
+        Ok(world.resource::<FrameRate>().in_pause as f32)
+    })
+    .function("quality.set_paused_frame_limit", "most", "Draws at most so many pictures a second while the game is paused, such as 30: after `time.set_speed(0)`, or while `quality.set_resting(true)` counts. A still picture behind a menu needs no more, and the computer stays cool. 0 is as many as otherwise", |world, args| {
+        world.resource_mut::<FrameRate>().in_pause = args.number(0)?.clamp(0.0, 1000.0).round() as u32;
+        Ok(())
+    })
+    .function("quality.is_resting", "", "Whether a script said that the game is paused, with `quality.set_resting`", |world, _| {
+        Ok(world.resource::<FrameRate>().rests)
+    })
+    .function("quality.set_resting", "on", "Tells the engine that the game is paused or shows a still menu, though its time goes on. Then the limit for paused games counts. Not needed after `time.set_speed(0)`", |world, args| {
+        world.resource_mut::<FrameRate>().rests = args.flag(0)?;
         Ok(())
     })
     .function("quality.wait_for_display", "", "Whether each picture waits for the display to begin its next turn, known as *vertical sync* or V-Sync", |world, _| {

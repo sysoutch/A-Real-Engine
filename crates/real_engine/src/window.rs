@@ -35,6 +35,7 @@ use crate::app::App;
 use crate::comeback::{Comeback, Step};
 use crate::input::Input;
 use crate::render::{Renderer, WindowSurface};
+use crate::time::Time;
 use crate::writing::{Clipboard, Helper};
 
 #[cfg(target_os = "linux")]
@@ -701,7 +702,8 @@ impl Runner {
     fn rate(&self) -> f32 {
         let state = self.app.world.resource::<WindowState>();
         let in_front = state.focused || cfg!(target_arch = "wasm32");
-        let most = self.app.world.resource::<FrameRate>().now(in_front) as f32;
+        let time = self.app.world.resource::<Time>();
+        let most = self.app.world.resource::<FrameRate>().now(in_front, time) as f32;
         even_rate(most, self.display())
     }
 
