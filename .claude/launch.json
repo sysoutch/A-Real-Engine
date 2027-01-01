@@ -4,14 +4,28 @@
     {
       "name": "web",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["web/serve.mjs"],
+      "runtimeArgs": [
+        "web/serve.mjs"
+      ],
       "port": 8080
     },
     {
       "name": "website",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["../a-real-engine-website/tools/serve.mjs", "8090"],
+      "runtimeArgs": [
+        "../a-real-engine-website/tools/serve.mjs",
+        "8090"
+      ],
       "port": 8090
+    },
+    {
+      "name": "progress",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/progress/serve.mjs",
+        "8096"
+      ],
+      "port": 8096
     }
   ]
 }

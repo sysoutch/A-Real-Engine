@@ -100,7 +100,7 @@ cargo fmt --check
 ```
 
 - The same with a page that shows how far it is: `node tools/progress/run.mjs full`, also `crates <name ...>`, `games [name ...]` (in Chrome) and `build [name ...]`.
-  The page is `target/progress/index.html` and needs no server. It lies in the `target` folder that Cargo uses.
+  The page is `target/progress/index.html` (in the `target` folder that Cargo uses). A browser needs no server for it, the app's Browser pane does: "progress" in `.claude/launch.json`.
 - Pictures of the editor: `cargo run --bin real_editor -- --shot <folder>`
 - Pictures of a demo: `cargo run --example coin_rush -- --shot <folder>`
 - Pictures of every menu and level of Coin rush, at any size and in both styles:
