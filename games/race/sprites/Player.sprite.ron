@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -30,10 +31,10 @@
     made: Some((
         from: 12646546572280302193,
         files: [
-            ("images/Player.png", 11577125383367917766),
-            ("images/Player_normal.png", 10622289734372985244),
-            ("images/Player_pixel.png", 14819874145871773426),
-            ("images/Player_pixel_normal.png", 16704981719390177630),
+            ("images/Player.png", 17480945278463606727),
+            ("images/Player_normal.png", 541306774810046684),
+            ("images/Player_pixel.png", 13267303802996761249),
+            ("images/Player_pixel_normal.png", 3963486721392712443),
         ],
     )),
 )

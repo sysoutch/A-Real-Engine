@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: None,
     looks: Both,
     pixels_per_meter: 82,
@@ -25,10 +26,10 @@
     made: Some((
         from: 3340645765560447254,
         files: [
-            ("images/Fan 6.png", 5295967028859147192),
-            ("images/Fan 6_normal.png", 9428394705956777949),
-            ("images/Fan 6_pixel.png", 2687999552107861007),
-            ("images/Fan 6_pixel_normal.png", 12590145235165695357),
+            ("images/Fan 6.png", 8864646622938601222),
+            ("images/Fan 6_normal.png", 13897126468194729414),
+            ("images/Fan 6_pixel.png", 16016156069810136816),
+            ("images/Fan 6_pixel_normal.png", 833245677305615835),
         ],
     )),
 )

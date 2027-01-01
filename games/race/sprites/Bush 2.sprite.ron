@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -30,10 +31,10 @@
     made: Some((
         from: 6299277188333905615,
         files: [
-            ("images/Bush 2.png", 2903870831113884833),
-            ("images/Bush 2_normal.png", 6131583483973424023),
-            ("images/Bush 2_pixel.png", 13142011237604086570),
-            ("images/Bush 2_pixel_normal.png", 11147194711923481601),
+            ("images/Bush 2.png", 17707859584071555828),
+            ("images/Bush 2_normal.png", 1970719722562919606),
+            ("images/Bush 2_pixel.png", 7845913498760373578),
+            ("images/Bush 2_pixel_normal.png", 11751814202883439490),
         ],
     )),
 )

@@ -5,7 +5,7 @@
             name: Some("Rival 3"),
             components: {
                 "Sprite": (image:Some("images/Rival 3.png"),size:(5.5,4.9166665),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
-                "SpriteViews": (columns:14,rows:6,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,size_steps:0,pose:0,origin:(-0.0,-0.14344478),reach:(1.1090813,2.6000001),below:0.5111375,depth:5.6232247,smooth:true),
+                "SpriteViews": (columns:14,rows:6,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,squeeze:0.0,size_steps:0,pose:0,origin:(-0.0,-0.14344478),reach:(1.1090813,2.616),below:0.5111375,depth:5.6232247,smooth:true),
             },
         ),
     ],

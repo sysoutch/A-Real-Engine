@@ -3,6 +3,11 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Pictures made anew, and keys held at the start
+
+- The models of Coin rush, the sprites of the Platformer, of 2D presets, Hybrid and Race, and all previews of presets show the new cars, figures and hair (Taskitty 432). Race and Hybrid were played for pictures.
+- `Input` only noted changes from the first `take_changes` on, so a key pressed before the first picture was never heard: in the race, the car stood until W was pressed again. The first call now gives what is held. That moves, but presses no button (Taskitty 433). Tests in `input.rs` and `real_input`.
+
 ## 2027-01-01: Hair
 
 - Taskitty 430, `real_props/src/figure/hair.rs`. A hairstyle is a list of locks, which are lines over the head, and `Figure.hair_look` says what each becomes: Cartoon (one smooth shape that ends in a point, the usual one),

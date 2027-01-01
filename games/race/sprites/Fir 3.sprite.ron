@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -30,10 +31,10 @@
     made: Some((
         from: 2771472828059889461,
         files: [
-            ("images/Fir 3.png", 4405451289980394708),
-            ("images/Fir 3_normal.png", 2579937082915167695),
-            ("images/Fir 3_pixel.png", 3429635977323337239),
-            ("images/Fir 3_pixel_normal.png", 12025419264855732771),
+            ("images/Fir 3.png", 3266174217601007470),
+            ("images/Fir 3_normal.png", 5939778760170043407),
+            ("images/Fir 3_pixel.png", 15976955241253945008),
+            ("images/Fir 3_pixel_normal.png", 11919439459809348882),
         ],
     )),
 )

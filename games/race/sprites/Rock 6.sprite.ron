@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: None,
     looks: Both,
     pixels_per_meter: 38,
@@ -25,10 +26,10 @@
     made: Some((
         from: 7369313600221424633,
         files: [
-            ("images/Rock 6.png", 15034399931447430595),
-            ("images/Rock 6_normal.png", 3170714645919259831),
-            ("images/Rock 6_pixel.png", 13158263649588163991),
-            ("images/Rock 6_pixel_normal.png", 7277890948755477679),
+            ("images/Rock 6.png", 7984277489650178178),
+            ("images/Rock 6_normal.png", 11690549135459751141),
+            ("images/Rock 6_pixel.png", 3898325462958417879),
+            ("images/Rock 6_pixel_normal.png", 10232814873501561774),
         ],
     )),
 )

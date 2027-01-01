@@ -5,7 +5,7 @@
             name: Some("Bush"),
             components: {
                 "Sprite": (image:Some("images/Bush.png"),size:(2.1818182,2.090909),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
-                "SpriteViews": (columns:44,rows:2,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,size_steps:0,pose:0,origin:(-0.0,-0.2621101),reach:(1.0005863,0.9268849),below:0.2389703,depth:2.5089767,smooth:true),
+                "SpriteViews": (columns:44,rows:2,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,squeeze:0.0,size_steps:0,pose:0,origin:(-0.0,-0.2621101),reach:(1.0005863,0.9268849),below:0.2389703,depth:2.5089767,smooth:true),
             },
         ),
     ],

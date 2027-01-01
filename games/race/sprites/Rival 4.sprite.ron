@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -30,10 +31,10 @@
     made: Some((
         from: 6566939221459580000,
         files: [
-            ("images/Rival 4.png", 14804601507587557907),
-            ("images/Rival 4_normal.png", 11996774929869114631),
-            ("images/Rival 4_pixel.png", 17546452067279647747),
-            ("images/Rival 4_pixel_normal.png", 674241910734310830),
+            ("images/Rival 4.png", 3658628867591203026),
+            ("images/Rival 4_normal.png", 5768928638097662757),
+            ("images/Rival 4_pixel.png", 9370498361116753492),
+            ("images/Rival 4_pixel_normal.png", 1746139351616184780),
         ],
     )),
 )

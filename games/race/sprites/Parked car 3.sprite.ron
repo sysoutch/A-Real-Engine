@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -17,7 +18,7 @@
     looks: Both,
     pixels_per_meter: 30,
     pixel_art: (
-        pixels_per_meter: 8,
+        pixels_per_meter: 7,
         colors: 28,
         outline: true,
         brightness: 0.0,
@@ -28,12 +29,12 @@
     ),
     by_itself: true,
     made: Some((
-        from: 5856647297928583163,
+        from: 9487582104530535122,
         files: [
-            ("images/Parked car 3.png", 14834375893791327608),
-            ("images/Parked car 3_normal.png", 9525689751520154539),
-            ("images/Parked car 3_pixel.png", 18319333225397279915),
-            ("images/Parked car 3_pixel_normal.png", 11789603855997853253),
+            ("images/Parked car 3.png", 17570449882497687209),
+            ("images/Parked car 3_normal.png", 4259260734352143661),
+            ("images/Parked car 3_pixel.png", 7542797531158757590),
+            ("images/Parked car 3_pixel_normal.png", 16516148704299480448),
         ],
     )),
 )

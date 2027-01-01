@@ -5,7 +5,7 @@
             name: Some("Parked car"),
             components: {
                 "Sprite": (image:Some("images/Parked car.png"),size:(5.3333335,5.1666665),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
-                "SpriteViews": (columns:34,rows:3,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,size_steps:0,pose:0,origin:(-0.0,-0.6237234),reach:(1.100425,2.4),below:0.0,depth:6.3000226,smooth:true),
+                "SpriteViews": (columns:34,rows:3,sides:24,heights:3,lowest:0.0,highest:60.0,mirrored:false,blend:0.6,squeeze:0.0,size_steps:0,pose:0,origin:(-0.0,-0.6237234),reach:(1.100425,2.416),below:0.0,depth:6.3000226,smooth:true),
             },
         ),
     ],

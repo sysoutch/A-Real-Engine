@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -30,10 +31,10 @@
     made: Some((
         from: 8726517332803172856,
         files: [
-            ("images/Tree.png", 13889211898477123534),
-            ("images/Tree_normal.png", 4387270663333451658),
-            ("images/Tree_pixel.png", 14217869014666919331),
-            ("images/Tree_pixel_normal.png", 17436202604340566288),
+            ("images/Tree.png", 5517620382185530637),
+            ("images/Tree_normal.png", 2305189325699671784),
+            ("images/Tree_pixel.png", 18108812886708847760),
+            ("images/Tree_pixel_normal.png", 1989118219179207313),
         ],
     )),
 )

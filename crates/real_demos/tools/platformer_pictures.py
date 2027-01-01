@@ -10,6 +10,7 @@ A picture is kept as a JPEG for its colors and a PNG for what is see-through,
 which together are much smaller than one PNG.
 """
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -24,7 +25,7 @@ OUT = ROOT / "crates/real_demos/src/platformer/pictures"
 MODELS = ROOT / "target/things"
 PAINTINGS = ROOT / "crates/real_demos/paintings"
 RUSH = ROOT / "games/coin_rush/models"
-PROGRAMS = ROOT / "target/release/examples"
+PROGRAMS = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release/examples"
 
 # Pixels in one meter.
 FINE, COARSE = 96, 16

@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -30,10 +31,10 @@
     made: Some((
         from: 15490217287342572345,
         files: [
-            ("images/Parked car.png", 13932813158661169100),
-            ("images/Parked car_normal.png", 3431693225827300820),
-            ("images/Parked car_pixel.png", 6916475749059644407),
-            ("images/Parked car_pixel_normal.png", 8141150552705750652),
+            ("images/Parked car.png", 11209908153599494359),
+            ("images/Parked car_normal.png", 6383357893566200369),
+            ("images/Parked car_pixel.png", 12159822529219320150),
+            ("images/Parked car_pixel_normal.png", 2011076588465217284),
         ],
     )),
 )

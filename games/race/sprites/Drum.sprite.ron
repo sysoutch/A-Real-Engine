@@ -8,6 +8,7 @@
     shade: 0.0,
     show: Still,
     directions: One,
+    mirrored: false,
     views: Some((
         sides: 24,
         heights: 3,
@@ -30,10 +31,10 @@
     made: Some((
         from: 2700616810793953132,
         files: [
-            ("images/Drum.png", 212688136384454060),
-            ("images/Drum_normal.png", 13253174213672645221),
-            ("images/Drum_pixel.png", 10997966638733853366),
-            ("images/Drum_pixel_normal.png", 6695913282589883805),
+            ("images/Drum.png", 18272503488865196445),
+            ("images/Drum_normal.png", 10070930363802038413),
+            ("images/Drum_pixel.png", 11463598811984393662),
+            ("images/Drum_pixel_normal.png", 2847760026602536023),
         ],
     )),
 )

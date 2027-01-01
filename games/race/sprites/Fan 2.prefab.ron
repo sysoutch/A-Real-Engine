@@ -4,7 +4,7 @@
         (
             name: Some("Fan 2"),
             components: {
-                "Sprite": (image:Some("images/Fan 2.png"),size:(0.6956522,1.4347826),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
+                "Sprite": (image:Some("images/Fan 2.png"),size:(0.72727275,1.4090909),color:(1.0,1.0,1.0,1.0),region:(0.0,0.0,1.0,1.0),flip_x:false,flip_y:false,unlit:false),
                 "Standing": (turns:true,lean:0.5),
             },
         ),
