@@ -70,68 +70,9 @@ name, and turns it around its hinge or axle.
 
 ### Models made of geometry nodes
 
-Some models are easier to describe as steps than as parts: a fence along a line, stairs, a
-railing, a pipe, a tower. Such a list of connected steps is called a **node graph**, and
-building a model with it is called **procedural modeling**: change one value, and the whole
-model is built again to fit.
-
-![Stairs in the Nodes tab](https://arealengine.com/img/docs/geometry-nodes.webp "How stairs are built: a step, a row of places, and a copy on each")
-
-1. In the Assets tab choose **Add**, then **New geometry nodes…**, and give it a name. It
-   opens in the **Nodes** tab, which offers a few shapes to begin with.
-2. Drag from the dot at the right of a node to add the next step. The list only offers what
-   fits there. What arrives at the node **Result** is the finished model.
-3. Watch the model beside the graph: drag to turn it, and use the wheel to come closer. The
-   button with the pointer shows what the selected node makes instead. That helps to
-   find the step where something goes wrong.
-4. Values that objects should be able to change are **variables**: add them at the left with
-   the plus, or right-click a socket. With **Show in the inspector** every
-   object can have its own.
-5. Choose **To the scene**, or drag the file from the Assets tab into the scene, as often as
-   you like.
-
-A wire made of dashes carries a value that differs for each place of a shape, such as noise
-that makes a ball into a rock. Everything is written into the file at once, and **Ctrl+Z**
-takes a step back.
-
-An assistant can do all of it for you: "Make a fence of geometry nodes whose path and
-height I can change." It uses the tool `geometry_from_markdown` and puts the file into
-`models`, such as `fence.geometry.ron`. Without an assistant in the editor, choose
-**As text** in the Nodes tab, copy the description for the AI of your choice, and paste
-its answer there.
-
-A **curve** is a line through points. Choose the object to see its points in the scene:
-drag one to move it level, or drag a plus to add one. Click a point for arrows, which also
-move it up and down. **Delete** takes the chosen point away, and **Esc** lets go of it.
-
-Add the component **Mesh Collider** to make such a model solid.
-
-Scripts change the variables of an object while the game runs, such as a fence that grows
-or a bridge that follows its builder:
-
-```lua
-function Fence:update(dt)
-    self.height = math.min(self.height + dt, 2)
-    self.entity:set_geometry("height", self.height)
-end
-```
-
-```ts
-fence.setGeometry("wood", "#3fae2a");
-fence.setGeometry("path", [vec(0, 0, 0), vec(4, 0, 1)]);  // a curve is a list of places
-fence.setGeometry("height");                              // as in the file again
-const height = fence.getGeometry("height");
-```
-
-In C#, these are `Entity.SetGeometry("height", 2)` and `Entity.GetGeometry("height").Number`,
-and nodes for scripts have both under **Geometry nodes**. The names are those of the
-variables in the Nodes tab, also of ones that are not shown in the inspector.
-
-The new model is built in the background, so the game does not wait for it: it shows a
-moment later, and large ones follow in larger steps. An object that a script has just made
-with `spawn` has the right values from the first picture. To stretch something evenly, change its `scale`
-instead, which costs nothing. And with a **Mesh Collider**, physics has to learn the new form
-each time, so change large solid models now and then, and not in every frame.
+A fence along a line, stairs, a pipe or a tower are easier to describe as steps than as
+parts: change one value, and the whole model is built again to fit. That is what
+[geometry nodes](geometry-nodes.md) are for. They have a guide of their own.
 
 ### With an AI model in URage Now
 

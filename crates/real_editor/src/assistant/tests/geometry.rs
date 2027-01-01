@@ -57,3 +57,51 @@ fn an_assistant_builds_a_model_of_geometry_nodes() {
     let outside = json!({ "file": "../gate", "markdown": EXAMPLE });
     assert!(hands.run("geometry_from_markdown", outside).is_err());
 }
+
+#[test]
+fn geometry_nodes_become_a_model_file() {
+    let folder = Folder::new("geometry-saved");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "kind": "3D", "game": "Empty" }),
+    );
+    hands.ok(
+        "material_set",
+        json!({ "material": "materials/red.material.ron", "change": "(color: (0.8, 0.1, 0.1, 1.0))" }),
+    );
+    let markdown = "# Post\n## Variables\n- height: number = 1, shown\n## Steps\n\
+                    - round = cylinder(height: height)\n\
+                    - cap = material(shape: box(), material: \"materials/red.material.ron\")\n\
+                    - result(shape: join shapes(shape_1: round, shape_2: cap))\n";
+    hands.ok("geometry_from_markdown", json!({ "markdown": markdown }));
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "name": "Post", "components": {
+            "GeometryNodes": "(file: \"models/post.geometry.ron\", settings: {\"height\": Number(3.0)})" } }] }),
+    );
+    hands.ok("model_save", json!({ "object": "Post", "name": "pole" }));
+    let read = |name: &str| {
+        let file = std::fs::read(folder.0.join("models").join(name)).unwrap();
+        real_engine::model::Model::from_bytes(&file).unwrap()
+    };
+    let (full, simple) = (read("pole.glb"), read("pole_low.glb"));
+    let triangles = |model: &real_engine::model::Model| -> usize {
+        model
+            .meshes
+            .iter()
+            .map(|(_, mesh)| mesh.indices.len() / 3)
+            .sum()
+    };
+    assert!(triangles(&simple) < triangles(&full));
+    assert_eq!((full.meshes.len(), full.materials.len()), (2, 2));
+    // With the height of the object, not that of the file.
+    let places = full.meshes.iter().flat_map(|(_, mesh)| &mesh.vertices);
+    let high = places.map(|vertex| vertex.position[1]).fold(0.0, f32::max);
+    assert!((high - 1.5).abs() < 0.01, "{high}");
+    let red = full
+        .materials
+        .iter()
+        .any(|(_, one)| one.material.color.x > one.material.color.y * 4.0);
+    assert!(red);
+}

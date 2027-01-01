@@ -360,9 +360,12 @@ impl Workspace {
             None => {
                 let save = Action::MakePrefab(id);
                 item(ui, icons::PACKAGE, "Save as prefab", "", save);
-                if crate::workspace::can_be_replaced(&node) {
+                let is_replaceable = crate::workspace::can_be_replaced(&node);
+                if is_replaceable || node.components.contains_key("GeometryNodes") {
                     let save = Action::SaveModel(id);
                     item(ui, icons::FLOPPY_DISK, "Save as model (.glb)", "", save);
+                }
+                if is_replaceable {
                     self.replace_menu(ui, id, "", actions);
                 }
             }

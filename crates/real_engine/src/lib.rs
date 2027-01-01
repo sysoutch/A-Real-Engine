@@ -53,14 +53,15 @@ pub mod prelude {
         Culling, DayTime, Detail, DirectionalLight, DrawOrder, DrawTurn, Drawing, EdgeBlend,
         Environment, Fake3dShown, FineGround, FogShape, FrameStats, FullShadow, Image,
         ImageCompression, Layers, Light2d, Light2dKind, Line, Lines, Look, LookPreset, LowPoly,
-        Material, Mesh, MeshRenderer, MirroredColors, NoShadow, NormalImages, OnlyShadow, Overlay,
-        OverlayQuad, OwnLight, PathEdge, PathPlaces, PathShape, PictureCamera, PixelImages,
-        PlainLight, PointLight, Presence, Projection, Quality, QualityLevel, QualityPart, Road,
-        ScreenCopy, Season, ShadePattern, Shader, ShaderField, ShaderKind, ShaderList,
-        ShaderProgram, ShaderValue, ShaderValues, ShadersAhead, Shades2d, Shadow2d, SimpleMeshes,
-        SkyPreset, Skybox, SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite, SpriteFoot,
-        SpriteViews, Standing, Stencil, StencilChange, StencilTest, Surface, TextureSize,
-        TileBlock, Tint, TrailKind, Transparency, Unshown, Uploads, UsedShaders, ViewMode, Weather,
+        Material, Mesh, MeshRenderer, MirroredColors, MirroredPicture, NoShadow, NormalImages,
+        OnlyShadow, Overlay, OverlayQuad, OwnLight, PathEdge, PathPlaces, PathShape, PictureCamera,
+        PixelImages, PlainLight, PointLight, Presence, Projection, Quality, QualityLevel,
+        QualityPart, Road, ScreenCopy, Season, ShadePattern, Shader, ShaderField, ShaderKind,
+        ShaderList, ShaderProgram, ShaderValue, ShaderValues, ShadersAhead, Shades2d, Shadow2d,
+        SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite,
+        SpriteFoot, SpriteViews, Standing, Stencil, StencilChange, StencilTest, Surface,
+        TextureSize, TileBlock, Tint, TrailKind, Transparency, Unshown, Uploads, UsedShaders,
+        ViewMode, Weather,
     };
     pub use crate::time::Time;
     pub use crate::transform::{FixedMatrix, Generated, GlobalTransform, Transform};

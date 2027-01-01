@@ -38,6 +38,7 @@ mod nodes;
 mod points;
 mod reader;
 mod shape;
+mod simple;
 mod stored;
 #[cfg(test)]
 mod tests;

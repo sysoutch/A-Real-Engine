@@ -15,6 +15,7 @@ use super::glsl::Picture;
 use crate::data::{map, Data};
 
 mod ahead;
+mod mirror;
 
 /// The files that scripts can import without having them.
 pub(super) const FILES: &[(&str, &str)] = &[
@@ -756,6 +757,7 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
         "copy" => copy_screen(world, &fields),
         "pictures" => return Ok(waiting(world)),
         "cube" => return cube(world, &fields),
+        "mirror" => return mirror::mirror(world, &fields),
         "free" => ids().for_each(|layer| free(world, layer)),
         "lights" => {
             if let Some(Data::Number(layer)) = values.first() {
@@ -1062,7 +1064,9 @@ fn material(world: &mut World, fields: &Fields) -> Material {
         made.normal_texture = image("bumps");
         made.surface_texture = image("surface");
         made.emissive_texture = image("glow_map");
-        made.params.z = fields.number("bump_strength", 1.0);
+        if let Ok(scale) = <[f32; 2]>::try_from(fields.numbers("bump_scale")) {
+            made.bump_scale = scale.into();
+        }
     }
     made.double_sided = fields.flag("both_sides");
     let holes = fields.number("holes", 0.0);
@@ -1346,10 +1350,24 @@ fn surroundings(
     };
     environment.skybox.image = picture;
     environment.skybox.image_brightness = fields.number("sky_light", 1.0);
-    (environment, light_of(fields))
+    let light = light_of(world, fields);
+    (environment, light)
 }
 
-fn light_of(fields: &Fields) -> PlainLight {
+/// The image that smooth things mirror, or whether that is the picture of the sky.
+fn picture_of(world: &mut World, fields: &Fields) -> MirroredPicture {
+    let strength = fields.number("mirror_light", 1.0);
+    let image = fields
+        .id("mirror")
+        .and_then(|id| shown(world).images.get(&id).copied());
+    match image {
+        Some(image) => MirroredPicture::Image(image, strength),
+        None if fields.has("mirror_light") => MirroredPicture::Sky(strength),
+        None => MirroredPicture::None,
+    }
+}
+
+fn light_of(world: &mut World, fields: &Fields) -> PlainLight {
     let fog = match (fields.has("fog_far"), fields.flag("squared")) {
         (true, _) => FogShape::Between(
             fields.number("fog_near", 0.0),
@@ -1367,6 +1385,7 @@ fn light_of(fields: &Fields) -> PlainLight {
             above: fields.vector("around"),
             middle: fields.vector("horizon"),
             below: fields.vector("lowest"),
+            picture: picture_of(world, fields),
         }),
     }
 }
@@ -1386,7 +1405,8 @@ fn over(world: &mut World, fields: &Fields) {
         ..flat
     };
     let place = FixedMatrix(fields.matrix("camera"));
-    let parts = (camera, place, Layers(layer), OwnLight(light_of(fields)));
+    let light = OwnLight(light_of(world, fields));
+    let parts = (camera, place, Layers(layer), light);
     let known = shown(world).overlays.get(&layer).copied();
     match known.and_then(|known| world.get_entity_mut(known).ok()) {
         Some(mut entity) => {

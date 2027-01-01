@@ -134,6 +134,7 @@ pub(super) fn same_besides_numbers(one: &Material, other: &Material) -> bool {
         && one.extra == other.extra
         && one.outline == other.outline
         && (one.uv, one.uv_slant) == (other.uv, other.uv_slant)
+        && one.bump_scale == other.bump_scale
         && one.depth_offset == other.depth_offset
         && one.cuts == other.cuts
         && one.views == other.views
@@ -353,6 +354,7 @@ impl Renderer {
                 },
             ),
             cuts,
+            bumps: material.bump_scale.extend(0.0).extend(0.0),
         };
         let has_numbers = shader.is_some_and(|(shader, _)| shader.whole.is_some());
         let besides = has_numbers.then(|| {

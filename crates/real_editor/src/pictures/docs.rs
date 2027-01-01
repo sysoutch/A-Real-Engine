@@ -140,6 +140,9 @@ impl Robot {
                 self.workspace().run(Action::Delete);
             }
         }
+        // New scenes are as light as it is outside, and pictures would be dark in the evening.
+        let day = json!({ "time": "Day", "season": "Summer", "weather": "Fair" });
+        self.tool("time_set", day)?;
         self.wait(1);
         Ok(())
     }
@@ -897,7 +900,72 @@ fn geometry_nodes(robot: &mut Robot, folder: &Path) -> Done {
     robot.save_picture(&folder.join("stairs.png"))?;
     robot.workspace().give_room(crate::alone::Room::Panel, None);
     robot.wait(2);
-    Ok(())
+    grown_models(robot, folder)
+}
+
+/// Where the geometry nodes of the library are described.
+const GROWN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../games/tools/library/geometry"
+);
+
+/// All models of geometry nodes in the library beside each other, and the fence with
+/// the points of its line and its values.
+fn grown_models(robot: &mut Robot, folder: &Path) -> Done {
+    robot.empty_scene("grown")?;
+    stage(robot)?;
+    let rough = "(surface: Lit, color: (1.0, 1.0, 1.0, 1.0), params: (0.0, 0.85, 0.0, 0.0))";
+    robot.write("materials/rough.material.ron", rough)?;
+    let places = [
+        ("round-tower", "Tower", [-5.2, 0.0, -2.0], 180.0, ""),
+        (
+            "rope-bridge",
+            "Bridge",
+            [0.2, 0.55, -2.2],
+            90.0,
+            "\"length\": Number(6.0), \"sag\": Number(0.4)",
+        ),
+        ("stairs", "Stairs", [5.2, 0.0, 0.0], 0.0, ""),
+        ("pipe", "Pipe", [-3.6, 0.0, 1.6], 0.0, ""),
+        ("wooden-fence", "Wooden fence", [1.4, 0.0, 3.2], 0.0, ""),
+        (
+            "stone-wall",
+            "Wall",
+            [1.6, 0.0, 0.5],
+            0.0,
+            "\"height\": Number(0.8)",
+        ),
+    ];
+    let mut objects = Vec::new();
+    for (name, title, at, turn, settings) in places {
+        let graph = std::fs::read_to_string(format!("{GROWN}/{name}.geometry.ron"));
+        let file = format!("models/{name}.geometry.ron");
+        robot.write(&file, &graph.map_err(|error| error.to_string())?)?;
+        let nodes = format!(
+            "(file: {file:?}, material: \"materials/rough.material.ron\", settings: {{{settings}}})"
+        );
+        objects.push(json!({
+            "name": title, "position": at, "rotation": [0.0, turn, 0.0],
+            "components": { "GeometryNodes": nodes }
+        }));
+    }
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    robot.workspace().selection.clear();
+    let look = json!({ "target": [0.2, 1.3, -0.6], "distance": 10.5, "yaw": 0.0, "pitch": -13.0 });
+    robot.tool("view_look", look)?;
+    robot
+        .workspace()
+        .give_room(crate::alone::Room::Window, Some(Tab::Scene));
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("grown.png"))?;
+    robot.workspace().give_room(crate::alone::Room::Panel, None);
+
+    let fence = find_by_name(&robot.workspace().document, "Wooden fence").ok_or("no fence")?;
+    robot.workspace().select(fence, false);
+    let look = json!({ "object": fence, "distance": 6.0, "yaw": 20.0, "pitch": -24.0 });
+    robot.tool("view_look", look)?;
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("fields.png"))
 }
 
 fn models(robot: &mut Robot, folder: &Path) -> Done {

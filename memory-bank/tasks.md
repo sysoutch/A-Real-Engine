@@ -232,7 +232,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] Presets with worlds of their own in 2D and 3D, pictures of 2D presets from 3D models (Taskitty 252)
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [x] EDIT-25 A click on a message in the Console selects its object and shows it in the Hierarchy
-- [~] EDIT-26 Geometry nodes: models built by a graph that stays editable (Taskitty 345, design in `geometry-nodes.md`). The core `real_geometry` and the component `GeometryNodes` for scenes with its fields in the Inspector, the points of curves in the scene, the tools for assistants and the tab to connect them with the mouse are done. Open: values from scripts, starter graphs, "Turn into a model", a guide of its own
+- [x] EDIT-26 Geometry nodes: models built by a graph that stays editable (Taskitty 345, design in `geometry-nodes.md`). The core `real_geometry` and the component `GeometryNodes` for scenes with its fields in the Inspector, the points of curves in the scene, the tools for assistants and the tab to connect them with the mouse are done, also values from scripts, models to start from in the library, "Save as model", a version with fewer sides for the low-poly look and a guide
 - [~] EDIT-10 Tilemap, particle and animation editors (tilemaps done)
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders

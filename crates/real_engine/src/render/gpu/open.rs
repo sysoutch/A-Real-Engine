@@ -452,6 +452,7 @@ impl Renderer {
             resized: 0,
             sky: SkyImage {
                 source: None,
+                is_mirror: false,
                 view: white.clone(),
                 bound: None,
                 known: HashMap::new(),

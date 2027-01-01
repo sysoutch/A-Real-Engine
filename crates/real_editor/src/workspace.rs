@@ -2,6 +2,7 @@
 
 mod files;
 mod frame;
+mod geometry_model;
 mod place;
 mod prefab;
 

@@ -11,6 +11,12 @@
 - The realistic room is a starter project for games in first person
 - Cars of the kart starter come back on land after they drove into water, also where it is shallow. In the race they come back onto the road
 
+**Models made of geometry nodes**
+- Connect steps in the tab Nodes, and the engine builds a model from them: a fence along a line, stairs, a pipe, a tower
+- Each object sets its own values in the Inspector, and the points of a line are dragged in the scene
+- Scripts change them while the game runs, such as a fence that grows
+- The library has models to start from, assistants write them from a description, and "Save as model" makes a normal model file
+
 **Day, night and weather**
 - New 3D scenes start as light as it is outside your window. Switch between morning, day, evening and night with one click
 - Seasons, rain, storms, snow and fog. Time can go on by itself while a game runs, or follow the clock of whoever plays
@@ -33,6 +39,7 @@
 - Even movement on fast displays: the frame rate fits the display
 - Pixel-perfect 2D: pixel art is enlarged by whole numbers and moves without flicker
 - Roads can have red and white curbs that follow the bends
+- Smooth things in pages for three.js mirror the surroundings sharply, and rough ones blurred
 - Pages for three.js make their own sound, and can wait until everything shows before a match begins
 - Pages for three.js that hold the mouse give it back with Escape on computers too, so that their pause menus open
 
@@ -40,6 +47,9 @@
 - Bounced light also shows while a game plays in the editor
 - In browsers, things with a shader of their own have their colors from the start, and are no longer black or white at first
 - A large model that a script changes while it plays, such as a growing fence, a prop, a plant or a vehicle, no longer disappears for a moment
+- Normal maps of pages for three.js bend the right way, also of models and with a negative `normalScale`
+- Bumpy surfaces no longer show small dots along the edges of their triangles
+- People and vehicles look right from afar: they no longer turn into their simple shapes
 - Chipped paint on drums looks deeper instead of raised
 - A message that the host sends to a player who just joined arrives, also while that player still loads the scene
 - On Linux, the system no longer says that a busy game or editor does not respond

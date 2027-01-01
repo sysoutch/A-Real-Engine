@@ -53,10 +53,14 @@ struct Point {
     time: f32,
 };
 
+// Where on the image the middle of the pixel is. `at.uv` can lie beside it at the
+// edges of triangles, and then bumps would show dots there.
+var<private> glue_spot: vec2<f32>;
+
 // Turns the normal by a direction as normal maps have it: X to the right of the
 // image, Y to its top, Z out of the surface.
 fn bumped(at: Place, direction: vec3<f32>) -> vec3<f32> {
-    return bend_normal(at.normal, at.world, at.uv, direction);
+    return bend_normal(at.normal, at.world, glue_spot, direction);
 }
 
 // How a direction in the world looks on the screen: X to the right and Y down,
@@ -124,6 +128,7 @@ fn vs_own_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> GlueVaryings {
 }
 
 fn glue_place(in: GlueVaryings, front: bool) -> Place {
+    glue_spot = in.spot;
     var at: Place;
     let to_camera = globals.camera.xyz - in.world;
     at.world = in.world;

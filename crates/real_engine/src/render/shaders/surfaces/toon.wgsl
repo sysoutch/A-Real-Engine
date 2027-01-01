@@ -58,7 +58,7 @@ fn toon_surface(in: Varyings, front: bool) -> LitSurface {
     let base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
     let bump = read_bump(textureSample(normal_texture, color_sampler, in.uv).xyz);
     let glow = textureSample(emissive_texture, color_sampler, in.uv).rgb * material.emissive.rgb;
-    let bent = bend_normal(geometric, in.world, in.uv, vec3<f32>(bump.xy, max(bump.z, 0.01)));
+    let bent = bend_normal(geometric, in.world, in.spot, vec3<f32>(bump.xy * material.bumps.xy, max(bump.z, 0.01)));
     let n = select(bent, geometric, low_poly());
     return LitSurface(base, n, geometric, 0.0, 1.0, 1.0, glow, 0.0);
 }

@@ -754,7 +754,7 @@ impl ShaderProgram {
              @builtin(position) clip: vec4<f32>,\n\
              @location(0) world: vec3<f32>,\n\
              @location(1) normal: vec3<f32>,\n\
-             @location(2) @interpolate(perspective, centroid) uv: vec2<f32>,\n\
+             @location(2) uv: vec2<f32>,\n\
              @location(3) color: vec4<f32>,\n\
              @location(4) origin: vec3<f32>,\n\
              @location(5) @interpolate(flat) object: vec3<f32>,"

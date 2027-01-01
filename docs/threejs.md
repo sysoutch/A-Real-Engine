@@ -72,6 +72,8 @@ its vectors.
   menu, has the full resolution of the window, even if the world is drawn with less to be faster
 - **Order**: `renderOrder` and `depthTest: false`
 - **Light**: ambient, hemisphere, directional, point and spot lights, and shadows
+- **Reflections**: smooth materials mirror `scene.environment`, which is an image of the surroundings,
+  six images, or a small scene that `PMREMGenerator` bakes. Rough ones mirror it blurred
 - **Movement**: `AnimationMixer`, clips, characters with bones, and curves
 - **Clicks and touches**: `Raycaster`, and events for mouse, fingers and keys. A page
   that holds the mouse gives it back with Escape, as in browsers

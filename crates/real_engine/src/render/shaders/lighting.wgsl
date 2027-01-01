@@ -87,7 +87,9 @@ fn light_term(
     let a = roughness * roughness;
     let a2 = a * a;
     let d = nh * nh * (a2 - 1.0) + 1.0;
-    let distribution = a2 / (3.14159 * d * d + 0.00001);
+    // Dims the sun on very smooth things. Pages for three.js want all of it.
+    let dimmed = select(0.00001, 0.0000000001, globals.fog.w > 0.5);
+    let distribution = a2 / (3.14159 * d * d + dimmed);
     let k = (roughness + 1.0) * (roughness + 1.0) / 8.0;
     let visibility = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
     let f0 = mix(vec3<f32>(0.04), base, metallic);
@@ -118,6 +120,32 @@ fn mirrored_share(f0: vec3<f32>, nv: f32, roughness: f32) -> vec3<f32> {
 fn own_surroundings(direction: vec3<f32>) -> vec3<f32> {
     let far = select(globals.mirrored[2].rgb, globals.mirrored[0].rgb, direction.y > 0.0);
     return mix(globals.mirrored[1].rgb, far, smoothstep(0.0, 0.7, abs(direction.y)));
+}
+
+// One of the parts of the image that `mirror.rs` makes: the sharp one, or one of five that are
+// blurred for a step of roughness.
+fn own_part(across: f32, down: f32, part: f32) -> vec3<f32> {
+    let high = select(64.0, 128.0, part < 0.5);
+    let first = select(64.0 + 64.0 * part, 0.0, part < 0.5);
+    let row = first + clamp(down * high, 0.5, high - 0.5);
+    let y = textureSampleLevel(sky_map, sky_sampler, vec2<f32>(across, row / 448.0), 0.0).rgb;
+    return y / max(vec3<f32>(1.0) - y, vec3<f32>(0.01));
+}
+
+// Where a direction is in such a part.
+fn own_place(direction: vec3<f32>) -> vec2<f32> {
+    return vec2<f32>(
+        atan2(direction.x, -direction.z) / 6.2831853 + 0.5,
+        acos(clamp(direction.y, -1.0, 1.0)) / 3.1415927,
+    );
+}
+
+// The surroundings that a page for three.js gives, as a surface of this roughness mirrors them.
+fn own_picture(direction: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let place = own_place(direction);
+    let step = roughness * 5.0;
+    let part = min(floor(step), 4.0);
+    return mix(own_part(place.x, place.y, part), own_part(place.x, place.y, part + 1.0), step - part) * globals.mirrored[1].w;
 }
 
 fn shade(
@@ -151,6 +179,13 @@ fn shade(
     // Light from the sky above and the ground below.
     let bounce = bounce_place(world, n);
     var irradiance = mix(globals.light_below.rgb, globals.light_above.rgb, n.y * 0.5 + 0.5);
+    if globals.mirrored[1].w > 0.0 {
+        // The roughest part is the light that falls onto a side. It takes the place of the
+        // two colors that stand for it elsewhere.
+        let place = own_place(n);
+        irradiance += own_part(place.x, place.y, 5.0) * globals.mirrored[1].w
+            - mix(globals.mirrored[2].rgb, globals.mirrored[0].rgb, n.y * 0.5 + 0.5);
+    }
     if bounce.w > 0.0 {
         irradiance = mix(irradiance, bounce_light(bounce.xyz, n).rgb, bounce.w);
     }
@@ -163,6 +198,9 @@ fn shade(
     if has_own {
         fresnel = mirrored_share(f0, nv, roughness);
         reflected = own_surroundings(mirrored);
+        if globals.mirrored[2].w > 0.0 {
+            reflected = mix(open_sky(mirrored) * globals.mirrored[2].w, reflected, smoothstep(0.1, 0.6, roughness));
+        }
     } else {
         reflected = open_sky(mirrored);
     }
@@ -187,7 +225,13 @@ fn shade(
         let seen = smoothstep(0.35, 0.9, toward.a);
         reflected = mix(reflected, mix(toward.rgb, reflected, seen), bounce.w);
     }
-    reflected = mix(reflected, around, roughness);
+    if has_own && globals.mirrored[1].w > 0.0 {
+        // Rough things mirror rather what is above them than what is beside.
+        let toward = normalize(mix(mirrored, n, pow(roughness, 4.0)));
+        reflected = own_picture(toward, roughness) * globals.counts.y;
+    } else {
+        reflected = mix(reflected, around, roughness);
+    }
     color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * openness * sky_share;
     return color;
 }

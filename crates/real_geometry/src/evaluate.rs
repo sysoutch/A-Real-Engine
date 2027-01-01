@@ -1,6 +1,6 @@
 //! Works a graph out, but only what is not known yet.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -10,6 +10,7 @@ use crate::field::Field;
 use crate::graph::{Graph, Input, Node, NodeId};
 use crate::nodes::{With, Works};
 use crate::shape::Shape;
+use crate::simple::{most, simpler};
 use crate::value::{Property, Value};
 
 /// What an object of a scene gives to the variables, by their names. Names
@@ -120,24 +121,21 @@ impl Cache {
         graph: &Graph,
         settings: &Settings,
     ) -> Result<Arc<Shape>, Vec<Mistake>> {
-        let results = graph.nodes.iter().filter(|(_, node)| node.kind == RESULT);
-        let results: Vec<NodeId> = results.map(|(id, _)| *id).collect();
-        let last = match results[..] {
-            [last] => last,
-            [] => {
-                let text = "the graph has no node `result`, so nothing comes out of it".into();
-                return Err(vec![Mistake::serious(0, None, text)]);
-            }
-            [_, other, ..] => {
-                let text = "there is another result already, and a graph has only one".into();
-                return Err(vec![Mistake::serious(other, None, text)]);
-            }
-        };
+        let last = result_of(graph)?;
         let evaluated = self.evaluate(graph, settings, last)?;
-        match evaluated.values(last) {
-            Some([Value::Shape(shape)]) => Ok(shape.clone()),
-            _ => unreachable!("`result` only takes shapes"),
+        Ok(finished(&evaluated, last))
+    }
+
+    /// The same model with fewer sides on what is round, for the low-poly look.
+    /// `None` if it would be no other one.
+    pub fn build_simple(&mut self, graph: &Graph, settings: &Settings) -> Option<Arc<Shape>> {
+        let last = result_of(graph).ok()?;
+        let simpler = simpler(graph, &graph.order(last).ok()?);
+        if simpler.is_empty() {
+            return None;
         }
+        let evaluated = self.evaluate_with(graph, settings, last, &simpler).ok()?;
+        Some(finished(&evaluated, last))
     }
 
     /// Works out a node and everything it needs. Mistakes elsewhere in the
@@ -147,6 +145,16 @@ impl Cache {
         graph: &Graph,
         settings: &Settings,
         last: NodeId,
+    ) -> Result<Evaluated, Vec<Mistake>> {
+        self.evaluate_with(graph, settings, last, &BTreeSet::new())
+    }
+    /// Those among `simpler` get less round.
+    fn evaluate_with(
+        &mut self,
+        graph: &Graph,
+        settings: &Settings,
+        last: NodeId,
+        simpler: &BTreeSet<NodeId>,
     ) -> Result<Evaluated, Vec<Mistake>> {
         let order = graph
             .order(last)
@@ -169,7 +177,14 @@ impl Cache {
         for id in order {
             let node = &graph.nodes[&id];
             let (key, values) = self
-                .one(graph, settings, node, &mut done, &keys, id)
+                .one(
+                    graph,
+                    settings,
+                    node,
+                    &mut done,
+                    &keys,
+                    (id, simpler.contains(&id)),
+                )
                 .map_err(|(socket, text)| vec![Mistake::serious(id, socket.as_deref(), text)])?;
             keys.insert(id, key);
             done.values.insert(id, values);
@@ -185,7 +200,7 @@ impl Cache {
         node: &Node,
         done: &mut Evaluated,
         keys: &BTreeMap<NodeId, Key>,
-        id: NodeId,
+        (id, is_simpler): (NodeId, bool),
     ) -> Result<(Key, Arc<Vec<Value>>), Failure> {
         let catalogue = Catalogue::get();
         let whole = |text| (None, text);
@@ -205,7 +220,10 @@ impl Cache {
             return Ok((key, Arc::new(vec![value])));
         }
         let definition = catalogue.define(graph, node).map_err(whole)?;
-        let given = gather(graph, &definition, node, done, keys)?;
+        let mut given = gather(graph, &definition, node, done, keys)?;
+        if is_simpler {
+            less_round(&definition, &mut given);
+        }
         let key = key_of(|hasher| {
             definition.kind.hash(hasher);
             for given in &given {
@@ -260,6 +278,30 @@ impl Cache {
     }
 }
 
+/// The one node that the finished model goes into.
+fn result_of(graph: &Graph) -> Result<NodeId, Vec<Mistake>> {
+    let results = graph.nodes.iter().filter(|(_, node)| node.kind == RESULT);
+    let results: Vec<NodeId> = results.map(|(id, _)| *id).collect();
+    match results[..] {
+        [last] => Ok(last),
+        [] => {
+            let text = "the graph has no node `result`, so nothing comes out of it".into();
+            Err(vec![Mistake::serious(0, None, text)])
+        }
+        [_, other, ..] => {
+            let text = "there is another result already, and a graph has only one".into();
+            Err(vec![Mistake::serious(other, None, text)])
+        }
+    }
+}
+
+fn finished(evaluated: &Evaluated, last: NodeId) -> Arc<Shape> {
+    match evaluated.values(last) {
+        Some([Value::Shape(shape)]) => shape.clone(),
+        _ => unreachable!("`result` only takes shapes"),
+    }
+}
+
 /// Lets a node do its work, or gives the rule for it if it has to be done for
 /// each place.
 fn run(definition: &Arc<Definition>, values: Vec<Option<Value>>) -> Result<Vec<Value>, String> {
@@ -273,6 +315,21 @@ fn run(definition: &Arc<Definition>, values: Vec<Option<Value>>) -> Result<Vec<V
     match for_each {
         true => Field::calculated(definition, values),
         false => (definition.op)(&With::new(definition, values)),
+    }
+}
+
+/// Takes sides away from what makes a shape round.
+fn less_round(definition: &Definition, given: &mut [Option<Given>]) {
+    for (socket, given) in definition.inputs.iter().zip(given) {
+        let (Some(most), Some(given)) = (most(&definition.kind, &socket.name), given) else {
+            continue;
+        };
+        if let Value::Number(sides) = &mut given.value {
+            if *sides > most {
+                *sides = most;
+                given.from = None;
+            }
+        }
     }
 }
 

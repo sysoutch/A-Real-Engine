@@ -489,22 +489,28 @@ impl Workspace {
         Ok(name)
     }
 
-    /// Writes a thing or a figure that is made from numbers as a model, and its
+    /// Writes a built-in thing, a figure or what geometry nodes build as a model, and its
     /// simple shapes for the low-poly look beside it. The file is named after the
     /// object, or `named`. Returns its name.
     pub fn save_model(&mut self, id: Id, named: Option<&str>) -> Result<String, String> {
-        let node = self.document.get(id).ok_or("the object is gone")?;
-        let model: Box<dyn Fn(bool) -> real_engine::model::Model> =
-            if let Some(prop) = node.components.get("Prop") {
-                let prop: real_props::Prop = prop.into_rust().map_err(|error| error.to_string())?;
-                Box::new(move |low| prop.model(low))
-            } else if let Some(figure) = node.components.get("Figure") {
-                let figure: real_props::Figure =
-                    figure.into_rust().map_err(|error| error.to_string())?;
-                Box::new(move |low| figure.model(low))
-            } else {
-                return Err("only built-in things and figures can be saved as models".into());
-            };
+        let node = self.document.get(id).cloned().ok_or("the object is gone")?;
+        let model: Box<dyn Fn(bool) -> real_engine::model::Model> = if let Some(prop) =
+            node.components.get("Prop")
+        {
+            let prop: real_props::Prop = prop.into_rust().map_err(|error| error.to_string())?;
+            Box::new(move |low| prop.model(low))
+        } else if let Some(figure) = node.components.get("Figure") {
+            let figure: real_props::Figure =
+                figure.into_rust().map_err(|error| error.to_string())?;
+            Box::new(move |low| figure.model(low))
+        } else if node.components.contains_key("GeometryNodes") {
+            let [full, simple] = self.geometry_models(id)?;
+            Box::new(move |low| if low { simple.clone() } else { full.clone() })
+        } else {
+            return Err(
+                "only built-in things, figures and geometry nodes can be saved as models".into(),
+            );
+        };
         let base = safe_name(named.unwrap_or(&node.name), "thing");
         let name = self.free_name("models", &base, ".glb");
         let low = name.replace(".glb", "_low.glb");

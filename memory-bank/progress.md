@@ -3,6 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Normal maps, sharp reflections, and the rest of geometry nodes
+
+- Taskitty 419. Normal maps of three.js pages with `flipY = false`, as all models have them, and a negative `normalScale.y` bent the wrong way: `Material.bump_scale` has a number for each direction now.
+  Bumpy surfaces had dots along the edges of triangles, as the bend was worked out from places outside of them. New comparison page `bumps`.
+- Taskitty 371 and 304. Smooth things in three.js pages mirror the surroundings themselves, rough ones blurred. `three/mirror.rs` turns the small scene that a page bakes, or an image of the surroundings, into a picture with
+  five steps of roughness, and `own_picture` in `lighting.wgsl` reads it. `RoomEnvironment` is a real room now. More than 4000 triangles are still mirrored as three colors. The highlight of the sun on very smooth things
+  is as bright as in three.js, for pages only: the other games keep their look.
+- Taskitty 372: the lying stripes of the curtain in Chrome are errors in the shadow of three.js, which does not know the waves. Ours are the folds. Nothing to change.
+- Taskitty 404. Figures and vehicles keep their shape from afar. Their simple one is for the low-poly look only.
+- Geometry nodes. Taskitty 408: the low-poly look builds a version with fewer sides on round things, in the same places. 407: "Save as model" in the Inspector and the Hierarchy writes a `.glb`. 409: the guide `docs/geometry-nodes.md`.
+  406: a fence, a wall, stairs, a pipe, a rope bridge and a tower for the library, described in `games/tools/library/geometry`. They wait on the branch `inventory-for-0.7.0` of the library, as they need 0.7.0.
+- Checked: tests of the touched crates, Clippy for everything, the pages `bumps`, `shine`, `shaders` and `models` beside three.js in Chrome, pictures of "Save as model" in four window sizes, of the library models in both looks.
+- Not checked: in browsers (the games have to be built anew for that, as shaders changed), Bottlefield with the new reflections, and the low-poly version in a running game.
+
 ## 2027-01-01: Models that scripts change no longer blink
 
 - Taskitty 405. Two fences of geometry nodes that scripts let grow, in a real window: the tall one and the lid of a chest were gone in some pictures. Large meshes come to the graphics card little by little and

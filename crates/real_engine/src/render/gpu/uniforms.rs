@@ -91,6 +91,8 @@ pub(super) struct MaterialUniform {
     /// X and Y turn and slant images, Z is how many planes cut it.
     pub(super) slant: Vec4,
     pub(super) cuts: [Vec4; Material::MOST_CUTS],
+    /// X and Y are how strong the bumps of its image are across and down.
+    pub(super) bumps: Vec4,
 }
 
 #[repr(C)]
@@ -200,11 +202,12 @@ impl Renderer {
             Projection::Orthographic { near, far, .. } => Vec4::new(near, far - near, 1.0, 0.0),
         };
 
-        let sky = match &self.sky.source {
+        let painted = self.sky.source.filter(|_| !self.sky.is_mirror);
+        let sky = match painted {
             Some(_) => self.sky.above * skybox.image_brightness,
             None => environment.sky.truncate(),
         };
-        let horizon = match &self.sky.source {
+        let horizon = match painted {
             Some(_) => self.sky.around * skybox.image_brightness,
             None => environment.horizon.truncate(),
         };
@@ -319,7 +322,7 @@ impl Renderer {
                     Detail::High => 8.0,
                     Detail::Ultra => 14.0,
                 },
-                match self.sky.source {
+                match painted {
                     Some(_) => skybox.image_brightness.max(0.0),
                     None => 0.0,
                 },
@@ -381,7 +384,21 @@ impl Renderer {
             mirrored: plain
                 .and_then(|plain| plain.mirrored)
                 .map_or([Vec4::ZERO; 3], |colors| {
-                    [colors.above, colors.middle, colors.below].map(|color| color.extend(1.0))
+                    let mirror = self.sky.source.filter(|_| self.sky.is_mirror);
+                    let (image, sky) = match (colors.picture, painted) {
+                        (MirroredPicture::Image(image, light), _)
+                            if mirror.is_some_and(|(index, _)| index == image.index) =>
+                        {
+                            (light, 0.0)
+                        }
+                        (MirroredPicture::Sky(light), Some(_)) => (0.0, light),
+                        _ => (0.0, 0.0),
+                    };
+                    [
+                        colors.above.extend(1.0),
+                        colors.middle.extend(image),
+                        colors.below.extend(sky),
+                    ]
                 }),
             lens: Vec4::new(
                 environment.look.blur.clamp(0.0, 1.0),

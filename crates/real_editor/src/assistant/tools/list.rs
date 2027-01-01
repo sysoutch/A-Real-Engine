@@ -240,7 +240,7 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "model_save",
-        about: "Writes a built-in thing or figure (an object with a Prop or a Figure) as a .glb file into the project's models, with its simple shapes for the low-poly look beside it as name_low.glb. A lid or door is a part of its own in it, and a figure has its bones and movements. For people who want the file, for other programs or to change it by hand. A game does not need it: the numbers are smaller, and scripts can change them. The object stays as it is.",
+        about: "Writes a built-in thing, a figure or what geometry nodes build (an object with a Prop, a Figure or GeometryNodes) as a .glb file into the project's models, with its simple shapes for the low-poly look beside it as name_low.glb. A lid or door is a part of its own in it, and a figure has its bones and movements. For people who want the file, for other programs or to change it by hand. A game does not need it: the component is smaller, and scripts can change its values. The object stays as it is. Materials with a shader or a surface such as water become plain ones in the file.",
         input: r#""properties": {
             "object": OBJECT,
             "name": {"type": "string", "description": "The name of the file, without folder and ending. The object's name if left out."}

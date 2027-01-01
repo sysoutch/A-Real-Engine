@@ -214,11 +214,15 @@ export class CubeCamera extends Object3D {
   update() { hint("a CubeCamera has no effect. Smooth things mirror the sky of the engine"); }
 }
 
+/** Bakes what a scene shows all around, if it can. `render.js` knows how. */
+export const baking = { scene: null };
+
 export class PMREMGenerator {
-  fromScene(scene) {
+  fromScene(scene, blur = 0, near = 0.1, far = 100, { position } = {}) {
     const target = { texture: new Texture(), dispose() {} };
+    target.texture._baked = baking.scene?.(scene, position);
     target.texture._around = scene._around ?? (scene.background?.isColor ? scene.background.clone() : new Color(0.6, 0.6, 0.6));
-    target.texture._rings = lightAround(scene);
+    if (!target.texture._baked) target.texture._rings = lightAround(scene);
     return target;
   }
   fromEquirectangular(texture) { return { texture, dispose() {} }; }

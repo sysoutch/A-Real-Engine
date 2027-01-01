@@ -120,7 +120,7 @@ impl Workspace {
             inspector::pick_name(ui, "geometry material", materials, &mut nodes.material);
             ui.end_row();
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             self.material_link(ui, id, COMPONENT);
             let has_file = self.names.geometry.contains(&nodes.file);
             let (icon, color, words) = match has_file {
@@ -133,6 +133,15 @@ impl Workspace {
                 match has_file {
                     true => self.open_nodes(&nodes.file),
                     false => self.ask_for_geometry(Some(id)),
+                }
+            }
+            if has_file {
+                let hint = "Write it with its values as a .glb file into the project's models, for other programs too. This object keeps its nodes.";
+                let words = widgets::label(icons::FLOPPY_DISK, BLUE, "Save as model");
+                let save = ui.button(words).on_hover_text(hint);
+                self.spots.push(("save as model".into(), save.rect));
+                if save.clicked() {
+                    self.run(crate::workspace::Action::SaveModel(id));
                 }
             }
         });

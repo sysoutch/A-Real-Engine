@@ -101,3 +101,51 @@ fn rocks_lie_on_their_field() {
         "{large:?}"
     );
 }
+
+#[test]
+fn the_low_poly_look_has_fewer_sides_in_the_same_places() {
+    let (fence, rocks) = (graph(EXAMPLE), graph(ROCKS));
+    let mut cache = Cache::default();
+    for graph in [&fence, &rocks] {
+        let full = cache.build(graph, &Settings::new()).unwrap();
+        let simple = cache.build_simple(graph, &Settings::new()).unwrap();
+        assert!(simple.triangle_count() <= full.triangle_count());
+        assert_eq!(simple.pieces(), full.pieces());
+        assert_eq!(simple.parts().len(), full.parts().len());
+        let (a, b) = (full.bounds(), simple.bounds());
+        assert!(a.0.distance(b.0) < 0.3 && a.1.distance(b.1) < 0.3);
+        // The full one is as it was.
+        assert_eq!(cache.build(graph, &Settings::new()).unwrap(), full);
+    }
+    let simple = cache.build_simple(&rocks, &Settings::new()).unwrap();
+    let full = cache.build(&rocks, &Settings::new()).unwrap();
+    assert!(simple.triangle_count() < full.triangle_count());
+    // Nothing about a box is round.
+    let plain = self::graph("## Steps\n- result(shape: box())\n");
+    assert!(cache.build_simple(&plain, &Settings::new()).is_none());
+}
+
+/// The library has the files, people change the descriptions.
+#[test]
+fn the_models_of_the_library_are_as_described() {
+    let folder = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../games/tools/library/geometry"
+    );
+    let mut count = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|end| end != "md") {
+            continue;
+        }
+        let read =
+            |path: &std::path::Path| std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        let graph = graph(&read(&path));
+        let file = path.with_extension("geometry.ron");
+        assert_eq!(read(&file), graph.write(), "run the example geometry_files");
+        let shape = Cache::default().build(&graph, &Settings::new()).unwrap();
+        assert!(shape.triangle_count() > 100);
+        count += 1;
+    }
+    assert!(count > 0);
+}

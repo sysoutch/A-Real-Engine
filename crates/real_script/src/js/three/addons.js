@@ -2,8 +2,8 @@
 // that every address of an addon leads here.
 import { Box3, Color, Euler, MathUtils, Matrix4, Plane, Quaternion, Sphere, Spherical, Vector2, Vector3 } from "./math.js";
 import {
-  Bone, BufferAttribute, BufferGeometry, DoubleSide, EventDispatcher, Group,
-  InterpolateDiscrete, InterpolateLinear, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Raycaster,
+  BackSide, Bone, BufferAttribute, BufferGeometry, DoubleSide, EventDispatcher, Group,
+  InterpolateDiscrete, InterpolateLinear, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PointLight, Raycaster,
   RepeatWrapping, Scene, Skeleton, SkinnedMesh, Texture,
 } from "./core.js";
 import { BoxGeometry } from "./shapes.js";
@@ -821,13 +821,49 @@ export class EffectComposer {
 
 // ---------------------------------------------------------------- the world
 
-/** Even light from all sides, in place of a room with lamps. */
+// Where each thing of the room is, how it is turned, and its size, as in three.js.
+const ROOM_BOXES = [
+  [[-10.906, 2.009, 1.846], -0.195, [2.328, 7.905, 4.651]], [[-5.607, -0.754, -0.758], 0.994, [1.97, 1.534, 3.955]],
+  [[6.167, 0.857, 7.803], 0.561, [3.927, 6.285, 3.687]], [[-2.017, 0.018, 6.124], 0.333, [2.002, 4.566, 2.064]],
+  [[2.291, -0.756, -2.621], -0.286, [1.546, 1.552, 1.496]], [[-2.193, -0.369, -5.547], 0.516, [3.875, 3.487, 2.986]],
+];
+/** Panels that shine, with their strength. */
+const ROOM_PANELS = [
+  [[-16.116, 14.37, 8.208], [0.1, 2.428, 2.739], 50], [[-16.109, 18.021, -8.207], [0.1, 2.425, 2.751], 50],
+  [[14.904, 12.198, -1.832], [0.15, 4.265, 6.331], 17], [[-0.462, 8.89, 14.52], [4.38, 5.441, 0.088], 43],
+  [[3.235, 11.486, -12.541], [2.5, 2, 0.1], 20], [[0, 20, 0], [1, 0.1, 1], 100],
+];
+
+/** A bright room with boxes and lamps, for `PMREMGenerator`. */
 export class RoomEnvironment extends Scene {
   constructor() {
     super();
-    this._around = new Color(1, 1, 0.98);
+    this.name = "RoomEnvironment";
+    this.position.y = -3.5;
+    const shape = new BoxGeometry();
+    const lamp = new PointLight(0xffffff, 900, 28, 2);
+    lamp.position.set(0.418, 16.199, 0.3);
+    this.add(lamp);
+    const put = (material, place, size, turn = 0) => {
+      const mesh = new Mesh(shape, material);
+      mesh.position.set(...place);
+      mesh.scale.set(...size);
+      mesh.rotation.y = turn;
+      this.add(mesh);
+    };
+    put(new MeshStandardMaterial({ side: BackSide }), [-0.757, 13.219, 0.717], [31.713, 28.305, 28.591]);
+    const plain = new MeshStandardMaterial();
+    for (const [place, turn, size] of ROOM_BOXES) put(plain, place, size, turn);
+    for (const [place, size, emissiveIntensity] of ROOM_PANELS) {
+      put(new MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity }), place, size);
+    }
   }
-  dispose() {}
+  dispose() {
+    this.traverse((object) => {
+      object.geometry?.dispose();
+      object.material?.dispose();
+    });
+  }
 }
 
 /** A sky, which the engine draws. The height of the sun gives it its colors. */

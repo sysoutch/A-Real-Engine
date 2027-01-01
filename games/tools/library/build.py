@@ -20,7 +20,8 @@ REPOSITORY = HERE.parents[2]
 AUTHOR = "A Real Engine"
 ENGINE = "0.5.0"
 # Those that need a newer one.
-ENGINES = {"inventory": "0.7.0"}
+GROWING = ["wooden-fence", "stone-wall", "stairs", "pipe", "rope-bridge", "round-tower"]
+ENGINES = {"inventory": "0.7.0", **{id: "0.7.0" for id in GROWING}}
 # Those whose pictures are taken in a game, by `--shot <folder> "library-inventory <the library>"`.
 PICTURED = ["inventory"]
 SOUNDS = GAMES / "glyph_mine/sounds"
@@ -341,6 +342,34 @@ HORSE = ("(kind: Horse, height: 2.3, color: (0.34, 0.13, 0.045), accent: (0.84, 
          "vest: %s, vest_color: (0.26, 0.095, 0.035), scarf_color: (0.085, 0.13, 0.36))")
 
 
+def growing():
+    """Models of geometry nodes. Their Markdown in `geometry` becomes files with the example `geometry_files`."""
+    rough, metal = lit((1, 1, 1), 0, 0.85), lit((1, 1, 1), 0.55, 0.42)
+
+    def add(id, name, about, tags, material=rough, solid=True):
+        assert id in GROWING, id
+        nodes = f'(file: "library/{id}/{id}.geometry.ron", material: "library/{id}/surface.material.ron")'
+        more = {"MeshCollider": "()"} if solid else {}
+        entry(id, "Things", name, about, ["geometry", "nodes", "procedural", *tags], f"{id}.prefab.ron", {
+            f"{id}.prefab.ron": prefab(part(name, GeometryNodes=nodes, **more)),
+            f"{id}.geometry.ron": HERE / f"geometry/{id}.geometry.ron",
+            "surface.material.ron": material,
+        })
+
+    add("wooden-fence", "Wooden fence", "Follows a line whose points you drag in the scene. Set its height, its color and how far apart the posts are.",
+        ["fence", "wood", "farm", "garden"])
+    add("stone-wall", "Dry stone wall", "Stones in rows along a line whose points you drag in the scene. Set its height, and another seed gives other stones.",
+        ["wall", "stone", "farm", "castle"])
+    add("stairs", "Wooden stairs", "With a railing on both sides. Set how many steps there are, and how wide, high and deep they are.",
+        ["stairs", "steps", "wood", "house"])
+    add("pipe", "Pipe", "With joints and bolts, along a line whose points you drag in the scene. Set how thick it is.",
+        ["pipe", "metal", "factory", "water"], metal)
+    add("rope-bridge", "Rope bridge", "Boards between two ropes. Set how long it is, how much it hangs and how many boards fell out.",
+        ["bridge", "rope", "wood", "jungle"])
+    add("round-tower", "Round tower", "Rows of stones with a door and battlements. Set how high and how wide it is.",
+        ["tower", "castle", "stone", "fortress"])
+
+
 def figures():
     moves = "Knows how to walk, run, jump, wave, swim and climb."
     for id, name, about, tags, look in FIGURES:
@@ -521,7 +550,7 @@ def about_text(id, kind, name, about, tags, main, needs):
 def main(folder):
     if not (folder / "LICENSE-CC0.txt").exists():
         sys.exit(f"{folder} is not the repository of the assets")
-    for make in (ready, systems, things, nature, figures, vehicles, effects, materials, heard):
+    for make in (ready, systems, things, growing, nature, figures, vehicles, effects, materials, heard):
         make()
     for id, (kind, name, about, tags, main_file, files, needs) in ENTRIES.items():
         home = folder / "entries" / id

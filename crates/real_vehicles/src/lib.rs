@@ -493,9 +493,6 @@ enum Key {
 /// All the parts of one vehicle: what they are, where, and their meshes.
 type Parts = Vec<(VehiclePart, Transform, Covers)>;
 
-/// Vehicles that are as many times their length away show their simple shapes.
-const FAR: f32 = 14.0;
-
 /// Everything that was built so far, for the next vehicle with the same numbers.
 #[derive(Resource, Default)]
 pub struct Garage {
@@ -539,11 +536,6 @@ fn build(world: &mut World, entity: Entity) {
             was_shown |= world.despawn(child);
         }
     }
-    let length = match &key {
-        Key::Car(car) => car.length,
-        Key::Ship(ship) => ship.length,
-        Key::Airplane(plane) => plane.length,
-    };
     let stands = match &key {
         Key::Airplane(plane) => Some(airplane::Plan::of(plane)),
         _ => None,
@@ -563,8 +555,6 @@ fn build(world: &mut World, entity: Entity) {
         let covers = parts.iter().flat_map(|(_, _, covers)| covers);
         Uploads::hurry(world, covers.flat_map(|(_, meshes)| *meshes));
     }
-    // Far away the simple shapes are enough.
-    let far = length * FAR;
     for (part, place, covers) in parts {
         let name = match part {
             VehiclePart::Body => "Body",
@@ -613,7 +603,8 @@ fn build(world: &mut World, entity: Entity) {
                 LowPoly {
                     mesh: plain,
                     material: plain_look,
-                    distance: far,
+                    // Only for the low-poly look, see `Prop`.
+                    distance: 0.0,
                 },
                 ChildOf(part),
             ));

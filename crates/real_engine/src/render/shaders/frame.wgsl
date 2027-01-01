@@ -59,7 +59,7 @@ struct Globals {
     fog: vec4<f32>,           // how it grows: 0 usual, 1 squared, 2 between two distances; its numbers; the light above and below is not from the sky
     bounce_low: vec4<f32>,    // where bounced light is known: the lowest corner, how strong it is
     bounce_size: vec4<f32>,   // one by the size of that, how far into the open surfaces look for it
-    mirrored: array<vec4<f32>, 3>, // what smooth things mirror in place of the sky: from above, the horizon and below; it is there
+    mirrored: array<vec4<f32>, 3>, // what smooth things mirror in place of the sky: from above, the horizon and below; it is there, light of the image that is mirrored, or of the picture of the sky
     lens: vec4<f32>,          // how much it blurs, where it is sharp or 0 for the middle, how much the eye adapts, below 0 without a meter
     air: vec4<f32>,           // how much light a meter of air sends on, how many looks, it was looked for
     pixels: vec4<f32>,        // pixel art: how often it is enlarged or 0, where its corner is in the window
@@ -76,6 +76,7 @@ struct Material {
     uv: vec4<f32>,            // how often images repeat, how far they are moved
     slant: vec4<f32>,         // turns images: across for down, down for across, planes that cut it, 1: shadows never fall on it, 2: nor is it in fog
     cuts: array<vec4<f32>, 4>, // what is below one of these is left out
+    bumps: vec4<f32>,         // how strong the normal map is across and down
 };
 
 // All lamps that shine into the picture, and which of them reach into each

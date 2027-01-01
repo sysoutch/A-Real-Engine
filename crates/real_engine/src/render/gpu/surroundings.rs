@@ -21,6 +21,8 @@ const SKIES_KNOWN: usize = 8;
 pub(super) struct SkyImage {
     /// The image and its version.
     pub(super) source: Option<(u32, u64)>,
+    /// It is only mirrored, and the sky has its colors.
+    pub(super) is_mirror: bool,
     pub(super) view: wgpu::TextureView,
     /// Which image that is, and its token. It stays while something without a sky is drawn, such as a
     /// small picture for the interface, or everything would be bound anew each time.
@@ -60,9 +62,15 @@ impl Renderer {
     pub(super) fn prepare_sky(&mut self, world: &World) {
         let name = &world.resource::<Environment>().skybox.image;
         let images = world.resource::<Assets<Image>>();
+        let plain = world.get_resource::<PlainLight>();
+        let mirrored = match plain.and_then(|plain| plain.mirrored).map(|it| it.picture) {
+            Some(MirroredPicture::Image(image, _)) if name.is_empty() => Some(image),
+            _ => None,
+        };
         let wanted = (!name.is_empty())
             .then(|| images.find(name))
             .flatten()
+            .or(mirrored)
             .and_then(|handle| {
                 let (image, version) = images.versioned(handle.index)?;
                 (image.width > 0 && image.height > 0).then_some((handle.index, version, image))
@@ -82,6 +90,7 @@ impl Renderer {
             return;
         };
         self.sky.source = source;
+        self.sky.is_mirror = mirrored.is_some();
         if let (Some(key), Some((_, _, image))) = (source, wanted) {
             if self.sky.known.len() >= SKIES_KNOWN && !self.sky.known.contains_key(&key) {
                 self.sky.known.clear();

@@ -127,6 +127,7 @@ written as in a scene file, which is RON:
   answers with the rules and every node, and read one with `geometry_get`. Use it for what follows a line or repeats, such as
   fences, railings, stairs, pipes and towers, and for shapes that should stay easy to change. Give what differs from place to
   place a variable with `, shown`. The user drags the points of its curves in the scene, so leave curves as variables.
+  The library has some to start from (`library_search` for "geometry nodes"). For the low-poly look the graph is built again with fewer sides on what is round.
   The user sees and changes the same graph in the tab Nodes, beside the model that it builds. So read it with `geometry_get` again before you change it.
 - Things for games are built in and need no model file: "Crate", "Chest", "Barrel", "Metal drum", "Rock",
   "Grass block", "Snow block", "Earth platform", "Stone platform", "Wooden platform", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
@@ -158,7 +159,7 @@ written as in a scene file, which is RON:
   not show it, only the running game.
 - First person: show the player's arms on the tool. As children of the camera, the tool and a person with `Figure: (arms_only: true)`, about 1.3 m below the camera, and
   `Limbs: (feet: false, fade: 0, reach: [(part: "Hand right", to: "Tool", at: (..)), (part: "Hand left", to: "Tool", at: (..))])`. The closed hands go along when a script moves the tool.
-- `model_save` writes a thing or figure as a `.glb`, only for people who want the file.
+- `model_save` writes a thing, a figure or what geometry nodes build as a `.glb`, only for people who want the file.
 - The Kart preset lets players choose one of six cars, each a `Car` inside `Player`. Their
   sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives (`Kinds` in `Garage.cs` in C#).
   A script changes a car with `car:set("Car", {...})`. Give the sizes along with a new `kind`,

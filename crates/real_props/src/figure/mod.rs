@@ -619,9 +619,6 @@ fn built(mut world: DeferredWorld, context: HookContext) {
         .queue(move |world: &mut World| build_entity(world, entity));
 }
 
-/// Figures that are as many times their height away show their simple shapes.
-const FAR: f32 = 24.0;
-
 fn build_entity(world: &mut World, entity: Entity) {
     let Some(figure) = world.get::<Figure>(entity).copied() else {
         return;
@@ -664,7 +661,6 @@ fn build_entity(world: &mut World, entity: Entity) {
             radius: chaser::MIDDLE.y,
         });
     }
-    let far = figure.sound().height * FAR;
     for (skin, [full, plain]) in covers {
         let Some([look, plain_look]) = skins[skin as usize] else {
             continue;
@@ -678,7 +674,8 @@ fn build_entity(world: &mut World, entity: Entity) {
             LowPoly {
                 mesh: plain,
                 material: plain_look,
-                distance: far,
+                // Only for the low-poly look, see `Prop`.
+                distance: 0.0,
             },
             ChildOf(root),
         ));

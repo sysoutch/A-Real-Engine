@@ -7,7 +7,7 @@ import {
   WebGLCoordinateSystem, WebGPUCoordinateSystem,
 } from "./core.js";
 import { copiesAsShape, hasOwnValues } from "./copies.js";
-import { WebGLRenderTarget } from "./loaders.js";
+import { baking, WebGLRenderTarget } from "./loaders.js";
 import { edges, PlaneGeometry } from "./shapes.js";
 import { extrasOf, forgetPrograms, hasProgram, numbersOf, picturesFor, programOf, refreshFog, spread } from "./programs.js";
 import { Canvas, colors, hint, page, shown } from "./page.js";
@@ -457,13 +457,20 @@ function imageOf(texture, isColor) {
   return known.version === undefined ? undefined : known.id;
 }
 
+/** Whether the rows of an image count from the bottom, as `flipY` makes them. What is drawn
+ * into a texture stands upright like the images of a page. */
+const isFlipped = (texture) => Boolean(texture.flipY || texture._target);
+
+/** How strong bumps are across and down. Green points to where the second number of a place
+ * grows, which is down in an image that is not flipped. The engine takes it for up. */
+const bumpsOf = (scale, laid) => [scale?.x ?? 1, (scale?.y ?? 1) * (laid && !isFlipped(laid) ? -1 : 1)];
+
 /** How often an image repeats, where it begins, and how it is turned. */
 function uvOf(texture) {
   if (!texture) return [1, 1, 0, 0, 0, 0];
   if (texture.matrixAutoUpdate) texture.updateMatrix();
   const e = texture.matrix.elements;
-  // What is drawn into a texture stands upright like the images of a page.
-  if (texture.flipY || texture._target) return [e[0], -e[4], e[6], 1 - e[7], e[3], -e[1]];
+  if (isFlipped(texture)) return [e[0], -e[4], e[6], 1 - e[7], e[3], -e[1]];
   return [e[0], e[4], e[6], e[7], e[3], e[1]];
 }
 
@@ -590,6 +597,7 @@ function isMaterialAsBefore(sent, m, object, program) {
   note(m.emissive?.g);
   note(m.emissive?.b);
   note(m.normalScale?.x);
+  note(m.normalScale?.y);
   const map = m.map ?? m.matcap;
   note(imageOf(map, true));
   note(m.fog);
@@ -627,7 +635,7 @@ const LOOKS = ["flipY", "colorSpace", "magFilter", "isFramebufferTexture"];
 const [noteEverything, noteColor, notePlace, noteLooks] = [ALL, RGB, PLACE, LOOKS].map(noterOf);
 /** Where the numbers of a color begin that stand behind everything else. */
 const [TINT, GLOW, BUMPS] = [ALL.length, ALL.length + 4, ALL.length + 7];
-const LAID = BUMPS + 1;
+const LAID = BUMPS + 2;
 
 /** Remembers how a material is, so that it can be told at once that it stayed so. */
 function noteWhole(sent, m, program, spread, written) {
@@ -662,8 +670,8 @@ function isWhole(sent, m) {
   }
   if (sent.tinted && program) same = false;
   if (m.emissive) same = noteColor(was, GLOW, m.emissive) && same;
-  if (m.normalMap && m.normalScale && was[BUMPS] !== m.normalScale.x) {
-    was[BUMPS] = m.normalScale.x;
+  if (m.normalMap && m.normalScale && (was[BUMPS] !== m.normalScale.x || was[BUMPS + 1] !== m.normalScale.y)) {
+    [was[BUMPS], was[BUMPS + 1]] = [m.normalScale.x, m.normalScale.y];
     same = false;
   }
   let at = LAID;
@@ -762,13 +770,14 @@ function materialOf(material, object, waits, ahead) {
   for (const name in UNKNOWN) if (m[name]) hint(`\`${name}\` of materials is not shown. ${UNKNOWN[name]}`);
 
   const map = m.map ?? m.matcap;
+  const laid = map ?? m.alphaMap ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap;
   const fields = {
     kind: lit ? "lit" : m.isMeshToonMaterial ? "toon" : "plain",
     opacity: opacityOf(m),
     metal,
     rough,
     map: m.alphaMap ? maskedOf(sent, map, m.alphaMap) : imageOf(map, true),
-    bump_strength: m.normalScale?.x ?? 1,
+    bump_scale: bumpsOf(m.normalScale, laid),
     toned: !lit && m.toneMapped !== false,
     both_sides: m.side === DoubleSide,
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
@@ -785,7 +794,7 @@ function materialOf(material, object, waits, ahead) {
     offset: m.polygonOffset ? [m.polygonOffsetFactor, m.polygonOffsetUnits] : undefined,
     stencil: m.stencilWrite
       ? [m.stencilFunc, m.stencilRef, m.stencilFuncMask, m.stencilWriteMask, m.stencilFail, m.stencilZFail, m.stencilZPass] : undefined,
-    uv: uvOf(map ?? m.alphaMap ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
+    uv: uvOf(laid),
   };
   let glow = null;
   if (lit || m.isMeshToonMaterial) {
@@ -1189,9 +1198,90 @@ function showBackdrop(texture, view) {
   showObject(mesh, view);
 }
 
+const [BOTH_SIDES, LIT, PAINTED] = [1, 2, 4];
+const numbersIn = (color, times = 1) => [color.r * times, color.g * times, color.b * times];
+
+/** A light as `mirror.rs` takes it: kind, color, color from below, where it is or comes from, reach, decay. */
+function lampOf(light) {
+  const { color, intensity } = light;
+  const place = new Vector3().setFromMatrixPosition(light.matrixWorld);
+  if (light.isAmbientLight) return [0, ...numbersIn(color, intensity), 0, 0, 0, 0, 1, 0, 0, 0];
+  if (light.isHemisphereLight) return [1, ...numbersIn(color, intensity), ...numbersIn(light.groundColor, intensity), 0, 1, 0, 0, 0];
+  if (light.isDirectionalLight) {
+    light.target.updateWorldMatrix(true, false);
+    place.sub(new Vector3().setFromMatrixPosition(light.target.matrixWorld)).normalize();
+    return [2, ...numbersIn(color, intensity), 0, 0, 0, ...place.toArray(), 0, 0];
+  }
+  if (light.isPointLight || light.isSpotLight) return [3, ...numbersIn(color, intensity), 0, 0, 0, ...place.toArray(), light.distance, light.decay];
+  return [];
+}
+
+const lightIn = ({ above, middle, below }) => {
+  const color = ({ x, y, z }) => new Color(x, y, z);
+  return { above: color(above), middle: color(middle), below: color(below) };
+};
+
+/** What a small scene shows all around, for things that mirror it. Without an answer it is too large. */
+baking.scene = (scene, from) => {
+  if (scene._around) return null;
+  scene.updateMatrixWorld(true);
+  const [things, lamps] = [[], []];
+  scene.traverseVisible((object) => {
+    if (object.isLight) lamps.push(...lampOf(object));
+    if (!object.isMesh || !object.geometry?.attributes.position) return;
+    const all = Array.isArray(object.material);
+    const groups = all ? object.geometry.groups.map((group) => [object.material[group.materialIndex], group]) : [[object.material]];
+    for (const [material, group] of groups) {
+      if (!material?.visible) continue;
+      const image = imageOf(material.map, true);
+      const color = material.color ?? new Color(1, 1, 1);
+      const glow = material.emissive ? numbersIn(material.emissive, material.emissiveIntensity ?? 1) : [0, 0, 0];
+      const flags = (material.side === DoubleSide ? BOTH_SIDES : 0) | (isLit(material) ? LIT : 0) | (material.vertexColors ? PAINTED : 0);
+      const thing = [meshOf(object.geometry, material, group).id, image ?? -1, flags, ...numbersIn(color), ...glow, ...uvOf(material.map)];
+      const count = object.isInstancedMesh ? object.count : 1;
+      for (let i = 0; i < count; i++) {
+        const matrix = object.matrixWorld.clone();
+        if (object.isInstancedMesh) matrix.multiply(new Matrix4().fromArray(object.instanceMatrix.array, i * 16));
+        things.push(...thing, ...matrix.elements);
+      }
+    }
+  });
+  const entry = keep("images");
+  const behind = scene.background?.isColor ? scene.background : new Color(0, 0, 0);
+  const light = command("mirror", { id: entry.id, things, lamps, behind: flat(behind), from: vec(from?.x ?? 0, from?.y ?? 0, from?.z ?? 0) });
+  return light ? { ...lightIn(light), entry, world } : null;
+};
+
+/** The image that smooth things mirror, made once from what a page baked or from an image around everything. */
+function mirrorOf(environment) {
+  const baked = environment._baked;
+  if (baked) {
+    if (baked.world !== world || baked.entry.gone) return undefined;
+    baked.entry.used = round;
+    return baked.entry.id;
+  }
+  if (!environment.isCubeTexture && !isPanorama(environment)) return undefined;
+  const image = skyOf(environment);
+  if (image === undefined) return undefined;
+  const key = `${world}/${image}/${environment.version}`;
+  let known = environment._mirror;
+  if (known?.key !== key || known.entry.gone) {
+    const entry = known?.world === world && !known.entry.gone ? known.entry : keep("images");
+    const light = command("mirror", { id: entry.id, image, cube: environment.isCubeTexture === true });
+    known = environment._mirror = { key, entry, world, ...(light ? lightIn(light) : {}) };
+  }
+  known.entry.used = round;
+  return known.above ? known.entry.id : undefined;
+}
+
 /** The colors that surroundings have, and the light that comes from there. */
 function ringsOf(environment, strength) {
   const times = (color, by) => new Color().copy(color).multiplyScalar(by * strength);
+  const baked = environment._baked ?? environment._mirror;
+  if (baked?.above) {
+    const { above, middle, below } = baked;
+    return { above: times(above, 1), middle: times(middle, 1), below: times(below, 1), fromAbove: times(above, 1), fromBelow: times(below, 1) };
+  }
   const known = environment._rings;
   if (known) {
     const both = (a, b) => times(a, 0.65).add(times(b, 0.35));
@@ -1224,7 +1314,7 @@ function sendScene(view, light) {
     if (whole === undefined && background._around) back = background._around;
   } else if (background?._around) back = background._around;
   else if (background?.isTexture) showBackdrop(background, view);
-  if (environment?.isCubeTexture) skyOf(environment);
+  const mirror = environment ? mirrorOf(environment) : undefined;
   let around;
   let edge;
   let lowest;
@@ -1258,6 +1348,8 @@ function sendScene(view, light) {
   Object.assign(fields, {
     sky: picture !== undefined || whole !== undefined || view.sky !== null, background: flat(back), picture, whole,
     sky_light: scene.backgroundIntensity ?? 1,
+    // Behind a picture of the sky, that is mirrored in place of the image.
+    mirror, mirror_light: mirror === undefined && environment !== background ? undefined : scene.environmentIntensity ?? 1,
     exposure: view.film ? renderer.toneMappingExposure : 1, film: view.film, mirrored: environment ? 1 : 0, around: around && flat(around), horizon: edge && flat(edge), lowest: lowest && flat(lowest), above: flat(above), below: flat(below),
     ...(view.layer === SCREEN ? renderer._effects : {}),
     // The engine's own way to soften where things meet, in meters.

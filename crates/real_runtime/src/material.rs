@@ -153,6 +153,7 @@ impl MaterialFile {
             emissive_texture: image(&self.emissive_texture),
             uv: Vec4::new(self.repeat.x, self.repeat.y, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
+            bump_scale: Vec2::ONE,
             on_top: self.on_top,
             cuts: Vec::new(),
             depth_offset: Vec2::ZERO,

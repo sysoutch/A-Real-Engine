@@ -70,8 +70,23 @@ struct Recipe {
 
 struct Model {
     recipe: Recipe,
-    /// Names of materials and meshes, or `None` if the graph has a mistake.
-    parts: Option<Vec<(String, Handle<Mesh>)>>,
+    /// `None` if the graph has a mistake.
+    parts: Option<Vec<Piece>>,
+}
+
+/// Everything of a model with the same material.
+struct Piece {
+    material: String,
+    mesh: Handle<Mesh>,
+    /// For the low-poly look, if it has fewer triangles there.
+    simple: Option<Handle<Mesh>>,
+}
+
+impl Model {
+    fn meshes(&self) -> impl Iterator<Item = Handle<Mesh>> + '_ {
+        let pieces = self.parts.iter().flatten();
+        pieces.flat_map(|piece| [Some(piece.mesh), piece.simple].into_iter().flatten())
+    }
 }
 
 /// The models that were built. Objects with the same values share one.
@@ -82,7 +97,8 @@ pub struct GeometryModels {
     spare: Vec<Handle<Mesh>>,
 }
 
-type Built = Result<Vec<Part>, String>;
+/// Each part, and the same one for the low-poly look.
+type Built = Result<Vec<(Part, Option<Mesh>)>, String>;
 
 /// A model that is built in the background.
 struct Job {
@@ -319,20 +335,36 @@ fn collect(world: &mut World) {
 }
 
 fn build(cache: &Mutex<Cache>, file: &str, graph: &Graph, settings: &Settings) -> Built {
+    let make = |cache: &mut Cache| {
+        let full = cache.build(graph, settings)?;
+        // Without anything round, it would be the same model twice.
+        let simple = cache.build_simple(graph, settings);
+        let fewer = simple.filter(|simple| simple.triangle_count() < full.triangle_count());
+        Ok((full.parts(), fewer))
+    };
     let made = match cache.try_lock() {
-        Ok(mut cache) => cache.build(graph, settings),
+        Ok(mut cache) => make(&mut cache),
         // It broke in the middle of something, which may be half done.
         Err(TryLockError::Poisoned(broken)) => {
             let mut cache = broken.into_inner();
             cache.clear();
-            cache.build(graph, settings)
+            make(&mut cache)
         }
         // Another model is being built. This one does not wait for it.
-        Err(TryLockError::WouldBlock) => Cache::default().build(graph, settings),
+        Err(TryLockError::WouldBlock) => make(&mut Cache::default()),
     };
     match made {
-        Ok(shape) => Ok(shape.parts()),
+        Ok((full, simple)) => {
+            let mut simple = simple.map(|shape| shape.parts()).unwrap_or_default();
+            let with_simple = |part: Part| {
+                let same = simple.iter().position(|one| one.material == part.material);
+                let simple = same.map(|index| simple.swap_remove(index).mesh);
+                (part, simple)
+            };
+            Ok(full.into_iter().map(with_simple).collect())
+        }
         Err(mistakes) => {
+            let mistakes: Vec<Mistake> = mistakes;
             let lines = mistakes.iter().map(|one| in_words(file, graph, one));
             Err(lines.collect::<Vec<_>>().join("\n"))
         }
@@ -363,8 +395,7 @@ fn keep(world: &mut World, recipe: Recipe, built: Built) -> Arc<Model> {
                 // Every object that shows it holds it too.
                 let is_used = Arc::strong_count(model) > 1;
                 if !is_used {
-                    let meshes = model.parts.iter().flatten().map(|(_, mesh)| *mesh);
-                    spare.extend(meshes);
+                    spare.extend(model.meshes());
                 }
                 is_used
             });
@@ -379,7 +410,12 @@ fn keep(world: &mut World, recipe: Recipe, built: Built) -> Arc<Model> {
         };
         let parts = built.map(|parts| {
             let parts = parts.into_iter();
-            parts.map(|part| (part.material, put(part.mesh))).collect()
+            let piece = |(part, simple): (Part, Option<Mesh>)| Piece {
+                material: part.material,
+                mesh: put(part.mesh),
+                simple: simple.map(&mut put),
+            };
+            parts.map(piece).collect()
         });
         let parts = parts.inspect_err(|error| log::error!("{error}")).ok();
         let model = Arc::new(Model { recipe, parts });
@@ -407,8 +443,11 @@ fn show(world: &mut World, entity: Entity, model: Arc<Model>, material: String) 
     if let Some(parts) = &model.parts {
         remove_parts(world, entity);
         let is_off = world.get::<Disabled>(entity).is_some();
-        for (own, mesh) in parts {
-            let name = if own.is_empty() { &material } else { own };
+        for piece in parts {
+            let name = match piece.material.is_empty() {
+                true => &material,
+                false => &piece.material,
+            };
             let materials = world.resource::<Assets<Material>>();
             let found = materials.find(name);
             if found.is_none() && !missing.contains(name) {
@@ -417,7 +456,7 @@ fn show(world: &mut World, entity: Entity, model: Arc<Model>, material: String) 
             }
             let plain = || materials.find(PLAIN).expect("it comes with the engine");
             let renderer = MeshRenderer {
-                mesh: *mesh,
+                mesh: piece.mesh,
                 material: found.unwrap_or_else(plain),
             };
             let part = (
@@ -428,6 +467,13 @@ fn show(world: &mut World, entity: Entity, model: Arc<Model>, material: String) 
                 ChildOf(entity),
             );
             let part = world.spawn(part).id();
+            if let Some(mesh) = piece.simple {
+                world.entity_mut(part).insert(LowPoly {
+                    mesh,
+                    material: renderer.material,
+                    distance: 0.0,
+                });
+            }
             if is_off {
                 world.entity_mut(part).insert(Disabled);
             }
@@ -439,8 +485,7 @@ fn show(world: &mut World, entity: Entity, model: Arc<Model>, material: String) 
         .is_some_and(|shown| shown.was_drawn);
     if was_drawn {
         // The one before is gone already.
-        let meshes = model.parts.iter().flatten();
-        Uploads::hurry(world, meshes.map(|(_, mesh)| *mesh));
+        Uploads::hurry(world, model.meshes());
     }
     world.entity_mut(entity).insert(Shown {
         model: Some(model),

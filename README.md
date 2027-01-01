@@ -72,7 +72,7 @@ sudo apt install build-essential pkg-config libasound2-dev libdbus-1-dev libudev
   [all script functions](docs/script-api.md)
 - [Games written for three.js](docs/threejs.md), which run in the engine
 - [Games in Rust](docs/rust.md), without the editor or together with it
-- [3D models](docs/models.md), [things and figures](docs/objects.md)
+- [3D models](docs/models.md), [models made of geometry nodes](docs/geometry-nodes.md), [things and figures](docs/objects.md)
 - [Landscapes](docs/landscape.md), [textures](docs/textures.md), [ground to dig in](docs/terrain.md) and [rock that melts](docs/melting.md)
 - [Cameras for screens and maps](docs/cameras.md), mirrors and portraits
 - [Figures that find their way](docs/walking.md) around walls and each other

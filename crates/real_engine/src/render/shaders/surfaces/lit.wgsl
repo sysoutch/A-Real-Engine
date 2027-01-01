@@ -56,7 +56,8 @@ fn read_bump(stored: vec3<f32>) -> vec3<f32> {
 }
 
 // Turns a normal by a direction from a normal map. How the image lies on the
-// surface comes from neighboring pixels, so meshes need no tangents.
+// surface comes from neighboring pixels, so meshes need no tangents. `uv` has to be
+// where `world` is, such as `spot`: others draw dots along the edges of triangles.
 // After "Followup: Normal Mapping Without Precomputed Tangents" by Christian Schüler.
 fn bend_normal(n: vec3<f32>, world: vec3<f32>, uv: vec2<f32>, bump: vec3<f32>) -> vec3<f32> {
     let world_x = dpdx(world);
@@ -200,6 +201,7 @@ fn lit_surface(in: Varyings, front: bool) -> LitSurface {
     }
     out.base = textureSampleGrad(color_texture, color_sampler, uv, pixel_x, pixel_y) * material.color * in.color;
     var bump = read_bump(textureSampleGrad(normal_texture, color_sampler, uv, pixel_x, pixel_y).xyz);
+    bump = vec3<f32>(bump.xy * material.bumps.xy, bump.z);
     let surface = textureSampleGrad(surface_texture, color_sampler, uv, pixel_x, pixel_y).rgb;
     out.glow = textureSampleGrad(emissive_texture, color_sampler, uv, pixel_x, pixel_y).rgb * material.emissive.rgb;
     if has_height && material.extra.w < 0.5 {
@@ -207,7 +209,7 @@ fn lit_surface(in: Varyings, front: bool) -> LitSurface {
     }
     let bumpiness = select(material.params.z, 1.0, has_height && material.extra.w < 0.5);
     let bent = bend_normal(
-        geometric, in.world, in.uv, vec3<f32>(bump.xy * bumpiness, max(bump.z, 0.01)));
+        geometric, in.world, in.spot, vec3<f32>(bump.xy * bumpiness, max(bump.z, 0.01)));
     out.n = select(bent, geometric, low_poly());
     out.geometric = geometric;
     out.shading = mix(1.0, surface.r, material.params.w);

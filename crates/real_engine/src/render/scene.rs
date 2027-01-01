@@ -495,6 +495,9 @@ pub struct Material {
     /// What turns and slants its images: how much of the place across counts
     /// for down, and the other way around. See [`Self::turn_images`].
     pub uv_slant: Vec2,
+    /// How strong the bumps of `normal_texture` are across and down, multiplied with
+    /// `params.z`. With -1 for down, green points down in the image instead of up.
+    pub bump_scale: Vec2,
     /// Drawn over everything else, even what is in front of it. For
     /// [`Surface::Lit`] and [`Surface::Toon`].
     pub on_top: bool,
@@ -610,6 +613,7 @@ impl Material {
             no_shadows: false,
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
+            bump_scale: Vec2::ONE,
             on_top: false,
             cuts: Vec::new(),
             depth_offset: Vec2::ZERO,
@@ -1063,6 +1067,20 @@ pub struct MirroredColors {
     /// At the horizon.
     pub middle: Vec3,
     pub below: Vec3,
+    /// Shows more than the three colors.
+    pub picture: MirroredPicture,
+}
+
+/// What smooth things mirror besides the colors in [`MirroredColors`], and how bright it is.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum MirroredPicture {
+    #[default]
+    None,
+    /// The image in [`Skybox::image`](super::Skybox::image).
+    Sky(f32),
+    /// The surroundings at the top, and below them the same for five steps of roughness, as
+    /// `own_picture` in `lighting.wgsl` reads it. Only shows while the sky has no image.
+    Image(Handle<Image>, f32),
 }
 
 /// The [`PlainLight`] of one [`Camera`], in place of that of the world.
