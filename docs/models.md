@@ -116,7 +116,7 @@ function Fence:update(dt)
 end
 ```
 
-```typescript
+```ts
 fence.setGeometry("wood", "#3fae2a");
 fence.setGeometry("path", [vec(0, 0, 0), vec(4, 0, 1)]);  // a curve is a list of places
 fence.setGeometry("height");                              // as in the file again
