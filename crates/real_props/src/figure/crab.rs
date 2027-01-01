@@ -6,6 +6,7 @@ use std::f32::consts::PI;
 use real_engine::prelude::*;
 
 use super::body::{between, only, rise, Body, Part, Shares};
+use super::dress::Stuff;
 use super::field::{ball, egg, join, limb, touch};
 use super::Figure;
 use crate::shape::{noise, Shape, Skin};
@@ -126,6 +127,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
         far = join(far, stalk, 0.06);
         far
     };
+    body.made_of(Stuff::Shell);
     body.soft(Part {
         skin: Skin::Paint,
         low: Vec3::new(-0.66, 0.30, -0.56),
@@ -149,6 +151,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
         },
         weigh: |_| only(0),
     });
+    body.made_of(Stuff::Smooth);
     let mut shape = Shape::new(fine, figure.seed);
     let detail = shape.many(12, 8);
     for sign in [-1.0, 1.0] {
@@ -211,6 +214,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
     shape.tube(&mouth, sides, Skin::Soft, |_| color * 0.16);
     body.hard(shape, 0);
 
+    body.made_of(Stuff::Shell);
     let tip = accent * Vec3::new(1.0, 0.92, 0.85);
     // Claws are this many times as large.
     let large = figure.head;

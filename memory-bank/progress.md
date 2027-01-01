@@ -3,6 +3,21 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Surfaces for vehicles and figures
+
+- Taskitty 426. Cars, planes, ships and figures had only colors at their corners and looked like plastic. Now paint has fine flakes and some dust low down, tires a tread and side walls, and there is
+  brushed and cast metal, leather, fabric, riveted panels, planks, sail cloth, number plates, a mesh behind the grille and glass of lamps. Figures wear woven cloth, denim, knitwear and leather, with strands in hair, fur, and shells.
+  All of it is drawn in code. Chosen colors stay as light as before, the low-poly look stays plain.
+- Each surface has a color and a normal map, and a picture with ambient occlusion (red), roughness (green) and metalness (blue), as glTF has them. Metal is only where metal is, such as the mesh, bolts and rims.
+  Only decks have a height map: several stuffs share the other sheets, where depth would pull a neighbor into view.
+- A figure has as many draw calls as before, as all its stuffs are in one picture. Vehicles share their materials. Drawing takes about 0.1 s for figures and 0.3 s for a car, once, on all processors. Browsers draw them half as large.
+- Plates in front no longer hide in the bumper. A saved figure only contains the parts of the picture it shows. `hero`, `chaser` and `chaser_face` are written anew and larger for it.
+- Worktrees that share `target` can get each other's crates, as Cargo only compares times: pictures showed old code once. `touch` the `lib.rs` of the crates before building if somebody else built meanwhile.
+- Checked: every kind from near, far and against the light, in motion and in both looks, beside pictures of the old ones (example `surfaces`). The maps themselves, by eye and with tests of what each channel holds. Car maker on the computer
+  and in Chrome with WebGPU and WebGL. Coin rush with the new models, and climbing, swimming and riding (`moves`). The menu pictures of the editor. All tests of `real_vehicles` and `real_props`, Clippy for them and `real_runtime`.
+- Not checked: a real phone, the other games in browsers, the Inspector of the editor with the mouse, the full tests of all crates.
+- Still with the plain look, as they are pictures or builds of their own: the sprites of Race and of the presets, the builds for browsers, the pictures and clips of the website and the guides.
+
 ## 2027-01-01: Large scenes are faster, and the front page is in groups
 
 - Taskitty 121. Measured with the example `stress` (trees and barrels up to the horizon, 1920 by 1080): the mirror images and the processor's preparation cost the most, not what the graphics card

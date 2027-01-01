@@ -199,6 +199,8 @@ cargo fmt --check
   `python games/tools/race/build.py <folder>`, never by hand. `cargo run --example race -- --shot <folder>` drives it.
 - Pictures of any project without an editor or a window, from given places or with its own camera in a window of any size, also in pixel art:
   `cargo run --example look_around -- <project> <pictures> "<name>=x,y,z>x,y,z <name>=own@1366x768/pixels"`.
+- The surfaces of vehicles and figures, which are drawn in `real_vehicles/src/picture.rs` and `real_props/src/figure/dress.rs`, on every kind from several sides, in both looks:
+  `cargo run --example surfaces -- <folder> [name]...`.
 - Swimming, climbing, riding and all gaits of the horse: `cargo run --example moves -- --shot <folder>`, and
   hands and feet that reach: the example `limbs`.
 - A hundred figures that find their way: `cargo run --example walkers -- --shot

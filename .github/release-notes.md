@@ -27,6 +27,10 @@
 - The editor goes on answering while a file window is open, while it exports, and at the first start after an update
 - "Set up for this project" also repairs the setup for an assistant when a project comes from another computer
 
+**Vehicles and figures**
+- Cars, airplanes and ships have real surfaces: paint with fine flakes, tires with a tread, brushed metal, seats, planks and sail cloth
+- Figures wear woven cloth, denim, knitwear and leather, hair has strands, and horses have fur. Your colors stay as they are
+
 **Playing together**
 - "Relay only" in the settings of a project: players never see each other's network address (IP), because everything goes over a relay (TURN)
 - Players whose network lets nobody through directly can take part once the lobby has a relay, also where only encrypted connections (TLS) get out

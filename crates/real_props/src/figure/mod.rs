@@ -3,6 +3,7 @@
 mod body;
 mod chaser;
 mod crab;
+pub(crate) mod dress;
 mod field;
 mod horse;
 mod moves;
@@ -448,7 +449,7 @@ impl Figure {
             }
             mesh.skin = Some(held(&bones, weights, scale));
             let name = format!("{skin:?}");
-            let material = surface::saved(skin, low, &mut model.images);
+            let material = surface::saved_figure(skin, low, &mut model.images);
             model.materials.push(material);
             model.meshes.push((name.clone(), mesh));
             model.nodes.push(ModelNode {
@@ -460,6 +461,7 @@ impl Figure {
             });
         }
         model.animations = self.clips(scale);
+        dress::keep_what_shows(&mut model);
         model
     }
 
@@ -489,6 +491,7 @@ impl Figure {
             *mesh = kept;
         }
         model.animations.clear();
+        dress::keep_what_shows(&mut model);
         // A file must not contain meshes without anything in them.
         let mut left = 0;
         let places: Vec<Option<usize>> = model
@@ -634,10 +637,9 @@ fn build_entity(world: &mut World, entity: Entity) {
     let mut store = world.remove_resource::<Store>().unwrap_or_default();
     let covers = store.figure(world, own);
     for (skin, _) in &covers {
-        let known = &mut store.skins[*skin as usize];
-        known.get_or_insert_with(|| surface::shared(world, *skin));
+        store.dress(world, *skin);
     }
-    let skins = store.skins;
+    let skins = store.figure_skins;
     world.insert_resource(store);
     register(world, &figure);
     let size = Transform::default().with_scale(Vec3::splat(figure.scale()));

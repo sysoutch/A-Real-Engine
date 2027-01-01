@@ -683,6 +683,14 @@ impl Plan {
     }
 }
 
+/// Old airplanes are covered with cloth, others with plates.
+fn kit_of(plane: &Airplane, fine: bool) -> Kit {
+    Kit::new(fine).coated(match plane.kind {
+        AirplaneKind::Biplane => Skin::Fabric,
+        _ => Skin::Panel,
+    })
+}
+
 fn paint_of(plane: &Airplane) -> Paint {
     Paint {
         color: plane.color,
@@ -692,7 +700,7 @@ fn paint_of(plane: &Airplane) -> Paint {
 }
 
 pub fn moving_kit(plane: &Airplane, plan: &Plan, part: &Moving, fine: bool) -> Kit {
-    let mut kit = Kit::new(fine);
+    let mut kit = kit_of(plane, fine);
     let wing = match part.kind {
         MovingKind::Elevator => &plan.tail,
         MovingKind::Rudder => &plan.fin,
@@ -705,7 +713,7 @@ pub fn moving_kit(plane: &Airplane, plan: &Plan, part: &Moving, fine: bool) -> K
 }
 
 pub fn body(plane: &Airplane, plan: &Plan, fine: bool) -> Kit {
-    let mut kit = Kit::new(fine);
+    let mut kit = kit_of(plane, fine);
     let paint = paint_of(plane);
     fuselage(&mut kit, plane, plan, &paint);
     for one in &plan.wings {
@@ -718,7 +726,7 @@ pub fn body(plane: &Airplane, plan: &Plan, fine: bool) -> Kit {
     }
     for side in plan.fin_sides() {
         // The whole fin moves along with its plan.
-        let mut one = Kit::new(fine);
+        let mut one = kit_of(plane, fine);
         wing(&mut one, plan, &plan.fin, &paint, true, false);
         for (mesh, more) in kit.meshes.iter_mut().zip(one.meshes) {
             let first = mesh.vertices.len() as u32;
@@ -809,6 +817,10 @@ fn fuselage(kit: &mut Kit, plane: &Airplane, plan: &Plan, paint: &Paint) {
         // The nose of a jet does not mirror, or its pilot would be blinded.
         if plane.kind == AirplaneKind::Jet && at < nose {
             return Some(matte(0.05));
+        }
+        // Around the engine is metal, also where the rest is cloth.
+        if at < nose {
+            return Some((Skin::Panel, color));
         }
         Some((Skin::Paint, color))
     };
@@ -933,7 +945,7 @@ fn cockpit(kit: &mut Kit, plan: &Plan, [from, to]: [f32; 2], paint: &Paint) {
         _ => middle.with_y(floor),
     };
     kit.sheet(1, count, below, place, |_, _| Some(dark));
-    let soft = (Skin::Matte, Vec3::new(0.10, 0.045, 0.02));
+    let soft = (Skin::Leather, Vec3::new(0.13, 0.058, 0.026));
     let line: Vec<(Vec3, f32)> = rim.iter().map(|at| (*at, plan.long * 0.0055)).collect();
     kit.tube(&line, 8, soft);
     // The seat, and the panel with the instruments.
@@ -942,14 +954,14 @@ fn cockpit(kit: &mut Kit, plan: &Plan, [from, to]: [f32; 2], paint: &Paint) {
         Vec3::new(0.0, plan.axis + plan.long * 0.012, seat),
         Vec3::new(0.085, 0.105, 0.016) * plan.long,
         Quat::from_rotation_x(-0.15),
-        soft,
+        (Skin::Quilt, soft.1),
     );
     let panel = plan.z(from) + plan.long * 0.008;
     kit.block(
         Vec3::new(0.0, plan.axis + plan.long * 0.035, panel),
         Vec3::new(0.095, 0.05, 0.008) * plan.long,
         Quat::IDENTITY,
-        (Skin::Matte, Vec3::new(0.16, 0.07, 0.03)),
+        (Skin::Veneer, Vec3::new(0.19, 0.083, 0.036)),
     );
     for side in [-1.0, 0.0, 1.0] {
         let at = Vec3::new(
@@ -962,7 +974,7 @@ fn cockpit(kit: &mut Kit, plan: &Plan, [from, to]: [f32; 2], paint: &Paint) {
             Vec3::Z,
             plan.long * 0.010,
             14,
-            (Skin::Lamp, Vec3::splat(0.8)),
+            (Skin::Dial, Vec3::splat(0.8)),
         );
     }
     // A bent windshield.
@@ -1003,7 +1015,7 @@ fn strut(kit: &mut Kit, from: Vec3, to: Vec3, deep: f32, look: Look) {
         let middle = if row == 0 { from } else { to };
         middle + Vec3::Z * turn.cos() * deep * 0.5 + side * turn.sin() * deep * 0.17
     };
-    kit.sheet(1, columns, (from + to) * 0.5, place, |_, _| Some(look));
+    kit.upright(1, columns, (from + to) * 0.5, place, |_, _| Some(look));
 }
 
 fn trainer(kit: &mut Kit, plan: &Plan, paint: &Paint) {
@@ -1051,7 +1063,7 @@ fn stunt(kit: &mut Kit, plan: &Plan) {
 }
 
 fn iron() -> Look {
-    (Skin::Metal, Vec3::new(0.16, 0.14, 0.13))
+    (Skin::Cast, Vec3::new(0.18, 0.155, 0.14))
 }
 
 fn steel() -> Look {
@@ -1061,7 +1073,7 @@ fn steel() -> Look {
 fn biplane(kit: &mut Kit, plan: &Plan, paint: &Paint) {
     let long = plan.long;
     let [top, low] = [plan.wings[0], plan.wings[1]];
-    let wood = (Skin::Paint, paint.accent);
+    let wood = (Skin::Veneer, paint.accent);
     let place = |wing: &Wing, part: f32, along: f32, side: f32| {
         let at = wing.rib(plan, part, false).at(along, 0.0);
         at.with_x(at.x * side)
@@ -1237,7 +1249,9 @@ pub fn propeller(plane: &Airplane, plan: &Plan, fine: bool) -> Kit {
         } else {
             0.030
         };
-    let paint = (Skin::Paint, plane.accent);
+    let is_wood = plane.kind == AirplaneKind::Biplane;
+    let cover = if is_wood { Skin::Veneer } else { Skin::Paint };
+    let paint = (cover, plane.accent);
     let round: Vec<(f32, f32)> = (0..=kit.many(8, 3))
         .map(|step| {
             let turn = step as f32 / kit.many(8, 3) as f32 * FRAC_PI_2;
@@ -1246,7 +1260,6 @@ pub fn propeller(plane: &Airplane, plan: &Plan, fine: bool) -> Kit {
         .collect();
     let sides = kit.many(20, 8);
     kit.turned(Vec3::ZERO, Vec3::NEG_Z, &round, sides, |_| paint);
-    let is_wood = plane.kind == AirplaneKind::Biplane;
     for blade in 0..blades {
         let turn = Quat::from_rotation_z(blade as f32 / blades as f32 * TAU);
         let (rows, columns) = (kit.many(14, 5), kit.many(10, 4));
@@ -1266,11 +1279,11 @@ pub fn propeller(plane: &Airplane, plan: &Plan, fine: bool) -> Kit {
             turn * (twist * flat + Vec3::Y * out)
         };
         let inside = turn * Vec3::Y * radius * 0.5;
-        kit.sheet(rows, columns, inside, place, |row, _| {
+        kit.upright(rows, columns, inside, place, |row, _| {
             let is_tip = row as f32 / rows as f32 > 0.88;
             Some(match (is_tip, is_wood) {
-                (true, _) => (Skin::Paint, Vec3::new(0.85, 0.55, 0.05)),
-                (_, true) => (Skin::Paint, Vec3::new(0.24, 0.095, 0.03)),
+                (true, _) => (cover, Vec3::new(0.85, 0.55, 0.05)),
+                (_, true) => (Skin::Veneer, Vec3::new(0.27, 0.107, 0.034)),
                 _ => matte(0.035),
             })
         });
@@ -1297,7 +1310,7 @@ pub fn blur(plan: &Plan, fine: bool) -> Kit {
 /// What holds a wheel, around the place where it folds in. Gives nothing where
 /// the wheel is at the end of the body.
 pub fn leg(plane: &Airplane, plan: &Plan, index: usize, fine: bool) -> Kit {
-    let mut kit = Kit::new(fine);
+    let mut kit = Kit::new(fine).coated(Skin::Panel);
     let long = plan.long;
     let wheel = plan.wheels()[index];
     let hinge = leg_hinge(plan, index);
@@ -1420,7 +1433,10 @@ pub fn wheel(plan: &Plan, small: bool, fine: bool) -> Kit {
         (half, radius * 0.76),
         (half * 0.8, radius * 0.56),
     ];
-    kit.turned(Vec3::ZERO, Vec3::X, &tire, sides, |_| matte(0.028));
+    kit.turned(Vec3::ZERO, Vec3::X, &tire, sides, |row| match row {
+        2 | 3 => (Skin::Tread, Vec3::splat(0.030)),
+        _ => (Skin::SideWall, Vec3::splat(0.030)),
+    });
     let rim = [
         (-half * 0.75, 0.0),
         (-half * 0.95, radius * 0.18),
@@ -1431,7 +1447,7 @@ pub fn wheel(plan: &Plan, small: bool, fine: bool) -> Kit {
         (half * 0.95, radius * 0.18),
         (half * 0.75, 0.0),
     ];
-    let metal = (Skin::Metal, Vec3::splat(0.62));
+    let metal = (Skin::Brushed, Vec3::splat(0.62));
     kit.turned(Vec3::ZERO, Vec3::X, &rim, sides, |_| metal);
     // Bolts, so that one sees it roll.
     if kit.fine {

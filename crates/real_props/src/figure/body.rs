@@ -3,6 +3,7 @@
 use real_engine::prelude::*;
 use real_engine::render::{BoneWeights, Vertex};
 
+use super::dress::{Dress, Lay, Stuff};
 use super::field::wrap;
 use crate::shape::{Shape, Skin};
 
@@ -25,9 +26,12 @@ pub fn rise(value: f32, from: f32, to: f32) -> f32 {
 }
 
 /// Only two of the skins are used: soft for skin and cloth, and paint for what
-/// shines, such as eyes.
+/// shines, such as eyes. What they are made of is in their picture: see [`Dress`].
 pub struct Body {
     pub fine: bool,
+    dress: Dress,
+    /// What is painted wears it too, and not only what is soft.
+    all: bool,
     parts: Vec<(Skin, Mesh, Vec<BoneWeights>)>,
 }
 
@@ -48,8 +52,29 @@ impl Body {
     pub fn new(fine: bool) -> Self {
         Self {
             fine,
+            dress: Dress::plain(Stuff::Smooth),
+            all: false,
             parts: Vec::new(),
         }
+    }
+
+    /// What everything after this is made of. Hard things that are painted stay
+    /// smooth.
+    pub fn dress(&mut self, stuff: Stuff, lay: impl Fn(Vec3) -> Lay + 'static) {
+        self.dress = Dress::new(stuff, lay);
+        self.all = false;
+    }
+
+    /// The same where it does not matter which way it lies.
+    pub fn made_of(&mut self, stuff: Stuff) {
+        self.dress = Dress::plain(stuff);
+        self.all = false;
+    }
+
+    /// The same, also for hard things that are painted.
+    pub fn all_of(&mut self, stuff: Stuff) {
+        self.made_of(stuff);
+        self.all = true;
     }
 
     /// How long the edges of a part's triangles are in this version.
@@ -93,7 +118,7 @@ impl Body {
             weights.push(weight((part.weigh)(*place)));
         }
         mesh.indices = around.triangles.into_iter().flatten().collect();
-        self.put(part.skin, mesh, weights);
+        self.put(part.skin, mesh, weights, true);
     }
 
     /// Adds turned and built things that hang on one bone.
@@ -111,13 +136,17 @@ impl Body {
                 .iter()
                 .map(|vertex| Vec3::from(vertex.position));
             let weights = places.map(|at| weight(weigh(at))).collect();
-            self.put(skin, mesh, weights);
+            let wears = self.all || skin == Skin::Soft;
+            self.put(skin, mesh, weights, wears);
         }
     }
 
-    fn put(&mut self, skin: Skin, mesh: Mesh, weights: Vec<BoneWeights>) {
+    fn put(&mut self, skin: Skin, mesh: Mesh, weights: Vec<BoneWeights>, wears: bool) {
+        let has_picture = matches!(skin, Skin::Soft | Skin::Paint);
         let (mesh, weights) = match self.fine {
-            true => (mesh, weights),
+            true if !has_picture => (mesh, weights),
+            true if wears => self.dress.put_on(mesh, weights),
+            true => Dress::plain(Stuff::Smooth).put_on(mesh, weights),
             false => {
                 // Every flat triangle has corners of its own.
                 let own = mesh.indices.iter().map(|index| weights[*index as usize]);

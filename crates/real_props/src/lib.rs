@@ -670,9 +670,30 @@ pub struct Store {
     /// Meshes that nothing shows any more, to be written over.
     spare: Vec<Handle<Mesh>>,
     skins: [Option<[Handle<Material>; 2]>; SKINS],
+    /// The same for figures, which wear cloth and leather where things are smooth.
+    figure_skins: [Option<[Handle<Material>; 2]>; SKINS],
 }
 
 impl Store {
+    /// Makes the materials of a skin when a figure shows it for the first time.
+    fn dress(&mut self, world: &mut World, skin: Skin) {
+        if self.figure_skins[skin as usize].is_some() {
+            return;
+        }
+        // Soft and painted parts are in the same pictures.
+        let other = match skin {
+            Skin::Soft => self.figure_skins[Skin::Paint as usize],
+            Skin::Paint => self.figure_skins[Skin::Soft as usize],
+            _ => None,
+        };
+        let own = match (skin, self.skins[skin as usize]) {
+            (Skin::Soft | Skin::Paint, _) => surface::shared_figure(world, skin, other),
+            (_, Some(known)) => known,
+            _ => surface::shared(world, skin),
+        };
+        self.figure_skins[skin as usize] = Some(own);
+    }
+
     fn built(&mut self, world: &mut World, key: Prop) -> Vec<Built> {
         if let Some((_, built)) = self.known.iter().find(|(known, _)| *known == key) {
             return built.clone();

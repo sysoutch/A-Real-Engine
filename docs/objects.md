@@ -179,8 +179,14 @@ To put a model of your own in place of a thing or figure, right-click it and cho
 - Things with the same settings share their shapes. Use three or four seeds for a field
   of rocks and turn them, instead of giving each its own.
 - Each has a simple version, which the low-poly style shows, and which stands in from afar.
-- Things are drawn with colors at their corners instead of pictures, so they add
-  nothing to the size of a game.
+- Their surfaces are drawn by the engine when a game starts, so they add nothing to the
+  size of a game: wood has grain, cloth is woven, boots are leather, and horses have fur.
+  Each surface has a color map, a normal map for its bumps, and one picture with ambient
+  occlusion (the shade in gaps), roughness and metalness.
+- Your colors tint these surfaces. Nearly black ones hide most of the detail.
+- The low-poly style shows plain colors without them.
+- A `.glb` of a figure contains its pictures, which makes the file larger than the object
+  in a scene.
 
 In Rust, spawn a `Prop` or a `Figure` from the crate `real_props`:
 

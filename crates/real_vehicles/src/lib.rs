@@ -13,6 +13,7 @@ mod car;
 mod clean;
 mod flying;
 mod moving;
+mod picture;
 mod shape;
 mod ship;
 
@@ -22,6 +23,7 @@ use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::DeferredWorld;
 use real_engine::prelude::*;
+use real_engine::remembered::Remembered;
 use real_engine::render::Uploads;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -502,7 +504,11 @@ pub struct Garage {
     /// Takes out in the background what nobody can see.
     #[cfg(not(target_arch = "wasm32"))]
     cleaning: clean::Cleaning,
-    skins: Option<[[Handle<Material>; 2]; SKINS]>,
+    skins: [Option<[Handle<Material>; 2]>; SKINS],
+    /// For everything in the low-poly look that only has a color.
+    plain: Option<Handle<Material>>,
+    /// The pictures that are in use, by their names.
+    pictures: Vec<(&'static str, [Option<Handle<Image>>; 5])>,
 }
 
 /// So many are kept before unused ones go. Pulling a slider makes a new one with
@@ -549,7 +555,10 @@ fn build(world: &mut World, entity: Entity) {
     }
     let mut garage = world.remove_resource::<Garage>().unwrap_or_default();
     let parts = garage.parts(world, key);
-    let skins = *garage.skins.get_or_insert_with(|| skins(world));
+    for (skin, _) in parts.iter().flat_map(|(.., covers)| covers) {
+        garage.cover(world, *skin);
+    }
+    let skins = garage.skins;
     world.insert_resource(garage);
     if was_shown {
         let covers = parts.iter().flat_map(|(_, _, covers)| covers);
@@ -593,7 +602,9 @@ fn build(world: &mut World, entity: Entity) {
             world.entity_mut(part).insert((flying::Rest(place), shown));
         }
         for (skin, [full, plain]) in covers {
-            let [look, plain_look] = skins[skin as usize];
+            let Some([look, plain_look]) = skins[skin as usize] else {
+                continue;
+            };
             world.spawn((
                 Name::new(format!("{skin:?}")),
                 MeshRenderer {
@@ -612,50 +623,113 @@ fn build(world: &mut World, entity: Entity) {
     }
 }
 
-/// The materials, for the usual and for the low-poly look. Colors are in the
-/// meshes, so all vehicles share them.
-fn skins(world: &mut World) -> [[Handle<Material>; 2]; SKINS] {
-    let skull = world.resource_mut::<Assets<Image>>().add(ship::skull());
-    let mut materials = world.resource_mut::<Assets<Material>>();
+/// What a skin looks like without its pictures, and whether it is the same in the
+/// low-poly look. Colors are in the meshes, so all vehicles share the materials.
+fn material(skin: Skin) -> (Material, bool) {
     let lit = |metal, rough| Material::lit(Vec4::ONE).metallic_roughness(metal, rough);
-    let plain = materials.add(lit(0.0, 0.75));
-    let mut all = [[plain; 2]; SKINS];
-    let mut put = |skin: Skin, material: Material, in_both: bool| {
-        let material = materials.add(material);
-        all[skin as usize] = [material, if in_both { material } else { plain }];
-    };
-    put(Skin::Paint, lit(0.0, 0.28), false);
-    put(Skin::Matte, lit(0.0, 0.88), false);
-    put(Skin::Metal, lit(0.85, 0.30), false);
-    put(Skin::Glass, lit(0.75, 0.06), true);
-    let mut lamp = lit(0.0, 0.2);
-    lamp.emissive = Vec3::new(0.55, 0.52, 0.45);
-    put(Skin::Lamp, lamp, true);
-    let mut rear = lit(0.0, 0.2);
-    rear.color = Vec4::new(0.65, 0.01, 0.01, 1.0);
-    rear.emissive = Vec3::new(0.30, 0.003, 0.003);
-    put(Skin::RearLamp, rear, true);
-    let mut candle = lit(0.0, 0.4);
-    candle.emissive = Vec3::new(0.75, 0.30, 0.06);
-    put(Skin::Candle, candle, true);
-    let mut cloth = lit(0.0, 0.95);
-    cloth.double_sided = true;
-    put(Skin::Cloth, cloth.clone(), true);
-    // Only what could have holes moves in the wind.
-    cloth.transparency = Transparency::Cutout(0.001);
-    put(Skin::Flag, cloth.clone().with_sway(0.006), true);
-    cloth.transparency = Transparency::Cutout(0.5);
-    cloth.texture = Some(skull);
-    put(Skin::Skull, cloth, true);
-    let mut blur = lit(0.0, 0.5);
-    blur.color = Vec4::new(1.0, 1.0, 1.0, 0.16);
-    blur.transparency = Transparency::Blend;
-    blur.double_sided = true;
-    put(Skin::Blur, blur, true);
-    all
+    match skin {
+        // Where these are metal is in their pictures: flakes, mesh and bolts.
+        Skin::Paint => (lit(1.0, 0.36), false),
+        Skin::Panel => (lit(0.0, 0.42), false),
+        Skin::Fabric => (lit(0.0, 0.60), false),
+        Skin::Matte => (lit(1.0, 0.95), false),
+        Skin::Wood | Skin::Planks => (lit(0.0, 0.86), false),
+        Skin::Metal => (lit(0.90, 0.44), false),
+        Skin::Glass => (lit(0.75, 0.06), true),
+        Skin::Lamp => {
+            let mut lamp = lit(0.0, 0.2);
+            lamp.emissive = Vec3::new(1.15, 1.09, 0.95);
+            (lamp, true)
+        }
+        Skin::RearLamp => {
+            let mut rear = lit(0.0, 0.2);
+            rear.color = Vec4::new(0.72, 0.01, 0.01, 1.0);
+            rear.emissive = Vec3::new(0.62, 0.006, 0.006);
+            (rear, true)
+        }
+        Skin::Candle => {
+            let mut candle = lit(0.0, 0.4);
+            candle.emissive = Vec3::new(0.75, 0.30, 0.06);
+            (candle, true)
+        }
+        Skin::Blur => {
+            let mut blur = lit(0.0, 0.5);
+            blur.color = Vec4::new(1.0, 1.0, 1.0, 0.16);
+            blur.transparency = Transparency::Blend;
+            blur.double_sided = true;
+            (blur, true)
+        }
+        _ => {
+            let mut cloth = lit(0.0, 0.95);
+            cloth.double_sided = true;
+            match skin {
+                // Only what could have holes moves in the wind.
+                Skin::Flag => {
+                    cloth.transparency = Transparency::Cutout(0.001);
+                    cloth = cloth.with_sway(0.006);
+                }
+                Skin::Skull => cloth.transparency = Transparency::Cutout(0.5),
+                _ => {}
+            }
+            (cloth, true)
+        }
+    }
 }
 
 impl Garage {
+    /// Makes the materials of a skin when something shows it for the first time: for
+    /// the usual and for the low-poly look.
+    fn cover(&mut self, world: &mut World, skin: Skin) {
+        if self.skins[skin as usize].is_some() {
+            return;
+        }
+        let (plain, in_both) = material(skin);
+        let mut full = plain.clone();
+        if skin == Skin::Skull {
+            full.texture = Some(world.resource_mut::<Assets<Image>>().add(ship::skull()));
+        }
+        if let Some((name, draw)) = picture::drawing(skin) {
+            let known = self.pictures.iter().find(|(own, _)| *own == name);
+            let all = known.map(|(_, all)| *all).unwrap_or_else(|| {
+                // Each world has its own, and only tests open many of them.
+                static DRAWN: Remembered<&str, picture::Drawn> = Remembered::new();
+                let drawn = DRAWN.get(name, draw);
+                let mut images = world.resource_mut::<Assets<Image>>();
+                let all = drawn
+                    .all()
+                    .map(|image| image.map(|image| images.add(image)));
+                self.pictures.push((name, all));
+                all
+            });
+            [
+                full.texture,
+                full.normal_texture,
+                full.surface_texture,
+                full.emissive_texture,
+                full.height_texture,
+            ] = all;
+            if full.height_texture.is_some() {
+                full.extra.y = picture::DEEP;
+            }
+        }
+        if full.surface_texture.is_some() && !matches!(skin, Skin::Lamp | Skin::RearLamp) {
+            full.color = Vec4::splat(1.0 / picture::LIGHT).with_w(1.0);
+        }
+        let plain = match (in_both, skin) {
+            (true, Skin::Skull) => full.clone(),
+            (true, _) => plain,
+            // One for all that only have a color.
+            (false, _) => Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.75),
+        };
+        let mut materials = world.resource_mut::<Assets<Material>>();
+        let full = materials.add(full);
+        let plain = match in_both {
+            true => materials.add(plain),
+            false => *self.plain.get_or_insert_with(|| materials.add(plain)),
+        };
+        self.skins[skin as usize] = Some([full, plain]);
+    }
+
     /// Whether what nobody can see is still being taken out of a vehicle. It
     /// looks the same before and after.
     pub fn is_cleaning(&self) -> bool {

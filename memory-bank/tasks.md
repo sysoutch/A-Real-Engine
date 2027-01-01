@@ -151,6 +151,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] ASSET-23 Texture generator: ground, walls and floors in four looks, with covers, normal, surface and height maps and a material. Window in the editor, tools `texture_get` and `texture_set` (Taskitty 290)
 - [x] EDIT-21 Real terms in the Inspector and the guides, such as Volumetric light, Depth of field and Normal map, each with a short explanation (Taskitty 292)
 - [x] EDIT-22 Tooltips, objects and events for the fields of scripts in the Inspector, in all languages (Taskitty 293)
+- [x] ASSET-24 Surfaces for vehicles and figures: color, normal, ambient occlusion, roughness, metalness, and heights for decks, all drawn in code (Taskitty 426)
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
 - [x] ASSET-15 Two styles for whole games, stylized and low poly, changed while playing

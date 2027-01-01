@@ -210,6 +210,10 @@ tint or a shader of their own are not joined.
 The built-in cars, ships and planes are cleaned by
 themselves, in the background while the game runs. In a browser they are not.
 
+Their surfaces, such as paint with fine flakes, tires with a tread, seats, planks and sail
+cloth, are drawn by the engine when the first vehicle appears. All vehicles share them,
+and each keeps its own colors. The low-poly style shows plain colors instead.
+
 In Rust, `real_clean` does the same with meshes made by code:
 
 ```rust

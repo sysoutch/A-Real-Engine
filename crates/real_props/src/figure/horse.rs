@@ -6,6 +6,7 @@ use std::f32::consts::{PI, TAU};
 use real_engine::prelude::*;
 
 use super::body::{only, rise, Body, Part, Shares};
+use super::dress::Stuff;
 use super::field::{ball, cut, egg, join, limb};
 use super::Figure;
 use crate::shape::{noise, Shape, Skin};
@@ -249,6 +250,7 @@ fn hair(figure: &Figure, body: &mut Body) {
         (CREST[0] + Vec3::new(0.035, -0.175, -0.165), 0.014),
     ]);
     let thick = body.thin(0.0, 0.10) * 0.12;
+    body.made_of(Stuff::Hair);
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.16, 1.26, -1.34),
@@ -310,6 +312,7 @@ fn tack(figure: &Figure, body: &mut Body) {
     let (leather, cloth) = (figure.vest_color, figure.scarf_color);
     let grown = |by: f32| move |at: Vec3| trunk(at) - by;
     let blanket = grown(body.thin(0.022, 0.09).min(0.045));
+    body.made_of(Stuff::Cloth);
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.46, 1.00, -0.34),
@@ -326,6 +329,7 @@ fn tack(figure: &Figure, body: &mut Body) {
         },
         weigh: |_| only(0),
     });
+    body.all_of(Stuff::Leather);
     let padding = grown(body.thin(0.055, 0.09).min(0.075));
     body.soft(Part {
         skin: Skin::Paint,
@@ -464,6 +468,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
     let mut body = Body::new(fine);
     let (color, accent) = (figure.color, figure.accent);
     let spotted = figure.freckles;
+    body.made_of(Stuff::Fur);
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.46, 0.06, -1.58),
@@ -494,6 +499,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
         },
         weigh: weights,
     });
+    body.made_of(Stuff::Smooth);
     for (own, first) in [(&FRONT, 5), (&HIND, 11)] {
         for (sign, index) in [(-1.0f32, 0), (1.0, 3)] {
             let middle = Vec3::new(own[3].x * sign, 0.0, own[3].z);
