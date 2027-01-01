@@ -19,6 +19,12 @@ test("tests are counted, and failures keep what they said", () => {
   assert.deepEqual(seen.problems, [{ title: "real_engine: b", text: ["thread 'b' panicked at x.rs:1:", "no"] }]);
 });
 
+test("tests inside of a test are not counted", () => {
+  const parts = countTests(`${program}\n1 test, 0 benchmarks`);
+  const seen = readAll("tests", `${program}\ntest inner ... ok\ntest a ... ok\ntest result: ok. 1 passed`, { parts, total: 1 });
+  assert.deepEqual([seen.done, seen.parts[0].done, seen.parts[0].state], [1, 1, "good"]);
+});
+
 test("the compiler's complaints are kept, not its sums", () => {
   const seen = readAll("cargo", "   Compiling real_engine v0.7.0 (x)\nwarning: unused variable\n --> a.rs:1\n\nwarning: `real_engine` (lib) generated 1 warning\nerror[E0425]: cannot find b\n --> b.rs:2\n");
   assert.deepEqual([seen.done, seen.now], [1, "real_engine"]);

@@ -66,8 +66,11 @@ function tests(seen) {
     }
     const test = /^test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)/.exec(line);
     if (test && part) {
-      part.done++;
-      seen.done++;
+      // Some tests start a test program of their own, whose lines come here too.
+      if (!part.total || part.done < part.total) {
+        part.done++;
+        seen.done++;
+      }
       if (test[2] === "FAILED") part.failed++;
       seen.now = `${part.name}: ${test[1]}`;
       return;
