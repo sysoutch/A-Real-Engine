@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Models that scripts change no longer blink
+
+- Taskitty 405. Two fences of geometry nodes that scripts let grow, in a real window: the tall one and the lid of a chest were gone in some pictures. Large meshes come to the graphics card little by little and
+  are not drawn until then, while the model before was already away. Tests and tools have no `Uploads`, so they never showed it. `Uploads::hurry` sends the meshes of a model that takes the place of another one at once.
+  Geometry nodes, props, plants and vehicles use it. Roads and ground write into the meshes they show, which never had a hole.
+- "Wait for the display" was cut off in the Inspector and is now called "V-Sync". The hints of the frame limits say what they are about. `--shot <folder> frames` uses "While paused" with the mouse.
+- Checked: a test of the renderer with and without it; the fences, a tree and a chest in a window, 40 pictures in a row before (one with holes) and after (none); a ball rolls through where the fence is not yet and stops
+  at it later. Memory of each alone levels off: what is kept has a limit. "While paused" in three window sizes.
+- Not checked: in browsers and on phones, and vehicles in a window (only the same code). A very large model that changes with every step now costs its time in that one picture.
+
 ## 2027-01-01: Relays also over TCP and TLS
 
 - Taskitty 422. Exported games reach a relay over UDP, over TCP (`turn:…?transport=tcp`) and encrypted (`turns:`), for networks that let nothing else out. `link/relays.rs` asks over UDP first, half a second later

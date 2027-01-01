@@ -5,7 +5,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
-use bevy_ecs::prelude::Resource;
+use bevy_ecs::prelude::{Resource, World};
 use glam::Vec3;
 
 use super::culling::{cut, Piece};
@@ -45,6 +45,8 @@ pub enum Upload {
 pub struct Uploads {
     pub(super) wanted: Vec<Upload>,
     pub(super) there: HashSet<Upload>,
+    /// Meshes that do not come little by little.
+    pub(super) hurried: HashSet<u32>,
 }
 
 /// Worlds with this have everything on the graphics card before it is needed, also what
@@ -60,6 +62,15 @@ impl Uploads {
         self.wanted = all.into_iter().collect();
         self.wanted.retain(|upload| !self.there.contains(upload));
         self.wanted.is_empty()
+    }
+
+    /// Sends meshes as soon as something shows them, however large they are. For those
+    /// that take the place of others, which would leave a hole until they are there.
+    pub fn hurry(world: &mut World, meshes: impl IntoIterator<Item = Handle<Mesh>>) {
+        if let Some(mut uploads) = world.get_resource_mut::<Self>() {
+            let meshes = meshes.into_iter().map(|mesh| mesh.index);
+            uploads.hurried.extend(meshes);
+        }
     }
 }
 

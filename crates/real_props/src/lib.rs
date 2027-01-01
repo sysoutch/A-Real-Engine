@@ -28,7 +28,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::world::DeferredWorld;
 use real_engine::model::{Model, ModelNode};
 use real_engine::prelude::*;
-use real_engine::render::AllTriangles;
+use real_engine::render::{AllTriangles, Uploads};
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub use body::Body;
@@ -832,11 +832,16 @@ fn build_entity(world: &mut World, entity: Entity) {
         }
         return;
     }
+    let was_shown = !parts.is_empty();
     parts.into_iter().for_each(|part| {
         world.despawn(part);
     });
     let mut store = world.remove_resource::<Store>().unwrap_or_default();
     let built = store.built(world, prop.key());
+    if was_shown {
+        let covers = built.iter().flat_map(|one| &one.covers);
+        Uploads::hurry(world, covers.flat_map(|(_, meshes)| *meshes));
+    }
     for (skin, _) in built.iter().flat_map(|one| &one.covers) {
         let known = &mut store.skins[*skin as usize];
         known.get_or_insert_with(|| surface::shared(world, *skin));

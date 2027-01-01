@@ -1108,6 +1108,39 @@ fn large_things_come_little_by_little_and_then_look_the_same() {
     assert!(pictures[0].rgba == pictures[1].rgba, "it looks different");
 }
 
+#[test]
+fn a_large_mesh_in_place_of_another_one_leaves_no_hole() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.init_resource::<Uploads>();
+    let empty = picture(&mut renderer, &mut app);
+    square(&mut app, 2.0, plain(Vec3::ONE));
+    let mut all = app.world.query_filtered::<Entity, With<MeshRenderer>>();
+    let shown = all.single(&app.world).unwrap();
+    picture(&mut renderer, &mut app);
+    for is_hurried in [false, true] {
+        let mut large = Mesh::cuboid(Vec3::ONE);
+        // Many times the same box.
+        let (vertices, indices) = (large.vertices.clone(), large.indices.clone());
+        for copy in 1..400 {
+            let first = copy * vertices.len() as u32;
+            large.vertices.extend(&vertices);
+            large
+                .indices
+                .extend(indices.iter().map(|index| index + first));
+        }
+        let large = app.world.resource_mut::<Assets<Mesh>>().add(large);
+        if is_hurried {
+            Uploads::hurry(&mut app.world, [large]);
+        }
+        app.world.get_mut::<MeshRenderer>(shown).unwrap().mesh = large;
+        let now = picture(&mut renderer, &mut app);
+        assert_eq!(now.rgba != empty.rgba, is_hurried);
+    }
+}
+
 /// Compressed images take a quarter of the memory and look the same, whether
 /// they are packed at once or behind the back of a game in a window.
 #[test]

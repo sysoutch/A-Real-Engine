@@ -437,6 +437,11 @@ fn show(world: &mut World, entity: Entity, model: Arc<Model>, material: String) 
     let was_drawn = world
         .get::<Shown>(entity)
         .is_some_and(|shown| shown.was_drawn);
+    if was_drawn {
+        // The one before is gone already.
+        let meshes = model.parts.iter().flatten();
+        Uploads::hurry(world, meshes.map(|(_, mesh)| *mesh));
+    }
     world.entity_mut(entity).insert(Shown {
         model: Some(model),
         material,

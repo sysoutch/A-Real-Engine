@@ -267,14 +267,16 @@ impl Renderer {
         if current == Some(version) {
             return;
         }
+        let uploads = world.get_resource::<Uploads>();
+        let is_hurried = uploads.is_some_and(|uploads| uploads.hurried.contains(&index));
         let order = match current {
             _ if number != index => Order::Thins,
-            None if !self.see_through.contains(&index) => Order::Quick,
+            None if !is_hurried && !self.see_through.contains(&index) => Order::Quick,
             _ => Order::Kept,
         };
         if let (None, Some(arriving)) = (current, &mut self.arriving) {
             let key = Key::Mesh(number);
-            if !arriving.is_small(key, bytes_of(&mesh)) {
+            if !is_hurried && !arriving.is_small(key, bytes_of(&mesh)) {
                 let sorted = None;
                 arriving.add(key, version, || Work::Mesh {
                     mesh,

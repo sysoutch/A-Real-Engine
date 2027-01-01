@@ -39,6 +39,7 @@
 **Fixed**
 - Bounced light also shows while a game plays in the editor
 - In browsers, things with a shader of their own have their colors from the start, and are no longer black or white at first
+- A large model that a script changes while it plays, such as a growing fence, a prop, a plant or a vehicle, no longer disappears for a moment
 - Chipped paint on drums looks deeper instead of raised
 - A message that the host sends to a player who just joined arrives, also while that player still loads the scene
 - On Linux, the system no longer says that a busy game or editor does not respond

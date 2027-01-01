@@ -22,6 +22,7 @@ use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::DeferredWorld;
 use real_engine::prelude::*;
+use real_engine::render::Uploads;
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub use airplane::MovingKind;
@@ -532,9 +533,10 @@ fn build(world: &mut World, entity: Entity) {
     };
     let children = world.get::<Children>(entity);
     let children: Vec<Entity> = children.map(|all| all.to_vec()).unwrap_or_default();
+    let mut was_shown = false;
     for child in children {
         if world.get::<VehiclePart>(child).is_some() {
-            world.despawn(child);
+            was_shown |= world.despawn(child);
         }
     }
     let length = match &key {
@@ -557,6 +559,10 @@ fn build(world: &mut World, entity: Entity) {
     let parts = garage.parts(world, key);
     let skins = *garage.skins.get_or_insert_with(|| skins(world));
     world.insert_resource(garage);
+    if was_shown {
+        let covers = parts.iter().flat_map(|(_, _, covers)| covers);
+        Uploads::hurry(world, covers.flat_map(|(_, meshes)| *meshes));
+    }
     // Far away the simple shapes are enough.
     let far = length * FAR;
     for (part, place, covers) in parts {

@@ -89,6 +89,50 @@ pub(super) fn tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The limit of a paused game: its line, its choices, one of them chosen with the
+/// mouse and what it says about itself.
+pub(super) fn frame_limits(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    for (width, height) in SIZES {
+        robot.size = (width, height);
+        let project = folder.join(format!("frames-{}-{width}", std::process::id()));
+        copy_folder(Path::new("games/coin_rush"), &project).map_err(|error| error.to_string())?;
+        robot.editor.open(&project);
+        robot.wait(20);
+        robot.workspace().selection.clear();
+        robot.wait(20);
+        let inspector = Pos2::new(width as f32 - 150.0, height as f32 * 0.5);
+        for _ in 0..200 {
+            if robot.spot("frames paused")?.y < height as f32 * 0.5 {
+                break;
+            }
+            robot.scroll(inspector, 1.0);
+            robot.wait(2);
+        }
+        let aside = Pos2::new(width as f32 * 0.5, 4.0);
+        robot.point(aside);
+        robot.wait(20);
+        robot.save_picture(&folder.join(format!("{width}-frames.png")))?;
+        for most in [60, 0, 15] {
+            let list = robot.spot("frames paused")?;
+            robot.click(list);
+            robot.wait(20);
+            robot.save_picture(&folder.join(format!("{width}-frames-menu-{most}.png")))?;
+            let entry = robot.spot(&format!("frames paused {most}"))?;
+            robot.click(entry);
+            robot.wait(10);
+            let kept = robot.workspace().project.settings.most_frames_in_pause;
+            if kept != most {
+                return Err(format!("the limit is {kept} instead of {most}"));
+            }
+        }
+        let list = robot.spot("frames paused")?;
+        robot.point(list);
+        robot.wait(60);
+        robot.save_picture(&folder.join(format!("{width}-frames-hint.png")))?;
+    }
+    Ok(())
+}
+
 /// The settings of the start screen of a game: as they are, with an image of
 /// the project on a light background, and turned off with the mouse.
 pub(super) fn start_screen(robot: &mut Robot, folder: &Path) -> Result<(), String> {

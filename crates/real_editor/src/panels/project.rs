@@ -154,26 +154,38 @@ impl Workspace {
             inspector::name(ui, "Frame limit");
             let hint = "The game draws at most about so many pictures a second. It takes the nearest rate at which each stays on the screen equally long, so that movement looks even: 72 instead of 60 on a screen with 144 Hz. Without a limit, a fast screen keeps the graphics card busy and loud for little. A script can change it with quality.set_frame_limit, for a menu.";
             let limits = [30, 60, 90, 120, 144, 240, 0];
-            frames(ui, "frame limit", &mut settings.most_frames, &limits, hint);
+            frames(
+                (ui, &mut self.spots),
+                "frame limit",
+                &mut settings.most_frames,
+                &limits,
+                hint,
+            );
             ui.end_row();
-            inspector::name(ui, "Wait for the display");
+            inspector::name(ui, "V-Sync");
             let mut waits = !settings.free_frames;
             widgets::check(ui, &mut waits).on_hover_text(
-                "Each picture waits until the display begins its next turn, known as vertical sync or V-Sync. Without it an exported game draws as many as the computer can, up to the frame limit, and answers the mouse sooner, but fast movement can show a horizontal tear. A script can change it with quality.set_wait_for_display.",
+                "Each picture waits until the display begins its next turn (vertical synchronization). Without it an exported game draws as many as the computer can, up to the frame limit, and answers the mouse sooner, but fast movement can show a horizontal tear. A script can change it with quality.set_wait_for_display.",
             );
             settings.free_frames = !waits;
             ui.end_row();
             inspector::name(ui, "In the background");
-            let hint = "The same while another window is in front of the game. It goes on, but leaves the computer to the other program.";
+            let hint = "The most pictures a second while another window is in front of the game. It goes on, but leaves the computer to the other program.";
             let limits = [5, 15, 30, 60, 0];
             let slow = &mut settings.most_frames_in_background;
-            frames(ui, "frames behind", slow, &limits, hint);
+            frames((ui, &mut self.spots), "frames behind", slow, &limits, hint);
             ui.end_row();
             inspector::name(ui, "While paused");
-            let hint = "The same while the game is paused, which is when its time stands still. A still picture behind a menu needs no more, and the computer stays cool. A game that pauses in its own way says so with quality.set_resting, and quality.set_paused_frame_limit changes the limit.";
+            let hint = "The most pictures a second while the game is paused, which is when its time stands still. A still picture behind a menu needs no more, and the computer stays cool. A game that pauses in its own way says so with quality.set_resting, and quality.set_paused_frame_limit changes the limit.";
             let limits = [15, 30, 60, 0];
             let paused = &mut settings.most_frames_in_pause;
-            frames(ui, "frames paused", paused, &limits, hint);
+            frames(
+                (ui, &mut self.spots),
+                "frames paused",
+                paused,
+                &limits,
+                hint,
+            );
             ui.end_row();
             inspector::name(ui, "Automatic quality");
             widgets::check(ui, &mut settings.auto_quality).on_hover_text(
@@ -275,8 +287,17 @@ impl Workspace {
     }
 }
 
+/// Where things are on the screen, for clicks in tests.
+type Spots = Vec<(String, egui::Rect)>;
+
 /// A choice of how many pictures a second there are at most. 0 is no limit.
-fn frames(ui: &mut Ui, id: &str, most: &mut u32, choices: &[u32], hint: &str) {
+fn frames(
+    (ui, spots): (&mut Ui, &mut Spots),
+    id: &str,
+    most: &mut u32,
+    choices: &[u32],
+    hint: &str,
+) {
     let words = |most: u32| match most {
         0 => "No limit".to_string(),
         most => format!("{most} a second"),
@@ -284,8 +305,10 @@ fn frames(ui: &mut Ui, id: &str, most: &mut u32, choices: &[u32], hint: &str) {
     let list = widgets::combo(id).selected_text(words(*most));
     let shown = list.show_ui(ui, |ui| {
         for &choice in choices {
-            ui.selectable_value(most, choice, words(choice));
+            let entry = ui.selectable_value(most, choice, words(choice));
+            spots.push((format!("{id} {choice}"), entry.rect));
         }
     });
+    spots.push((id.into(), shown.response.rect));
     shown.response.on_hover_text(hint);
 }

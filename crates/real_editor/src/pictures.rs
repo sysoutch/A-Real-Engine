@@ -503,6 +503,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "clean" => clean::tour(&mut robot, folder),
         "images" => images::tour(&mut robot, folder),
         "start" => images::start_screen(&mut robot, folder),
+        "frames" => images::frame_limits(&mut robot, folder),
         "copy" => images::copy_scene(&mut robot, folder),
         "paths" => paths::tour(&mut robot, folder),
         "garage" => garage::tour(&mut robot, folder),

@@ -199,7 +199,7 @@ Some games pause in their own way, and their time goes on for the engine: a page
 match over the network behind a menu. They say so with `quality.set_resting(true)`, and with `false` when it goes on.
 
 Each picture waits until the screen begins its next turn, known as *vertical sync* or V-Sync. In games where every
-moment counts, players like to turn that off with **Wait for the display**, or from a script. Then the exported game draws
+moment counts, players like to turn that off with **V-Sync** in the settings of the project, or from a script. Then the exported game draws
 as many pictures as the computer can, up to the limit, and answers the mouse a little sooner. Fast movement can show
 a horizontal tear, and the graphics card has more to do. Browsers always wait.
 

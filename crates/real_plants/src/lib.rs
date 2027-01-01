@@ -18,6 +18,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::world::DeferredWorld;
 use real_engine::prelude::*;
 use real_engine::remembered::Remembered;
+use real_engine::render::Uploads;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use paint::Shades;
@@ -294,9 +295,10 @@ fn grow(world: &mut World, entity: Entity) {
     };
     let children = world.get::<Children>(entity);
     let children: Vec<Entity> = children.map(|all| all.to_vec()).unwrap_or_default();
+    let mut was_shown = false;
     for child in children {
         if world.get::<PlantPart>(child).is_some() {
-            world.despawn(child);
+            was_shown |= world.despawn(child);
         }
     }
     let plant = plant.sound();
@@ -313,6 +315,9 @@ fn grow(world: &mut World, entity: Entity) {
         .map(|grown| ("Trunk", PlantPart::Trunk, grown, wood));
     let crown = ("Crown", PlantPart::Crown, kept.crown, leaves);
     for (name, part, grown, material) in trunk.into_iter().chain([crown]) {
+        if was_shown {
+            Uploads::hurry(world, [grown.full, grown.plain]);
+        }
         world.spawn((
             Name::new(name),
             part,
