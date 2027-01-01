@@ -7,6 +7,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 - Camera, default camera, angle and scripts of a preset are in the sidebar at the right of the hub, in even columns. "Create project" stays at its foot while the rest scrolls, and the picture gets lower in low windows. Narrow windows have no sidebar and keep them below the game types (Taskitty 434). Seen with `--shot <folder> hub` in five window sizes, clicked through for every game type.
 - The progress page has the run `web` for all browser games.
+- All browser games and the player rebuilt and played in Chrome with WebGPU and WebGL. Fur, hair in its four looks and beards seen there too. The full test run passed. Not checked: real phones, and how fast realistic hair is on weak computers.
 
 ## 2027-01-01: Pictures made anew, and keys held at the start
 
