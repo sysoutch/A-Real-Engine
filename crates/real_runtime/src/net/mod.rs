@@ -970,6 +970,16 @@ fn tell(world: &mut World) {
         }
         tell_changes(world, net);
         for letter in std::mem::take(&mut net.letters) {
+            // Somebody who just came still loads the scene, and would know nothing of its objects.
+            let waits = |to: PlayerId| {
+                let players = net.session.as_ref().map(Session::players);
+                let is_there = players.is_some_and(|all| all.iter().any(|one| one.id == to));
+                net.is_host() && is_there && to != HOST && !net.ready.contains(&to)
+            };
+            if letter.sure && letter.to.is_some_and(waits) {
+                net.letters.push(letter);
+                continue;
+            }
             let Some(id) = world.get::<NetId>(letter.entity).map(|id| id.0) else {
                 continue;
             };

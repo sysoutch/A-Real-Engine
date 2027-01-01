@@ -24,6 +24,7 @@ end
 function Game:on_net(what, player, text)
     save.write("told", (save.read("told") or "") .. what .. " " .. string.format("%d", player) .. ";")
     if what == "player joined" and net.is_host() then
+        self.entity:net_send("welcome", "come in", { to = player })
         local figure = spawn("figure", vec(2, 0, 0))
         figure.player = player
         figure:share("health", { left = 70, at = vec(1, 2, 3), who = figure })
@@ -32,6 +33,7 @@ function Game:on_net(what, player, text)
     end
 end
 function Game:on_net_message(name, value, player)
+    if name == "welcome" then return save.write("welcome", value) end
     save.write("heard", name .. string.format(" %d %d", value.amount, player))
     if net.is_host() then self.entity:net_send("answer", { amount = value.amount * 2 }) end
 end
@@ -146,6 +148,10 @@ fn a_game_is_the_same_for_two_players() {
     assert!(saved(&mut host, "told").contains("player joined 2"));
     // What happened before it came.
     assert!(named(&mut guest, "Crate").is_empty());
+    // Sent to it before it had the scene.
+    wait("it is welcome", &mut [&mut host, &mut guest], |apps| {
+        saved(apps[1], "welcome") == "come in"
+    });
     wait("the lamp is off", &mut [&mut host, &mut guest], |apps| {
         named(apps[1], "Lamp").is_empty()
     });

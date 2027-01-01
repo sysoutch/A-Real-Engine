@@ -508,7 +508,7 @@ impl Run {
                 let place = url.strip_prefix("turn:")?;
                 (!place.contains("transport=tcp")).then_some(place)
             });
-            let Some(server) = place.and_then(|place| address_of(place)) else {
+            let Some(server) = place.and_then(address_of) else {
                 log::warn!("a relay cannot be used here: {:?}", relay.urls);
                 continue;
             };

@@ -12,7 +12,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const [pictures, programs = join(root, "target/debug")] = process.argv.slice(2);
 const [port, relayPort, lobbyPort, bareLobbyPort] = [8399, 8394, 8395, 8396];
 const SECRET = "only for this check";
-const PATIENCE_MS = 40_000;
+const PATIENCE_MS = 20_000;
 
 const script = (begin) => `local Meet = {}
 function Meet:start() ${begin} end

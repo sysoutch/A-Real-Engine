@@ -41,6 +41,8 @@ export function serve(port, projects) {
     // The program is the same for all.
     const file = files[name] ?? files[name.split("/").at(-1)];
     if (file && !name.endsWith("icon.png")) response.writeHead(200, { "content-type": types[extname(name)] ?? "application/octet-stream" }).end(file);
-    else response.writeHead(name.endsWith("icon.png") ? 204 : 404).end();
+    else if (name.endsWith("icon.png")) response.writeHead(204).end();
+    // With a text, or Chrome shows a page of its own, in which nothing can be done.
+    else response.writeHead(404, { "content-type": "text/html" }).end("<!DOCTYPE html><body>Nothing is here");
   }).listen(port, "127.0.0.1");
 }
