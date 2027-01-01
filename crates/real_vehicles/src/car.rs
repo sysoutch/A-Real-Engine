@@ -7,7 +7,7 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use real_engine::prelude::*;
 
-use crate::shape::{curve, matte, steps, Kit, Look, Skin};
+use crate::shape::{curve, matte, steps, Dust, Kit, Look, Skin};
 use crate::{Car, CarKind, Stripes};
 use real_engine::dice::Dice;
 
@@ -302,6 +302,10 @@ struct Taste {
 /// Everything but the wheels.
 pub fn body(car: &Car, plan: &Plan, fine: bool) -> Kit {
     let mut kit = Kit::new(fine);
+    kit.dust = Some(Dust {
+        low: plan.floor,
+        high: plan.floor + (plan.top(0.0) - plan.floor) * 0.55,
+    });
     let mut dice = Dice::new(car.seed);
     let taste = Taste {
         lamps_round: match car.kind {
@@ -904,7 +908,7 @@ fn face(kit: &mut Kit, car: &Car, plan: &Plan, taste: &Taste) {
                 Quat::IDENTITY,
                 matte(0.015),
             );
-            kit.block(at, size, Quat::IDENTITY, lamp);
+            kit.block(at, size, Quat::IDENTITY, (Skin::LampBar, lamp.1));
         }
         // Turn signals.
         let size = Vec3::new(wide * 0.2, 0.035, 0.03);
@@ -920,6 +924,12 @@ fn face(kit: &mut Kit, car: &Car, plan: &Plan, taste: &Taste) {
     let grille = Vec3::new(room, tall * 0.24, 0.03);
     let at = Vec3::new(0.0, y - tall * 0.03, z);
     kit.block(at, grille, Quat::IDENTITY, matte(0.012));
+    // A mesh behind the slats, seen from the front.
+    let (right, up) = (Vec3::NEG_X * grille.x * 0.49, Vec3::Y * grille.y * 0.48);
+    // Its holes are in the picture, which the plain version does not have.
+    let light = if kit.fine { 0.35 } else { 0.012 };
+    let mesh = (Skin::Grille, Vec3::splat(light));
+    kit.sign(at - Vec3::Z * (grille.z * 0.5 + 0.002), right, up, mesh);
     for slat in 0..taste.slats {
         let part = (slat as f32 + 0.5) / taste.slats as f32 - 0.5;
         let (at, size) = if car.kind == CarKind::OffRoad {
@@ -943,13 +953,30 @@ fn face(kit: &mut Kit, car: &Car, plan: &Plan, taste: &Taste) {
         kit.block(at, size, Quat::IDENTITY, look);
     }
     bumper(kit, car, plan, plan.front);
-    plate(kit, Vec3::new(0.0, low + tall * 0.20, z - 0.075), 1.0);
+    let out = bumper_size(car) + 0.033;
+    plate(
+        kit,
+        Vec3::new(0.0, low + tall * 0.18, plan.front - out),
+        -1.0,
+    );
 }
 
-fn plate(kit: &mut Kit, at: Vec3, size: f32) {
-    let white = (Skin::Matte, Vec3::splat(0.75));
-    let turn = Quat::IDENTITY;
-    kit.block(at, Vec3::new(0.40, 0.10, 0.014) * size, turn, white);
+/// A number plate that looks along Z, or against it.
+fn plate(kit: &mut Kit, at: Vec3, out: f32) {
+    let white = Vec3::splat(0.75);
+    let size = Vec3::new(0.40, 0.10, 0.014);
+    kit.block(at, size, Quat::IDENTITY, (Skin::Matte, white * 0.5));
+    let (right, up) = (Vec3::X * out * 0.2, Vec3::Y * 0.05);
+    let front = at + Vec3::Z * out * (size.z * 0.5 + 0.001);
+    kit.sign(front, right, up, (Skin::NumberPlate, white));
+}
+
+/// Half as thick as a bumper is.
+fn bumper_size(car: &Car) -> f32 {
+    match car.kind {
+        CarKind::Sports => 0.05,
+        _ => 0.075,
+    }
 }
 
 fn bumper(kit: &mut Kit, car: &Car, plan: &Plan, z: f32) {
@@ -965,11 +992,7 @@ fn bumper(kit: &mut Kit, car: &Car, plan: &Plan, z: f32) {
     ];
     let half = line.iter().map(|(x, out)| (*x, *out));
     let other = line.iter().rev().skip(1).map(|(x, out)| (-*x, *out));
-    let thick = if car.kind == CarKind::Sports {
-        0.05
-    } else {
-        0.075
-    };
+    let thick = bumper_size(car);
     let line: Vec<(Vec3, f32)> = half
         .chain(other)
         .map(|(x, out)| (Vec3::new(x * wide, y, z + out * away), thick))
@@ -1006,7 +1029,7 @@ fn rear(kit: &mut Kit, car: &Car, plan: &Plan, taste: &Taste) {
             Quat::IDENTITY,
             matte(0.015),
         );
-        kit.block(at, size, Quat::IDENTITY, red);
+        kit.block(at, size, Quat::IDENTITY, (Skin::RearLampBar, red.1));
         if taste.exhausts || sign > 0.0 {
             let at = Vec3::new(wide * 0.62 * sign, low + 0.02, z - 0.10);
             let sides = kit.many(14, 6);
@@ -1041,7 +1064,8 @@ fn kart(kit: &mut Kit, car: &Car, plan: &Plan) {
     ];
     let rows = kit.many(15, 5);
     let columns = kit.many(10, 4);
-    for (thick, look) in [(0.0, matte(0.03)), (0.035, (Skin::Paint, car.accent))] {
+    let leather = (Skin::Quilt, Vec3::splat(0.045));
+    for (thick, look) in [(0.0, leather), (0.035, (Skin::Paint, car.accent))] {
         let place = |row: usize, column: usize| {
             let at = row as f32 / rows as f32 * 5.0;
             let points: Vec<(f32, f32)> = (0..6).map(|step| (step as f32, seat[step].0)).collect();
@@ -1082,7 +1106,7 @@ fn kart(kit: &mut Kit, car: &Car, plan: &Plan) {
         engine,
         Vec3::new(wide * 1.3, 0.20, 0.26),
         Quat::IDENTITY,
-        matte(0.05),
+        (Skin::Cast, Vec3::splat(0.22)),
     );
     for fin in 0..5 {
         let at = engine + Vec3::Y * (0.08 + fin as f32 * 0.03);
@@ -1090,7 +1114,7 @@ fn kart(kit: &mut Kit, car: &Car, plan: &Plan) {
             at,
             Vec3::new(wide * 0.95, 0.012, 0.22),
             Quat::IDENTITY,
-            steel,
+            (Skin::Cast, Vec3::splat(0.55)),
         );
     }
     for sign in [-1.0, 1.0] {
@@ -1160,7 +1184,11 @@ fn kart(kit: &mut Kit, car: &Car, plan: &Plan) {
     let rise = (plan.top(z + 0.06) - plan.top(z - 0.06)) / 0.12;
     let out = Vec3::new(0.0, 1.0, -rise).normalize();
     let at = Vec3::new(0.0, plan.top(z) + 0.035 * plan.half, z) + out * 0.006;
-    kit.plate(at, out, wide * 0.36, 24, (Skin::Matte, Vec3::splat(0.8)));
+    // Read from in front of it.
+    let up = Vec3::X.cross(out).normalize_or(Vec3::Y);
+    kit.front = [Vec3::NEG_X, if up.z < 0.0 { -up } else { up }];
+    kit.plate(at, out, wide * 0.36, 24, (Skin::Number, Vec3::splat(0.8)));
+    kit.front = [Vec3::X, Vec3::Y];
 }
 
 /// In the lowest part of the shell of a kart.
@@ -1190,13 +1218,13 @@ pub fn steering(fine: bool) -> Kit {
             (Vec3::new(turn.cos(), turn.sin(), 0.0) * 0.135, 0.016)
         })
         .collect();
-    kit.tube(&ring, 10, matte(0.025));
+    kit.tube(&ring, 10, (Skin::Leather, Vec3::splat(0.035)));
     kit.ball(Vec3::ZERO, Vec3::new(0.035, 0.035, 0.018), matte(0.03));
     for turn in [0.0, PI, -FRAC_PI_2] {
         let out = Vec3::new(turn.cos(), turn.sin(), 0.0);
         let turn = Quat::from_rotation_z(turn);
         let size = Vec3::new(0.12, 0.022, 0.008);
-        kit.block(out * 0.075, size, turn, (Skin::Metal, Vec3::splat(0.6)));
+        kit.block(out * 0.075, size, turn, (Skin::Brushed, Vec3::splat(0.6)));
     }
     kit
 }
@@ -1333,7 +1361,7 @@ fn rack(kit: &mut Kit, plan: &Plan) {
         kit.tube(&line, 6, steel);
     }
     let long = to - from;
-    let leather = (Skin::Matte, Vec3::new(0.20, 0.085, 0.032));
+    let leather = (Skin::Leather, Vec3::new(0.20, 0.085, 0.032));
     let case = Vec3::new(wide * 1.15, 0.20, long * 0.36);
     let at = Vec3::new(-wide * 0.25, y + 0.115, from + long * 0.32);
     kit.block(at, case, Quat::from_rotation_y(0.05), leather);
@@ -1343,12 +1371,12 @@ fn rack(kit: &mut Kit, plan: &Plan) {
             at + Vec3::X * case.x * 0.28 * sign,
             strap,
             Quat::from_rotation_y(0.05),
-            matte(0.03),
+            (Skin::Strap, Vec3::splat(0.05)),
         );
     }
     let roll = Vec3::new(wide * 0.1, y + 0.12, from + long * 0.70);
     let across = Vec3::X * wide * 0.72;
-    let green = (Skin::Matte, Vec3::new(0.06, 0.13, 0.05));
+    let green = (Skin::Strap, Vec3::new(0.075, 0.16, 0.06));
     let line = [
         (roll - across, 0.02),
         (roll - across * 0.99, 0.10),
@@ -1400,7 +1428,13 @@ fn wheel_at(kit: &mut Kit, car: &Car, plan: &Plan, at: Vec3, turn: Quat, scale: 
     }
     let other: Vec<(f32, f32)> = tire[..5].iter().rev().map(|(x, out)| (-x, *out)).collect();
     tire.extend(other);
-    kit.turned(at, axis, &tire, sides, |_| matte(0.022));
+    // The side walls end where the tread begins.
+    let tread = 3..tire.len() - 4;
+    let rubber = |row: usize| match tread.contains(&row) {
+        true => (Skin::Tread, Vec3::new(0.030, 0.029, 0.027)),
+        false => (Skin::SideWall, Vec3::splat(0.030)),
+    };
+    kit.turned(at, axis, &tire, sides, rubber);
     // Blocks of rubber for rough ground.
     if matches!(car.kind, CarKind::OffRoad | CarKind::Pickup) && kit.fine {
         let count = 22;
@@ -1415,8 +1449,8 @@ fn wheel_at(kit: &mut Kit, car: &Car, plan: &Plan, at: Vec3, turn: Quat, scale: 
     }
     let metal = match car.kind {
         CarKind::Kart => (Skin::Paint, car.accent),
-        CarKind::OffRoad => (Skin::Metal, Vec3::splat(0.12)),
-        _ => (Skin::Metal, Vec3::splat(0.62)),
+        CarKind::OffRoad => (Skin::Cast, Vec3::splat(0.14)),
+        _ => (Skin::Brushed, Vec3::splat(0.66)),
     };
     // The bowl, seen from outside: over its edge and in.
     let bowl = [
@@ -1431,7 +1465,7 @@ fn wheel_at(kit: &mut Kit, car: &Car, plan: &Plan, at: Vec3, turn: Quat, scale: 
     let disc = |kit: &mut Kit, x: f32, out: f32, look: Look| {
         kit.plate(at + axis * half * x, axis, rim * out, 24, look);
     };
-    disc(kit, 0.52, 0.60, (Skin::Metal, Vec3::splat(0.35)));
+    disc(kit, 0.52, 0.60, (Skin::Brushed, Vec3::splat(0.35)));
     let count = match car.kind {
         CarKind::Sports => 5 + (dice.roll() * 3.0) as usize * 2,
         CarKind::Van | CarKind::Small => 4 + (dice.roll() * 5.0) as usize,

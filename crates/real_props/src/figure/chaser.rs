@@ -6,6 +6,7 @@ use std::f32::consts::{PI, TAU};
 use real_engine::prelude::*;
 
 use super::body::Body;
+use super::dress::Stuff;
 use super::Figure;
 use crate::shape::{noise, Shape, Skin};
 
@@ -16,6 +17,7 @@ const RADIUS: f32 = 0.425;
 
 pub fn build(figure: &Figure, fine: bool) -> Body {
     let mut body = Body::new(fine);
+    body.all_of(Stuff::Shell);
     let mut shape = Shape::new(fine, figure.seed);
     let (color, accent) = (figure.color, figure.accent);
     let detail = shape.many(18, 7);
@@ -48,6 +50,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
     }
     body.hard(shape, 0);
 
+    body.made_of(Stuff::Smooth);
     // A mask of iron in front of it, bent like the ball.
     let mut shape = Shape::new(fine, figure.seed);
     let on = |x: f32, y: f32, out: f32| {

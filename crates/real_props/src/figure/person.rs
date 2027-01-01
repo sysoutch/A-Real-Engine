@@ -7,6 +7,7 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use real_engine::prelude::*;
 
 use super::body::{between, only, rise, Body, Part, Shares};
+use super::dress::{Lay, Stuff};
 use super::field::{ball, cut, egg, join, limb, slab, touch};
 use super::{wear, Bag, Figure, Hair, Hat};
 use crate::shape::{noise, Shape, Skin};
@@ -146,6 +147,25 @@ fn leg_weights(at: Vec3) -> Shares {
 }
 
 /// Both sides are alike.
+/// Around the trunk, the neck or the head.
+pub fn wound(radius: f32) -> impl Fn(Vec3) -> Lay {
+    move |_| Lay::Around {
+        from: Vec3::Z * 0.016,
+        to: Vec3::new(0.0, 1.0, 0.016),
+        radius,
+    }
+}
+
+/// Around a limb of the side where a place is, given for the right one.
+fn limb_lay(at: Vec3, from: Vec3, to: Vec3, radius: f32) -> Lay {
+    let side = Vec3::new(1.0f32.copysign(at.x), 1.0, 1.0);
+    Lay::Around {
+        from: from * side,
+        to: to * side,
+        radius,
+    }
+}
+
 pub fn mirrored(at: Vec3) -> Vec3 {
     Vec3::new(at.x.abs(), at.y, at.z)
 }
@@ -279,6 +299,7 @@ const FRECKLES: [(f32, f32); 11] = [
 
 fn face(body: &mut Body, figure: &Figure) {
     let skin = figure.color;
+    body.made_of(Stuff::Skin);
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.32, 1.13, -0.32),
@@ -306,6 +327,7 @@ fn face(body: &mut Body, figure: &Figure) {
         },
         weigh: head_weights,
     });
+    body.made_of(Stuff::Smooth);
     let mut shape = Shape::new(body.fine, figure.seed);
     let front = |x: f32, y: f32| touch(Vec3::new(x, y, -0.6), Vec3::Z, skull);
     for sign in [-1.0, 1.0] {
@@ -544,6 +566,17 @@ fn hair(body: &mut Body, figure: &Figure) {
         far
     };
     let color = figure.hair_color;
+    let has_tail = style == Hair::Tail;
+    body.dress(Stuff::Hair, move |at: Vec3| {
+        match has_tail && at.z > 0.325 {
+            true => Lay::Around {
+                from: Vec3::new(0.0, 1.700, 0.350),
+                to: Vec3::new(0.0, 1.240, 0.400),
+                radius: 0.070,
+            },
+            false => wound(0.27)(at),
+        }
+    });
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.36, 1.08, -0.34),
@@ -572,8 +605,11 @@ fn hat(body: &mut Body, figure: &Figure) {
     };
     let cell = body.cell(0.025, 0.075);
     let mut shape = Shape::new(body.fine, figure.seed);
-    let grid = |fine: (usize, usize), plain: (usize, usize)| if body.fine { fine } else { plain };
+    let is_fine = body.fine;
+    let grid = |fine: (usize, usize), plain: (usize, usize)| if is_fine { fine } else { plain };
     // The brims of the other hats, by how far out they are.
+    let straw = figure.hat == Hat::Straw;
+    body.dress(if straw { Stuff::Straw } else { Stuff::Cloth }, wound(0.30));
     let brim = |shape: &mut Shape,
                 from: f32,
                 to: f32,
@@ -791,6 +827,12 @@ fn clothes(body: &mut Body, figure: &Figure) {
         cut(far, ball(at, Vec3::new(0.0, 1.300, -0.042), 0.110), 0.02)
     };
     let high = Vec3::new(shoulder.x + 0.26, 1.28, 0.24 * wide.max(1.0));
+    body.dress(Stuff::Cloth, move |at: Vec3| {
+        match mirrored(at).x > shoulder.x - 0.02 {
+            true => limb_lay(at, shoulder, wrist, 0.072),
+            false => wound(0.165)(at),
+        }
+    });
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-high.x, if figure.sleeves { 0.62 } else { 0.74 }, -high.z),
@@ -821,6 +863,7 @@ fn clothes(body: &mut Body, figure: &Figure) {
             }
         },
     });
+    body.dress(Stuff::Cloth, wound(0.12));
     // The collar: two flaps that are open at the front.
     let mut shape = Shape::new(body.fine, figure.seed);
     let collar: &[f32] = if figure.scarf { &[] } else { &[-1.0, 1.0] };
@@ -849,6 +892,7 @@ fn clothes(body: &mut Body, figure: &Figure) {
         }
     }
     body.hard(shape, 1);
+    body.made_of(Stuff::Leather);
     // A belt with a buckle.
     let leather = figure.shoes * 0.85;
     const BELT: f32 = 0.170;
@@ -887,6 +931,7 @@ fn arms(body: &mut Body, figure: &Figure) {
     let (shoulder, elbow, wrist) = (SHOULDER + out, ELBOW + out, WRIST + out);
     let skin = figure.color;
     let paint = |at: Vec3, _: Vec3| skin * (1.0 + 0.03 * noise(at * 9.0));
+    body.made_of(Stuff::Skin);
     if !figure.sleeves {
         for sign in [-1.0f32, 1.0] {
             let low = Vec3::new(if sign < 0.0 { -0.45 } else { 0.10 }, 0.64, -0.08);
@@ -1017,6 +1062,11 @@ fn legs(body: &mut Body, figure: &Figure) {
     let wide = wide(figure);
     let color = figure.trousers;
     let ankle = Vec3::new(0.102, 0.165, 0.0);
+    let trousers = move |at: Vec3| match at.y > 0.64 {
+        true => wound(0.165)(at),
+        false => limb_lay(at, ankle + (HIP - ankle) * 1.3, ankle, 0.090),
+    };
+    body.dress(Stuff::Denim, trousers);
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.30, 0.14, -0.24),
@@ -1059,6 +1109,7 @@ fn legs(body: &mut Body, figure: &Figure) {
         let bone = if sign < 0.0 { 8 } else { 10 };
         let middle = Vec3::new(ankle.x * sign, 0.0, 0.0);
         if !figure.boots {
+            body.dress(Stuff::Denim, trousers);
             body.soft(Part {
                 skin: Skin::Soft,
                 low: middle + Vec3::new(-0.11, 0.13, -0.11),
@@ -1072,6 +1123,7 @@ fn legs(body: &mut Body, figure: &Figure) {
                 weigh: |_| only(bone),
             });
         }
+        body.made_of(Stuff::Leather);
         let foot = |at: Vec3| {
             let shaft = limb(
                 at,
@@ -1101,7 +1153,7 @@ fn legs(body: &mut Body, figure: &Figure) {
                 let sole = foot(at.with_y(at.y.max(0.040))) - thick;
                 let sole = -join(-sole, -(at.y - 0.030), 0.016);
                 let boot = foot(at);
-                -join(-join(boot, sole, 0.004), -(-at.y), 0.016)
+                -join(-join(boot, sole, 0.012), -(-at.y), 0.016)
             },
             color: |at: Vec3, _: Vec3| {
                 // Shoes have pale soles, and boots dark ones.
@@ -1115,6 +1167,7 @@ fn legs(body: &mut Body, figure: &Figure) {
             weigh: |_| only(bone),
         });
         if body.fine && !figure.boots {
+            body.made_of(Stuff::Cloth);
             let mut shape = Shape::new(true, figure.seed);
             for lace in 0..3 {
                 let part = lace as f32 / 2.0;
@@ -1161,6 +1214,7 @@ fn backpack(body: &mut Body, figure: &Figure) {
         );
         join(join(main, pocket, 0.012), sides, 0.012)
     };
+    body.made_of(Stuff::Cloth);
     body.soft(Part {
         skin: Skin::Soft,
         low: at_back(-0.24, 0.79, -0.03),
@@ -1170,6 +1224,7 @@ fn backpack(body: &mut Body, figure: &Figure) {
         color: |at: Vec3, _: Vec3| cloth(canvas, at),
         weigh: |_| only(1),
     });
+    body.made_of(Stuff::Leather);
     // The flap over it.
     let thick = body.thin(0.010, 0.075);
     body.soft(Part {
@@ -1183,6 +1238,11 @@ fn backpack(body: &mut Body, figure: &Figure) {
         },
         color: |at: Vec3, _: Vec3| cloth(leather * 1.35, at),
         weigh: |_| only(1),
+    });
+    body.dress(Stuff::Knit, move |_| Lay::Around {
+        from: Vec3::new(0.0, 1.228, back + 0.075),
+        to: Vec3::new(1.0, 1.228, back + 0.075),
+        radius: 0.060,
     });
     // A rolled blanket on top.
     let roll = canvas.lerp(Vec3::new(0.62, 0.20, 0.05), 0.75);
@@ -1208,6 +1268,7 @@ fn backpack(body: &mut Body, figure: &Figure) {
         },
         weigh: |_| only(1),
     });
+    body.made_of(Stuff::Leather);
     // Straps over the shoulders, and one across the chest.
     let mut shape = Shape::new(body.fine, figure.seed);
     let gold = Vec3::new(0.80, 0.52, 0.10);

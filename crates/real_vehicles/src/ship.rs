@@ -210,7 +210,7 @@ fn hull(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             } else {
                 plank(wood, index, block, ship.seed)
             };
-            Some((Skin::Matte, color))
+            Some((Skin::Wood, color))
         };
         kit.sheet(rows, long, inside, place, look);
 
@@ -223,7 +223,7 @@ fn hull(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         };
         let outside = Vec3::new(sign * plan.half * 20.0, plan.decks[1], 0.0);
         let look = |_: usize, column: usize| {
-            Some((Skin::Matte, plank(wood * 0.8, 40, column / 4, ship.seed)))
+            Some((Skin::Planks, plank(wood * 0.8, 40, column / 4, ship.seed)))
         };
         kit.sheet(1, long, outside, inner, look);
         for (from, to) in [
@@ -244,7 +244,7 @@ fn hull(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             let y = plan.top(middle);
             let inside = Vec3::new(plan.side(middle, y) * sign, y - thick, middle);
             kit.sheet(3, line.len() - 1, inside, place, |_, _| {
-                Some((Skin::Matte, wood * 0.42))
+                Some((Skin::Wood, wood * 0.42))
             });
         }
     }
@@ -256,7 +256,7 @@ fn hull(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             (Vec3::new(0.0, plan.keel(z), z), 0.09 * plan.size)
         })
         .collect();
-    kit.tube(&line, 8, (Skin::Matte, wood * 0.3));
+    kit.tube(&line, 8, (Skin::Wood, wood * 0.3));
     let stem = [
         (
             Vec3::new(0.0, plan.keel(plan.bow), plan.bow),
@@ -275,7 +275,7 @@ fn hull(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             0.12 * plan.size,
         ),
     ];
-    kit.tube(&stem, 8, (Skin::Matte, wood * 0.42));
+    kit.tube(&stem, 8, (Skin::Wood, wood * 0.42));
 }
 
 /// How many sections one plank is long.
@@ -309,10 +309,10 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         };
         let look = |row: usize, column: usize| {
             let color = plank(light, column + 60, (row + column * 3) / 5, ship.seed);
-            Some((Skin::Matte, color))
+            Some((Skin::Planks, color))
         };
         let below = Vec3::Y * -50.0;
-        kit.sheet(long.len() - 1, across, below, place, look);
+        kit.upright(long.len() - 1, across, below, place, look);
     }
     // The walls between the decks, with doors and stairs.
     for (which, end) in [(0, plan.ends[0]), (2, plan.ends[1])] {
@@ -331,18 +331,18 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         let behind = Vec3::new(0.0, low, end - ahead * 50.0);
         let look = |_: usize, column: usize| {
             Some((
-                Skin::Matte,
+                Skin::Wood,
                 plank(ship.wood_color * 0.75, 90, column, ship.seed),
             ))
         };
-        kit.sheet(1, columns, behind, place, look);
+        kit.upright(1, columns, behind, place, look);
         let beam = Vec3::new(0.0, high, end + 0.03 * ahead);
         let size = Vec3::new(wide * 2.0, 0.10, 0.12) * Vec3::new(1.0, plan.size, plan.size);
         kit.block(
             beam,
             size,
             Quat::IDENTITY,
-            (Skin::Matte, ship.wood_color * 0.45),
+            (Skin::Wood, ship.wood_color * 0.45),
         );
         let tall = high - low;
         let door = Vec3::new(0.0, low + tall * 0.44, end + 0.04 * ahead);
@@ -351,9 +351,9 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             door,
             size + Vec3::new(0.12, 0.08, -0.02),
             Quat::IDENTITY,
-            (Skin::Matte, ship.wood_color * 0.35),
+            (Skin::Wood, ship.wood_color * 0.35),
         );
-        kit.block(door, size, Quat::IDENTITY, (Skin::Matte, ship.accent * 0.8));
+        kit.block(door, size, Quat::IDENTITY, (Skin::Wood, ship.accent * 0.8));
         let knob = door + Vec3::new(tall * 0.2, 0.0, 0.05 * ahead);
         kit.ball(knob, Vec3::splat(0.035 * plan.size.max(0.6)), gold());
         for sign in [-1.0, 1.0] {
@@ -366,13 +366,13 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
                     end + ahead * tall * (1.0 - part) * 0.9,
                 );
                 let size = Vec3::new(wide * 0.34, 0.06 * plan.size, tall * 0.26);
-                kit.block(at, size, Quat::IDENTITY, (Skin::Matte, light * 0.8));
+                kit.block(at, size, Quat::IDENTITY, (Skin::Wood, light * 0.8));
             }
             for edge in [-1.0, 1.0] {
                 let x = wide * 0.66 * sign + wide * 0.175 * edge;
                 let line = [(low, tall * 0.98), (high, 0.02)]
                     .map(|(y, out)| (Vec3::new(x, y + 0.02, end + ahead * out), 0.045 * plan.size));
-                kit.tube(&line, 6, (Skin::Matte, ship.wood_color * 0.45));
+                kit.tube(&line, 6, (Skin::Wood, ship.wood_color * 0.45));
             }
         }
         // A rail with posts above.
@@ -380,7 +380,7 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         for side in [-1.0, 1.0] {
             let ends = [0.10, 0.48].map(|part| wide * part * side);
             let line = ends.map(|x| (Vec3::new(x, rail, end - 0.06 * ahead), 0.045 * plan.size));
-            kit.tube(&line, 8, (Skin::Matte, ship.wood_color * 0.42));
+            kit.tube(&line, 8, (Skin::Wood, ship.wood_color * 0.42));
             for post in 0..4 {
                 let x = ends[0] + (ends[1] - ends[0]) * post as f32 / 3.0;
                 baluster(
@@ -397,7 +397,7 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
                 0.045 * plan.size,
             )
         });
-        kit.tube(&line, 8, (Skin::Matte, ship.wood_color * 0.42));
+        kit.tube(&line, 8, (Skin::Wood, ship.wood_color * 0.42));
     }
     // A hatch with a grating, and what stands around.
     let z = (plan.ends[0] + plan.ends[1]) * 0.5 + 0.055 * ship.length;
@@ -407,7 +407,7 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         Vec3::new(0.0, y + 0.06, z),
         Vec3::new(wide * 2.0, 0.16, wide * 1.6),
         Quat::IDENTITY,
-        (Skin::Matte, ship.wood_color * 0.4),
+        (Skin::Wood, ship.wood_color * 0.4),
     );
     kit.block(
         Vec3::new(0.0, y + 0.075, z),
@@ -417,7 +417,7 @@ fn decks(kit: &mut Kit, ship: &Ship, plan: &Plan) {
     );
     for bar in 0..6 {
         let part = (bar as f32 + 0.5) / 6.0 - 0.5;
-        let look = (Skin::Matte, ship.wood_color * 0.8);
+        let look = (Skin::Wood, ship.wood_color * 0.8);
         let at = Vec3::new(wide * 1.7 * part, y + 0.15, z);
         kit.block(at, Vec3::new(0.05, 0.04, wide * 1.32), Quat::IDENTITY, look);
         let at = Vec3::new(0.0, y + 0.155, z + wide * 1.3 * part);
@@ -455,7 +455,7 @@ fn gold() -> Look {
 }
 
 fn iron() -> Look {
-    (Skin::Metal, Vec3::splat(0.07))
+    (Skin::Cast, Vec3::splat(0.09))
 }
 
 fn baluster(kit: &mut Kit, foot: Vec3, tall: f32, wood: Vec3) {
@@ -472,10 +472,10 @@ fn baluster(kit: &mut Kit, foot: Vec3, tall: f32, wood: Vec3) {
     .map(|(up, out)| (up * tall, out * thick));
     let sides = kit.many(8, 4);
     if kit.fine {
-        kit.turned(foot, Vec3::Y, &line, sides, |_| (Skin::Matte, wood * 0.62));
+        kit.turned(foot, Vec3::Y, &line, sides, |_| (Skin::Wood, wood * 0.62));
     } else {
         kit.turned(foot, Vec3::Y, &[(0.0, thick), (tall, thick)], sides, |_| {
-            (Skin::Matte, wood * 0.62)
+            (Skin::Wood, wood * 0.62)
         });
     }
 }
@@ -494,7 +494,7 @@ fn barrel(kit: &mut Kit, foot: Vec3, tall: f32, wood: Vec3) {
     ]);
     let look = move |row: usize| match row {
         3 | 8 => iron(),
-        _ => (Skin::Matte, wood * 0.95),
+        _ => (Skin::Wood, wood * 0.95),
     };
     let sides = kit.many(16, 7);
     kit.turned(foot, Vec3::Y, &line, sides, look);
@@ -505,7 +505,7 @@ fn crate_box(kit: &mut Kit, middle: Vec3, size: f32, turn: Quat, wood: Vec3) {
         middle,
         Vec3::splat(size * 0.93),
         turn,
-        (Skin::Matte, wood * 1.1),
+        (Skin::Wood, wood * 1.1),
     );
     let half = size * 0.46;
     for (long, a, b) in [
@@ -516,7 +516,7 @@ fn crate_box(kit: &mut Kit, middle: Vec3, size: f32, turn: Quat, wood: Vec3) {
         for (one, two) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
             let at = turn * ((a * one + b * two) * half);
             let bar = long * size + (a + b) * size * 0.14;
-            kit.block(middle + at, bar, turn, (Skin::Matte, wood * 0.6));
+            kit.block(middle + at, bar, turn, (Skin::Wood, wood * 0.6));
         }
     }
 }
@@ -539,7 +539,7 @@ fn back(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         } else {
             ship.wood_color * 0.8
         };
-        Some((Skin::Matte, plank(color, row + 120, column / 3, ship.seed)))
+        Some((Skin::Planks, plank(color, row + 120, column / 3, ship.seed)))
     };
     kit.sheet(rows, columns, Vec3::Y * plan.decks[1], place, look);
     // Its inner side above the deck.
@@ -549,7 +549,7 @@ fn back(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         let part = column as f32 / columns as f32 * 2.0 - 1.0;
         Vec3::new((plan.side(z, y) - 0.05) * part, y, z - 0.09 * plan.size)
     };
-    let look = Some((Skin::Matte, ship.wood_color * 0.7));
+    let look = Some((Skin::Wood, ship.wood_color * 0.7));
     kit.sheet(1, columns, Vec3::Z * z * 9.0, inner, |_, _| look);
     let wide = plan.side(z, high);
     let rail = Vec3::new(0.0, high + 0.03 * plan.size, z - 0.045 * plan.size);
@@ -558,7 +558,7 @@ fn back(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         rail,
         size,
         Quat::IDENTITY,
-        (Skin::Matte, ship.wood_color * 0.42),
+        (Skin::Wood, ship.wood_color * 0.42),
     );
 
     // Windows of the captain between two golden bands.
@@ -579,7 +579,7 @@ fn back(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             at,
             pane + Vec3::new(0.07, 0.07, 0.0),
             Quat::IDENTITY,
-            (Skin::Matte, ship.wood_color * 0.3),
+            (Skin::Wood, ship.wood_color * 0.3),
         );
         kit.block(
             at + Vec3::Z * 0.02,
@@ -587,7 +587,7 @@ fn back(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             Quat::IDENTITY,
             (Skin::Candle, Vec3::new(0.55, 0.26, 0.07)),
         );
-        let bar = (Skin::Matte, ship.wood_color * 0.35);
+        let bar = (Skin::Wood, ship.wood_color * 0.35);
         kit.block(
             at + Vec3::Z * 0.04,
             Vec3::new(0.025, pane.y, 0.03),
@@ -614,7 +614,7 @@ fn back(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         at,
         size,
         Quat::IDENTITY,
-        (Skin::Matte, ship.wood_color * 0.3),
+        (Skin::Wood, ship.wood_color * 0.3),
     );
     for x in [-0.72, 0.0, 0.72] {
         let foot = Vec3::new(plan.side(z, high) * x, high + 0.08 * plan.size, z + 0.02);
@@ -664,7 +664,7 @@ fn guns(kit: &mut Kit, ship: &Ship, plan: &Plan) {
                 at,
                 edge,
                 Quat::IDENTITY,
-                (Skin::Matte, ship.wood_color * 0.35),
+                (Skin::Wood, ship.wood_color * 0.35),
             );
             let hole = Vec3::new(0.13, size * 0.9, size * 0.9);
             kit.block(at, hole, Quat::IDENTITY, matte(0.008));
@@ -675,7 +675,7 @@ fn guns(kit: &mut Kit, ship: &Ship, plan: &Plan) {
                 lid,
                 Vec3::new(size * 0.9, 0.05, size * 0.95),
                 turn,
-                (Skin::Matte, ship.accent * 0.9),
+                (Skin::Wood, ship.accent * 0.9),
             );
             let out = Vec3::new(sign, 0.04, 0.0).normalize();
             let line = [
@@ -736,7 +736,7 @@ fn belly(across: f32, down: f32) -> f32 {
 }
 
 fn rig(kit: &mut Kit, ship: &Ship, plan: &Plan) {
-    let rope = matte(0.05);
+    let rope = (Skin::Rope, Vec3::new(0.085, 0.066, 0.045));
     let thin = 0.018 * plan.size.clamp(0.6, 2.0);
     let masts = masts(ship, plan);
     let main = masts
@@ -744,7 +744,7 @@ fn rig(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         .enumerate()
         .max_by(|a, b| a.1.tall.total_cmp(&b.1.tall))
         .map(|(at, _)| at);
-    let wood = (Skin::Matte, ship.wood_color * 0.75);
+    let wood = (Skin::Wood, ship.wood_color * 0.75);
     let mut tops = Vec::new();
     for (index, mast) in masts.iter().enumerate() {
         let up = |part: f32| mast.foot + Vec3::Y * mast.tall * part;
@@ -782,7 +782,7 @@ fn rig(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             let sides = kit.many(16, 8);
             let look = |row: usize| {
                 (
-                    Skin::Matte,
+                    Skin::Wood,
                     ship.wood_color * if row == 2 || row == 3 { 0.42 } else { 0.85 },
                 )
             };
@@ -831,7 +831,7 @@ fn rig(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             let beam = up(top) + out;
             let ends = [(-1.12, 0.35), (-0.5, 0.75), (0.5, 0.75), (1.12, 0.35)]
                 .map(|(x, thick)| (beam + Vec3::X * half * x, mast.thick * thick));
-            kit.tube(&ends, 10, (Skin::Matte, ship.wood_color * 0.55));
+            kit.tube(&ends, 10, (Skin::Wood, ship.wood_color * 0.55));
             let drop = tall * mast.tall * 0.90;
             let shown = index == 0 && sail + 1 == mast.sails;
             cloth(kit, ship, beam, half, drop, shown && ship.pirate);
@@ -972,7 +972,7 @@ fn cloth(kit: &mut Kit, ship: &Ship, beam: Vec3, half: f32, drop: f32, skull: bo
                 )
             })
             .collect();
-        kit.tube(&line, 10, (Skin::Matte, ship.sail_color * 0.92));
+        kit.tube(&line, 10, (Skin::Cloth, ship.sail_color * 0.92));
     }
 }
 
@@ -991,7 +991,7 @@ fn flag(kit: &mut Kit, ship: &Ship, top: Vec3, size: f32) {
             (top + Vec3::Y * 0.08, 0.0),
         ],
         6,
-        (Skin::Matte, ship.wood_color * 0.6),
+        (Skin::Wood, ship.wood_color * 0.6),
     );
     let (rows, columns) = (kit.many(8, 3), kit.many(18, 6));
     let place = |x: f32, y: f32| {
@@ -1044,7 +1044,7 @@ pub fn at_helm(ship: &Ship) -> (Vec3, Vec3, f32) {
 /// The wheel to steer with.
 fn helm(kit: &mut Kit, ship: &Ship, plan: &Plan) {
     let (at, size) = helm_place(ship, plan);
-    let wood = (Skin::Matte, ship.wood_color * 0.6);
+    let wood = (Skin::Wood, ship.wood_color * 0.6);
     let foot = at + Vec3::new(0.0, -0.48 * size, -0.14 * size);
     kit.block(
         foot,
@@ -1063,7 +1063,7 @@ fn helm(kit: &mut Kit, ship: &Ship, plan: &Plan) {
                 )
             })
             .collect();
-        kit.tube(&ring, 8, (Skin::Matte, ship.wood_color * 0.9));
+        kit.tube(&ring, 8, (Skin::Wood, ship.wood_color * 0.9));
     }
     for spoke in 0..8 {
         let turn = spoke as f32 / 8.0 * TAU;
@@ -1076,7 +1076,7 @@ fn helm(kit: &mut Kit, ship: &Ship, plan: &Plan) {
             (0.60, 0.0),
         ]
         .map(|(along, thick)| (at + out * along, thick * size));
-        kit.tube(&line, 6, (Skin::Matte, ship.wood_color * 0.9));
+        kit.tube(&line, 6, (Skin::Wood, ship.wood_color * 0.9));
     }
     kit.ball(at, Vec3::new(0.07, 0.07, 0.05) * size, gold());
 }
@@ -1114,7 +1114,7 @@ fn front(kit: &mut Kit, ship: &Ship, plan: &Plan) {
         kit.tube(
             &[(top - bar, 0.03 * size), (top + bar, 0.03 * size)],
             8,
-            (Skin::Matte, ship.wood_color * 0.5),
+            (Skin::Wood, ship.wood_color * 0.5),
         );
         let count = kit.many(10, 4);
         let hook: Vec<(Vec3, f32)> = (0..=count)
@@ -1133,7 +1133,7 @@ fn front(kit: &mut Kit, ship: &Ship, plan: &Plan) {
                 0.02 * size,
             ),
         ];
-        kit.tube(&rope, 5, matte(0.05));
+        kit.tube(&rope, 5, (Skin::Rope, Vec3::new(0.085, 0.066, 0.045)));
     }
 }
 

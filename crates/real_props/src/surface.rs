@@ -15,13 +15,13 @@ use crate::shape::Skin;
 const SIZE: usize = 512;
 
 /// Smooth chance that repeats after `cells`.
-struct Hills {
+pub(crate) struct Hills {
     cells: [usize; 2],
     heights: Vec<f32>,
 }
 
 impl Hills {
-    fn new(cells: [usize; 2], dice: &mut Dice) -> Self {
+    pub(crate) fn new(cells: [usize; 2], dice: &mut Dice) -> Self {
         Self {
             cells,
             heights: (0..cells[0] * cells[1]).map(|_| dice.about(1.0)).collect(),
@@ -29,12 +29,9 @@ impl Hills {
     }
 
     /// From -1 to 1, at a place from 0 to 1.
-    fn at(&self, x: f32, y: f32) -> f32 {
+    pub(crate) fn at(&self, x: f32, y: f32) -> f32 {
         let [wide, high] = self.cells;
-        let (x, y) = (
-            x.rem_euclid(1.0) * wide as f32,
-            y.rem_euclid(1.0) * high as f32,
-        );
+        let (x, y) = ((x - x.floor()) * wide as f32, (y - y.floor()) * high as f32);
         let (column, row) = (x.floor(), y.floor());
         let soft = |part: f32| part * part * (3.0 - 2.0 * part);
         let (right, down) = (soft(x - column), soft(y - row));
@@ -357,7 +354,7 @@ pub fn boards() -> Vec<Image> {
 }
 
 /// Rises from 0 to 1 between two values.
-fn ramp(from: f32, to: f32, value: f32) -> f32 {
+pub(crate) fn ramp(from: f32, to: f32, value: f32) -> f32 {
     let part = ((value - from) / (to - from)).clamp(0.0, 1.0);
     part * part * (3.0 - 2.0 * part)
 }
@@ -601,15 +598,19 @@ fn drawing(skin: Skin) -> Option<(&'static str, Drawn)> {
 
 /// The pictures of a skin, which are drawn only once: color, bumps, and for some heights.
 fn pictures(skin: Skin) -> Option<(&'static str, Vec<Image>)> {
+    drawing(skin).map(|(name, draw)| remembered(name, draw))
+}
+
+fn remembered(name: &'static str, draw: Drawn) -> (&'static str, Vec<Image>) {
     type Known = Vec<(&'static str, Vec<Image>)>;
     static KNOWN: Mutex<Known> = Mutex::new(Vec::new());
-    let (name, draw) = drawing(skin)?;
     let mut known = KNOWN.lock().unwrap_or_else(|broken| broken.into_inner());
     if let Some(both) = known.iter().find(|(own, _)| *own == name) {
-        return Some(both.clone());
+        return both.clone();
     }
-    known.push((name, draw()));
-    known.last().cloned()
+    let all = draw();
+    known.push((name, all.clone()));
+    (name, all)
 }
 
 /// What a skin looks like without its pictures. The color is in the meshes.
@@ -678,6 +679,61 @@ pub fn shared(world: &mut World, skin: Skin) -> [Handle<Material>; 2] {
         full.height_texture = all.next();
         full.extra.y = DEEP;
     }
+    let mut materials = world.resource_mut::<Assets<Material>>();
+    [full, material(skin, true)].map(|material| materials.add(material))
+}
+
+/// What the soft and painted parts of a figure look like without their pictures.
+fn figure_material(skin: Skin) -> Material {
+    let rough = if skin == Skin::Paint { 0.62 } else { 0.95 };
+    Material::lit(Vec4::ONE).metallic_roughness(0.0, rough)
+}
+
+fn figure_pictures() -> Vec<Image> {
+    remembered("Figures", crate::figure::dress::pictures).1
+}
+
+/// Like [`saved`], for a figure.
+pub fn saved_figure(
+    skin: Skin,
+    low: bool,
+    images: &mut Vec<(String, Image)>,
+) -> (String, ModelMaterial) {
+    let (name, mut saved) = saved(skin, low, images);
+    if low || !matches!(skin, Skin::Soft | Skin::Paint) {
+        return (name, saved);
+    }
+    use crate::figure::dress::NAMES;
+    let first = images.iter().position(|(name, _)| name == NAMES[0]);
+    let first = first.unwrap_or_else(|| {
+        let all = NAMES.map(String::from).into_iter().zip(figure_pictures());
+        images.extend(all);
+        images.len() - NAMES.len()
+    });
+    saved.material = figure_material(skin);
+    saved.texture = Some(first);
+    saved.normal_texture = Some(first + 1);
+    saved.surface_texture = Some(first + 2);
+    (name, saved)
+}
+
+/// Like [`shared`], for figures. `other` are the materials of other parts with the same
+/// pictures.
+pub fn shared_figure(
+    world: &mut World,
+    skin: Skin,
+    other: Option<[Handle<Material>; 2]>,
+) -> [Handle<Material>; 2] {
+    let materials = world.resource::<Assets<Material>>();
+    let known = other.and_then(|[full, _]| materials.get(full));
+    let known = known.map(|full| [full.texture, full.normal_texture, full.surface_texture]);
+    let known = known.unwrap_or_else(|| {
+        let mut images = world.resource_mut::<Assets<Image>>();
+        let mut all = figure_pictures().into_iter().map(|one| images.add(one));
+        [all.next(), all.next(), all.next()]
+    });
+    let mut full = figure_material(skin);
+    [full.texture, full.normal_texture, full.surface_texture] = known;
     let mut materials = world.resource_mut::<Assets<Material>>();
     [full, material(skin, true)].map(|material| materials.add(material))
 }

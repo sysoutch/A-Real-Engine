@@ -69,8 +69,8 @@ fn clean(covers: &Covers) -> Vec<(usize, Mesh)> {
         part.both_sides = matches!(skin, Skin::Cloth | Skin::Flag | Skin::Skull | Skin::Blur);
         // Holes in cloth, and what is behind quick blades.
         part.see_through = matches!(skin, Skin::Flag | Skin::Skull | Skin::Blur);
-        // Colors are in the corners. Only the skull is a picture.
-        part.pictured = matches!(skin, Skin::Flag | Skin::Skull | Skin::Blur);
+        // Colors are in the corners. These have no picture.
+        part.pictured = !matches!(skin, Skin::Glass | Skin::Candle);
         part
     });
     let parts: Vec<Part> = parts.collect();

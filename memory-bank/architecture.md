@@ -155,6 +155,12 @@ material, cut by a plane). `CleanUp::light()` is for games, `CleanUp::exact()` f
 ready. `real_clean/src/shorten.rs` moves hidden ends of triangles along their own edges. `fewer.rs` takes needless corners out after cutting. In the editor, `clean/plan.rs` decides which objects may become one, `clean/window.rs`
 shows it, and `assistant/cleaning.rs` is the tool.
 
+Surfaces of vehicles and figures: `real_vehicles/src/picture.rs` draws one sheet for each material, where small things (leather, rubber, signs)
+lie in bands of one sheet, and `shape.rs` lays them on the meshes. `real_props/src/figure/dress.rs` puts all stuffs of figures into one picture, and
+gives each triangle its place in it, so a figure has as many draw calls as without. All sheets are equally light (`LIGHT`), and materials or corners
+make up for it, so chosen colors stay. The surface picture holds ambient occlusion in red, roughness in green and metalness in blue, which the numbers of
+the material are multiplied with. Only decks have a height map: in a sheet of several stuffs, depth would pull the neighbor into view. Browsers draw them half as large.
+
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own

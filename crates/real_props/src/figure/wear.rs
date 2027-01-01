@@ -6,8 +6,9 @@ use std::f32::consts::{PI, TAU};
 use real_engine::prelude::*;
 
 use super::body::{only, rise, Body, Part};
+use super::dress::Stuff;
 use super::field::{cut, egg, join, limb, slab, touch};
-use super::person::{cloth, mirrored, scalp, trunk, trunk_weights, wide, ELBOW, SHOULDER};
+use super::person::{cloth, mirrored, scalp, trunk, trunk_weights, wide, wound, ELBOW, SHOULDER};
 use super::Figure;
 use crate::shape::{Shape, Skin, Tone};
 
@@ -32,6 +33,7 @@ pub fn vest(body: &mut Body, figure: &Figure) {
     let armhole = shoulder.x - 0.022;
     // Half as wide as its opening at a height.
     let open = |y: f32| 0.022 + 0.060 * rise(y, 1.00, 1.17) + 0.030 * rise(-y, -0.86, -0.77);
+    body.dress(Stuff::Denim, wound(0.18));
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.27, 0.72, -0.24) - out,
@@ -89,6 +91,7 @@ pub fn scarf(body: &mut Body, figure: &Figure) {
     let thick = body.thin(0.0, 0.07);
     let back = 0.140 * wide + cover(figure);
     let tails = [(0.055, 0.905, 0.070, 0.034), (-0.020, 0.990, 0.040, 0.030)];
+    body.dress(Stuff::Knit, wound(0.15));
     body.soft(Part {
         skin: Skin::Soft,
         low: Vec3::new(-0.24, 0.84, -0.24),
@@ -140,6 +143,7 @@ pub fn scarf(body: &mut Body, figure: &Figure) {
 
 /// Pushed up over the forehead.
 pub fn goggles(body: &mut Body, figure: &Figure) {
+    body.made_of(Stuff::Leather);
     let mut shape = Shape::new(body.fine, figure.seed);
     let hair = |at: Vec3| scalp(at) - 0.010;
     let height = |turn: f32| 1.722 + 0.026 * turn.cos();
@@ -201,6 +205,7 @@ pub fn goggles(body: &mut Body, figure: &Figure) {
 /// Up to below the knee, with a turned down edge and a strap.
 pub fn boots(body: &mut Body, figure: &Figure) {
     let leather = figure.shoes;
+    body.made_of(Stuff::Leather);
     for sign in [-1.0, 1.0] {
         let bone = if sign < 0.0 { 8 } else { 10 };
         let middle = Vec3::new(0.102 * sign, 0.0, 0.0);
@@ -263,6 +268,7 @@ pub fn satchel(body: &mut Body, figure: &Figure) {
     let thick = body.thin(0.011, 0.066);
     let low = hip - Vec3::new(0.18, 0.13, 0.16);
     let high = hip + Vec3::new(0.18, 0.14, 0.16);
+    body.made_of(Stuff::Leather);
     body.soft(Part {
         skin: Skin::Soft,
         low,

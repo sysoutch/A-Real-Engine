@@ -100,6 +100,7 @@ written as in a scene file, which is RON:
   (seed, length, width, masts, cannons, sails, pirate, rocking, colors, solid). Front is -Z.
   Just move the object: wheels roll and steer by themselves, and a ship rocks on the waves of
   the water below it. Put a ship at the height of the water. One can walk on the decks of a ship.
+  Vehicles and figures bring their surfaces (paint, rubber, leather, cloth, fur, wood), which their colors tint. They need no material.
 - To let a car drive, add `CarPhysics` (`"()"` is enough, it brings a `RigidBody`) and `TireMarks`, and call
   `entity:drive(throttle, steer, handbrake)` in `fixed_update`, throttle and steer from -1 to 1. Never set the
   velocity of such a car. It has springs, slides, drifts and jumps. Read `entity.car_speed`,
