@@ -144,7 +144,7 @@ written as in a scene file, which is RON:
   `join_left`, `join_right`, `join_front` or `join_back` where another block goes on side by side. Give a `RigidBody` to let one fall. Embers have no flame: add a fire effect and a light.
 - People and enemies: "Person", "Explorer", "Hiker", "Farmer", "Wizard", "Strong person", "Barber", "Child", "Crab", "Horse", "Horse to ride" and "Spiky ball".
   Change the component `Figure` (kind Person, Crab, Horse or Chaser, height, width, head, color, accent, hair
-  None/Short/Long/Tail/Curly/Bob/Bun/Quiff, hair_look Cartoon/Stylized/Realistic/LowPoly, hair_color, hat None/Cap/Straw/Pointed/Goggles, hat_color, shirt, sleeves, trousers,
+  None/Short/Long/Tail/Curly/Bob/Bun/Quiff, hair_look Cartoon/Stylized/Realistic/LowPoly, beard None/Stubble/Mustache/Goatee/Sideburns/Full/Long/Braided (in the color and look of the hair), hair_color, hat None/Cap/Straw/Pointed/Goggles, hat_color, shirt, sleeves, trousers,
   shoes, boots, vest, vest_color, scarf, scarf_color, bag None/Backpack/Satchel, bag_color, eyes, freckles). They bring their movements: an `AnimationPlayer` or `AnimationStates` on the same object
   has `model: "Person"` (Idle, Walk, Run, Jump, Cheer, Sit, Wave, Swim, Float, Climb, Ride), `model: "Crab"` (Idle, Walk, Snap) or
   `model: "Horse"` (Idle, Walk, Trot, Gallop, Jump, Graze). For a horse, `freckles` are spots, `accent` its socks, `hair_color` its mane, `vest`

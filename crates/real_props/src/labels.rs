@@ -171,6 +171,7 @@ impl Figure {
             ("head", Person) => "Head size",
             ("hair", Person) => "Hair",
             ("hair_look", Person) => "Hair look",
+            ("beard", Person) => "Beard",
             ("hair_color", Person) => "Hair color",
             ("hat", Person) => "Hat",
             ("hat_color", Person) => "Hat color",

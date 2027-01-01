@@ -37,6 +37,7 @@
 
 **Hair**
 - Hair for people in the look you want: smooth cartoon locks, stylized strands, realistic hair drawn in layers like fur, or low poly
+- Beards: stubble, a mustache, a goatee, sideburns, a full, a long or a braided beard, in the color and look of the hair
 - New hairstyles: a quiff, a bob and a bun. Hair stays below hats and goggles
 - Materials can let light run across fine strands (anisotropy), for hair, silk and brushed metal
 

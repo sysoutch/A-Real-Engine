@@ -1,10 +1,10 @@
-//! Every style of hair in its four looks, from the front and from behind, and below hats.
+//! Every style of hair and every beard in the four looks, from the front and from behind, and below hats.
 //!
 //! `cargo run --example hair -- <folder> [style]...` saves a sheet of each style, such as `quiff`,
 //! or of all.
 
 use real_engine::prelude::*;
-use real_props::{Figure, FigureKind, Hair, HairLook, Hat};
+use real_props::{Beard, Figure, FigureKind, Hair, HairLook, Hat};
 
 const TILE: [u32; 2] = [560, 620];
 const LOOKS: [HairLook; 4] = [
@@ -30,6 +30,10 @@ fn styles() -> Vec<(&'static str, Figure)> {
         color,
         ..usual
     };
+    let bearded = |beard, hair, hair_color| Figure {
+        beard,
+        ..of(hair, hair_color, pale)
+    };
     vec![
         ("short", of(Hair::Short, brown, pale)),
         ("long", of(Hair::Long, blond, pale)),
@@ -38,6 +42,13 @@ fn styles() -> Vec<(&'static str, Figure)> {
         ("bob", of(Hair::Bob, brown, pale)),
         ("bun", of(Hair::Bun, blond, pale)),
         ("quiff", of(Hair::Quiff, red, pale)),
+        ("stubble", bearded(Beard::Stubble, Hair::Short, brown)),
+        ("mustache", bearded(Beard::Mustache, Hair::Quiff, black)),
+        ("goatee", bearded(Beard::Goatee, Hair::None, brown)),
+        ("sideburns", bearded(Beard::Sideburns, Hair::Curly, red)),
+        ("full", bearded(Beard::Full, Hair::Short, brown)),
+        ("beard", bearded(Beard::Long, Hair::Long, blond)),
+        ("braided", bearded(Beard::Braided, Hair::None, red)),
         ("hero", usual.explorer()),
         (
             "cap",

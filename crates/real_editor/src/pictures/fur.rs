@@ -17,8 +17,8 @@ const LOOKS: [&str; 4] = ["Cartoon", "Stylized", "Realistic", "LowPoly"];
 /// The same hairstyle in one of its looks, in front of the rest.
 fn person(look: &str, x: f32) -> String {
     format!(
-        "(name: {look:?}, components: {{ \"Transform\": (translation: ({x:.1}, 0.0, -2.0)), \
-         \"Figure\": (hair: Quiff, hat: None, hair_color: (0.62, 0.03, 0.022), hair_look: {look}), \
+        "(name: {look:?}, components: {{ \"Transform\": (translation: ({x:.1}, 0.0, 5.0), rotation: (0.0, 1.0, 0.0, 0.0)), \
+         \"Figure\": (hair: Quiff, beard: Full, hat: None, hair_color: (0.62, 0.03, 0.022), hair_look: {look}), \
          \"AnimationPlayer\": (model: \"Person\", clip: \"Idle\") }}),"
     )
 }
@@ -38,7 +38,7 @@ fn scene(short: &str, curly: &str) -> String {
         ball("Curly", curly, 2.2),
         LOOKS
             .iter()
-            .zip([-1.65, -0.55, 0.55, 1.65])
+            .zip([-2.4, -0.8, 0.8, 2.4])
             .map(|(look, x)| person(look, x))
             .collect::<String>()
     )

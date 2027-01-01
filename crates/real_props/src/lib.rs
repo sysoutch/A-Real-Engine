@@ -33,7 +33,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 pub use body::Body;
 pub use build::{Motion, Solid};
-pub use figure::{Bag, Figure, FigureKind, FigurePart, Hair, HairLook, Hat};
+pub use figure::{Bag, Beard, Figure, FigureKind, FigurePart, Hair, HairLook, Hat};
 pub use figure::{HORSE_BODY, HORSE_PLACES};
 pub use recipe::{Axis, BuiltModel, Copies, Cut, ModelPart, ModelRecipe, PartGroup, PartShape};
 pub use shape::Skin;

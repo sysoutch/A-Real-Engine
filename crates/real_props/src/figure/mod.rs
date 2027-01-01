@@ -1,5 +1,6 @@
 //! Figures with bones, made from a few numbers: people, a crab and a spiky ball.
 
+mod beard;
 mod body;
 mod chaser;
 mod crab;
@@ -73,6 +74,26 @@ pub enum Hair {
     Quiff,
 }
 
+/// Hair on a face, in the color and the look of the hair on the head.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Beard {
+    #[default]
+    None,
+    /// Not shaved for a few days.
+    Stubble,
+    /// Over the lip, with ends that turn up.
+    Mustache,
+    /// Around the chin, with a mustache.
+    Goatee,
+    /// From the ears down the cheeks, with a bare chin.
+    Sideburns,
+    Full,
+    /// Down to the chest.
+    Long,
+    /// Full, with a braid at the chin.
+    Braided,
+}
+
 /// What locks of hair are made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum HairLook {
@@ -140,6 +161,7 @@ pub struct Figure {
     pub accent: Vec3,
     pub hair: Hair,
     pub hair_look: HairLook,
+    pub beard: Beard,
     pub hair_color: Vec3,
     pub hat: Hat,
     pub hat_color: Vec3,
@@ -184,6 +206,8 @@ struct FigureFile {
     hair: Option<Hair>,
     #[serde(deserialize_with = "given")]
     hair_look: Option<HairLook>,
+    #[serde(deserialize_with = "given")]
+    beard: Option<Beard>,
     #[serde(deserialize_with = "given")]
     hair_color: Option<Vec3>,
     #[serde(deserialize_with = "given")]
@@ -233,6 +257,7 @@ impl From<FigureFile> for Figure {
             accent: file.accent.unwrap_or(usual.accent),
             hair: file.hair.unwrap_or(usual.hair),
             hair_look: file.hair_look.unwrap_or(usual.hair_look),
+            beard: file.beard.unwrap_or(usual.beard),
             hair_color: file.hair_color.unwrap_or(usual.hair_color),
             hat: file.hat.unwrap_or(usual.hat),
             hat_color: file.hat_color.unwrap_or(usual.hat_color),
@@ -281,6 +306,7 @@ impl Figure {
             accent: accent.into(),
             hair: Hair::Short,
             hair_look: HairLook::Cartoon,
+            beard: Beard::None,
             hair_color: either(
                 Vec3::new(0.040, 0.020, 0.014),
                 Vec3::new(0.070, 0.026, 0.016),

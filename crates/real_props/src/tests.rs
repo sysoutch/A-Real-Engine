@@ -162,6 +162,13 @@ fn hair_has_four_looks_and_stays_below_hats() {
 fn figures_have_bones_and_movements() {
     let hats = [Hat::Goggles, Hat::Cap, Hat::Straw, Hat::Pointed, Hat::None];
     let hair = [Hair::None, Hair::Short, Hair::Long, Hair::Tail, Hair::Curly];
+    let beards = [
+        Beard::Full,
+        Beard::Long,
+        Beard::Braided,
+        Beard::Goatee,
+        Beard::Sideburns,
+    ];
     let person = Figure::of(FigureKind::Person);
     let people = hats
         .into_iter()
@@ -170,6 +177,7 @@ fn figures_have_bones_and_movements() {
         .map(|(index, (hat, hair))| Figure {
             hat,
             hair,
+            beard: beards[index],
             width: 0.7 + index as f32 * 0.25,
             bag: [Bag::Backpack, Bag::Satchel, Bag::None][index % 3],
             boots: index % 2 == 0,

@@ -9,7 +9,7 @@ use real_engine::prelude::*;
 use super::body::{between, only, rise, Body, Part, Shares};
 use super::dress::{Lay, Stuff};
 use super::field::{ball, cut, egg, join, limb, slab, touch};
-use super::{hair, wear, Bag, Figure, Hair, Hat};
+use super::{beard, hair, wear, Bag, Beard, Figure, Hair, Hat};
 use crate::shape::{noise, Shape, Skin};
 
 /// How tall the description is, up to the top of a cap.
@@ -170,7 +170,7 @@ pub fn mirrored(at: Vec3) -> Vec3 {
     Vec3::new(at.x.abs(), at.y, at.z)
 }
 
-fn skull(at: Vec3) -> f32 {
+pub fn skull(at: Vec3) -> f32 {
     let side = mirrored(at);
     let mut far = egg(
         at,
@@ -256,6 +256,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
     }
     face(&mut body, figure);
     hair::build(&mut body, figure);
+    beard::build(&mut body, figure);
     hat(&mut body, figure);
     clothes(&mut body, figure);
     arms(&mut body, figure);
@@ -304,7 +305,14 @@ fn face(body: &mut Body, figure: &Figure) {
         skin: Skin::Soft,
         low: Vec3::new(-0.32, 1.13, -0.32),
         high: Vec3::new(0.32, 1.84, 0.27),
-        cell: body.cell(if figure.freckles { 0.013 } else { 0.024 }, 0.072),
+        cell: body.cell(
+            if figure.freckles || figure.beard != Beard::None {
+                0.013
+            } else {
+                0.024
+            },
+            0.072,
+        ),
         distance: head,
         color: |at: Vec3, _: Vec3| {
             let side = mirrored(at);
@@ -323,7 +331,8 @@ fn face(body: &mut Body, figure: &Figure) {
                 0.0
             };
             let color = skin.lerp(skin * Vec3::new(1.02, 0.60, 0.52), warm);
-            color * Vec3::ONE.lerp(Vec3::new(0.62, 0.42, 0.34), (spots * 1.6).min(1.0))
+            let color = color * Vec3::ONE.lerp(Vec3::new(0.62, 0.42, 0.34), (spots * 1.6).min(1.0));
+            color.lerp(figure.hair_color * 0.62, beard::shadow(figure.beard, at))
         },
         weigh: head_weights,
     });

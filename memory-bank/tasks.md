@@ -111,7 +111,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-38 2D lights that keep their result while nothing moves (Taskitty 152)
   - [x] REND-39 Cheaper programs for Low, for weak computers (Taskitty 161)
   - [x] REND-55 Fur on materials, drawn in layers (Taskitty 429)
-  - [x] REND-56 Hair of figures in four looks, and light along strands (Taskitty 430)
+  - [x] REND-56 Hair of figures in four looks, beards, and light along strands (Taskitty 430, 431)
   - [x] REND-36 Load models and images in the background while the game runs
 - [x] REND-23 Mirror images of what is off screen, from a small picture of the surroundings
 - [x] Mirror images of flat things and water from a camera behind them (`mirror.rs`, Taskitty 254)

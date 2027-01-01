@@ -25,23 +25,25 @@ const HAT_LINE: f32 = 1.690;
 const STRAP: f32 = 1.722;
 
 /// A place on the way of a lock, and which way is out there.
-type Spot = (Vec3, Vec3);
+pub type Spot = (Vec3, Vec3);
 
 /// How wide a lock is along its way, from its root at 0 to its end at 1.
 #[derive(Clone, Copy, PartialEq)]
-enum Cut {
+pub enum Cut {
     /// Ends in a point.
     Point,
     /// The same, but only near its end, for long hair.
     Long,
     /// As wide as before up to nearly its end.
     Blunt,
+    /// Comes out of the skin as a point, and ends in one, for beards.
+    Root,
     /// Thin at both ends, for what is tied together.
     Both,
 }
 
 #[derive(Clone)]
-struct Lock {
+pub struct Lock {
     line: Vec<Spot>,
     /// Half of its width, and how thick it is.
     wide: f32,
@@ -52,7 +54,7 @@ struct Lock {
 }
 
 impl Lock {
-    fn new(line: Vec<Spot>, wide: f32, thick: f32) -> Self {
+    pub fn new(line: Vec<Spot>, wide: f32, thick: f32) -> Self {
         Self {
             line,
             wide,
@@ -62,11 +64,11 @@ impl Lock {
         }
     }
 
-    fn roll(self, roll: f32) -> Self {
+    pub fn roll(self, roll: f32) -> Self {
         Self { roll, ..self }
     }
 
-    fn cut(self, cut: Cut) -> Self {
+    pub fn cut(self, cut: Cut) -> Self {
         Self { cut, ..self }
     }
 
@@ -77,6 +79,7 @@ impl Lock {
             Cut::Point => (0.72 + 0.28 * (t * 3.0).min(1.0)) * end((t - 0.35) / 0.65, 1.9),
             Cut::Long => (0.72 + 0.28 * (t * 3.0).min(1.0)) * end((t - 0.58) / 0.42, 1.7),
             Cut::Blunt => (0.72 + 0.28 * (t * 3.0).min(1.0)) * end(t, 7.0),
+            Cut::Root => (t * 3.6).min(1.0).powf(0.6) * end((t - 0.45) / 0.55, 1.9),
             Cut::Both => (t * PI).sin().max(0.0).powf(0.55),
         }
     }
@@ -605,7 +608,9 @@ fn split(lock: &Lock, dice: &mut Dice) -> Vec<Lock> {
                 let up = high * lock.thick * share - bent;
                 (place + across * aside + out * up, out)
             });
-            let wide = (lock.wide * 1.7 / count as f32).clamp(0.010, WIDE * 1.4);
+            // Thin ones get wide enough by their hairs.
+            let own = if lock.wide < 0.030 { 1.0 } else { 1.7 };
+            let wide = (lock.wide * own / count as f32).clamp(0.008, WIDE * 1.4);
             let thin = Lock::new(line.collect(), wide, (wide * 0.62).min(lock.thick * 0.55));
             let cut = if lock.cut == Cut::Point {
                 Cut::Long
@@ -724,21 +729,40 @@ pub fn build(body: &mut Body, figure: &Figure) {
     if figure.hair == Hair::None {
         return;
     }
-    let locks = locks(figure);
+    let skin = match look(body, figure) {
+        HairLook::Cartoon => Skin::Paint,
+        _ => Skin::Soft,
+    };
+    dress(body, figure);
+    cap(body, figure, skin);
+    grow(body, figure, &locks(figure));
+}
+
+/// The low-poly look of a game has the same hair for all of them.
+fn look(body: &Body, figure: &Figure) -> HairLook {
+    match body.fine {
+        true => figure.hair_look,
+        false => HairLook::LowPoly,
+    }
+}
+
+/// What the skin below hair, and what is smooth of it, is made of.
+fn dress(body: &mut Body, figure: &Figure) {
+    match look(body, figure) {
+        HairLook::Cartoon | HairLook::LowPoly => body.made_of(Stuff::Smooth),
+        HairLook::Stylized | HairLook::Realistic => body.dress(Stuff::Hair, wound(0.27)),
+    }
+}
+
+/// Turns locks into what the look of the figure's hair says.
+pub fn grow(body: &mut Body, figure: &Figure, locks: &[Lock]) {
+    dress(body, figure);
     let color = figure.hair_color;
     let mut dice = Dice::new(figure.seed ^ 0x7C3);
     let mut mesh = Mesh::default();
-    // The low-poly look of a game has the same hair for all of them.
-    let look = if body.fine {
-        figure.hair_look
-    } else {
-        HairLook::LowPoly
-    };
-    match look {
+    match look(body, figure) {
         HairLook::Cartoon => {
-            body.made_of(Stuff::Smooth);
-            cap(body, figure, Skin::Paint);
-            for lock in &locks {
+            for lock in locks {
                 let curl = lock.line.len() > 16;
                 let (steps, around) = if curl { (18, 8) } else { (14, 12) };
                 sculpted(
@@ -754,9 +778,7 @@ pub fn build(body: &mut Body, figure: &Figure) {
             body.mesh(Skin::Paint, mesh, HEAD);
         }
         HairLook::LowPoly => {
-            body.made_of(Stuff::Smooth);
-            cap(body, figure, Skin::Soft);
-            for lock in &locks {
+            for lock in locks {
                 let (steps, around) = match lock.line.len() {
                     ..=9 => (5, 4),
                     10..=16 => (7, 4),
@@ -783,17 +805,13 @@ pub fn build(body: &mut Body, figure: &Figure) {
             body.mesh(skin, mesh, HEAD);
         }
         HairLook::Stylized => {
-            body.dress(Stuff::Hair, wound(0.27));
-            cap(body, figure, Skin::Soft);
-            for lock in &locks {
+            for lock in locks {
                 strands(&mut mesh, lock, color, &mut dice);
             }
             body.mesh(Skin::Hair, mesh, HEAD);
         }
         HairLook::Realistic => {
-            body.dress(Stuff::Hair, wound(0.27));
-            cap(body, figure, Skin::Soft);
-            for lock in &locks {
+            for lock in locks {
                 let steps = if lock.line.len() > 16 { 22 } else { 12 };
                 for thin in split(lock, &mut dice) {
                     let tone = dice.between(0.88, 1.10);

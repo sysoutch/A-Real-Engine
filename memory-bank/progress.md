@@ -9,7 +9,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Stylized (strips with strands on them), Realistic (thin locks with hairs in layers, the fur approach) or LowPoly (few flat sides, which the low-poly look of a game always shows). New styles: Bob, Bun, Quiff. The object "Barber".
 - Hairs of fur can lie along the surface and follow its image (`Fur.strands`), and materials have `anisotropy`: light that runs across strands, after Kajiya and Kay. Both are in the Inspector and the assistant's tools.
 - Below hats only what comes out shows, and goggles press the hair down. A figure saved as `.glb` has the realistic locks without their hairs, as glTF knows no fur.
-- Pictures of everything: the example `hair`.
+- Beards (Taskitty 431, `figure/beard.rs`) are made of the same locks and come in the same looks: `Figure.beard`. They hang on the bone of the head, so a long one goes through the chest when somebody looks far down.
+- Pictures of everything: the example `hair`. Checked: all styles and beards in all looks from four sides, below goggles, cap and straw hat, the Inspector in three sizes, played in the editor.
 
 ## 2027-01-01: Fur
 
