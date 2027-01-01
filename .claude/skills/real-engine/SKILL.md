@@ -829,7 +829,9 @@ One player is the host and decides, the others join with a code. `docs/multiplay
 - Objects with Networked reach a guest a moment after the scene, so check what `find` returns.
 - Test it with `game_start` and `{"players": 2, "delay": 0.08, "loss": 0.02}`: one more window opens, and what its scripts say is in
   `console_read` as "Player 2: …". You cannot click in that window, so let a test script join by itself, or ask the user.
-- Over the internet a lobby server is needed (`real_lobby`, and `lobby` in `project_settings`). Do not make up an address.
+- Over the internet a lobby is needed, and its address in `lobby` of `project_settings`. Do not make up an address. Two ways, both in `docs/multiplayer.md`: the folder
+  `crates/real_lobby/cloudflare` of the engine's code on Cloudflare Workers (`npm install`, `npm run dev`, `npm run check`, then the user signs in with `npx wrangler login`, and
+  `npm run deploy`, only when the user says so), or the program `real_lobby` on a server of their own. Keys and passwords never go into the project.
 
 ## Playing
 

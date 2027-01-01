@@ -1,0 +1,14 @@
+{
+  // The name becomes a part of the address: wss://game-lobby.<your account>.workers.dev
+  "name": "game-lobby",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }],
+  "vars": {
+    // Tell players which address their home has outside. Several are separated by spaces.
+    "STUN": "stun:stun.cloudflare.com:3478",
+    // Only for these games, by the name in the project's settings, separated by commas. Empty for all.
+    "GAMES": ""
+  }
+}

@@ -95,7 +95,7 @@ impl Workspace {
             }
             ui.end_row();
             inspector::name(ui, "Lobby");
-            let hint = "The server through which players find each other over the internet, such as wss://lobby.example.com. It is the program real_lobby, which you run yourself. Empty, the computer of the host does it, which is enough in one house.";
+            let hint = "The server through which players find each other over the internet, such as wss://lobby.example.com. It runs on Cloudflare or on your own server, as the guide Playing together shows. Empty, the computer of the host does it, which is enough in one house.";
             let field = egui::TextEdit::singleline(&mut settings.lobby)
                 .hint_text("The host's computer")
                 .desired_width(f32::INFINITY);

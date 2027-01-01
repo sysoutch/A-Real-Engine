@@ -156,8 +156,68 @@ net.join("", { lobby = "192.168.1.20" })
 
 Windows may ask the host once whether the game may use the network.
 
-**Over the internet**, you run a small program on a server of yours, `real_lobby`. It only passes on the first messages, and
-keeps nothing. Build it from the code of the engine:
+**Over the internet**, you need a lobby that everybody reaches. It only passes on the first messages, and keeps no games and no players.
+There are two ways: [Cloudflare](#a-lobby-on-cloudflare) runs it for you, or you run it on a server of your own.
+
+Then write its address into the project: click on empty ground, and open **Project** in the Inspector. The field is called
+**Lobby**.
+
+![The settings of the project with the field Lobby](https://arealengine.com/img/docs/multiplayer-lobby.webp "Empty means the computer of the host.")
+
+Games in browsers always need such a lobby, because a browser cannot be one.
+
+## A lobby on Cloudflare
+
+Cloudflare Workers run small programs on Cloudflare's computers, without a server that you have to look after. A small game gets
+by with the free plan. You need an account there and [Node.js](https://nodejs.org).
+
+Get the folder `crates/real_lobby/cloudflare` from the [code of the engine](https://github.com/sysoutch/A-Real-Engine/tree/main/crates/real_lobby/cloudflare).
+It can lie anywhere. Try it on your computer first. In that folder, this starts it at `ws://127.0.0.1:7780`:
+
+```
+npm install
+npm run dev
+```
+
+In a second window, `npm run check` asks the lobby everything that games ask, and ends with "Everything works".
+
+Then put it online. The first command opens the browser, so that you can sign in:
+
+```
+npx wrangler login
+npm run deploy
+```
+
+The last command prints an address such as `https://game-lobby.your-name.workers.dev`. Write it into the field **Lobby** with
+`wss://` instead of `https://`.
+
+Two settings are in `wrangler.jsonc`. After a change, run `npm run deploy` again:
+
+| Setting | What it does |
+| --- | --- |
+| `GAMES` | Only these games may use the lobby, by the name in the project's settings. Fill it in before you show your game to others |
+| `STUN` | The servers that tell players their address outside (**STUN**). Cloudflare's own is there already, and free |
+
+### Tips
+
+- **Watch the free plan.** It has a number of requests for each day, and when they are used up, nobody finds each other until the next day.
+  Matches that already run go on, because they do not need the lobby. The current numbers are in Cloudflare's
+  [list of prices](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+- **It rests while nobody talks.** The lobby is a **Durable Object**, a small program with a memory of its own. Its connections stay
+  open while it sleeps (**hibernation**), so a host who waits for friends costs next to nothing.
+- **Use an address of your own.** With a domain at Cloudflare, give the lobby a name such as `lobby.example.com` in the dashboard, under the
+  domains of the Worker. You can move it elsewhere later, and the games that people already have still find it.
+- **Several games, or one large one:** everything after the address is a lobby of its own, such as `wss://lobby.example.com/my-game`.
+- **Put it online again at any time.** Connections to the lobby break for a moment then. Hosts come back by themselves and keep their code.
+- **No secrets in the game.** The lobby needs no key or password. If you add something that does, keep it at Cloudflare with
+  `npx wrangler secret put NAME`, never in the project: anybody can look into an exported game.
+
+How the browser shooter Bottlefield does the same without the engine, with the code for your own web game, is in
+[Online multiplayer without a game server](https://urage.net/blog/online-multiplayer-without-a-game-server-webrtc-and-cloudflare-workers).
+
+## A lobby on your own server
+
+`real_lobby` is a small program for Windows and Linux. Build it from the code of the engine:
 
 ```
 cargo build --release -p real_lobby
@@ -165,13 +225,8 @@ real_lobby --address 0.0.0.0:7780 --stun stun:stun.example.com:3478
 ```
 
 A **STUN** server tells players which address their home has outside. You can run one yourself, such as
-coturn, or use one that others offer. Then write the address of your lobby into the project: click on empty ground, and open
-**Project** in the Inspector. The field is called **Lobby**. Put a web server with a certificate in front of it, so that the address begins with
+coturn, or use one that others offer. Put a web server with a certificate in front of the lobby, so that the address begins with
 `wss://`: pages with `https://` may not talk to anything else. Start `real_lobby` with `--behind-proxy` then.
-
-![The settings of the project with the field Lobby](https://arealengine.com/img/docs/multiplayer-lobby.webp "Empty means the computer of the host.")
-
-Games in browsers always need such a lobby, because a browser cannot be one.
 
 ## What to know
 

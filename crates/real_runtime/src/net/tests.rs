@@ -129,7 +129,9 @@ fn run(name: &str, app: &mut App, lua: &str) {
 #[test]
 fn a_game_is_the_same_for_two_players() {
     let lobby = Lobby::start(LobbySettings::new(([127, 0, 0, 1], 0).into())).unwrap();
-    let address = lobby.address().to_string();
+    // Another lobby, such as the one for Cloudflare: REAL_LOBBY=ws://127.0.0.1:7780
+    let other = std::env::var("REAL_LOBBY");
+    let address = other.unwrap_or_else(|_| lobby.address().to_string());
     let mut host = game("host", &address);
     wait("it is open", &mut [&mut host], |apps| {
         saved(apps[0], "told").contains("hosting 1")

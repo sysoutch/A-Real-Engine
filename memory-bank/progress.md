@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: A lobby for Cloudflare Workers
+
+- Taskitty 418. `crates/real_lobby/cloudflare` is the same lobby as `real_lobby`, for Cloudflare Workers: one Durable Object, which sleeps while its connections stay open. Games need no change, only the address.
+  The guide `multiplayer.md` shows how to put it online, with tips (free plan, own address, limits by game, secrets), and links the post on urage.net.
+- `check.mjs` asks a lobby everything that games ask. It passes with both lobbies. Two games found each other through the one for Cloudflare and played on (`REAL_LOBBY=ws://… cargo quick -p real_runtime -- the_same_for_two_players`).
+  A guest joined after the lobby had nothing to do for half a minute. All of it ran on this computer with `wrangler dev`.
+  Not checked: online at Cloudflare itself, and a game in a browser through it.
+
 ## 2027-01-01: Shaders of three.js pages find each image in its own place
 
 - GAME-37, Taskitty 416. Bottlefield's holes in walls looked plain on Ultra, because their shader was refused: it moves `vNormalMapUv`, which the engine did not know. Now a page can read and move the places of the
