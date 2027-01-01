@@ -96,11 +96,20 @@ impl Features {
     /// The constant `PARTS` in `shaders/frame.wgsl`. It has to be a single one: wgpu
     /// takes several in any order when it looks for a program that it has, and then
     /// a browser translates the same one again and again.
-    pub fn constant(self, relief: bool, ground: Option<GroundParts>) -> (&'static str, f64) {
+    ///
+    /// `picture` is whether it can mirror the surroundings that a page for three.js brings.
+    /// Besides the time it takes, FXC, the older compiler of Direct3D, drew ground a little
+    /// differently from program to program with it.
+    pub fn constant(
+        self,
+        relief: bool,
+        ground: Option<GroundParts>,
+        picture: bool,
+    ) -> (&'static str, f64) {
         let parts = [self.clouds, self.water, self.bounce, self.mirrors, relief];
         let bits = parts.iter().enumerate();
         let sum: u32 = bits.map(|(bit, there)| (*there as u32) << bit).sum();
         let ground = ground.map_or(0, GroundParts::bits);
-        ("PARTS", (sum | ground) as f64)
+        ("PARTS", (sum | ground | (picture as u32) << 16) as f64)
     }
 }

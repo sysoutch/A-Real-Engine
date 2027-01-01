@@ -179,7 +179,7 @@ fn shade(
     // Light from the sky above and the ground below.
     let bounce = bounce_place(world, n);
     var irradiance = mix(globals.light_below.rgb, globals.light_above.rgb, n.y * 0.5 + 0.5);
-    if globals.mirrored[1].w > 0.0 {
+    if MIRRORS_PICTURE && globals.mirrored[1].w > 0.0 {
         // The roughest part is the light that falls onto a side. It takes the place of the
         // two colors that stand for it elsewhere.
         let place = own_place(n);
@@ -198,7 +198,7 @@ fn shade(
     if has_own {
         fresnel = mirrored_share(f0, nv, roughness);
         reflected = own_surroundings(mirrored);
-        if globals.mirrored[2].w > 0.0 {
+        if MIRRORS_PICTURE && globals.mirrored[2].w > 0.0 {
             reflected = mix(open_sky(mirrored) * globals.mirrored[2].w, reflected, smoothstep(0.1, 0.6, roughness));
         }
     } else {
@@ -225,7 +225,7 @@ fn shade(
         let seen = smoothstep(0.35, 0.9, toward.a);
         reflected = mix(reflected, mix(toward.rgb, reflected, seen), bounce.w);
     }
-    if has_own && globals.mirrored[1].w > 0.0 {
+    if MIRRORS_PICTURE && has_own && globals.mirrored[1].w > 0.0 {
         // Rough things mirror rather what is above them than what is beside.
         let toward = normalize(mix(mirrored, n, pow(roughness, 4.0)));
         reflected = own_picture(toward, roughness) * globals.counts.y;

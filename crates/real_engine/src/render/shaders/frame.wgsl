@@ -170,7 +170,7 @@ struct Varyings {
 
 // Set for each program: what the scene has none of is left out, see features.rs.
 // One number for all of it, because of how wgpu compares programs.
-override PARTS: u32 = 15u;
+override PARTS: u32 = 65551u;
 override HAS_CLOUDS: bool = (PARTS & 1u) != 0u;
 override HAS_WATER: bool = (PARTS & 2u) != 0u;
 override HAS_BOUNCE: bool = (PARTS & 4u) != 0u;
@@ -179,5 +179,7 @@ override HAS_MIRRORS: bool = (PARTS & 8u) != 0u;
 override SHOWS_RELIEF: bool = (PARTS & 16u) != 0u;
 // The program is for one kind of ground: the bits above say which, see `GroundParts`.
 override KNOWS_GROUND: bool = (PARTS & 32u) != 0u;
+// Can mirror the surroundings that a page for three.js brings.
+override MIRRORS_PICTURE: bool = (PARTS & 65536u) != 0u;
 // Never smooth enough for mirror images or clouds.
 override IS_MATT: bool = (PARTS & 32768u) != 0u;

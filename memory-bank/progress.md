@@ -3,6 +3,12 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: What GitHub's checks found
+
+- Ground looked slightly different from program to program with FXC, the older compiler of Direct3D, which computers without Vulkan use. The code for the surroundings that pages for three.js mirror was in the programs of ground, which never needs it, and FXC then worked out other parts differently. `MIRRORS_PICTURE` leaves it out for ground, terrain and snow.
+- The editor for Linux contained the path of the folder it was built in, from `pictures/docs.rs`, so the package was refused. It uses the folder it is started in now.
+- Checked: both ground tests with FXC in Windows' software renderer, without any difference. Not checked: a real computer without Vulkan, and the package for Linux, which only GitHub builds.
+
 ## 2027-01-01: The sidebar of a new project
 
 - Camera, default camera, angle and scripts of a preset are in the sidebar at the right of the hub, in even columns. "Create project" stays at its foot while the rest scrolls, and the picture gets lower in low windows. Narrow windows have no sidebar and keep them below the game types (Taskitty 434). Seen with `--shot <folder> hub` in five window sizes, clicked through for every game type.

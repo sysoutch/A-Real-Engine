@@ -465,6 +465,18 @@ impl Pipeline {
     }
 
     /// Which kind of ground it is for.
+    /// Ground, terrain and snow are the engine's own. Pages for three.js, which bring a
+    /// picture of their surroundings, never have them.
+    fn mirrors_picture(self) -> bool {
+        let own = |look: Look| {
+            matches!(
+                look.surface,
+                Surface::Ground | Surface::Terrain | Surface::SnowIce
+            )
+        };
+        !matches!(self, Self::Mesh(look) if own(look))
+    }
+
     fn ground(self) -> Option<GroundParts> {
         match self {
             Self::Mesh(look) => look.ground,
@@ -1243,7 +1255,10 @@ impl Maker {
         })];
         let relief = matches!(pipeline, Pipeline::Mesh(look) if look.relief);
         let ground = pipeline.ground().filter(|_| simpler.is_none());
-        let constants = [pipeline.features(features).constant(relief, ground)];
+        let constants =
+            [pipeline
+                .features(features)
+                .constant(relief, ground, pipeline.mirrors_picture())];
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&format!("{pipeline:?}")),
             layout: Some(layout),

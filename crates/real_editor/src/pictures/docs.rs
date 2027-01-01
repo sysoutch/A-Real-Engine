@@ -903,11 +903,9 @@ fn geometry_nodes(robot: &mut Robot, folder: &Path) -> Done {
     grown_models(robot, folder)
 }
 
-/// Where the geometry nodes of the library are described.
-const GROWN: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../games/tools/library/geometry"
-);
+/// Where the geometry nodes of the library are described, from the folder of the repository.
+/// Never the whole path: a program that is given away would contain it.
+const GROWN: &str = "games/tools/library/geometry";
 
 /// All models of geometry nodes in the library beside each other, and the fence with
 /// the points of its line and its values.
