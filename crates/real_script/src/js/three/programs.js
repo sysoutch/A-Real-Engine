@@ -9,7 +9,11 @@ import { hint } from "./page.js";
 const { command, maths } = $engine;
 
 // What is known about an image. Also in `three.rs`.
-const [FLIPPED, IS_DATA, USUAL, SHARP, FROM_SCREEN, BEHIND, PLACE_BITS] = [1, 2, 4, 8, 16, 32, 6];
+const [FLIPPED, IS_DATA, USUAL, SHARP, FROM_SCREEN, BEHIND, PLACED, PLACE_BITS] = [1, 2, 4, 8, 16, 32, 64, 7];
+/** The images of a material besides `map`, and where the engine has them. Three of them are one there. */
+const MORE_MAPS = { normalMap: 1, roughnessMap: 2, metalnessMap: 2, aoMap: 2, emissiveMap: 3 };
+/** Those that stay at their place if the page reads them by itself. */
+const KEPT = { normalMap: 1, emissiveMap: 3 };
 
 const value = (all) => Object.fromEntries(Object.entries(all).map(([name, one]) => [name, { value: one }]));
 export const UniformsUtils = {
@@ -26,7 +30,10 @@ export const UniformsLib = {
   lights: {}, envmap: {}, aomap: {}, lightmap: {}, bumpmap: {}, normalmap: {}, displacementmap: {}, emissivemap: {},
   roughnessmap: {}, metalnessmap: {}, gradientmap: {}, specularmap: {}, sprite: {},
 };
-const usual = value({ emissive: new Color(0), roughness: 1, metalness: 0 });
+const usual = value({
+  emissive: new Color(0), roughness: 1, metalness: 0, normalScale: new Vector2(1, 1),
+  ...Object.fromEntries(Object.keys(MORE_MAPS).flatMap((name) => [[name, null], [`${name}Transform`, new Matrix3()]])),
+});
 const entry = (texts) => ({ uniforms: UniformsUtils.merge([UniformsLib.common, usual, UniformsLib.fog]), ...texts });
 export const ShaderLib = {
   basic: entry(PLAIN), lambert: entry(LIT), phong: entry(LIT), standard: entry(LIT), physical: entry(LIT), toon: entry(LIT),
@@ -91,6 +98,15 @@ function refresh(uniforms, m, rough, metal) {
   if (m.emissive) uniforms.emissive.value.copy(m.emissive).multiplyScalar(m.emissiveIntensity ?? 1);
   uniforms.roughness.value = rough;
   uniforms.metalness.value = metal;
+  if (m.normalScale) uniforms.normalScale.value = m.normalScale;
+  for (const name in MORE_MAPS) {
+    const one = uniforms[name].value = m[name] ?? null;
+    if (!one) continue;
+    if (one.matrixAutoUpdate) one.updateMatrix();
+    uniforms[`${name}Transform`].value = one.matrix;
+  }
+  // Without a `map`, the engine lays another image on the surface.
+  uniforms.map.laid = map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap;
 }
 
 export function refreshFog(uniforms, fog) {
@@ -116,6 +132,8 @@ const OWNED_BY_COPIES = { OWN_vColor: "", OWN_vNormal: "" };
 /** The names of the images that a shader can read. */
 function imagesIn(text, hasMap) {
   const names = new Set(hasMap ? ["map"] : []);
+  // The pieces that read these are not in the text yet, so it is the page that does.
+  if (hasMap) for (const name in MORE_MAPS) if (new RegExp(`\\b${name}\\b`).test(text)) names.add(name);
   for (const [, all] of text.matchAll(/uniform\s+(?:\w+p\s+)?sampler2D\s+([^;]+);/g)) {
     for (const name of all.split(",")) names.add(name.trim());
   }
@@ -123,9 +141,10 @@ function imagesIn(text, hasMap) {
 }
 
 /** What has to be known about an image before a shader is translated. */
-function waysOf(one, isUsual) {
+function waysOf(one, isUsual, kept) {
   const known = isPicture(one) ? pictureIn(one) : null;
-  return (known?.flipY !== false || known?._target ? FLIPPED : 0)
+  const laid = known ?? one?.laid;
+  return (laid?.flipY !== false || laid?._target ? FLIPPED : 0)
     | (known && known.colorSpace !== NoColorSpace && !known._target ? 0 : IS_DATA)
     | (known?.magFilter === NearestFilter ? SHARP : 0)
     // Copies of the screen hold colors as screens want them.
@@ -133,15 +152,28 @@ function waysOf(one, isUsual) {
     // What is behind the surface, which the engine has anyway.
     | (known?._behind ? BEHIND : 0)
     // The first place of a material is that of its map.
-    | (isUsual ? USUAL | (0 << PLACE_BITS) : 0);
+    | (isUsual ? USUAL | (0 << PLACE_BITS) : 0)
+    | (kept ? PLACED | (kept << PLACE_BITS) : 0);
+}
+
+/** All images of a material, and what has to be known about them. */
+function picturesOf({ uniforms, images }, usual) {
+  const pictures = usual ? images.filter((name) => !MORE_MAPS[name] || uniforms[name].value) : images;
+  const ways = pictures.map((name) => waysOf(uniforms[name], name === usual, usual && KEPT[name]));
+  const more = usual ? Object.keys(MORE_MAPS).filter((name) => uniforms[name].value && !images.includes(name)) : [];
+  return {
+    pictures: [...pictures, ...more],
+    ways: [...ways, ...more.map((name) => waysOf(uniforms[name]) | USUAL | (MORE_MAPS[name] << PLACE_BITS))],
+  };
 }
 
 /** What the engine needs for a program. */
-function fieldsOf({ shader, uniforms, images }, head, { instanced, spread, tinted, nextId }, usual) {
+function fieldsOf(state, head, { instanced, spread, tinted, nextId }, usual) {
+  const { shader } = state;
   const [vertex, fragment] = [shader.vertexShader, shader.fragmentShader].map((part) => head + whole(part));
   return {
     id: nextId(), vertex: (spread ? copiesInShader(tinted) : "") + vertex, fragment, copies: instanced && !spread,
-    pictures: images, ways: images.map((name) => waysOf(uniforms[name], name === usual)),
+    ...picturesOf(state, usual),
   };
 }
 
@@ -193,7 +225,9 @@ export function programOf(state, material, ways) {
     m.transparent, m.vertexColors, m.alphaTest > 0, m.transmission > 0, fog, fog?.isFogExp2, m.fog, m.toneMapped, m.map, m.alphaMap,
     m.normalMap, m.emissiveMap, m.roughnessMap, m.metalnessMap, m.aoMap,
   ]) key = key * 2 + (is ? 1 : 0);
-  key = key * 4 + m.side;
+  let upright = 0;
+  if (!isShaderMaterial) for (const name in MORE_MAPS) upright = upright * 2 + (m[name]?.flipY === false ? 1 : 0);
+  key = (key * 4 + m.side) * 32 + upright;
   const usual = isShaderMaterial ? "" : "map";
   let seen = 0;
   for (const name of state.images) seen = seen * (1 << PLACE_BITS) + waysOf(uniforms[name], name === usual);
@@ -204,7 +238,7 @@ export function programOf(state, material, ways) {
 
   const defines = { ...definesOf(material, { ...ways, fog }), ...ownedBy(shader.vertexShader), ...(spread && OWNED_BY_COPIES) };
   const head = Object.entries(defines).map(([name, value]) => (value === false ? "" : `#define ${name} ${value === true ? "" : value}\n`)).join("");
-  const text = `${head}|${instanced}${spread}|${seen}|${shader.vertexShader}|${shader.fragmentShader}`;
+  const text = `${head}|${instanced}${spread}|${upright}|${seen}|${shader.vertexShader}|${shader.fragmentShader}`;
   let program = programs.get(text);
   if (program === undefined) {
     if (waits && busy === round) {
@@ -227,7 +261,7 @@ export function programOf(state, material, ways) {
     const made = command("program", fields);
     if (made.slow) busy = round;
     if (made.problem) hint(`${material.name || material.type}: its shader cannot be shown, so it looks plain. ${made.problem}`);
-    program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name, i) => name !== usual && !(seen[i] & BEHIND)) };
+    program = made.problem ? null : { id, values: made.values, slots: made.slots, extras: made.extras, pictures: pictures.filter((name, i) => !(seen[i] & (USUAL | BEHIND))) };
     if (program) program.shape = program.extras.map(({ name, at }) => `${name}${at}`).join();
     programs.set(text, program);
   }

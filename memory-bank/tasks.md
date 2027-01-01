@@ -303,6 +303,7 @@ tool.
 - [x] GAME-26 three.js: own shaders (`ShaderMaterial`, `onBeforeCompile`), translated from GLSL (Taskitty 257)
 - [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)
 - [x] GAME-30 three.js: pages make their own sound with `AudioContext` (Taskitty 324)
+- [x] GAME-37 three.js: shaders of a page move and read every image of a material in its own place (Taskitty 416)
 - [x] GAME-31 Fake 3D: objects shown by pictures from many sides and heights, moved by their depth (Taskitty 323)
 - [x] GAME-32 A whole scene into fake 3D with one button (Taskitty 325)
 - [x] GAME-34 True depth for every pixel of fake 3D sprites (Taskitty 333)

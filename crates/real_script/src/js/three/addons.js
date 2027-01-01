@@ -57,6 +57,8 @@ function materialOf(label, about) {
     metalness: about.metal, roughness: about.rough, normalMap: image(about.bumps), emissiveMap: image(about.glow_map, "srgb"),
     aoMap: surface, roughnessMap: surface, metalnessMap: surface,
   });
+  // Models count places on images from the top, but the directions in them still point up.
+  material.normalScale.y *= -1;
   material.emissive.setRGB(about.glow.x, about.glow.y, about.glow.z);
   return material;
 }

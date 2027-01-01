@@ -76,13 +76,15 @@ fn is_place_on_image(name: &str) -> bool {
 
 /// What the programs in `three/chunks.js` ask the engine for.
 pub(super) fn engine(name: &str) -> Option<(&'static str, Vec<Type>, Type)> {
+    const V2: Type = vector(2);
     const V3: Type = vector(3);
     const V4: Type = vector(4);
     Some(match name {
         "engineMap" => ("page_map", vec![], V4),
-        "engineSurface" => ("page_surface", vec![], V3),
-        "engineGlow" => ("page_glow", vec![], V3),
-        "engineBump" => ("page_bump", vec![V3], V3),
+        "engineSurface" => ("page_surface", vec![V2], V4),
+        "engineGlow" => ("page_glow", vec![V2], V4),
+        "engineBump" => ("page_bump", vec![V2], V3),
+        "engineBend" => ("page_bend", vec![V3, V2, V3], V3),
         "engineLight" => ("page_light", vec![V3, V3, V4, FLOAT, FLOAT, V3], V3),
         "engineFinish" => ("page_finish", vec![V3], V3),
         "engineFilm" => ("page_film", vec![V3], V3),

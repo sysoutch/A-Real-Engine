@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Shaders of three.js pages find each image in its own place
+
+- GAME-37, Taskitty 416. Bottlefield's holes in walls looked plain on Ultra, because their shader was refused: it moves `vNormalMapUv`, which the engine did not know. Now a page can read and move the places of the
+  normal, glow, roughness, metalness and ambient occlusion images (`three/chunks.js`), and read those images itself, also what a normal map keeps in its alpha (the depth of a hole).
+- Checked: a test with moved places, and the new page `places` next to the real three.js in Chrome, where both pictures look the same. Marks of every kind on walls of Bottlefield on Ultra, in a window with Vulkan, from the front and from the side.
+  Not checked: browsers. The games for browsers have to be built again before an upload, then `web/check.mjs`.
+- Left: a usual material without a shader of its own bends the light the other way than three.js if its normal map has `flipY = false` and a positive `normalScale.y`.
+
 ## 2027-01-01: Games draw on a thread of their own
 
 - REND-54, Taskitty 413. A picture has two halves: `begin_game` collects what is seen from the world, `go_on_with` sends, encodes and shows it. In a window with Vulkan or DirectX 12, `drawing.rs` gives the renderer to a

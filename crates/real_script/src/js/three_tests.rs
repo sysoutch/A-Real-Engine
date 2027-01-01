@@ -1229,6 +1229,45 @@ fn a_shader_that_changes_nothing_looks_the_same() {
     assert!(share < 0.01, "{share} of the picture is different");
 }
 
+/// A page may move the places of a material's images, and read what a normal map keeps
+/// beside its bumps: both wanted parts are on the right of these images.
+#[test]
+fn a_shader_finds_other_places_on_the_images() {
+    let page = r##"
+        import * as THREE from "three";
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000000);
+        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
+        camera.position.z = 5;
+        const image = (...pixels) => {
+          const made = new THREE.DataTexture(new Uint8Array(pixels), 2, 1);
+          made.needsUpdate = true;
+          return made;
+        };
+        const material = new THREE.MeshStandardMaterial({
+          emissive: 0xffffff,
+          emissiveMap: image(255, 0, 0, 255, 0, 255, 0, 255),
+          normalMap: image(128, 128, 255, 0, 128, 128, 255, 255),
+        });
+        material.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
+            vEmissiveMapUv = vEmissiveMapUv * 0.1 + vec2(0.7, 0.5);
+            vNormalMapUv = vNormalMapUv * 0.1 + vec2(0.7, 0.5);`);
+          shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>",
+            "gl_FragColor.b = texture2D(normalMap, vNormalMapUv).a;");
+        };
+        scene.add(new THREE.Mesh(new THREE.PlaneGeometry(4, 4), material));
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setAnimationLoop(() => renderer.render(scene, camera));
+    "##;
+    let Some(picture) = picture_of(page) else {
+        return;
+    };
+    let middle = ((HIGH / 2 * WIDE + WIDE / 2) * 4) as usize;
+    let seen = &picture.rgba[middle..middle + 3];
+    assert!(seen[0] < 20 && seen[1] > 230 && seen[2] > 230, "{seen:?}");
+}
+
 /// White things without light, side by side: as usual, with a shader of the page, and
 /// without tone mapping.
 #[test]

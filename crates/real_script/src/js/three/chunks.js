@@ -4,17 +4,29 @@
 // `engine`, see `glsl/names.rs`.
 
 /** Values that pages may set themselves for each corner. Usually the engine
- * brings them, which leaves more room between corners and pixels. */
+ * brings them, which leaves more room between corners and pixels. Each has its
+ * kind, what it is otherwise, and some what the material needs to have for it. */
 export const OWNABLE = {
   vUv: ["vec2", "uv"],
   vMapUv: ["vec2", "( mapTransform * vec3( uv, 1.0 ) ).xy"],
+  vNormalMapUv: ["vec2", "( normalMapTransform * vec3( uv, 1.0 ) ).xy", "USE_NORMALMAP"],
+  vEmissiveMapUv: ["vec2", "( emissiveMapTransform * vec3( uv, 1.0 ) ).xy", "USE_EMISSIVEMAP"],
+  vRoughnessMapUv: ["vec2", "( roughnessMapTransform * vec3( uv, 1.0 ) ).xy", "USE_ROUGHNESSMAP"],
+  vMetalnessMapUv: ["vec2", "( metalnessMapTransform * vec3( uv, 1.0 ) ).xy", "USE_METALNESSMAP"],
+  vAoMapUv: ["vec2", "( aoMapTransform * vec3( uv, 1.0 ) ).xy", "USE_AOMAP"],
   vColor: ["vec3", "engineTint"],
   vNormal: ["vec3", "normalize( transformedNormal )"],
   vViewPosition: ["vec3", "- mvPosition.xyz"],
 };
-const owned = (names, line) => names.map((name) => `#ifdef OWN_${name}\n${line(name, ...OWNABLE[name])}\n#endif`).join("\n");
+const owned = (names, line) => names.map((name) => {
+  const needs = OWNABLE[name][2];
+  return `#if defined( OWN_${name} )${needs ? ` && defined( ${needs} )` : ""}\n${line(name, ...OWNABLE[name])}\n#endif`;
+}).join("\n");
 const declared = (...names) => owned(names, (name, kind) => `varying ${kind} ${name};`);
 const written = (...names) => owned(names, (name, kind, value) => `${name} = ${value};`);
+
+/** The places on all images of a material. */
+const PLACES = ["vUv", "vMapUv", "vNormalMapUv", "vEmissiveMapUv", "vRoughnessMapUv", "vMetalnessMapUv", "vAoMapUv"];
 
 export const ShaderChunk = {
   common: `
@@ -50,8 +62,15 @@ float perspectiveDepthToViewZ( const in float depth, const in float near, const 
 `,
 
   // ------------------------------------------------------------- corners
-  uv_pars_vertex: `uniform mat3 mapTransform;\n${declared("vUv", "vMapUv")}`,
-  uv_vertex: written("vUv", "vMapUv"),
+  uv_pars_vertex: `
+uniform mat3 mapTransform;
+uniform mat3 normalMapTransform;
+uniform mat3 emissiveMapTransform;
+uniform mat3 roughnessMapTransform;
+uniform mat3 metalnessMapTransform;
+uniform mat3 aoMapTransform;
+${declared(...PLACES)}`,
+  uv_vertex: written(...PLACES),
   color_pars_vertex: declared("vColor"),
   color_vertex: `
 vec3 engineTint = vec3( 1.0 );
@@ -92,12 +111,33 @@ vec4 worldPosition = vec4( transformed, 1.0 );
 worldPosition = modelMatrix * worldPosition;`,
 
   // -------------------------------------------------------------- pixels
-  uv_pars_fragment: declared("vUv", "vMapUv"),
+  uv_pars_fragment: declared(...PLACES),
   color_pars_fragment: declared("vColor"),
   normal_pars_fragment: declared("vNormal"),
   map_pars_fragment: `
 #ifdef USE_MAP
   uniform sampler2D map;
+#endif`,
+  normalmap_pars_fragment: `
+#ifdef USE_NORMALMAP
+  uniform sampler2D normalMap;
+  uniform vec2 normalScale;
+#endif`,
+  emissivemap_pars_fragment: `
+#ifdef USE_EMISSIVEMAP
+  uniform sampler2D emissiveMap;
+#endif`,
+  roughnessmap_pars_fragment: `
+#ifdef USE_ROUGHNESSMAP
+  uniform sampler2D roughnessMap;
+#endif`,
+  metalnessmap_pars_fragment: `
+#ifdef USE_METALNESSMAP
+  uniform sampler2D metalnessMap;
+#endif`,
+  aomap_pars_fragment: `
+#ifdef USE_AOMAP
+  uniform sampler2D aoMap;
 #endif`,
   alphatest_pars_fragment: `
 #ifdef USE_ALPHATEST
@@ -123,12 +163,14 @@ worldPosition = modelMatrix * worldPosition;`,
   roughnessmap_fragment: `
 float roughnessFactor = roughness;
 #ifdef USE_ROUGHNESSMAP
-  roughnessFactor *= engineSurface().g;
+  vec4 texelRoughness = engineSurface( vRoughnessMapUv );
+  roughnessFactor *= texelRoughness.g;
 #endif`,
   metalnessmap_fragment: `
 float metalnessFactor = metalness;
 #ifdef USE_METALNESSMAP
-  metalnessFactor *= engineSurface().b;
+  vec4 texelMetalness = engineSurface( vMetalnessMapUv );
+  metalnessFactor *= texelMetalness.b;
 #endif`,
   normal_fragment_begin: `
 float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
@@ -136,14 +178,21 @@ vec3 normal = normalize( vNormal );
 #ifdef DOUBLE_SIDED
   normal *= faceDirection;
 #endif
-vec3 nonPerturbedNormal = normal;`,
+vec3 nonPerturbedNormal = normal;
+#ifdef USE_NORMALMAP
+  // How the image lies on the surface, before a page looks for another place on it.
+  vec2 engineLaid = vNormalMapUv;
+#endif`,
   normal_fragment_maps: `
 #ifdef USE_NORMALMAP
-  normal = engineBump( normal );
+  vec3 mapN = engineBump( vNormalMapUv );
+  mapN.xy *= normalScale;
+  normal = engineBend( normal, engineLaid, mapN );
 #endif`,
   emissivemap_fragment: `
 #ifdef USE_EMISSIVEMAP
-  totalEmissiveRadiance *= engineGlow();
+  vec4 emissiveColor = engineGlow( vEmissiveMapUv );
+  totalEmissiveRadiance *= emissiveColor.rgb;
 #endif`,
   lights_fragment_begin: `
 vec3 geometryPosition = - vViewPosition;
@@ -153,7 +202,7 @@ vec3 geometryViewDir = isOrthographic ? vec3( 0.0, 0.0, 1.0 ) : normalize( vView
 reflectedLight.directDiffuse += engineLight( - geometryPosition, geometryNormal, diffuseColor, metalnessFactor, roughnessFactor, vec3( 0.0 ) );`,
   aomap_fragment: `
 #ifdef USE_AOMAP
-  reflectedLight.directDiffuse *= engineSurface().r;
+  reflectedLight.directDiffuse *= engineSurface( vAoMapUv ).r;
 #endif`,
   opaque_fragment: `
 #ifdef OPAQUE
@@ -205,18 +254,18 @@ gl_FragColor = vec4( engineScreen( gl_FragColor.rgb ), gl_FragColor.a );`,
 };
 // What the engine does by itself, or never.
 for (const name of [
-  "alphahash_fragment", "alphahash_pars_fragment", "alphamap_fragment", "alphamap_pars_fragment", "aomap_pars_fragment",
+  "alphahash_fragment", "alphahash_pars_fragment", "alphamap_fragment", "alphamap_pars_fragment",
   "batching_pars_vertex", "batching_vertex", "bsdfs", "bumpmap_pars_fragment", "clearcoat_normal_fragment_begin",
   "clearcoat_normal_fragment_maps", "clearcoat_pars_fragment", "clipping_planes_pars_fragment", "clipping_planes_pars_vertex",
   "clipping_planes_vertex", "colorspace_pars_fragment", "cube_uv_reflection_fragment", "displacementmap_pars_vertex",
-  "displacementmap_vertex", "dithering_fragment", "dithering_pars_fragment", "emissivemap_pars_fragment", "envmap_fragment",
+  "displacementmap_vertex", "dithering_fragment", "dithering_pars_fragment", "envmap_fragment",
   "envmap_common_pars_fragment", "envmap_pars_fragment", "envmap_pars_vertex", "envmap_physical_pars_fragment", "envmap_vertex",
   "gradientmap_pars_fragment", "iridescence_fragment", "iridescence_pars_fragment", "lightmap_pars_fragment",
   "lights_fragment_maps", "lights_lambert_fragment", "lights_lambert_pars_fragment", "lights_pars_begin",
   "lights_phong_fragment", "lights_phong_pars_fragment", "lights_physical_fragment", "lights_physical_pars_fragment",
   "logdepthbuf_fragment", "logdepthbuf_pars_fragment", "logdepthbuf_pars_vertex", "logdepthbuf_vertex",
-  "metalnessmap_pars_fragment", "morphcolor_vertex", "morphinstance_vertex", "morphnormal_vertex", "morphtarget_pars_vertex",
-  "morphtarget_vertex", "normalmap_pars_fragment", "roughnessmap_pars_fragment", "shadowmap_pars_fragment",
+  "morphcolor_vertex", "morphinstance_vertex", "morphnormal_vertex", "morphtarget_pars_vertex",
+  "morphtarget_vertex", "shadowmap_pars_fragment",
   "shadowmap_pars_vertex", "shadowmap_vertex", "shadowmask_pars_fragment", "skinbase_vertex", "skinning_pars_vertex",
   "skinning_vertex", "skinnormal_vertex", "specularmap_fragment", "specularmap_pars_fragment", "tonemapping_pars_fragment",
   "transmission_fragment", "transmission_pars_fragment",

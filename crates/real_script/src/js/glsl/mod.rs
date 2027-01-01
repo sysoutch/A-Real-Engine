@@ -189,6 +189,13 @@ pub(super) struct Picture {
 const PLACES: [usize; 6] = [4, 5, 3, 2, 1, 0];
 /// What the place on an image is counted for where a page says nothing else.
 const MAIN_PICTURE: &str = "map";
+/// What `chunks.js` asks for, which image of a material it is, and how pages call it. The
+/// engine keeps three of theirs in one.
+const ASKED: [(&str, usize, &[&str]); 3] = [
+    ("bump", 1, &["normalMap"]),
+    ("surface", 2, &["roughnessMap", "metalnessMap", "aoMap"]),
+    ("glow", 3, &["emissiveMap"]),
+];
 
 /// A value that the page gives to its shader.
 #[derive(Debug, Clone, PartialEq)]
@@ -236,8 +243,13 @@ impl Shared {
         if let Some(at) = self.pictures[index].at {
             return Some(at);
         }
-        let taken = |place: &usize| self.pictures.iter().any(|one| one.at == Some(*place));
-        let free = PLACES.into_iter().find(|place| !taken(place))?;
+        let taken = |place: usize, by_usual: bool| {
+            let mut all = self.pictures.iter();
+            all.any(|one| one.at == Some(place) && (by_usual || !one.usual || place == 0))
+        };
+        // Without room, those of the page go before the usual ones, except for the first.
+        let free = |by_usual: bool| PLACES.into_iter().find(|place| !taken(*place, by_usual));
+        let free = free(true).or_else(|| free(false))?;
         self.pictures[index].at = Some(free);
         Some(free)
     }
@@ -317,6 +329,26 @@ pub(super) fn translate(
         &mut code,
         format_args!("fn page_map_uv() -> vec2<f32> {{ return {upright}; }}\n"),
     );
+    for (what, at, names) in ASKED {
+        // Each image of a page can count from another side.
+        let mut all = shared.pictures.iter();
+        let picture = all.find(|picture| names.contains(&picture.name.as_str()));
+        let place = match picture.is_none_or(|picture| picture.flipped) {
+            true => "page_flip(place)",
+            false => "place",
+        };
+        let (kind, read) = match what {
+            "bump" => (
+                "vec3<f32>",
+                format!("read_bump(page_image_{at}({place}).xyz)"),
+            ),
+            _ => ("vec4<f32>", format!("page_image_{at}({place})")),
+        };
+        put(
+            &mut code,
+            format_args!("fn page_{what}(place: vec2<f32>) -> {kind} {{ return {read}; }}\n"),
+        );
+    }
     let own = shared.pictures.iter().filter(|picture| !picture.usual);
     let images = own.filter_map(|one| Some((one.at?, one.name.clone(), one.data)));
     let extras = shared.extras.last().map_or(0, |(_, at, size)| at + size);

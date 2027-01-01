@@ -156,18 +156,11 @@ fn page_map() -> vec4<f32> {
     return textureSample(color_texture, color_sampler, page_in.uv);
 }
 
-fn page_surface() -> vec3<f32> {
-    return textureSample(surface_texture, color_sampler, page_in.uv).rgb;
-}
-
-fn page_glow() -> vec3<f32> {
-    return textureSample(emissive_texture, color_sampler, page_in.uv).rgb;
-}
-
-fn page_bump(normal: vec3<f32>) -> vec3<f32> {
-    let bump = read_bump(textureSample(normal_texture, color_sampler, page_in.uv).xyz);
-    let bent = vec3<f32>(bump.xy * material.params.z, max(bump.z, 0.01));
-    return page_turned(bend_normal(page_turned_back(normal), page_in.world, page_in.uv, bent));
+// Turns a normal by a direction from a normal map, as pages do it: the second part of
+// the direction goes where the second number of their places grows.
+fn page_bend(normal: vec3<f32>, place: vec2<f32>, bump: vec3<f32>) -> vec3<f32> {
+    let bent = vec3<f32>(bump.x, -bump.y, max(bump.z, 0.01));
+    return page_turned(bend_normal(page_turned_back(normal), page_in.world, place, bent));
 }
 
 fn page_is_cut() -> bool {

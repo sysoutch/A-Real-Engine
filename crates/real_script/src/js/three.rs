@@ -141,7 +141,9 @@ const USUAL: u32 = 4;
 const SHARP: u32 = 8;
 const FROM_SCREEN: u32 = 16;
 const BEHIND: u32 = 32;
-const PLACE_BITS: u32 = 6;
+/// The page reads it by itself, and the engine looks for it at the same place.
+const PLACED: u32 = 64;
+const PLACE_BITS: u32 = 7;
 
 /// Something that is shown.
 struct Thing {
@@ -1156,7 +1158,7 @@ fn source(world: &World, fields: &Fields) -> ahead::Source {
         Picture {
             name,
             // The usual ones say which one they are.
-            at: has(USUAL).then_some((ways >> PLACE_BITS) as usize),
+            at: has(USUAL | PLACED).then_some((ways >> PLACE_BITS) as usize),
             flipped: has(FLIPPED),
             data: has(IS_DATA),
             usual: has(USUAL),
