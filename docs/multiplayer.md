@@ -277,7 +277,13 @@ secret in the variable `TURN_SECRET`, and where the relay is:
 real_lobby --stun stun:turn.example.com:3478 --turn "turn:turn.example.com:3478?transport=udp" --turn "turn:turn.example.com:3478?transport=tcp"
 ```
 
-Exported programs for Windows and Linux reach a relay over UDP only, browsers also over TCP and TLS. So keep UDP among the ways.
+Name as many ways as your relay has. **UDP** is the fastest, and the usual one for games. Some networks, such as those of companies, schools and hotels, block it.
+There the game goes on over **TCP**, or over **TLS**, which is encrypted like a website and gets through nearly everywhere on port 443:
+add `--turn "turns:turn.example.com:443?transport=tcp"`. For TLS, coturn needs a certificate for its name (`cert` and `pkey` in its settings), such as a free one of Let's Encrypt.
+Cloudflare has all three ways already.
+
+The game finds the way by itself: it asks over UDP, and if nothing comes back within half a second, over the others too. Over TCP and TLS a lost packet holds up those after it,
+so a bad network is felt more there.
 
 ## What to know
 

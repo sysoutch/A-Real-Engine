@@ -4253,6 +4253,7 @@ dependencies = [
  "base64",
  "js-sys",
  "log",
+ "rcgen",
  "rustls",
  "rustls-native-certs",
  "serde",

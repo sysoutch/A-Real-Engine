@@ -1,12 +1,14 @@
 //! A relay (TURN) on this computer, to try games with "Relay only":
 //! `cargo run --example relay -- [127.0.0.1:3478] [secret]`, and then
 //! `TURN_SECRET=secret real_lobby --turn turn:127.0.0.1:3478`.
-//! It is made for tests and not for the internet.
+//! It is made for tests and not for the internet. It takes UDP and TCP, and with the
+//! variable `NO_UDP` only TCP, as in a network that lets nothing else out.
 //!
 //! `--host ws://127.0.0.1:7780 NAME` also opens a game with this name at a lobby, as a
 //! computer that others meet only over the relay. `web/relay.mjs` uses both.
 
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)]
 #[path = "../tests/relay/mod.rs"]
 mod relay;
 
@@ -23,7 +25,12 @@ fn main() {
     let mut words = words.into_iter();
     let address = words.next().unwrap_or("127.0.0.1:3478".into());
     let secret = words.next().unwrap_or("secret".into());
-    let relay = relay::start(address.parse().expect("no address"), &secret);
+    let doors = relay::Doors {
+        packets: std::env::var_os("NO_UDP").is_none(),
+        streams: true,
+        ..Default::default()
+    };
+    let relay = relay::start_with(address.parse().expect("no address"), &secret, doors);
     println!("A relay for tests at turn:{}", relay.address);
     let mut before = 0;
     loop {

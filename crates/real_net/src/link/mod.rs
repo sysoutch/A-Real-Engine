@@ -7,6 +7,10 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
+mod pipe;
+#[cfg(not(target_arch = "wasm32"))]
+mod relays;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod secrets;
 #[cfg(not(target_arch = "wasm32"))]
 mod stun;

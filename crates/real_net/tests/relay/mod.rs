@@ -3,15 +3,18 @@
 //! For real games there are coturn and the services of others.
 
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::io::{Read, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use real_net::link::secrets::{login_key, sign};
+use rustls::{ServerConfig, ServerConnection, StreamOwned};
 
 const COOKIE: [u8; 4] = [0x21, 0x12, 0xA4, 0x42];
 const REALM: &str = "test";
+const SHORT: Duration = Duration::from_millis(200);
 /// The nonce changes after this many questions, as relays do from time to time.
 const NONCE_LASTS: usize = 5;
 
@@ -24,6 +27,9 @@ pub struct Counts {
     pub given_back: AtomicUsize,
 }
 
+/// How something gets back to whoever asked.
+type Back = Arc<dyn Fn(&[u8]) + Send + Sync>;
+
 struct Place {
     socket: Arc<UdpSocket>,
     key: [u8; 16],
@@ -32,8 +38,12 @@ struct Place {
     is_over: Arc<AtomicBool>,
 }
 
+/// Closed when it is let go.
 pub struct RelayHere {
+    /// For packets (UDP) and connections (TCP), as far as they are open.
     pub address: SocketAddr,
+    /// For encrypted connections (TLS).
+    pub secure: Option<SocketAddr>,
     pub counts: Arc<Counts>,
     is_over: Arc<AtomicBool>,
 }
@@ -107,8 +117,19 @@ fn read(bytes: &[u8]) -> (HashMap<u16, Vec<u8>>, usize) {
     (all, signed)
 }
 
+/// What a relay lets in.
+#[derive(Clone, Default)]
+pub struct Doors {
+    pub packets: bool,
+    pub streams: bool,
+    pub secure: Option<Arc<ServerConfig>>,
+}
+
+fn nonce(asked: usize) -> Vec<u8> {
+    format!("nonce {}", asked / NONCE_LASTS).into_bytes()
+}
+
 struct Desk {
-    socket: Arc<UdpSocket>,
     ip: IpAddr,
     secret: String,
     places: HashMap<SocketAddr, Place>,
@@ -118,7 +139,7 @@ struct Desk {
 
 impl Desk {
     fn nonce(&self) -> Vec<u8> {
-        format!("nonce {}", self.asked / NONCE_LASTS).into_bytes()
+        nonce(self.asked)
     }
 
     /// The key of whoever asks, or which problem there is.
@@ -147,13 +168,17 @@ impl Desk {
         if ends < now || !is_right {
             return Err(1);
         }
-        match parts.get(&0x15) == Some(&self.nonce()) {
+        // Browsers do not ask for a place again when the nonce changed meanwhile.
+        let is_first = bytes[..2] == [0, 3];
+        let before = nonce(self.asked.saturating_sub(NONCE_LASTS));
+        let used = parts.get(&0x15);
+        match used == Some(&self.nonce()) || is_first && used == Some(&before) {
             true => Ok(key),
             false => Err(38),
         }
     }
 
-    fn hear(&mut self, from: SocketAddr, bytes: &[u8]) {
+    fn hear(&mut self, from: SocketAddr, bytes: &[u8], back: &Back) {
         let kind = u16::from_be_bytes([bytes[0], bytes[1]]);
         if (0x4000..0x8000).contains(&kind) {
             let length = usize::from(u16::from_be_bytes([bytes[2], bytes[3]]));
@@ -172,9 +197,7 @@ impl Desk {
         let ticket = bytes[8..20].to_vec();
         let (parts, signed) = read(bytes);
         let answer = |kind: u16, parts: &[(u16, Vec<u8>)], key: Option<&[u8]>| {
-            self.socket
-                .send_to(&message(kind, &ticket, parts, key), from)
-                .ok();
+            back(&message(kind, &ticket, parts, key));
         };
         match kind {
             // Which address somebody has.
@@ -204,9 +227,7 @@ impl Desk {
                     (0x14, REALM.into()),
                     (0x15, self.nonce()),
                 ];
-                self.socket
-                    .send_to(&message(kind | 0x0110, &ticket, &parts, None), from)
-                    .ok();
+                back(&message(kind | 0x0110, &ticket, &parts, None));
                 return;
             }
         };
@@ -216,7 +237,7 @@ impl Desk {
             0x0003 => {
                 let place = self.places.entry(from).or_insert_with(|| {
                     self.counts.places.fetch_add(1, Ordering::Relaxed);
-                    open(self.ip, self.socket.clone(), from, key)
+                    open(self.ip, back.clone(), key)
                 });
                 tell.push((0x16, hidden(place.socket.local_addr().unwrap())));
                 tell.push((0x20, hidden(from)));
@@ -248,14 +269,18 @@ impl Desk {
                 }
             }
         }
-        self.socket
-            .send_to(&message(good, &ticket, &tell, Some(&key)), from)
-            .ok();
+        back(&message(good, &ticket, &tell, Some(&key)));
+    }
+
+    fn leave(&mut self, from: SocketAddr) {
+        if let Some(place) = self.places.remove(&from) {
+            place.is_over.store(true, Ordering::Relaxed);
+        }
     }
 }
 
 /// An address for somebody. What comes there goes to them.
-fn open(ip: IpAddr, desk: Arc<UdpSocket>, owner: SocketAddr, key: [u8; 16]) -> Place {
+fn open(ip: IpAddr, back: Back, key: [u8; 16]) -> Place {
     let place = Place {
         socket: Arc::new(UdpSocket::bind((ip, 0)).unwrap()),
         key,
@@ -298,43 +323,135 @@ fn open(ip: IpAddr, desk: Arc<UdpSocket>, owner: SocketAddr, key: [u8; 16]) -> P
                     None,
                 ),
             };
-            desk.send_to(&bytes, owner).ok();
+            back(&bytes);
         }
     });
     place
 }
 
+/// Streams that can be encrypted.
+trait Stream: Read + Write + Send {}
+impl<T: Read + Write + Send> Stream for T {}
+
+/// Takes the questions of one connection, until it ends.
+fn serve(stream: impl Stream + 'static, from: SocketAddr, desk: &Mutex<Desk>, ends: &AtomicBool) {
+    let stream: Arc<Mutex<Box<dyn Stream>>> = Arc::new(Mutex::new(Box::new(stream)));
+    let writer = stream.clone();
+    let back: Back = Arc::new(move |bytes| {
+        let mut bytes = bytes.to_vec();
+        bytes.resize(bytes.len().next_multiple_of(4), 0);
+        writer.lock().unwrap().write_all(&bytes).ok();
+    });
+    let (mut waiting, mut part) = (Vec::new(), [0; 4096]);
+    while !ends.load(Ordering::Relaxed) {
+        let read = stream.lock().unwrap().read(&mut part);
+        match read {
+            Ok(0) => break,
+            Ok(read) => waiting.extend(&part[..read]),
+            Err(problem) => match problem.kind() {
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {}
+                _ => break,
+            },
+        }
+        while waiting.len() >= 4 {
+            let length = usize::from(u16::from_be_bytes([waiting[2], waiting[3]]));
+            let length = match waiting[0] >> 6 {
+                0 => 20 + length,
+                _ => (4 + length).next_multiple_of(4),
+            };
+            if waiting.len() < length {
+                break;
+            }
+            let packet: Vec<u8> = waiting.drain(..length).collect();
+            desk.lock().unwrap().hear(from, &packet, &back);
+        }
+        // Lets others write.
+        std::thread::sleep(Duration::from_micros(200));
+    }
+    desk.lock().unwrap().leave(from);
+}
+
+fn accept(
+    address: SocketAddr,
+    secure: Option<Arc<ServerConfig>>,
+    desk: Arc<Mutex<Desk>>,
+    ends: Arc<AtomicBool>,
+) -> SocketAddr {
+    let listener = TcpListener::bind(address).unwrap();
+    let address = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    std::thread::spawn(move || {
+        while !ends.load(Ordering::Relaxed) {
+            let Ok((stream, from)) = listener.accept() else {
+                std::thread::sleep(Duration::from_millis(5));
+                continue;
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream.set_nodelay(true).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_millis(1)))
+                .unwrap();
+            let (secure, desk, ends) = (secure.clone(), desk.clone(), ends.clone());
+            std::thread::spawn(move || match secure {
+                Some(config) => {
+                    let secure = ServerConnection::new(config).unwrap();
+                    serve(StreamOwned::new(secure, stream), from, &desk, &ends);
+                }
+                None => serve(stream, from, &desk, &ends),
+            });
+        }
+    });
+    address
+}
+
 /// A relay for logins that end by themselves, made with this secret.
 pub fn start(address: SocketAddr, secret: &str) -> RelayHere {
+    let doors = Doors {
+        packets: true,
+        ..Default::default()
+    };
+    start_with(address, secret, doors)
+}
+
+pub fn start_with(address: SocketAddr, secret: &str, doors: Doors) -> RelayHere {
+    // Without packets it still holds the number of the port, and stays silent.
     let socket = Arc::new(UdpSocket::bind(address).unwrap());
-    socket
-        .set_read_timeout(Some(Duration::from_millis(200)))
-        .unwrap();
+    socket.set_read_timeout(Some(SHORT)).unwrap();
     let address = socket.local_addr().unwrap();
     let counts = Arc::<Counts>::default();
     let is_over = Arc::<AtomicBool>::default();
-    let mut desk = Desk {
-        socket: socket.clone(),
+    let desk = Arc::new(Mutex::new(Desk {
         ip: address.ip(),
         secret: secret.into(),
         places: HashMap::new(),
         counts: counts.clone(),
         asked: 0,
-    };
-    let ends = is_over.clone();
+    }));
+    if doors.streams {
+        accept(address, None, desk.clone(), is_over.clone());
+    }
+    let secure = doors.secure.map(|config| {
+        let any = (address.ip(), 0).into();
+        accept(any, Some(config), desk.clone(), is_over.clone())
+    });
+    let (ends, packets) = (is_over.clone(), doors.packets);
     std::thread::spawn(move || {
         let mut packet = [0; 2000];
         while !ends.load(Ordering::Relaxed) {
-            if let Ok((length @ 4.., from)) = socket.recv_from(&mut packet) {
-                desk.hear(from, &packet[..length]);
+            if let (Ok((length @ 4.., from)), true) = (socket.recv_from(&mut packet), packets) {
+                let socket = socket.clone();
+                let back: Back = Arc::new(move |bytes| drop(socket.send_to(bytes, from)));
+                desk.lock().unwrap().hear(from, &packet[..length], &back);
             }
         }
+        let desk = desk.lock().unwrap();
         desk.places
             .values()
             .for_each(|place| place.is_over.store(true, Ordering::Relaxed));
     });
     RelayHere {
         address,
+        secure,
         counts,
         is_over,
     }

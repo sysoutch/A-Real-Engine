@@ -833,7 +833,7 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   `crates/real_lobby/cloudflare` of the engine's code on Cloudflare Workers (`npm install`, `npm run dev`, `npm run check`, then the user signs in with `npx wrangler login`, and
   `npm run deploy`, only when the user says so), or the program `real_lobby` on a server of their own. Keys and passwords never go into the project.
 - Players see each other's IP address, unless `relay_only` of `project_settings` is true, or `relay_only = true` in the options of `net.host` and `net.join` for one
-  player: then everything goes over a relay (TURN). The lobby has to hand one out (`TURN_KEY_ID` and the secret `TURN_KEY_API_TOKEN` at Cloudflare, or `--turn` of `real_lobby`),
+  player: then everything goes over a relay (TURN). The lobby has to hand one out (`TURN_KEY_ID` and the secret `TURN_KEY_API_TOKEN` at Cloudflare, or `--turn` of `real_lobby`, once for each way: UDP, TCP and TLS),
   otherwise `on_net` hears "ended" with the reason. Without `relay_only`, a relay is only used where players cannot reach each other directly.
 
 ## Playing

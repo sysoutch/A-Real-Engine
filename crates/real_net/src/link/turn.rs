@@ -2,7 +2,7 @@
 //! shall not see each other's address. The relay gives this side an address of
 //! its own and passes everything on, without being able to read it. (TURN, RFC 8656)
 //!
-//! This only makes and reads the packets. Who sends them is in `native.rs`.
+//! This only makes and reads the packets. Who sends them is in `relays.rs`.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -56,6 +56,9 @@ const USUAL_LIFETIME: u32 = 600;
 const ASK_AGAIN: Duration = Duration::from_millis(250);
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
 const MOST_QUESTIONS: u32 = 7;
+/// For the only question on a way on which nothing gets lost.
+const TIME_TO_ANSWER: Duration = Duration::from_secs(8);
+pub const SILENT: &str = "the relay does not answer";
 /// How often a relay may say that the login needs a newer nonce, for one question.
 const MOST_RENEWALS: u32 = 3;
 
@@ -108,7 +111,8 @@ pub enum Heard<'a> {
 }
 
 pub struct Turn {
-    pub server: SocketAddr,
+    /// Over a connection (TCP), where nothing has to be asked twice.
+    is_sure: bool,
     user: String,
     password: String,
     realm: String,
@@ -247,10 +251,10 @@ impl<'a> Reader<'a> {
 }
 
 impl Turn {
-    /// Asks the relay at this address for a place.
-    pub fn new(server: SocketAddr, relay: &Relay, now: Instant) -> Self {
+    /// Asks a relay for a place.
+    pub fn new(relay: &Relay, is_sure: bool, now: Instant) -> Self {
         let mut turn = Self {
-            server,
+            is_sure,
             user: relay.username.clone(),
             password: relay.credential.clone(),
             realm: String::new(),
@@ -297,15 +301,19 @@ impl Turn {
         }
         let is_signed = self.sign(&mut writer);
         self.out.push(writer.0.clone());
+        let (wait, left) = match self.is_sure {
+            true => (TIME_TO_ANSWER, 0),
+            false => (ASK_AGAIN, MOST_QUESTIONS),
+        };
         self.asked.push(Asked {
             question,
             ticket,
             bytes: writer.0,
             is_signed,
             renewals,
-            next: now + ASK_AGAIN,
-            wait: ASK_AGAIN,
-            left: MOST_QUESTIONS,
+            next: now + wait,
+            wait,
+            left,
         });
     }
 
@@ -340,7 +348,7 @@ impl Turn {
         });
         match silent {
             Some(Question::Bind(peer)) => drop(self.peers.remove(&peer)),
-            Some(_) => return Some("the relay does not answer".into()),
+            Some(_) => return Some(SILENT.into()),
             None => {}
         }
         if self.refresh.is_some_and(|refresh| refresh <= now) {
@@ -531,7 +539,7 @@ mod tests {
     fn broken_packets_do_no_harm() {
         let now = Instant::now();
         let relay = Relay::default();
-        let mut turn = Turn::new(([127, 0, 0, 1], 1).into(), &relay, now);
+        let mut turn = Turn::new(&relay, false, now);
         let mut answer = turn.next().unwrap();
         answer[0] = 1;
         for length in 0..answer.len() {
@@ -546,7 +554,7 @@ mod tests {
         let mut now = Instant::now();
         let began = now;
         let relay = Relay::default();
-        let mut turn = Turn::new(([127, 0, 0, 1], 1).into(), &relay, now);
+        let mut turn = Turn::new(&relay, false, now);
         while turn.go_on(now).is_none() {
             now += Duration::from_millis(100);
             assert!(now - began < Duration::from_secs(15));

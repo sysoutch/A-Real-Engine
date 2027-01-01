@@ -20,6 +20,10 @@ rustls-native-certs.workspace = true
 str0m.workspace = true
 tungstenite.workspace = true
 
+# A certificate for the relay of the tests.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+rcgen.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys.workspace = true
 wasm-bindgen.workspace = true

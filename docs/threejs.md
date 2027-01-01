@@ -277,7 +277,7 @@ The editor's console says so when a page uses something that has no effect here.
 - **Things from npm** do not work, except single files that need only `three`.
 - **The internet**: `fetch`, `WebSocket` and `RTCPeerConnection` with its data channels work, so games in
   which players meet online do too. `fetch` only takes addresses with `http://` and `https://`, all data channels have to be made before
-  `createOffer()`. Relays (TURN) work with `username` and `credential` in `iceServers`, also with `iceTransportPolicy: "relay"`. On computers they are reached over UDP only.
+  `createOffer()`. Relays (TURN) work with `username` and `credential` in `iceServers`, also with `iceTransportPolicy: "relay"`.
 - Colors are a little different where light is very bright.
 
 ## Together with the engine

@@ -23,7 +23,7 @@
 
 **Playing together**
 - "Relay only" in the settings of a project: players never see each other's network address (IP), because everything goes over a relay (TURN)
-- Players whose network lets nobody through directly can take part once the lobby has a relay
+- Players whose network lets nobody through directly can take part once the lobby has a relay, also where only encrypted connections (TLS) get out
 - A lobby for Cloudflare Workers, and a guide to put it online
 
 **For games**

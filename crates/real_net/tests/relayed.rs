@@ -5,6 +5,7 @@ mod relay;
 
 use std::net::UdpSocket;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use real_net::link::{ChannelKind, Link, LinkEvent, Relay, Ways, NO_RELAY};
@@ -146,8 +147,9 @@ fn a_relay_that_does_not_work_is_told() {
     let address = format!("turn:{}", relay.address);
     let cases = [
         (vec![], NO_RELAY),
+        // Nothing in it that could be asked.
         (
-            vec![login("turns:example.com:443?transport=tcp", SECRET)],
+            vec![login("turns:a.example?transport=udp", SECRET)],
             NO_RELAY,
         ),
         (
@@ -168,6 +170,83 @@ fn a_relay_that_does_not_work_is_told() {
     let silent = format!("turn:{}", silent.local_addr().unwrap());
     let relays = || vec![login(&silent, SECRET)];
     talk([ways(relays(), false), ways(relays(), false)]);
+}
+
+/// Players whose network lets no packets (UDP) out.
+#[test]
+fn a_connection_to_the_relay_is_enough() {
+    let doors = relay::Doors {
+        streams: true,
+        ..Default::default()
+    };
+    let relay = relay::start_with(here(), SECRET, doors);
+    let address = relay.address;
+    let urls = ["udp", "tcp"].map(|way| format!("turn:{address}?transport={way}"));
+    let login = || {
+        vec![Relay::for_a_while(
+            &urls,
+            SECRET,
+            "ada",
+            Duration::from_secs(60),
+        )]
+    };
+    let began = Instant::now();
+    let heard = talk([ways(login(), true), ways(login(), true)]);
+    // It does not wait until the silent way is given up.
+    assert!(began.elapsed() < Duration::from_secs(5));
+    for heard in &heard {
+        let told = told(heard);
+        assert!(told.iter().all(|text| text.contains("typ relay")));
+    }
+    assert!(count(&relay.counts.passed) > LARGE / 1500);
+    assert_eq!(count(&relay.counts.places), 2);
+}
+
+/// As with a relay whose login is right, but that somebody else may pretend to be.
+#[test]
+fn an_encrypted_way_needs_a_valid_certificate() {
+    let made = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let key = rustls::pki_types::PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![made.cert.der().clone()], key.into())
+        .unwrap();
+    let doors = relay::Doors {
+        secure: Some(Arc::new(config)),
+        ..Default::default()
+    };
+    let relay = relay::start_with(here(), SECRET, doors);
+    let port = relay.secure.unwrap().port();
+    let login = |host: &str| {
+        let url = format!("turns:{host}:{port}?transport=tcp");
+        vec![login(&url, SECRET)]
+    };
+    let refused = |host: &str| {
+        let heard = talk([ways(login(host), true), ways(login(host), true)]);
+        let why = LinkEvent::Closed("the certificate of the relay is not valid".into());
+        assert!(
+            heard.iter().any(|heard| heard.contains(&why)),
+            "{host}: {heard:?}"
+        );
+    };
+    refused("localhost");
+
+    // Now this computer trusts it, but only under its own name.
+    let text = base64::encode(made.cert.der());
+    let file = std::env::temp_dir().join(format!("real-relay-{port}.pem"));
+    let text = format!("-----BEGIN CERTIFICATE-----\n{text}\n-----END CERTIFICATE-----\n");
+    std::fs::write(&file, text).unwrap();
+    std::env::set_var("SSL_CERT_FILE", &file);
+    talk([
+        ways(login("localhost"), true),
+        ways(login("localhost"), true),
+    ]);
+    assert!(count(&relay.counts.passed) > LARGE / 1500);
+    refused("127.0.0.1");
+    std::fs::remove_file(file).ok();
 }
 
 fn joining(lobby: &Lobby, name: &str) -> Joining {

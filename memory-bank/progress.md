@@ -3,12 +3,20 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Relays also over TCP and TLS
+
+- Taskitty 422. Exported games reach a relay over UDP, over TCP (`turn:…?transport=tcp`) and encrypted (`turns:`), for networks that let nothing else out. `link/relays.rs` asks over UDP first, half a second later
+  also over the next way, and keeps the first one that gives a place. `link/pipe.rs` is the connection, with threads of its own. A certificate that the system does not trust, or of another name, ends it with the reason.
+- The relay for tests takes TCP and TLS now, and with the variable `NO_UDP` nothing over UDP. It changed its nonce in the middle of a browser's first question, which browsers do not repeat: it takes the one before too.
+- Checked: tests with only TCP, only TLS, a certificate that is not trusted and one of another name. `web/relay.mjs` in Chrome with and without UDP: two browsers, and a browser with a program on the computer. Clippy, and the tests of the crates that use it.
+- Not checked: a real relay at Cloudflare or coturn, two computers, a real network that blocks UDP, relays reached only over IPv6 by UDP.
+
 ## 2027-01-01: The lake of the race gives every car back
 
 - Taskitty 421. A car at the shore of the pond, with its tail under water, stayed there: only deep water counted. Now standing in the water counts too, also with one end, in the starter game Kart (all languages) and in Race.
   In Race the player comes back onto the road where the car left it (`put_on_road` of `race.lua`, also used by the opponents), so the lake is no shortcut.
 - Checked: tests with a deep and a shallow place and the shore, in every language for the starter game, and a race to its end. Pictures of a drive into the lake and back on the road.
-- The browser builds of Race are still the old ones: build and upload it before the next release.
+- Taskitty 423. All games for browsers were built anew after it and played in Chrome with WebGPU and WebGL. Those of the website are uploaded. Race is not on the website.
 
 ## 2027-01-01: Relays, and players who do not see each other's address
 
@@ -20,7 +28,6 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - Checked: tests with a small relay of our own, also one that refuses, one that is silent and none at all; both lobbies with `check.mjs`, without and with a relay (Cloudflare's login service was pretended);
   `web/relay.mjs` in Chrome: two browsers, and a browser with a program on the computer, meet only over the relay and tell no other address. Pictures of the field in the editor in two widths.
 - Not checked: a real relay at Cloudflare or coturn, two computers, Firefox and Safari.
-- Left: relays over TCP and TLS for exported programs, for networks that block UDP. Browsers do that already.
 
 ## 2027-01-01: Still shadows are ready with the first picture
 

@@ -84,6 +84,8 @@ omnilua = { version = "=0.7.6", default-features = false, features = ["coroutine
 pollster = "1.0"
 # Tables that are searched for every object of every picture.
 rustc-hash = "2.1"
+# Makes certificates for tests. str0m brings it along.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 rapier2d = "0.36.1"
 rapier3d = "0.36.1"
 rfd = "0.18"

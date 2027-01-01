@@ -7,7 +7,7 @@ Taskitty 31, for 0.6.0. **Done**, see `progress.md` for what was checked. The gu
 - `real_runtime/src/net`: `Networked`, what is sent and how it is smoothed, and the script functions.
 - `REAL_NET_TROUBLE="delay jitter loss"` in seconds gives any program a bad network. The editor does it in its menu next to Play (`company.rs`), and its other
   windows are `real_player <project> --player <n> <scene> <file>`, which end when their input closes, so also with an editor that crashed.
-- Left: where our lobby runs (owner decides), relays over TCP for exported programs, and a try over two computers and the real internet.
+- Left: where our lobby runs (owner decides), and a try over two computers and the real internet.
 
 ## What it has to do
 

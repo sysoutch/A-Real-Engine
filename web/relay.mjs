@@ -2,6 +2,7 @@
 // relay, and no player may tell another one an address of this computer.
 //   web/build.ps1 -Player, cargo build --bin real_lobby --example relay, then
 //   node web/relay.mjs [folder for pictures] [folder of the programs, usually target/debug]
+// With the variable NO_UDP the relay only takes TCP, as in a network that lets nothing else out.
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,7 +46,7 @@ function start(name, words) {
   return program;
 }
 const relay = start("examples/relay", [`127.0.0.1:${relayPort}`, SECRET]);
-start("real_lobby", ["--address", `127.0.0.1:${lobbyPort}`, "--turn", `turn:127.0.0.1:${relayPort}?transport=udp`]);
+start("real_lobby", ["--address", `127.0.0.1:${lobbyPort}`, ...["udp", "tcp"].flatMap((way) => ["--turn", `turn:127.0.0.1:${relayPort}?transport=${way}`])]);
 start("real_lobby", ["--address", `127.0.0.1:${bareLobbyPort}`]);
 
 // Keeps what a game prints, and everything that it tells the lobby for other players.
