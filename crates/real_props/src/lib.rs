@@ -28,6 +28,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::world::DeferredWorld;
 use real_engine::model::{Model, ModelNode};
 use real_engine::prelude::*;
+use real_engine::render::AllTriangles;
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub use body::Body;
@@ -661,9 +662,6 @@ struct Built {
     covers: Covers,
 }
 
-/// Things that are as many times their size away show their simple shapes.
-const FAR: f32 = 26.0;
-
 /// Everything that was built so far, for the next thing with the same numbers.
 #[derive(Resource, Default, Clone)]
 pub struct Store {
@@ -845,8 +843,6 @@ fn build_entity(world: &mut World, entity: Entity) {
     }
     let skins = store.skins;
     world.insert_resource(store);
-    // Far away the simple shapes are enough.
-    let far = prop.size.max_element() * FAR;
     for Built {
         name,
         mut part,
@@ -865,7 +861,7 @@ fn build_entity(world: &mut World, entity: Entity) {
             let Some([look, plain_look]) = skins[skin as usize] else {
                 continue;
             };
-            world.spawn((
+            let mut cover = world.spawn((
                 Name::new(format!("{skin:?}")),
                 Covered(skin),
                 MeshRenderer {
@@ -875,11 +871,16 @@ fn build_entity(world: &mut World, entity: Entity) {
                 LowPoly {
                     mesh: plain,
                     material: plain_look,
-                    // What is drawn is simpler than what is built from stones.
-                    distance: if skin.is_drawn() { 0.0 } else { far },
+                    // Only for the low-poly look. Far away the renderer shows the full shape
+                    // with fewer triangles, which keeps its colors, moss and pictures.
+                    distance: 0.0,
                 },
                 ChildOf(part),
             ));
+            // Its strokes are painted so thinly that a rougher plate would cover them.
+            if prop.kind == PropKind::Spikes {
+                cover.insert(AllTriangles);
+            }
         }
     }
     world.entity_mut(entity).insert(Shown(key));

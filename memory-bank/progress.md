@@ -3,6 +3,17 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Props keep their bands and colors from afar
+
+- Taskitty 330. All kinds of props looked at near and 26 times their size away. From there they changed to the simple shapes of the low-poly look, which have no pictures: barrels, chests and ice jumped to another color, rocks to another shape, and moss went away.
+  Now those shapes are only for the low-poly look. From afar the renderer shows the full shape with fewer triangles (`render/steps.rs`). Right at that distance these are up to a few times as many as the simple shapes had for some kinds (chest, rock, coin), fewer for others (block, raft). Further away most kinds have fewer.
+- These versions got better for every model: open rims and painted edges count on their own, so a large surface around a small dot no longer hides that the dot goes away. A turned normal counts for the whole area it lights. Before, the domino lost its dots, the drum had a dark smear and the chest had holes.
+  They are as exact as they say now, so a model keeps more triangles a little longer.
+- Spikes keep all triangles (`AllTriangles`): a rougher plate covered their painted strokes.
+- The example `props_far` takes the pictures and says how far the colors are apart.
+- Checked: the pictures of every kind in its usual settings, the tests of `real_engine`, `real_props` and `real_runtime`, Clippy, pictures of Coin rush.
+- Not checked: other settings of each kind, browsers, how much the extra triangles cost in large games. The browser games of today were built before this: build them again before an upload. Figures and vehicles still change to simple shapes from afar.
+
 ## 2027-01-01: Browser games and the web player built anew
 
 - Taskitty 403. All games for browsers and the player for exported games are built from 68cb7fb6, with the new depth and stencil format (in `dist`, not in the website's folder yet).

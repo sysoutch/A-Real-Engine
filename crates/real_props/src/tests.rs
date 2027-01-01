@@ -287,6 +287,21 @@ fn a_drum_keeps_its_stripe_from_afar() {
     }
 }
 
+#[test]
+fn a_domino_keeps_its_dots_from_afar() {
+    let pieces = build::pieces(&Prop::of(PropKind::Domino));
+    let paint = &pieces[0].meshes[Skin::Paint as usize];
+    let own = shares(paint, &paint.indices);
+    let steps = real_engine::render::simpler_versions(paint);
+    for (indices, _) in &steps[..2] {
+        let now = shares(paint, indices);
+        for (color, share) in &own {
+            let now = now.get(color).copied().unwrap_or(0.0);
+            assert!((now - share).abs() < 0.03, "{color:?}: {share} {now}");
+        }
+    }
+}
+
 /// Prints the triangles of all kinds in every version, and how many percent of their
 /// surface have another color than up close.
 /// `cargo quick -p real_props versions_of_all_kinds -- --ignored --nocapture`

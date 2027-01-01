@@ -36,7 +36,7 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 - The visible name is "A Real Engine". Crates, folders and the C# namespace stay
   `real_*` and `RealEngine`.
 - Feature crates depend only on `real_engine` (`real_script` also on
-  `real_scene`, `real_net` and `real_audio`). `real_props` and `real_vehicles` also use `real_clean`, which cleans up meshes.
+  `real_scene`, `real_net` and `real_audio`). `real_props`, `real_vehicles` and `real_geometry` also use `real_clean`, which cleans up meshes.
   `real_runtime` joins them, and `real_editor` builds on that.
 - The website is in the repository A-Real-Engine-Website, whose folder `a-real-engine-website` lies next to this one: `site/` goes online,
   `tools/` has its scripts. They read `docs/`, `CHANGELOG.md` and the games from here. From another checkout, name it in `REAL_ENGINE`.
@@ -45,7 +45,7 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
   come into this repository: their licenses do not allow it everywhere. The `.glb` files of the games that show things
   are written by `cargo run --example game_models`, never by hand, then rebuild the games.
   `cargo run --example write -- <folder>` writes one of each kind to look at. Platforms of every body and topping in both looks, with their triangles:
-  `cargo run --example platforms -- --shot <folder>`. A new kind also needs its picture for the
+  `cargo run --example platforms -- --shot <folder>`. All kinds near and far, with fewer triangles: the example `props_far`, which also says how far the colors are apart. A new kind also needs its picture for the
   menu: `cargo run --bin real_editor -- --shot crates/real_editor/kinds kinds`.
 - `real_sprites` makes pictures from 3D models for the editor and the demos
   (desktop only). Games never contain it.
