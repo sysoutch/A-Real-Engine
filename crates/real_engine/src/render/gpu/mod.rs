@@ -74,7 +74,7 @@ use targets::*;
 use uniforms::*;
 
 pub use frame::Eye;
-pub use window::WindowSurface;
+pub use window::{Ready, WindowSurface};
 pub(super) use {
     bones::noise_cell,
     targets::make_target,
@@ -223,6 +223,8 @@ pub struct Renderer {
     pub(super) lacks: bool,
     /// Goes up when what views refer to was replaced.
     renewed: u64,
+    /// How long the last picture took once it did not need the world any more.
+    rest_ms: f32,
 }
 
 fn quality_of(world: &World) -> Quality {
@@ -239,6 +241,11 @@ impl Renderer {
     /// shows any more then, and only a new one helps.
     pub fn is_lost(&self) -> bool {
         self.lost.load(Ordering::Relaxed)
+    }
+
+    /// Tells the same while the renderer is on another thread.
+    pub(crate) fn loss(&self) -> Arc<AtomicBool> {
+        self.lost.clone()
     }
 
     /// Gives the graphics card back as if it was taken away, for tests.

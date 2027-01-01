@@ -128,6 +128,11 @@ fonts in `real_ui/icons`, and `icon_names.rs` has their names. The renderer draw
 all cameras, but not for the editor's scene view. The editor calls `arrange` for
 the scene being edited, which never runs.
 
+A picture has two halves. `Renderer::begin_game` reads the world and collects what is seen (`Rest` in `render/gpu/frame.rs`), and
+`go_on_with` sends it to the graphics card, encodes it and shows it. In a window with Vulkan or DirectX 12, `drawing.rs` gives the whole
+renderer to a thread for the second half while the game takes its next step, and takes it back before the next picture. So nothing is shared,
+and nothing of the second half may need the world. `REAL_DRAW_ASIDE=0` turns it off. Browsers, OpenGL, the editor and tests do one after the other.
+
 Ground: a `Volume` holds how deep each half meter is inside of the ground, in
 blocks of 32 along each side that copies share, so undo and playing cost little.
 Only blocks near the surface are kept. Changed blocks are meshed anew in the same frame,

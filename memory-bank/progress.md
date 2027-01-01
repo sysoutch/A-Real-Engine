@@ -3,6 +3,15 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Games draw on a thread of their own
+
+- REND-54, Taskitty 413. A picture has two halves: `begin_game` collects what is seen from the world, `go_on_with` sends, encodes and shows it. In a window with Vulkan or DirectX 12, `drawing.rs` gives the renderer to a
+  thread for the second half, while the game takes its next step. The game still waits for the window before it reads the keys and the mouse. `REAL_DRAW_ASIDE=0` turns it off, to compare.
+- Measured in Bottlefield (Yard, 32 drinks, High, 1280 by 720, RTX 3090), turned on and off every second within one match: 10.6 ms for a picture instead of 12.5.
+  Separate matches differ too much for such a comparison.
+- Checked: a test that changes the world while the other thread draws, and compares the pictures. Bottlefield in a window with Vulkan and DirectX 12: other sizes, full screen, quality up and down, a restart, and a graphics card that goes away.
+  Not checked: Linux. Browsers, OpenGL and the editor draw as before.
+
 ## 2027-01-01: Players choose the graphics library
 
 - Taskitty 412, Bottlefield 3823. `quality.graphics_choices()`, `graphics()`, `wanted_graphics()`, `set_graphics(name)` and `restart()` in all script languages (`graphics_choice.rs`). On computers: automatic, Vulkan, DirectX 12, OpenGL.

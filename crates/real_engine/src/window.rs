@@ -34,8 +34,9 @@ use winit::{
 
 use crate::app::App;
 use crate::comeback::{Comeback, Step};
+use crate::drawing::{Drawing, Graphics};
 use crate::input::Input;
-use crate::render::{Renderer, WindowSurface};
+use crate::render::WindowSurface;
 use crate::time::Time;
 use crate::writing::{Clipboard, Helper};
 
@@ -167,14 +168,12 @@ pub fn set_cursor_lock(window: &Window, lock: bool) {
     window.set_cursor_visible(!lock);
 }
 
-type Graphics = (Renderer, WindowSurface);
-
 struct Runner {
     app: App,
     /// The program ends.
     done: bool,
     window: Option<Arc<Window>>,
-    graphics: Option<Graphics>,
+    graphics: Drawing,
     /// Filled once graphics have started, which takes a few frames in a browser.
     starting: Rc<RefCell<Option<Result<Graphics, String>>>>,
     /// Graphics were asked for, and there is no answer yet.
@@ -395,7 +394,7 @@ pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
         app,
         done: false,
         window: None,
-        graphics: None,
+        graphics: Drawing::default(),
         starting: Rc::default(),
         asked: false,
         comeback: Comeback::default(),
@@ -726,22 +725,30 @@ impl Runner {
             std::thread::sleep(std::time::Duration::from_millis(10));
             return;
         }
-        if let Some((renderer, surface)) = &mut self.graphics {
+        // The last picture has to be done by now.
+        if let Some((renderer, surface)) = self.graphics.get() {
             let world = &mut self.app.world;
             surface.set_free(world.resource::<FrameRate>().free);
-            surface.draw_world(renderer, world, (width, height));
+            let ready = surface.begin(renderer, world, (width, height));
             if self.comeback.is_away() && !renderer.is_waiting() && !renderer.is_lost() {
                 self.comeback.is_back();
                 log::info!("the graphics card is back");
                 #[cfg(target_arch = "wasm32")]
                 tell_page("data-lost", "no");
             }
+            #[cfg(target_arch = "wasm32")]
+            let waits = renderer.is_waiting();
+            if let Some(ready) = ready {
+                self.graphics.finish(ready);
+            }
             // The page takes its loading picture away when the graphics card is
             // done with the first one.
             #[cfg(target_arch = "wasm32")]
-            if !renderer.is_waiting() && !std::mem::replace(&mut self.drew, true) {
+            if !waits && !std::mem::replace(&mut self.drew, true) {
                 let done = || tell_page("data-drawn", "yes");
-                renderer.queue().on_submitted_work_done(done);
+                if let Some((renderer, _)) = self.graphics.get() {
+                    renderer.queue().on_submitted_work_done(done);
+                }
             }
         }
     }
@@ -771,12 +778,12 @@ impl Runner {
         };
         #[cfg(not(target_arch = "wasm32"))]
         let (is_out, went) = (false, false);
-        if let Some((renderer, _)) = &self.graphics {
-            if !is_out && !went && !renderer.is_lost() {
+        if let Some(is_lost) = self.graphics.is_lost() {
+            if !is_out && !went && !is_lost {
                 return false;
             }
             // A window can only have one surface at a time.
-            self.graphics = None;
+            self.graphics.clear();
             self.comeback.lost(Instant::now());
             #[cfg(target_arch = "wasm32")]
             tell_page("data-lost", "back");
@@ -834,7 +841,7 @@ impl Runner {
                 let backend = graphics.0.device().adapter_info().backend;
                 let mut choice = self.app.world.resource_mut::<GraphicsChoice>();
                 choice.opened(backend);
-                self.graphics = Some(graphics);
+                self.graphics.set(graphics);
                 self.last_frame = Instant::now();
             }
             Some(Err(error)) if self.comeback.is_away() => {
@@ -900,7 +907,10 @@ impl Runner {
         let waits = false;
         #[cfg(target_arch = "wasm32")]
         let waits = (!self.drew || self.comeback.is_away())
-            && matches!(&self.graphics, Some((renderer, _)) if renderer.is_waiting());
+            && self
+                .graphics
+                .get()
+                .is_some_and(|(renderer, _)| renderer.is_waiting());
         if !waits {
             self.app.tick(delta);
         }
@@ -1097,7 +1107,7 @@ impl front::Front for Runner {
     }
 
     fn close(&mut self) {
-        self.graphics = None;
+        self.graphics.clear();
         self.window = None;
     }
 }

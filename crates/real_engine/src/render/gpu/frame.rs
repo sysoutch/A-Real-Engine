@@ -67,6 +67,25 @@ struct Finish {
     meters: bool,
 }
 
+/// A picture for which everything from the world is there. Only the renderer has to go on
+/// with it, so that can happen on another thread while the game takes its next step.
+pub(in crate::render) struct Rest {
+    views: Vec<View>,
+    instances: Vec<Instance>,
+    copies: Vec<(u32, ScreenCopy)>,
+    overlay: Vec<OverlayQuad>,
+    finish: Option<Finish>,
+    target: wgpu::TextureView,
+    size: (u32, u32),
+    window: (u32, u32),
+    /// How many points the lines have.
+    lines: u32,
+    light: bool,
+    on_window: bool,
+    /// The first view that is drawn at the size of the window, or the number of views.
+    below: usize,
+}
+
 /// Gives what is drawn onto, or nothing if the window cannot show anything now.
 pub(in crate::render) type Target<'a> =
     &'a mut dyn FnMut(&wgpu::Device) -> Option<wgpu::TextureView>;
@@ -107,19 +126,43 @@ impl Renderer {
     /// Threads make the programs, several at once, so a game does not stand still each time
     /// that something new shows up: that appears a moment later. Only when much is missing,
     /// as at the start of a scene, the picture waits for all of it.
-    pub(in crate::render) fn render_game(
+    ///
+    /// This only does what needs the world. [`Self::go_on_with`] does the rest.
+    pub(in crate::render) fn begin_game(
         &mut self,
         world: &mut World,
         target: Target,
         size: (u32, u32),
-    ) {
+    ) -> Option<Rest> {
         // An image that has to wait keeps what it showed.
         self.hurry(Some(LONGEST));
         self.pipelines.be_impatient(SHORT, Without::Picture);
         self.draw_pictures(world);
         self.draw_around(world, None, false);
         self.pipelines.be_impatient(SHORT, Without::Things);
-        self.render_with(world, target, size, None);
+        let rest = self.begin(world, target, size, None);
+        if rest.is_none() {
+            self.hurry(None);
+        }
+        rest
+    }
+
+    /// Both at once.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(in crate::render) fn render_game(
+        &mut self,
+        world: &mut World,
+        target: Target,
+        size: (u32, u32),
+    ) {
+        if let Some(rest) = self.begin_game(world, target, size) {
+            self.go_on_with(rest);
+        }
+    }
+
+    /// Draws what [`Self::begin_game`] began.
+    pub(in crate::render) fn go_on_with(&mut self, rest: Rest) {
+        self.draw_rest(rest);
         self.hurry(None);
     }
 
@@ -175,6 +218,19 @@ impl Renderer {
         window: (u32, u32),
         eye: Option<&Eye>,
     ) {
+        if let Some(rest) = self.begin(world, target, window, eye) {
+            self.draw_rest(rest);
+        }
+    }
+
+    /// Everything about a picture that needs the world. Nothing if it has to wait.
+    fn begin(
+        &mut self,
+        world: &mut World,
+        target: Target,
+        window: (u32, u32),
+        eye: Option<&Eye>,
+    ) -> Option<Rest> {
         let started = web_time::Instant::now();
         let quality = quality_of(world);
         self.waiting = false;
@@ -296,15 +352,69 @@ impl Renderer {
             true => None,
             false => target(&self.device),
         };
-        let Some(target) = &target else {
+        let Some(target) = target else {
             // What was already sent to the graphics card is kept, only shadows that
             // were about to be drawn are not.
             self.kept.forget();
             self.queue.submit([]);
             let mut stats = world.get_resource_or_insert_with(FrameStats::default);
             stats.missing = stats.missing.max(1);
-            return;
+            return None;
         };
+        let overlay = overlay.to_vec();
+        let mut stats = self.count(&views);
+        stats.missing += left_out;
+        let glows = finish.as_ref().is_some_and(|finish| finish.glows);
+        stats.passes += finish.as_ref().map_or(0, |_| 1 + 3 * glows as u32);
+        for (entity, ..) in &copies {
+            world.entity_mut(*entity).remove::<ScreenCopy>();
+        }
+        let before = world.get_resource::<FrameStats>();
+        let before = before.map_or(0, |stats| stats.pictures);
+        stats.pictures = before.wrapping_add(!self.is_picture as u32);
+        // What follows is known only later, so that is from the picture before.
+        stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0 + self.rest_ms;
+        world.insert_resource(stats);
+        if eye.is_none() {
+            self.note_shaders(world);
+        }
+        Some(Rest {
+            views,
+            instances,
+            copies: copies
+                .into_iter()
+                .map(|(_, image, copy)| (image, copy))
+                .collect(),
+            overlay,
+            finish,
+            target,
+            size,
+            window,
+            lines,
+            light,
+            on_window,
+            below,
+        })
+    }
+
+    /// Sends a picture to the graphics card and has it drawn there.
+    fn draw_rest(&mut self, rest: Rest) {
+        let started = web_time::Instant::now();
+        let Rest {
+            views,
+            instances,
+            copies,
+            overlay,
+            finish,
+            target,
+            size,
+            window,
+            lines,
+            light,
+            on_window,
+            below,
+        } = rest;
+        let target = &target;
 
         self.send_instances(&instances);
         self.send_views(&views);
@@ -323,7 +433,7 @@ impl Renderer {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (index, (view, slot)) in views[..below].iter().zip(&self.views).enumerate() {
             let next = views.get(index + 1).map(|next| next.camera.order);
-            let due = copies.iter().filter(|(.., copy)| {
+            let due = copies.iter().filter(|(_, copy)| {
                 copy.before > view.camera.order && next.is_none_or(|next| copy.before <= next)
             });
             let due: Vec<_> = due.collect();
@@ -338,7 +448,7 @@ impl Renderer {
                 lines,
             };
             self.draw_view(&mut encoder, view, slot, &onto);
-            for (_, image, copy) in &due {
+            for (image, copy) in &due {
                 self.copy_screen(&mut encoder, (&targets.resolved, light), *image, copy);
             }
             if let (false, None, None, Some(color)) =
@@ -383,27 +493,13 @@ impl Renderer {
             }
         }
         if !overlay.is_empty() {
-            self.overlay.draw(&mut encoder, target, overlay, |image| {
+            self.overlay.draw(&mut encoder, target, &overlay, |image| {
                 let group = self.sprites.get(&image.map(|image| image.index));
                 group.map(|material| &material.group)
             });
         }
-        let mut stats = self.count(&views);
-        stats.missing += left_out;
-        let glows = finish.as_ref().is_some_and(|finish| finish.glows);
-        stats.passes += finish.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);
-        for (entity, ..) in copies {
-            world.entity_mut(entity).remove::<ScreenCopy>();
-        }
-        let before = world.get_resource::<FrameStats>();
-        let before = before.map_or(0, |stats| stats.pictures);
-        stats.pictures = before.wrapping_add(!self.is_picture as u32);
-        stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
-        world.insert_resource(stats);
-        if eye.is_none() {
-            self.note_shaders(world);
-        }
+        self.rest_ms = started.elapsed().as_secs_f32() * 1000.0;
     }
 
     /// Makes shadow maps and samples as the quality asks for.

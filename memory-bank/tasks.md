@@ -104,7 +104,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-50 The clean-up of models as its own crate, `real_clean` (Taskitty 297)
 - [x] REND-51 Smaller games for browsers: built for size where speed does not matter (Taskitty 298)
 - [x] REND-53 Players choose the graphics library, and scripts can start a game again (Taskitty 412)
-- [ ] REND-54 Draw on a thread of its own while the next step of the game is worked out (Taskitty 413)
+- [x] REND-54 Draw on a thread of its own while the next step of the game is worked out (Taskitty 413)
   - [x] REND-34 Many lamps: 256 in one picture instead of 8, sorted into slices of the space around the camera
   - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
   - [x] REND-37 A quick first start with WebGL: smaller programs for the ground and the water (Taskitty 154)

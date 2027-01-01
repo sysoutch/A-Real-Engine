@@ -29,6 +29,12 @@ struct Next {
     stale: bool,
 }
 
+/// A picture of a game that only needs the renderer and the window's surface any more.
+pub struct Ready {
+    rest: frame::Rest,
+    next: Next,
+}
+
 /// The window's drawable area.
 pub struct WindowSurface {
     pub(super) surface: wgpu::Surface<'static>,
@@ -107,20 +113,33 @@ impl WindowSurface {
 
     /// The same for what the cameras of a world see. While a browser still translates
     /// what that needs, the page keeps showing the last picture.
-    pub fn draw_world(&mut self, renderer: &mut Renderer, world: &mut World, size: (u32, u32)) {
+    ///
+    /// This does what needs the world, and waits until the window can show another picture.
+    /// Give the result to [`Self::finish`], on whatever thread. It has to be done before the
+    /// next picture begins.
+    pub fn begin(
+        &mut self,
+        renderer: &mut Renderer,
+        world: &mut World,
+        size: (u32, u32),
+    ) -> Option<Ready> {
         if !self.is_ready(renderer, size) {
-            return;
+            return None;
         }
         let lost = renderer.lost.clone();
-        let mut frame = None;
+        let mut next = None;
         let mut target = |device: &wgpu::Device| {
-            frame = self.next(device, &lost);
-            frame.as_ref().map(|frame| frame.view.clone())
+            next = self.next(device, &lost);
+            next.as_ref().map(|next| next.view.clone())
         };
-        renderer.render_game(world, &mut target, size);
-        if let Some(frame) = frame {
-            self.show(renderer, frame);
-        }
+        let rest = renderer.begin_game(world, &mut target, size)?;
+        Some(Ready { rest, next: next? })
+    }
+
+    /// Draws a picture that was begun, and shows it.
+    pub fn finish(&mut self, renderer: &mut Renderer, ready: Ready) {
+        renderer.go_on_with(ready.rest);
+        self.show(renderer, ready.next);
     }
 
     /// Fits the surface to the window. False if the graphics card is gone.

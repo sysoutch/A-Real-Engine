@@ -54,7 +54,7 @@ pub use bounce::{Bake, BounceScene, BouncedLight, LightGrid, Progress};
 pub use compress::ImageCompression;
 pub use day::{Air, DaySky, DayTime, Season, Weather};
 pub use decode::ImageReader;
-pub use gpu::{Eye, Renderer, WindowSurface};
+pub use gpu::{Eye, Ready, Renderer, WindowSurface};
 pub use joined::show_mesh;
 pub use light_2d::{Light2d, Light2dKind, NormalImages, Shade2d, Shades2d, Shadow2d};
 pub use mesh::{Mesh, Vertex};

@@ -8,6 +8,7 @@ pub mod cells;
 pub mod clock;
 mod comeback;
 pub mod dice;
+mod drawing;
 pub mod graphics_choice;
 pub mod input;
 mod logging;

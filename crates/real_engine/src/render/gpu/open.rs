@@ -496,6 +496,7 @@ impl Renderer {
             is_picture: false,
             lacks: false,
             renewed: 0,
+            rest_ms: 0.0,
         }
     }
 }

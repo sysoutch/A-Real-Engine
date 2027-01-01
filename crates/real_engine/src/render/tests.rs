@@ -726,6 +726,42 @@ fn a_game_goes_on_while_something_new_gets_its_program() {
     }
 }
 
+/// A game draws on a thread of its own while it already takes the next step.
+#[test]
+fn a_picture_shows_the_moment_it_began_while_the_game_goes_on() {
+    let (Some(mut at_once), Some(mut game)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(glowing(0.5));
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::from_xyz(3.0, 3.0, 8.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    let paint = material(&mut app, Material::lit(Vec4::new(0.8, 0.5, 0.2, 1.0)));
+    spawn_square(&mut app, 8.0, paint, Vec3::new(0.0, 0.0, -2.0));
+    let target = screen_of(&game);
+    let view = target.create_view(&Default::default());
+    for step in 0..12 {
+        let wanted = picture(&mut at_once, &mut app).rgba;
+        app.update_transforms();
+        let mut target_of = |_: &_| Some(view.clone());
+        let rest = game.begin_game(&mut app.world, &mut target_of, (SIZE, SIZE));
+        let rest = rest.expect("nothing to wait for");
+        let drawing = std::thread::spawn(move || {
+            game.go_on_with(rest);
+            game
+        });
+        // Meanwhile everything becomes different, and something new comes.
+        let mut materials = app.world.resource_mut::<Assets<Material>>();
+        materials.get_mut(paint).unwrap().color.x = step as f32 / 12.0;
+        let at = Vec3::new(step as f32 * 0.6 - 3.0, 0.0, 0.0);
+        spawn_square(&mut app, 1.0, paint, at);
+        game = drawing.join().unwrap();
+        let shown = game.read(&target).unwrap().rgba;
+        assert!(shown == wanted, "another picture at step {step}");
+    }
+}
+
 /// The same for its shadow, and what the maps of still shadows keep is not without it later on.
 #[test]
 fn a_game_does_not_wait_for_the_shadow_of_something_new() {
