@@ -258,6 +258,12 @@ impl Subject {
         let camera = (Camera::orthographic(1.0), Transform::default());
         let camera = world.spawn(camera).id();
         world.resource_mut::<Environment>().fog_density = 0.0;
+        // Meshes with fewer triangles arrive at some moment from another thread. Pictures
+        // from before and after that would not belong together.
+        world.insert_resource(Culling {
+            steps: false,
+            ..Default::default()
+        });
         let mut quality = world.resource_mut::<Quality>();
         quality.level = QualityLevel::Ultra;
         // The parts of a character stay crisp.

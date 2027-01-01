@@ -3,6 +3,11 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Pictures of one sprite all have the same detail
+
+- The test `objects_become_pictures` failed in the full run: a mesh with fewer triangles arrived from its thread while the pictures of a car were taken, so the first ones had all triangles and the later ones a third.
+  The studio of `real_sprites` now always draws the full mesh. Two runs give the same pixels. Everything else in the full run passed, with Clippy and formatting.
+
 ## 2027-01-01: A lobby for Cloudflare Workers
 
 - Taskitty 418. `crates/real_lobby/cloudflare` is the same lobby as `real_lobby`, for Cloudflare Workers: one Durable Object, which sleeps while its connections stay open. Games need no change, only the address.
