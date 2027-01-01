@@ -52,6 +52,8 @@ pub struct Actions {
     /// How many players there may be while others can join.
     joining: Option<usize>,
     log: Option<VecDeque<Logged>>,
+    /// Whether the devices were asked before.
+    started: bool,
     clock: f64,
 }
 
@@ -83,6 +85,7 @@ impl Actions {
             waiting: None,
             joining: None,
             log: None,
+            started: false,
             clock: 0.0,
         };
         actions
@@ -571,6 +574,14 @@ impl Actions {
             });
         }
         self.drivers = drivers;
+        // What is held when the game begins moves, but presses nothing.
+        if !std::mem::replace(&mut self.started, true) {
+            for report in reports.drain(..) {
+                if let Some(report) = self.resolve(report) {
+                    self.apply(report);
+                }
+            }
+        }
         self.queue.extend(reports);
         let inbox = self
             .inbox

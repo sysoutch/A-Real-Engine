@@ -147,6 +147,44 @@ pub enum Change {
     AllReleased,
 }
 
+impl Change {
+    /// Whether this says anew what `other` said about a control, so that only this counts.
+    fn replaces(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Key(key, _), Self::Key(other, _)) => key == other,
+            (Self::Mouse(button, _), Self::Mouse(other, _)) => button == other,
+            (Self::Pad(pad, button, _), Self::Pad(from, other, _)) => {
+                (pad, button) == (from, other)
+            }
+            (Self::PadAxis(pad, axis, _), Self::PadAxis(from, other, _)) => {
+                (pad, axis) == (from, other)
+            }
+            (Self::PadPressure(pad, button, _), Self::PadPressure(from, other, _)) => {
+                (pad, button) == (from, other)
+            }
+            (
+                Self::PadJoined(pad, _) | Self::PadLeft(pad),
+                Self::Pad(from, ..)
+                | Self::PadAxis(from, ..)
+                | Self::PadPressure(from, ..)
+                | Self::PadJoined(from, _),
+            ) => pad == from,
+            (Self::AllReleased, other) => !matches!(other, Self::PadJoined(..)),
+            _ => false,
+        }
+    }
+
+    /// Whether a control rests after this, as it does before anything happens.
+    fn is_rest(&self) -> bool {
+        match self {
+            Self::Key(_, down) | Self::Mouse(_, down) | Self::Pad(_, _, down) => !down,
+            Self::PadAxis(_, _, value) | Self::PadPressure(_, _, value) => *value == 0.0,
+            Self::PadJoined(..) => false,
+            Self::PadLeft(_) | Self::AllReleased => true,
+        }
+    }
+}
+
 /// Which gamepad it is when nobody says so, as in tests.
 const SOME_PAD: u32 = 0;
 
@@ -190,8 +228,10 @@ pub struct Input {
     /// The one that moves the cursor.
     finger: Option<u64>,
     in_fixed: bool,
-    /// What happened since [`Self::take_changes`], in order, once someone asked.
-    changes: Option<Vec<Change>>,
+    /// What happened since [`Self::take_changes`], in order. Until someone asks, only
+    /// what is held and plugged in, which stays as short as there are controls.
+    changes: Vec<Change>,
+    asked: bool,
     /// Buttons that each gamepad holds.
     pads: BTreeMap<u32, HashSet<GamepadButton>>,
     /// See [`Self::capture`].
@@ -224,7 +264,8 @@ impl Default for Input {
             fingers: Vec::new(),
             finger: None,
             in_fixed: false,
-            changes: None,
+            changes: Vec::new(),
+            asked: false,
             pads: BTreeMap::new(),
             captured: false,
             used: Vec::new(),
@@ -233,16 +274,21 @@ impl Default for Input {
 }
 
 impl Input {
-    /// What keyboard, mouse and gamepads reported since the last call, in order. They
-    /// are only remembered from the first call on.
+    /// What keyboard, mouse and gamepads reported since the last call, in order. The
+    /// first call gives what is held and plugged in by then.
     pub fn take_changes(&mut self) -> Vec<Change> {
-        self.changes.replace(Vec::new()).unwrap_or_default()
+        self.asked = true;
+        std::mem::take(&mut self.changes)
     }
 
     fn note(&mut self, change: Change) {
-        if let Some(changes) = &mut self.changes {
-            changes.push(change);
+        if !self.asked {
+            self.changes.retain(|known| !change.replaces(known));
+            if change.is_rest() {
+                return;
+            }
         }
+        self.changes.push(change);
     }
 
     /// Hides keys and buttons from everyone else, while the game waits for the one
@@ -648,6 +694,27 @@ mod tests {
         input.remove_pad(4);
         assert!(!input.pad(GamepadButton::South));
         assert_eq!(input.take_changes().last(), Some(&Change::PadLeft(4)));
+    }
+
+    #[test]
+    fn who_asks_first_hears_what_is_held_already() {
+        let mut input = Input::default();
+        input.add_pad(3, "Pad");
+        input.set_key(KeyCode::KeyW, true);
+        for down in [true, false] {
+            input.set_key(KeyCode::Space, down);
+        }
+        for value in [0.2, 0.7] {
+            input.set_pad_axis_of(3, GamepadAxis::LeftStickX, value);
+        }
+        let held = [
+            Change::PadJoined(3, "Pad".into()),
+            Change::Key(KeyCode::KeyW, true),
+            Change::PadAxis(3, GamepadAxis::LeftStickX, 0.7),
+        ];
+        assert_eq!(input.take_changes(), held);
+        input.set_key(KeyCode::KeyW, false);
+        assert_eq!(input.take_changes(), [Change::Key(KeyCode::KeyW, false)]);
     }
 
     #[test]

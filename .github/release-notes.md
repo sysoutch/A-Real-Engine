@@ -59,6 +59,7 @@
 - Pages for three.js that hold the mouse give it back with Escape on computers too, so that their pause menus open
 
 **Fixed**
+- A key or stick that is held while a game starts works at once, not only after it was let go
 - Bounced light also shows while a game plays in the editor
 - In browsers, things with a shader of their own have their colors from the start, and are no longer black or white at first
 - A large model that a script changes while it plays, such as a growing fence, a prop, a plant or a vehicle, no longer disappears for a moment

@@ -268,6 +268,24 @@ fn maps_take_controls_and_cancel_when_they_go_off() {
 }
 
 #[test]
+fn what_is_held_when_the_game_begins_moves_but_presses_nothing() {
+    let (mut actions, mut input) = (actions(), Input::default());
+    input.set_key(KeyCode::KeyW, true);
+    input.set_key(KeyCode::Space, true);
+    assert_eq!(
+        frame(&mut actions, &mut input),
+        ["Move started", "Move performed"]
+    );
+    input.set_key(KeyCode::Space, false);
+    frame(&mut actions, &mut input);
+    input.set_key(KeyCode::Space, true);
+    assert_eq!(
+        frame(&mut actions, &mut input),
+        ["Jump started", "Jump performed"]
+    );
+}
+
+#[test]
 fn a_menu_keeps_the_game_quiet() {
     let (mut actions, mut input) = started();
     input.set_key(KeyCode::KeyW, true);
