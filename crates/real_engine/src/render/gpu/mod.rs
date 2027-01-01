@@ -285,6 +285,7 @@ impl Renderer {
         if renewed != self.renewed {
             self.views.clear();
         }
+        self.leave_old_shadows();
     }
 
     /// Counts what an image cost together with the picture on the screen.

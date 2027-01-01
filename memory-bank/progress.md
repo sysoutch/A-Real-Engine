@@ -10,6 +10,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - Bottlefield's settings show how fast the game runs, and a paused match no longer rests at 30 pictures a second under them: before, nothing that one set there seemed to change anything. V-Sync always switched at once.
 - "Graphics: Low" in Bottlefield was as fast as Ultra, because the processor sets the pace there. It now also takes the game's own savings for the processor. Yard, 16 drinks, 2540 by 1300, RTX 3090, ten changes back and forth:
   5.6 ms instead of 6.0 (180 and 165 pictures a second). Of a step with 32 drinks, 3.5 ms are the game, 1.6 ms handing the scene to the engine, and then 2 ms drawing, one after the other.
+- Fixed: a game that draws pictures into images (a portrait, a portal) ended when the quality of shadows went up during a match. Each picture kept its shadows of resting things with the old number of maps
+  (`leave_old_shadows` in `render/gpu/shadows.rs`). A new test ended with the same error before.
 - Looked at in a window: all of it, and the restart from Vulkan to DirectX 12. Not checked: the choice in a browser, Linux, a library that fails in a real window (only in a test).
 
 ## 2027-01-01: Paused games draw less, and more of the picture can be set

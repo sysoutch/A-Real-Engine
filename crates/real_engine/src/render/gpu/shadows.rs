@@ -102,6 +102,22 @@ impl Renderer {
         }
     }
 
+    /// All pictures share the shadow maps, but each keeps its own shadows of what rests. Those
+    /// have to go if the maps became more, fewer or of another size while another picture was drawn.
+    pub(super) fn leave_old_shadows(&mut self) {
+        let fits = |still: &ShadowMaps| {
+            still.size == self.shadow_maps.size && still.each.len() == self.shadow_maps.each.len()
+        };
+        if self
+            .still_shadows
+            .as_ref()
+            .is_some_and(|still| !fits(still))
+        {
+            self.still_shadows = None;
+            self.kept.forget();
+        }
+    }
+
     /// Makes the shadow maps as many and as large as asked for, or as the
     /// graphics card allows.
     pub(super) fn fit_shadows(&mut self, wanted: u32, count: usize) {

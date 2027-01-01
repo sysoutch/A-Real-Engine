@@ -1371,6 +1371,57 @@ fn cameras_draw_into_images() {
     }
 }
 
+/// Each picture keeps its own shadows of what rests. They have to go with the quality as
+/// those of the screen do: more maps than before once ended the program.
+#[test]
+fn pictures_keep_up_when_the_quality_of_shadows_changes() {
+    let (Some(mut renderer), Some(mut anew)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let camera = with_picture(&mut app, Drawing::Always);
+    app.world
+        .get_mut::<PictureCamera>(camera)
+        .unwrap()
+        .camera
+        .sky = true;
+    app.world.spawn((
+        DirectionalLight::default(),
+        Layers(u32::MAX),
+        Transform::default().looking_at(Vec3::new(-0.5, -0.7, -0.4), Vec3::Y),
+    ));
+    let white = material(&mut app, Material::lit(Vec4::ONE));
+    for (size, z) in [(8.0, -2.0), (2.0, 0.0)] {
+        let thing = spawn_square(&mut app, size, white, Vec3::new(0.0, 0.0, z));
+        app.world.entity_mut(thing).insert(Layers(3));
+    }
+    // Near and far, so that there is one for each map.
+    let moving = [1.0, -8.0, -20.0, -35.0, -50.0].map(|z| {
+        let thing = spawn_square(&mut app, 1.0, white, Vec3::new(-2.0, 0.0, z));
+        app.world.entity_mut(thing).insert(Layers(3));
+        thing
+    });
+    for shadows in [Detail::Low, Detail::High, Detail::Medium, Detail::High] {
+        let mut quality = Quality {
+            auto_tune: false,
+            ..Default::default()
+        };
+        quality.set_part(QualityPart::Shadows, Some(shadows));
+        app.world.insert_resource(quality);
+        let mut shown = picture(&mut renderer, &mut app);
+        // Until they are kept, which is only worth it if something else moves.
+        for _ in 0..30 {
+            for thing in moving {
+                let mut place = app.world.get_mut::<Transform>(thing).unwrap();
+                place.translation.x += 0.02;
+            }
+            shown = picture(&mut renderer, &mut app);
+        }
+        let fresh = picture(&mut anew, &mut app);
+        assert!(shown.rgba == fresh.rgba, "different with {shadows:?}");
+    }
+}
+
 #[test]
 fn an_image_gets_a_copy_of_the_screen() {
     for (srgb, level) in [(false, QualityLevel::High), (true, QualityLevel::Low)] {
