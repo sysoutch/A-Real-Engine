@@ -256,6 +256,7 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Hiker" => (BACKPACK, PINK),
         "Farmer" => (COWBOY_HAT, PINK),
         "Wizard" => (MAGIC_WAND, PINK),
+        "Barber" => (SCISSORS, PINK),
         "Strong person" => (PERSON_ARMS_SPREAD, PINK),
         "Child" => (PERSON_SIMPLE, PINK),
         "Crab" => (SHRIMP, PINK),

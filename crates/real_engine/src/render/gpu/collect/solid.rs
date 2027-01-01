@@ -261,7 +261,12 @@ impl Shared<'_> {
                     _ if look.bends() => MOVING_ROOM,
                     _ => 1.0,
                 };
-                let radius = shape.radius * scale * room + MOVING_MARGIN * (room - 1.0);
+                let hairs = if material.has_fur() {
+                    material.fur.length * scale
+                } else {
+                    0.0
+                };
+                let radius = shape.radius * scale * room + MOVING_MARGIN * (room - 1.0) + hairs;
                 let in_view = !model.unseen && sight.seen.touches(center, radius);
                 // What bends in the wind, has holes or can be seen
                 // through hides nothing.
@@ -497,6 +502,15 @@ impl Shared<'_> {
             work.instances
                 .extend(batch.into_iter().map(|(instance, _)| instance));
             let range = start..work.instances.len() as u32;
+            let hairs = self.hairs(work, sight, &look, material, mesh, range.clone());
+            let hairs = hairs.map(|(pipeline, instances)| Draw {
+                pipeline,
+                binding: Binding::Material(material.0, material.1),
+                mesh: Some(mesh),
+                instances,
+                ranges: ranges.clone(),
+                late: false,
+            });
             let lined = self
                 .materials
                 .versioned(material.0)
@@ -525,7 +539,47 @@ impl Shared<'_> {
                 late,
             });
             draws.extend(outline);
+            draws.extend(hairs);
         }
         draws
+    }
+
+    /// The layers of hairs on copies of a mesh, as one more copy for each.
+    fn hairs(
+        &self,
+        work: &mut Work,
+        sight: &Sight,
+        look: &Look,
+        material: (u32, u32),
+        mesh: u32,
+        copies: Range<u32>,
+    ) -> Option<(Pipeline, Range<u32>)> {
+        let (material, _) = self.materials.versioned(material.0)?;
+        if self.versions.low_poly || !material.has_fur() {
+            return None;
+        }
+        let pipeline = look.fur()?;
+        let shape = self.renderer.meshes.get(&mesh)?;
+        let start = work.instances.len() as u32;
+        for copy in copies {
+            let copy = work.instances[copy as usize];
+            let scale = largest_scale(&copy.model);
+            let center = copy.model.transform_point3(shape.center);
+            let away = center.distance(sight.position) - shape.radius * scale;
+            let pixels = material.fur.length * scale * sight.unit;
+            let pixels = match sight.far_is_small {
+                true => pixels / away.max(0.05),
+                false => pixels,
+            };
+            let count = Fur::layers(pixels, self.quality.level, self.around);
+            // The outermost first: they hide most of the others.
+            for layer in (1..=count).rev() {
+                let mut instance = copy;
+                instance.region.y = layer as f32 / count as f32;
+                work.instances.push(instance);
+            }
+        }
+        let layers = start..work.instances.len() as u32;
+        (!layers.is_empty()).then_some((pipeline, layers))
     }
 }

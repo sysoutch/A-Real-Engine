@@ -182,8 +182,52 @@ struct LitSurface {
     thin: f32,
 };
 
+// Which way strands go at a pixel, for what shines along them.
+var<private> strand_way: vec3<f32>;
+
+// The way down the image, over the surface.
+fn way_of_strands(world: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    let uv_x = dpdx(uv);
+    let uv_y = dpdy(uv);
+    let turned = select(-1.0, 1.0, uv_x.x * uv_y.y - uv_x.y * uv_y.x >= 0.0);
+    let way = (dpdy(world) * uv_x.x - dpdx(world) * uv_y.x) * turned;
+    return way * inverseSqrt(max(dot(way, way), 1e-20));
+}
+
+// Two stripes of light across strands, after Kajiya and Kay: one that is nearly white,
+// and a wider one below it in the color of the strands.
+fn strand_shine(to_light: vec3<f32>, v: vec3<f32>, n: vec3<f32>, base: vec3<f32>) -> vec3<f32> {
+    let half_way = normalize(to_light + v);
+    // On the smooth surface, so that single triangles do not show.
+    let way = normalize(strand_way - n * dot(strand_way, n) + vec3<f32>(1e-6, 0.0, 0.0));
+    let first = dot(normalize(way - n * 0.10), half_way);
+    let second = dot(normalize(way + n * 0.16), half_way);
+    let sharp = pow(max(1.0 - first * first, 0.0), 90.0);
+    let wide = pow(max(1.0 - second * second, 0.0), 18.0);
+    let facing = clamp(dot(n, to_light) * 1.4 + 0.25, 0.0, 1.0);
+    return (vec3<f32>(0.055) + base * 0.12) * sharp * facing + base * 0.30 * wide * facing;
+}
+
+fn light_along_strands(world: vec3<f32>, n: vec3<f32>, base: vec3<f32>) -> vec3<f32> {
+    let v = normalize(globals.camera.xyz - world);
+    var color = strand_shine(globals.sun_direction.xyz, v, n, base)
+        * globals.sun_color.rgb * shadow_on(world, n);
+    var near = lamps_near(world);
+    for (var i = next_lamp(&near); i >= 0; i = next_lamp(&near)) {
+        let light = lamps.each[i];
+        let offset = light.position_range.xyz - world;
+        let far = max(dot(offset, offset), 0.01);
+        let ratio = far / (light.position_range.w * light.position_range.w);
+        let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
+        color += strand_shine(normalize(offset), v, n, base)
+            * light.color.rgb * window * window * lamp_cone(light, offset) / far;
+    }
+    return color * material.bumps.z;
+}
+
 fn lit_surface(in: Varyings, front: bool) -> LitSurface {
     var out: LitSurface;
+    strand_way = way_of_strands(in.world, in.spot);
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
     let flat_n = facet(in.world, smooth_n);
     let geometric = select(smooth_n, flat_n, low_poly());
@@ -213,6 +257,7 @@ fn lit_surface(in: Varyings, front: bool) -> LitSurface {
     out.n = select(bent, geometric, low_poly());
     out.geometric = geometric;
     out.shading = mix(1.0, surface.r, material.params.w);
+    out.base = vec4<f32>(out.base.rgb * below_fur(in.uv, in.world), out.base.a);
     out.metallic = material.params.x * surface.b;
     out.roughness = material.params.y * surface.g;
     out.thin = select(material.extra.y, 0.0, material.extra.z > 0.5);
@@ -248,6 +293,9 @@ fn lit_picture(in: Varyings, s: LitSurface) -> vec4<f32> {
     }
     let openness = s.shading * openness_at(in.clip.xy);
     var color = shade(in.world, s.n, s.geometric, s.base.rgb, s.metallic, s.roughness, openness) + s.glow;
+    if material.bumps.z > 0.0 && !low_poly() {
+        color += light_along_strands(in.world, s.n, s.base.rgb) * openness;
+    }
     if s.thin > 0.0 {
         color += light_through(in.world, s, openness);
     }

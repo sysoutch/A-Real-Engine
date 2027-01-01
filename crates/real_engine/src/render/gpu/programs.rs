@@ -118,6 +118,7 @@ impl Renderer {
                     look.shadow(),
                     look.depth(false),
                     material.has_outline().then(|| look.outline()).flatten(),
+                    material.has_fur().then(|| look.fur()).flatten(),
                 ];
                 for pipeline in all.into_iter().flatten() {
                     if !self.pipelines.is_made(pipeline) && !self.to_warm.contains(&pipeline) {

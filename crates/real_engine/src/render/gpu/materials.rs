@@ -135,6 +135,8 @@ pub(super) fn same_besides_numbers(one: &Material, other: &Material) -> bool {
         && one.outline == other.outline
         && (one.uv, one.uv_slant) == (other.uv, other.uv_slant)
         && one.bump_scale == other.bump_scale
+        && one.anisotropy == other.anisotropy
+        && (one.fur, one.fur_texture) == (other.fur, other.fur_texture)
         && one.depth_offset == other.depth_offset
         && one.cuts == other.cuts
         && one.views == other.views
@@ -204,6 +206,9 @@ pub(super) fn images_of(
         (material.emissive_texture, Purpose::Color),
         match shader {
             Some(_) => named(0),
+            None if material.has_fur() && material.fur_texture.is_some() => {
+                (material.fur_texture, Purpose::Data)
+            }
             None => (material.height_texture, Purpose::Data),
         },
         named(1),
@@ -311,7 +316,9 @@ impl Renderer {
         }
         let mut extra = material.extra;
         if material.surface == Surface::Lit {
-            extra.z = (shader.is_none() && material.height_texture.is_some()) as u32 as f32;
+            let hairy = material.has_fur() && material.fur_texture.is_some();
+            let deep = shader.is_none() && material.height_texture.is_some() && !hairy;
+            extra.z = deep as u32 as f32;
             extra.w = material.normal_texture.is_some() as u32 as f32;
         }
         let sway = match material.surface {
@@ -354,7 +361,17 @@ impl Renderer {
                 },
             ),
             cuts,
-            bumps: material.bump_scale.extend(0.0).extend(0.0),
+            bumps: material
+                .bump_scale
+                .extend(material.anisotropy)
+                .extend(material.fur.strands.max(0.0)),
+            fur: match material.has_fur() {
+                // The images of a shader file take the place of the one for hairs.
+                true => material
+                    .fur
+                    .numbers(shader.is_none() && material.fur_texture.is_some()),
+                false => [Vec4::ZERO; 4],
+            },
         };
         let has_numbers = shader.is_some_and(|(shader, _)| shader.whole.is_some());
         let besides = has_numbers.then(|| {

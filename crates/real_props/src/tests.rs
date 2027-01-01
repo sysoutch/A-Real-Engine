@@ -107,6 +107,58 @@ fn check(kind: PropKind) {
 }
 
 #[test]
+fn hair_has_four_looks_and_stays_below_hats() {
+    let usual = Figure::of(FigureKind::Person);
+    let all = [
+        Hair::Short,
+        Hair::Long,
+        Hair::Tail,
+        Hair::Curly,
+        Hair::Bob,
+        Hair::Bun,
+        Hair::Quiff,
+    ];
+    let count = |model: &Model| {
+        model
+            .meshes
+            .iter()
+            .map(|(_, mesh)| mesh.indices.len() / 3)
+            .sum()
+    };
+    for hair in all {
+        for hair_look in [
+            HairLook::Cartoon,
+            HairLook::Stylized,
+            HairLook::Realistic,
+            HairLook::LowPoly,
+        ] {
+            let figure = Figure {
+                hair,
+                hair_look,
+                ..usual
+            };
+            let [full, low] = [false, true].map(|low| figure.model(low));
+            let [many, few]: [usize; 2] = [&full, &low].map(count);
+            println!("{hair:?} {hair_look:?}: {many} and {few} triangles");
+            assert!(
+                few < 11_000 && many < 90_000,
+                "{hair:?} {hair_look:?} {many} {few}"
+            );
+            assert!(corners(&full).iter().all(|at| at.is_finite()));
+        }
+        // Nothing comes out at the top of a hat.
+        let [bare, covered] = [Hair::None, hair].map(|hair| {
+            let hat = Hat::Cap;
+            let model = Figure { hair, hat, ..usual }.model(false);
+            corners(&model)
+                .iter()
+                .fold(0.0f32, |high, at| high.max(at.y))
+        });
+        assert!((bare - covered).abs() < 0.01, "{hair:?} {bare} {covered}");
+    }
+}
+
+#[test]
 fn figures_have_bones_and_movements() {
     let hats = [Hat::Goggles, Hat::Cap, Hat::Straw, Hat::Pointed, Hat::None];
     let hair = [Hair::None, Hair::Short, Hair::Long, Hair::Tail, Hair::Curly];

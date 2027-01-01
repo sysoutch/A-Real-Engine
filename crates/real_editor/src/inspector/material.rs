@@ -7,6 +7,9 @@ use egui::{DragValue, Ui};
 use real_engine::prelude::*;
 use real_runtime::MaterialFile;
 
+/// How long hairs are when fur is switched on, in meters.
+const USUAL_HAIR: f32 = 0.04;
+
 pub(super) fn vec4_color(ui: &mut Ui, label: &str, color: &mut Vec4) {
     name(ui, label);
     let mut shown = color.to_array();
@@ -49,6 +52,8 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
         if matches!(file.surface, Surface::Lit | Surface::Toon) {
             maps(ui, file, images);
             transparency(ui, file);
+            strands(ui, file);
+            fur(ui, file, images);
         } else if let Some(help) = MaterialFile::texture_use(file.surface) {
             name(ui, "Texture").on_hover_text(help);
             texture_field(ui, "Texture", images, &mut file.texture);
@@ -444,6 +449,133 @@ fn transparency(ui: &mut Ui, file: &mut MaterialFile) {
     if file.surface == Surface::Lit {
         name(ui, "Unlit").on_hover_text("Ignores light and shadow, and always shows its own color");
         widgets::check(ui, &mut file.unlit);
+        ui.end_row();
+    }
+}
+
+/// Light along fine strands.
+fn strands(ui: &mut Ui, file: &mut MaterialFile) {
+    if file.surface == Surface::Lit && !file.unlit {
+        name(ui, "Anisotropy").on_hover_text(
+            "Light that shines along fine strands, as on hair, silk and brushed metal. The strands \
+             go down the texture",
+        );
+        ui.add(slider(&mut file.anisotropy, 0.0..=1.0).max_decimals(2));
+        ui.end_row();
+    }
+}
+
+/// Hairs that stand out from the surface.
+fn fur(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
+    let possible = file.surface == Surface::Lit
+        && file.transparency == Transparency::None
+        && file.shader.is_none()
+        && !file.unlit;
+    if !possible {
+        return;
+    }
+    name(ui, "Fur").on_hover_text(
+        "Hairs that stand out from the surface, drawn in layers. For animals, hats and rugs: \
+         it costs much more than a smooth surface",
+    );
+    let mut on = file.fur.is_there();
+    if widgets::check(ui, &mut on).changed() {
+        file.fur.length = if on { USUAL_HAIR } else { 0.0 };
+    }
+    ui.end_row();
+    if !on {
+        return;
+    }
+    let fur = &mut file.fur;
+    name(ui, "Fur length").on_hover_text("How long the longest hairs are, in centimeters");
+    let mut long = fur.length * 100.0;
+    if ui
+        .add(
+            slider(&mut long, 0.1..=30.0)
+                .logarithmic(true)
+                .max_decimals(1)
+                .suffix(" cm"),
+        )
+        .changed()
+    {
+        fur.length = long / 100.0;
+    }
+    ui.end_row();
+    name(ui, "Length map").on_hover_text(
+        "How long hairs are at each place: white is the full length, and black has none, such as \
+         around eyes",
+    );
+    texture_field(ui, "Length map", images, &mut file.fur_texture);
+    ui.end_row();
+    name(ui, "Density").on_hover_text("How many hairs stand side by side along a centimeter");
+    ui.add(
+        slider(&mut fur.density, 0.5..=30.0)
+            .logarithmic(true)
+            .max_decimals(1),
+    );
+    ui.end_row();
+    name(ui, "Strands").on_hover_text(
+        "For hair on heads: how long the hairs are that lie along the surface instead of standing \
+         up, in centimeters. They follow the texture downwards, so the mesh needs UVs in meters",
+    );
+    let mut strands = fur.strands * 100.0;
+    let field = slider(&mut strands, 0.0..=60.0)
+        .max_decimals(0)
+        .suffix(" cm");
+    if ui.add(field).changed() {
+        fur.strands = strands / 100.0;
+    }
+    ui.end_row();
+    name(ui, "Combed").on_hover_text(
+        "Which way the hairs are combed, along X, Y and Z of the object. Larger numbers let them \
+         lie flatter, and zeros let them stand up",
+    );
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let room = (ui.available_width() - 8.0) / 3.0;
+        for part in [&mut fur.lay.x, &mut fur.lay.y, &mut fur.lay.z] {
+            let field = DragValue::new(part).range(-1.0..=1.0).speed(0.01);
+            let size = egui::vec2(room.min(56.0), ui.spacing().interact_size.y);
+            ui.add_sized(size, field.max_decimals(2));
+        }
+    });
+    ui.end_row();
+    for (label, help, value) in [
+        (
+            "Hair thickness",
+            "At the roots. Hairs get thinner towards their tips",
+            &mut fur.thickness,
+        ),
+        (
+            "Curls",
+            "From straight to curly like a sheep",
+            &mut fur.curl,
+        ),
+        ("Tufts", "How much hairs lean together", &mut fur.tufts),
+        ("Hair wind", "How much wind moves them", &mut fur.wind),
+        (
+            "Hair shade",
+            "How dark it is between the hairs",
+            &mut fur.shade,
+        ),
+        ("Hair shine", "How much light they mirror", &mut fur.shine),
+        (
+            "Tip color",
+            "How much of the color below shows at the tips",
+            &mut fur.tips.w,
+        ),
+    ] {
+        name(ui, label).on_hover_text(help);
+        ui.add(slider(value, 0.0..=1.0).max_decimals(2));
+        ui.end_row();
+    }
+    if fur.tips.w > 0.0 {
+        name(ui, "Tips")
+            .on_hover_text("What the color is multiplied with at the tips of the hairs");
+        let mut color = fur.tips.truncate().to_array();
+        if ui.color_edit_button_rgb(&mut color).changed() {
+            fur.tips = Vec3::from(color).extend(fur.tips.w);
+        }
         ui.end_row();
     }
 }

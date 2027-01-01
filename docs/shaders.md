@@ -261,6 +261,36 @@ end
 `banner.wgsl` moves the corners of a plane that has many of them, and paints stripes with
 smooth edges.
 
+## Fur
+
+Fur is built in, without a shader file. In the Inspector of a material with the surface **Lit**, switch on
+**Fur**, or start with a copy of the ready-made materials `fur` and `fur curly`.
+
+![Balls with short, long and curly fur, a striped rug and a horse](https://arealengine.com/img/docs/fur.webp "Short, long, combed and curly fur. The rug has a length map that leaves its middle bare.")
+
+| Setting | What it does |
+| --- | --- |
+| **Fur length** | How long the longest hairs are |
+| **Length map** | An image that says how long they are at each place: white is the full length, black is bare, such as around eyes |
+| **Density** | Hairs side by side along a centimeter |
+| **Combed** | Which way the hairs lie, along X, Y and Z of the object. Zeros let them stand up |
+| **Curls**, **Tufts** | From straight to curly like a sheep, and how much hairs lean together |
+| **Strands** | For hair on heads: how long the hairs are that lie along the surface instead of standing up. They follow the texture downwards, so the mesh needs UVs in meters. Combing and curls change nothing then |
+| **Hair wind** | How much wind moves them |
+| **Hair shade**, **Hair shine** | How dark it is between them, and how much light they mirror |
+| **Tip color** | Another color towards the tips, as foxes and wolves have |
+
+The engine draws the surface several times, each time a little further out, and every layer only shows
+the hairs that go through it. That is called shell rendering. It works on every mesh, also without
+UVs, and on figures that move. Near the camera it costs much more than a smooth
+surface, and from afar hardly anything: fewer layers are drawn the smaller it is, and with lower quality. So use it for
+animals, hats and rugs, not for a whole meadow. That is what [grass](landscape.md) is for.
+
+The low-poly look shows no fur. Materials that are see-through, have holes or a shader file of their own have none
+either, and hairs do not throw a shadow: the surface below does.
+
+In Rust: `Material::lit(color).with_fur(Fur::new(0.04))`.
+
 ## What it costs
 
 A shader file is a program of its own, which is built when it is first seen. That takes a

@@ -867,10 +867,10 @@ pub(crate) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "material_set",
-        about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some(\"shaders/glass.wgsl\"), values: {\"fill\": 0.5, \"tint\": (0.8, 0.1, 0.1, 1.0)}, images: {\"dirt\": \"images/dirt.png\"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.",
+        about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some(\"shaders/glass.wgsl\"), values: {\"fill\": 0.5, \"tint\": (0.8, 0.1, 0.1, 1.0)}, images: {\"dirt\": \"images/dirt.png\"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. For fur on an animal, a hat or a rug: (fur: (length: 0.04)). Give a material to an object with object_change and the component MeshRenderer, field material.",
         input: r#""properties": {
             "material": {"type": "string", "description": "Such as materials/rock.material.ron, or just rock."},
-            "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, \"snow and ice\", toon or one of the project's."},
+            "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, fur, \"snow and ice\", toon or one of the project's."},
             "change": {"type": "string", "description": "As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0))."}
         }, "required": ["material"]"#,
         run: material_set,

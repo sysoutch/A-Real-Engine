@@ -504,6 +504,28 @@ pub fn pictures() -> Vec<Image> {
         .into()
 }
 
+/// How long the hairs of an animal are on each of its stuffs, for `Material::fur_texture`:
+/// short on the coat, and long where it has a mane.
+pub fn hairs() -> Image {
+    const SIDE: usize = 128;
+    let mut rgba = Vec::with_capacity(SIDE * SIDE * 4);
+    for at in 0..SIDE * SIDE {
+        let field = |at: usize| ((at * 2 + 1) * PICTURE / (SIDE * 2) / FIELD).min(2);
+        let long = match FIELDS[field(at / SIDE) * 3 + field(at % SIDE)] {
+            Stuff::Hair => 255,
+            Stuff::Fur => 90,
+            _ => 0,
+        };
+        rgba.extend([long, long, long, 255]);
+    }
+    Image {
+        width: SIDE as u32,
+        height: SIDE as u32,
+        rgba,
+        nearest: false,
+    }
+}
+
 /// Takes out of the pictures in a model what none of its parts shows, as each picture is
 /// a part of its file.
 pub fn keep_what_shows(model: &mut Model) {

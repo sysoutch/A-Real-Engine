@@ -152,7 +152,7 @@ pub fn people(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 20] = [
+pub const BUILTIN_MATERIALS: [&str; 22] = [
     "default",
     "water",
     "snow and ice",
@@ -173,6 +173,8 @@ pub const BUILTIN_MATERIALS: [&str; 20] = [
     "terrain",
     "terrain with beach",
     "rock",
+    "fur",
+    "fur curly",
 ];
 
 /// Boulders that come with the engine: their size and which one it is. They
@@ -341,6 +343,19 @@ fn builtin_material(name: &str) -> Material {
         "railway" => Material::railway(),
         "terrain" => Material::terrain(),
         "rock" => Material::rock(),
+        "fur" => Material::lit(srgb(0.72, 0.44, 0.22)).with_fur(Fur {
+            tufts: 0.5,
+            ..Fur::new(0.05)
+        }),
+        "fur curly" => Material::lit(srgb(0.93, 0.90, 0.83)).with_fur(Fur {
+            curl: 1.0,
+            density: 5.0,
+            thickness: 0.9,
+            tufts: 0.7,
+            shine: 0.05,
+            lay: Vec3::ZERO,
+            ..Fur::new(0.05)
+        }),
         "terrain with beach" => real_terrain::StartShape::Arch.material(),
         "path" => path(PathShape::Straight),
         "path bend" => path(PathShape::Bend),

@@ -121,6 +121,12 @@ impl Body {
         self.put(part.skin, mesh, weights, true);
     }
 
+    /// Adds a mesh that hangs on one bone.
+    pub fn mesh(&mut self, skin: Skin, mesh: Mesh, bone: usize) {
+        let weights = vec![weight(only(bone)); mesh.vertices.len()];
+        self.put(skin, mesh, weights, true);
+    }
+
     /// Adds turned and built things that hang on one bone.
     pub fn hard(&mut self, shape: Shape, bone: usize) {
         self.hard_by(shape, |_| only(bone));

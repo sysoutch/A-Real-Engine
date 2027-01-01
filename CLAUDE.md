@@ -201,6 +201,8 @@ cargo fmt --check
   `cargo run --example look_around -- <project> <pictures> "<name>=x,y,z>x,y,z <name>=own@1366x768/pixels"`.
 - The surfaces of vehicles and figures, which are drawn in `real_vehicles/src/picture.rs` and `real_props/src/figure/dress.rs`, on every kind from several sides, in both looks:
   `cargo run --example surfaces -- <folder> [name]...`.
+- Every hairstyle in its four looks, also below hats: `cargo run --example hair -- <folder> [style]...`.
+- Fur of every kind, near, far and in every quality: `cargo run --example fur -- --shot <folder>`, and `--time`. Its settings in the editor, and a scene for browsers: `cargo run --bin real_editor -- --shot <folder> fur`.
 - Swimming, climbing, riding and all gaits of the horse: `cargo run --example moves -- --shot <folder>`, and
   hands and feet that reach: the example `limbs`.
 - A hundred figures that find their way: `cargo run --example walkers -- --shot

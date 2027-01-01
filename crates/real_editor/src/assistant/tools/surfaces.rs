@@ -93,6 +93,17 @@ fn settings_of(file: &MaterialFile) -> String {
             kinds.join(", ")
         );
     }
+    if file.surface == Surface::Lit && file.shader.is_none() {
+        text += "anisotropy (0 to 1) lets light shine along fine strands that go down the texture, as on \
+                 hair, silk and brushed metal.\n";
+        text += "fur lets hairs grow out of it, for animals, hats and rugs: (length: 0.04) in meters, \
+                 density in hairs per centimeter, lay is which way they are combed (x, y, z, up to 1), \
+                 thickness, curl, tufts, wind, shade and shine from 0 to 1, and tips is what the color \
+                 is multiplied with at the tips and how much of that shows. fur_texture is an image \
+                 that says how long they are at each place, from black for none to white. Length 0 \
+                 takes the fur away. strands lets hairs of that length in meters lie along the UVs (in meters), \
+                 for hair on heads.\n";
+    }
     if matches!(
         file.surface,
         Surface::Lit | Surface::Toon | Surface::SnowIce
@@ -230,7 +241,11 @@ pub(super) fn material_set(context: &mut Context, arguments: &Value) -> Answer {
         let missing = unknown(change, &written(&new)?);
         // What is not set is left out of the file.
         let optional = |name: &String| {
-            name.ends_with("texture") || matches!(&**name, "shader" | "values" | "images")
+            name.ends_with("texture")
+                || matches!(
+                    &**name,
+                    "shader" | "values" | "images" | "fur" | "anisotropy"
+                )
         };
         let missing: Vec<String> = missing.into_iter().filter(|name| !optional(name)).collect();
         if !missing.is_empty() {

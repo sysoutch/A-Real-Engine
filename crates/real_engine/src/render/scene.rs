@@ -8,6 +8,7 @@ use glam::{IVec2, Mat2, Mat4, Vec2, Vec3, Vec4};
 
 use serde::{Deserialize, Serialize};
 
+use super::fur::Fur;
 use super::{Mesh, Shader, ShaderValue, Stencil};
 use crate::assets::{Assets, Handle};
 use crate::transform::Transform;
@@ -498,6 +499,9 @@ pub struct Material {
     /// How strong the bumps of `normal_texture` are across and down, multiplied with
     /// `params.z`. With -1 for down, green points down in the image instead of up.
     pub bump_scale: Vec2,
+    /// How much light shines along fine strands, as on hair, silk and brushed metal (anisotropic
+    /// highlights), from 0 to 1. The strands go down the image. For [`Surface::Lit`].
+    pub anisotropy: f32,
     /// Drawn over everything else, even what is in front of it. For
     /// [`Surface::Lit`] and [`Surface::Toon`].
     pub on_top: bool,
@@ -514,6 +518,11 @@ pub struct Material {
     /// The image has pictures from all around, see [`SpriteViews`](super::SpriteViews).
     /// The engine makes such materials itself.
     pub views: Option<[Vec4; 4]>,
+    /// Hairs that stand out from it. Only for solid materials of [`Surface::Lit`].
+    pub fur: Fur,
+    /// How long they are at each place: white for all of [`Fur::length`], black for none.
+    /// It takes the place of `height_texture`, and needs a material without `shader`.
+    pub fur_texture: Option<Handle<Image>>,
 }
 
 /// Surfaces rougher than this mirror nothing. Also in `shaders/reflections.wgsl`.
@@ -614,11 +623,14 @@ impl Material {
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
             bump_scale: Vec2::ONE,
+            anisotropy: 0.0,
             on_top: false,
             cuts: Vec::new(),
             depth_offset: Vec2::ZERO,
             stencil: None,
             views: None,
+            fur: Fur::NONE,
+            fur_texture: None,
         }
     }
 

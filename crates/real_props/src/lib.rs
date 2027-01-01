@@ -33,7 +33,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 pub use body::Body;
 pub use build::{Motion, Solid};
-pub use figure::{Bag, Figure, FigureKind, FigurePart, Hair, Hat};
+pub use figure::{Bag, Figure, FigureKind, FigurePart, Hair, HairLook, Hat};
 pub use figure::{HORSE_BODY, HORSE_PLACES};
 pub use recipe::{Axis, BuiltModel, Copies, Cut, ModelPart, ModelRecipe, PartGroup, PartShape};
 pub use shape::Skin;
@@ -672,6 +672,8 @@ pub struct Store {
     skins: [Option<[Handle<Material>; 2]>; SKINS],
     /// The same for figures, which wear cloth and leather where things are smooth.
     figure_skins: [Option<[Handle<Material>; 2]>; SKINS],
+    /// What is soft on animals, with hairs.
+    coat: Option<Handle<Material>>,
 }
 
 impl Store {
@@ -692,6 +694,16 @@ impl Store {
             _ => surface::shared(world, skin),
         };
         self.figure_skins[skin as usize] = Some(own);
+    }
+
+    /// The material for what is soft on an animal.
+    fn coat(&mut self, world: &mut World) -> Option<Handle<Material>> {
+        if self.coat.is_none() {
+            self.dress(world, Skin::Soft);
+            let [smooth, _] = self.figure_skins[Skin::Soft as usize]?;
+            self.coat = surface::hairy(world, smooth);
+        }
+        self.coat
     }
 
     fn built(&mut self, world: &mut World, key: Prop) -> Vec<Built> {

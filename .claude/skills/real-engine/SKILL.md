@@ -142,9 +142,9 @@ written as in a scene file, which is RON:
   `litter` (Usual, Grass, Flowers, Pebbles, Leaves, Mushrooms, Icicles, Crystals) and `tufts` for how much of it. The same
   toppings lie on Rock, Jetty, Raft, Ruin and IceBlock, and footsteps know them. Change `size` and never the scale, and set
   `join_left`, `join_right`, `join_front` or `join_back` where another block goes on side by side. Give a `RigidBody` to let one fall. Embers have no flame: add a fire effect and a light.
-- People and enemies: "Person", "Explorer", "Hiker", "Farmer", "Wizard", "Strong person", "Child", "Crab", "Horse", "Horse to ride" and "Spiky ball".
+- People and enemies: "Person", "Explorer", "Hiker", "Farmer", "Wizard", "Strong person", "Barber", "Child", "Crab", "Horse", "Horse to ride" and "Spiky ball".
   Change the component `Figure` (kind Person, Crab, Horse or Chaser, height, width, head, color, accent, hair
-  None/Short/Long/Tail/Curly, hair_color, hat None/Cap/Straw/Pointed/Goggles, hat_color, shirt, sleeves, trousers,
+  None/Short/Long/Tail/Curly/Bob/Bun/Quiff, hair_look Cartoon/Stylized/Realistic/LowPoly, hair_color, hat None/Cap/Straw/Pointed/Goggles, hat_color, shirt, sleeves, trousers,
   shoes, boots, vest, vest_color, scarf, scarf_color, bag None/Backpack/Satchel, bag_color, eyes, freckles). They bring their movements: an `AnimationPlayer` or `AnimationStates` on the same object
   has `model: "Person"` (Idle, Walk, Run, Jump, Cheer, Sit, Wave, Swim, Float, Climb, Ride), `model: "Crab"` (Idle, Walk, Snap) or
   `model: "Horse"` (Idle, Walk, Trot, Gallop, Jump, Graze). For a horse, `freckles` are spots, `accent` its socks, `hair_color` its mane, `vest`
@@ -543,11 +543,15 @@ not in the world. They have no `position` of the world.
 
 - `material_get` lists materials, or shows one with what its numbers mean.
 - `material_set` changes one, or makes a new one, also as a copy of a
-  built-in one (`from`: water, grass, bush, "snow and ice", toon, default).
+  built-in one (`from`: water, grass, bush, "snow and ice", toon, fur, "fur curly", default).
   Colors are linear, not sRGB.
 - For a cartoon look, give things copies of `toon`, "toon smooth", "toon bands",
   "toon dots" or "toon hatching" in their own colors, and plants `toon: true`.
   The field `outline` draws a line around things, also with ordinary materials.
+- `anisotropy` (0 to 1) of an ordinary material lets light run across fine strands that go down the texture: hair, silk, brushed metal.
+- Fur for animals, hats and rugs: the field `fur` of an ordinary material (surface Lit), such as
+  `fur: (length: 0.04, density: 8, curl: 0, tufts: 0.3, lay: (0, -0.5, 0))`. `lay` is which way it is combed. `strands: 0.3` lets hairs of that length lie along the UVs (in meters), for hair on heads. An image
+  `fur_texture` keeps places bare (black). It costs much more than a smooth surface, so not for a whole landscape.
 - `texture_set` draws textures for ground, walls and floors (grass, dirt, sand, snow, ice, lava, bricks, stone, planks,
   tiles and more) with normal, surface and height maps and a material, and puts them on an `object`. `texture_get`
   lists the kinds, looks (Realistic, Stylized, LowPoly, PixelArt) and covers (moss, snow, plaster and so on). Use the

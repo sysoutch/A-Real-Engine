@@ -45,6 +45,23 @@ pub struct MaterialFile {
     /// A line around the object: color and width.
     #[serde(skip_serializing_if = "no_outline")]
     pub outline: Vec4,
+    /// How much light shines along fine strands.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub anisotropy: f32,
+    /// Hairs that stand out from it.
+    #[serde(skip_serializing_if = "no_fur")]
+    pub fur: Fur,
+    /// How long they are at each place, from black for none to white.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fur_texture: Option<String>,
+}
+
+fn is_zero(number: &f32) -> bool {
+    *number == 0.0
+}
+
+fn no_fur(fur: &Fur) -> bool {
+    !fur.is_there()
 }
 
 fn is_once(repeat: &Vec2) -> bool {
@@ -107,6 +124,9 @@ impl MaterialFile {
             unlit: material.unlit,
             on_top: material.on_top,
             outline: material.outline,
+            anisotropy: material.anisotropy,
+            fur: material.fur,
+            fur_texture: name(material.fur_texture),
         }
     }
 
@@ -126,6 +146,7 @@ impl MaterialFile {
             &self.surface_texture,
             &self.emissive_texture,
             &self.height_texture,
+            &self.fur_texture,
         ];
         let named = named.into_iter().flatten().chain(self.images.values());
         for name in named {
@@ -154,6 +175,7 @@ impl MaterialFile {
             uv: Vec4::new(self.repeat.x, self.repeat.y, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
             bump_scale: Vec2::ONE,
+            anisotropy: self.anisotropy,
             on_top: self.on_top,
             cuts: Vec::new(),
             depth_offset: Vec2::ZERO,
@@ -178,6 +200,8 @@ impl MaterialFile {
             unlit: self.unlit,
             tone_mapped: false,
             outline: self.outline,
+            fur: self.fur,
+            fur_texture: image(&self.fur_texture),
         }
     }
 

@@ -615,6 +615,7 @@ fn can_be_joined(material: &Material) -> bool {
         // Leaves sway around the foot of their own tree.
         && !(material.color2.w > 0.0 && material.transparency != Transparency::None)
         && material.outline.w == 0.0
+        && !material.has_fur()
         // The pattern of a cartoon's shade begins at the foot of each thing.
         && !(material.surface == Surface::Toon && material.extra.y > 0.5)
 }

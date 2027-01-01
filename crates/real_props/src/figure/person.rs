@@ -9,7 +9,7 @@ use real_engine::prelude::*;
 use super::body::{between, only, rise, Body, Part, Shares};
 use super::dress::{Lay, Stuff};
 use super::field::{ball, cut, egg, join, limb, slab, touch};
-use super::{wear, Bag, Figure, Hair, Hat};
+use super::{hair, wear, Bag, Figure, Hair, Hat};
 use crate::shape::{noise, Shape, Skin};
 
 /// How tall the description is, up to the top of a cap.
@@ -255,7 +255,7 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
         return body;
     }
     face(&mut body, figure);
-    hair(&mut body, figure);
+    hair::build(&mut body, figure);
     hat(&mut body, figure);
     clothes(&mut body, figure);
     arms(&mut body, figure);
@@ -427,168 +427,6 @@ pub fn scalp(at: Vec3) -> f32 {
         Vec3::new(0.0, 1.580, 0.020),
         Vec3::new(0.284, 0.284, 0.270),
     )
-}
-
-fn hair(body: &mut Body, figure: &Figure) {
-    if figure.hair == Hair::None {
-        return;
-    }
-    let has_hat = !matches!(figure.hat, Hat::None | Hat::Goggles);
-    let seed = figure.seed as f32 * 3.7;
-    // Locks that fall over the forehead.
-    let mut dice = real_engine::dice::Dice::new(figure.seed ^ 0x4A1);
-    let part_at = if dice.roll() < 0.5 { -0.07 } else { 0.07 };
-    let locks: Vec<[(Vec3, f32); 2]> = (0..7)
-        .map(|lock| {
-            let part = lock as f32 / 6.0 * 2.0 - 1.0;
-            let from = Vec3::new(part_at * 0.6, 1.830, -0.030);
-            let turn = part * 1.15;
-            let end = Vec3::new(turn.sin() * 0.262, 0.0, -turn.cos() * 0.250);
-            let down = 1.700 - 0.055 * part.abs() - dice.between(0.0, 0.035);
-            [(from, 0.050), (end.with_y(down), 0.030)]
-        })
-        .collect();
-    // Over the top they lie on each other from the front to the back, and
-    // their ends stand off.
-    let on_head = |back: f32, aside: f32, out: f32| {
-        let way = Vec3::new(
-            aside.sin(),
-            back.cos() * aside.cos(),
-            back.sin() * aside.cos(),
-        );
-        Vec3::new(0.0, 1.585, 0.020) + way * Vec3::new(0.262, 0.262, 0.250) * out
-    };
-    let tufts: Vec<[(Vec3, f32); 2]> = [(-0.42, 3, 0.36), (0.02, 4, 0.34), (0.46, 3, 0.40)]
-        .into_iter()
-        .flat_map(|(back, count, apart)| {
-            (0..count).map(move |tuft| (back, (tuft as f32 - (count - 1) as f32 * 0.5) * apart))
-        })
-        .flat_map(|(back, aside)| {
-            let back = back + dice.about(0.08);
-            let side = aside + part_at * 0.8 + dice.about(0.06);
-            let long = dice.between(0.40, 0.54);
-            let turn = aside * 0.35 + part_at * 2.0;
-            let foot = (on_head(back, side, 0.93), 0.052);
-            let bend = (on_head(back + long * 0.6, side + turn * 0.6, 1.00), 0.046);
-            let tip = on_head(back + long, side + turn, dice.between(1.14, 1.22));
-            [[foot, bend], [bend, (tip, 0.010)]]
-        })
-        .collect();
-    // Balls all over the head for curls.
-    let curls: Vec<Vec3> = (0..46)
-        .map(|index| {
-            let up = 1.0 - (index as f32 + 0.5) / 46.0 * 1.45;
-            let turn = index as f32 * 2.399_963 + seed;
-            let out = (1.0 - up * up).max(0.0).sqrt();
-            let way = Vec3::new(out * turn.cos(), up, out * turn.sin());
-            Vec3::new(0.0, 1.585, 0.020) + way * Vec3::new(0.262, 0.262, 0.250)
-        })
-        .collect();
-    let style = figure.hair;
-    let distance = |at: Vec3| {
-        let side = mirrored(at);
-        let strands = 0.007 * ((at.x * 60.0 + at.y * 8.0 + seed).sin() + noise(at * 14.0));
-        let mut far = scalp(at) + strands;
-        // Free for the face, the ears and the neck.
-        let open = egg(
-            at,
-            Vec3::new(0.0, 1.455, -0.270),
-            Vec3::new(0.232, 0.235, 0.235),
-        );
-        far = cut(far, open, 0.03);
-        far = cut(far, ball(side, Vec3::new(0.300, 1.475, 0.0), 0.085), 0.03);
-        far = join(far, 1.0, 0.0).max(1.385 + 0.10 * (-at.z * 4.0).max(0.0) - at.y);
-        match style {
-            Hair::Curly => {
-                for curl in &curls {
-                    let is_free = curl.z > -0.10 || curl.y > 1.70;
-                    if is_free {
-                        far = join(far, ball(at, *curl, 0.072), 0.02);
-                    }
-                }
-            }
-            Hair::Long | Hair::Short | Hair::Tail => {
-                if !has_hat {
-                    for [from, to] in &locks {
-                        far = join(far, limb(at, *from, *to), 0.022);
-                    }
-                    for [from, to] in &tufts {
-                        far = join(far, limb(at, *from, *to), 0.014);
-                    }
-                }
-            }
-            Hair::None => {}
-        }
-        if style == Hair::Long {
-            // Down to the shoulders, around the neck.
-            let fall = egg(
-                at,
-                Vec3::new(0.0, 1.400, 0.085),
-                Vec3::new(0.268, 0.310, 0.180),
-            );
-            let fall = cut(
-                fall,
-                egg(
-                    at,
-                    Vec3::new(0.0, 1.36, -0.19),
-                    Vec3::new(0.20, 0.34, 0.235),
-                ),
-                0.03,
-            );
-            let sides = limb(
-                side,
-                (Vec3::new(0.248, 1.60, -0.02), 0.052),
-                (Vec3::new(0.225, 1.25, -0.02), 0.030),
-            );
-            far = join(far, join(fall, sides, 0.05) + strands, 0.03);
-        }
-        if style == Hair::Tail {
-            let knot = ball(at, Vec3::new(0.0, 1.640, 0.305), 0.052);
-            let high = limb(
-                at,
-                (Vec3::new(0.0, 1.640, 0.330), 0.050),
-                (Vec3::new(0.0, 1.480, 0.425), 0.078),
-            );
-            let low = limb(
-                at,
-                (Vec3::new(0.0, 1.480, 0.425), 0.078),
-                (Vec3::new(0.0, 1.240, 0.395), 0.018),
-            );
-            far = join(
-                join(far, knot, 0.02),
-                join(high, low, 0.03) + strands,
-                0.012,
-            );
-        }
-        if has_hat {
-            far = far.max(at.y - 1.700 - 0.1 * at.z);
-        }
-        far
-    };
-    let color = figure.hair_color;
-    let has_tail = style == Hair::Tail;
-    body.dress(Stuff::Hair, move |at: Vec3| {
-        match has_tail && at.z > 0.325 {
-            true => Lay::Around {
-                from: Vec3::new(0.0, 1.700, 0.350),
-                to: Vec3::new(0.0, 1.240, 0.400),
-                radius: 0.070,
-            },
-            false => wound(0.27)(at),
-        }
-    });
-    body.soft(Part {
-        skin: Skin::Soft,
-        low: Vec3::new(-0.36, 1.08, -0.34),
-        high: Vec3::new(0.36, 1.94, 0.52),
-        cell: body.cell(0.025, 0.075),
-        distance,
-        color: |at: Vec3, normal: Vec3| {
-            let strand = 0.5 + 0.5 * (at.x * 60.0 + at.y * 8.0 + seed).sin();
-            color * (0.80 + 0.28 * strand + 0.16 * normal.y.max(0.0))
-        },
-        weigh: |_| only(2),
-    });
 }
 
 fn hat(body: &mut Body, figure: &Figure) {

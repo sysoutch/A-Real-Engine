@@ -51,7 +51,7 @@ pub mod prelude {
     pub use crate::render::{
         show_mesh, srgb, AllTriangles, AlwaysDrawn, ArtStyle, Ascii, Billboard, Billboards, Camera,
         Culling, DayTime, Detail, DirectionalLight, DrawOrder, DrawTurn, Drawing, EdgeBlend,
-        Environment, Fake3dShown, FineGround, FogShape, FrameStats, FullShadow, Image,
+        Environment, Fake3dShown, FineGround, FogShape, FrameStats, FullShadow, Fur, Image,
         ImageCompression, Layers, Light2d, Light2dKind, Line, Lines, Look, LookPreset, LowPoly,
         Material, Mesh, MeshRenderer, MirroredColors, MirroredPicture, NoShadow, NormalImages,
         OnlyShadow, Overlay, OverlayQuad, OwnLight, PathEdge, PathPlaces, PathShape, PictureCamera,

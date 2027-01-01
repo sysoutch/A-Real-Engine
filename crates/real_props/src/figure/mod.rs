@@ -5,6 +5,7 @@ mod chaser;
 mod crab;
 pub(crate) mod dress;
 mod field;
+mod hair;
 mod horse;
 mod moves;
 mod person;
@@ -64,6 +65,26 @@ pub enum Hair {
     /// Tied together at the back.
     Tail,
     Curly,
+    /// To the chin, with a fringe.
+    Bob,
+    /// In a knot on top of the head.
+    Bun,
+    /// A large wave over the forehead.
+    Quiff,
+}
+
+/// What locks of hair are made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum HairLook {
+    /// Large, smooth locks that end in points.
+    #[default]
+    Cartoon,
+    /// Many strips with painted strands on them.
+    Stylized,
+    /// Single hairs that lie along thin locks, drawn in layers like fur.
+    Realistic,
+    /// Few flat sides. The low-poly look of a game shows all hair like that.
+    LowPoly,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -118,6 +139,7 @@ pub struct Figure {
     /// Spikes, tips and the belly. People do not have any.
     pub accent: Vec3,
     pub hair: Hair,
+    pub hair_look: HairLook,
     pub hair_color: Vec3,
     pub hat: Hat,
     pub hat_color: Vec3,
@@ -160,6 +182,8 @@ struct FigureFile {
     accent: Option<Vec3>,
     #[serde(deserialize_with = "given")]
     hair: Option<Hair>,
+    #[serde(deserialize_with = "given")]
+    hair_look: Option<HairLook>,
     #[serde(deserialize_with = "given")]
     hair_color: Option<Vec3>,
     #[serde(deserialize_with = "given")]
@@ -208,6 +232,7 @@ impl From<FigureFile> for Figure {
             color: file.color.unwrap_or(usual.color),
             accent: file.accent.unwrap_or(usual.accent),
             hair: file.hair.unwrap_or(usual.hair),
+            hair_look: file.hair_look.unwrap_or(usual.hair_look),
             hair_color: file.hair_color.unwrap_or(usual.hair_color),
             hat: file.hat.unwrap_or(usual.hat),
             hat_color: file.hat_color.unwrap_or(usual.hat_color),
@@ -255,6 +280,7 @@ impl Figure {
             color: color.into(),
             accent: accent.into(),
             hair: Hair::Short,
+            hair_look: HairLook::Cartoon,
             hair_color: either(
                 Vec3::new(0.040, 0.020, 0.014),
                 Vec3::new(0.070, 0.026, 0.016),
@@ -640,6 +666,10 @@ fn build_entity(world: &mut World, entity: Entity) {
         store.dress(world, *skin);
     }
     let skins = store.figure_skins;
+    let coat = match figure.kind {
+        FigureKind::Horse => store.coat(world),
+        _ => None,
+    };
     world.insert_resource(store);
     register(world, &figure);
     let size = Transform::default().with_scale(Vec3::splat(figure.scale()));
@@ -667,6 +697,7 @@ fn build_entity(world: &mut World, entity: Entity) {
         let Some([look, plain_look]) = skins[skin as usize] else {
             continue;
         };
+        let look = coat.filter(|_| skin == Skin::Soft).unwrap_or(look);
         world.spawn((
             Name::new(format!("{skin:?}")),
             MeshRenderer {

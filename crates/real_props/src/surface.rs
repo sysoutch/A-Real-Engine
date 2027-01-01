@@ -9,7 +9,7 @@ use real_engine::dice::Dice;
 use real_engine::model::ModelMaterial;
 use real_engine::prelude::*;
 
-use crate::shape::Skin;
+use crate::shape::{Skin, HAIR_COLUMNS};
 
 /// Along the grain and across it.
 const SIZE: usize = 512;
@@ -578,6 +578,54 @@ pub fn rock() -> Vec<Image> {
     drawn(draw, 1.5)
 }
 
+/// Strips with strands, from their roots at the top to their ends. What is between the
+/// strands can be seen through.
+fn hair() -> Vec<Image> {
+    const STRANDS: usize = 17;
+    let mut dice = Dice::new(61);
+    let wide = SIZE / HAIR_COLUMNS;
+    let mut light = vec![0.5f32; SIZE * SIZE];
+    let mut alpha = vec![0.0f32; SIZE * SIZE];
+    for column in 0..HAIR_COLUMNS {
+        for strand in 0..STRANDS {
+            let middle = (strand as f32 + 0.5 + dice.about(0.4)) / STRANDS as f32;
+            let (sway, phase) = (dice.between(0.004, 0.022), dice.between(0.0, TAU));
+            let drift = dice.about(0.05);
+            // Those in the middle are the longest, so a strip ends in a tip.
+            let end = 1.0 - (middle * 2.0 - 1.0).powi(2) * 0.35 - dice.between(0.0, 0.22);
+            let (own, thick) = (dice.between(0.72, 1.0), dice.between(0.036, 0.060));
+            for row in 0..SIZE {
+                let v = (row as f32 + 0.5) / SIZE as f32;
+                let left = ((end - v) / 0.16).clamp(0.0, 1.0);
+                let half = thick * left.sqrt();
+                let at = 0.5
+                    + (middle - 0.5) * (1.0 - 0.80 * v * v * v)
+                    + sway * (v * 7.0 + phase).sin()
+                    + drift * v;
+                for x in 0..wide {
+                    let off = ((x as f32 + 0.5) / wide as f32 - at).abs() / half.max(1e-4);
+                    if off < 1.0 {
+                        let place = row * SIZE + column * wide + x;
+                        let round = (1.0 - off * off).sqrt();
+                        light[place] = light[place].max(own * (0.72 + 0.28 * round));
+                        alpha[place] = alpha[place].max((round * 1.6).min(1.0));
+                    }
+                }
+            }
+        }
+    }
+    let rgba = light.iter().zip(&alpha).flat_map(|(light, alpha)| {
+        let gray = (light * 255.0) as u8;
+        [gray, gray, gray, (alpha * 255.0) as u8]
+    });
+    vec![Image {
+        width: SIZE as u32,
+        height: SIZE as u32,
+        rgba: rgba.collect(),
+        nearest: false,
+    }]
+}
+
 type Drawn = fn() -> Vec<Image>;
 
 /// The name of a skin's pictures, and what draws them.
@@ -592,6 +640,7 @@ fn drawing(skin: Skin) -> Option<(&'static str, Drawn)> {
         Skin::Boulders => Some(("Boulders", boulders)),
         Skin::Paving => Some(("Paving", paving)),
         Skin::Boards => Some(("Boards", boards)),
+        Skin::Hair => Some(("Hair", hair)),
         _ => None,
     }
 }
@@ -625,9 +674,27 @@ fn material(skin: Skin, low: bool) -> Material {
         (Skin::Stone | Skin::Rock | Skin::Bricks | Skin::Boulders | Skin::Paving, _) => (0.0, 0.86),
         (Skin::Iron, _) => (0.62, 0.46),
         (Skin::Paint, _) => (0.0, 0.34),
-        (Skin::Soft, _) => (0.0, 0.92),
+        (Skin::Soft | Skin::Hair | Skin::Strands, _) => (0.0, 0.92),
     };
     let mut material = Material::lit(Vec4::ONE).metallic_roughness(metal, rough);
+    if skin == Skin::Hair && !low {
+        material.transparency = Transparency::Cutout(0.32);
+        material.anisotropy = 0.8;
+    }
+    if skin == Skin::Strands && !low {
+        material.anisotropy = 0.8;
+        material.fur = Fur {
+            density: 13.0,
+            thickness: 0.8,
+            tufts: 0.5,
+            shade: 0.45,
+            shine: 0.5,
+            strands: 0.32,
+            lay: Vec3::ZERO,
+            wind: 0.0,
+            ..Fur::new(0.006)
+        };
+    }
     if skin == Skin::Glow {
         material.emissive = Vec3::new(0.95, 0.135, 0.008);
     }
@@ -715,6 +782,25 @@ pub fn saved_figure(
     saved.normal_texture = Some(first + 1);
     saved.surface_texture = Some(first + 2);
     (name, saved)
+}
+
+/// The longest hairs of an animal, in meters on one that is a meter high.
+const LONGEST_HAIR: f32 = 0.022;
+
+/// The same material with hairs, for animals.
+pub fn hairy(world: &mut World, smooth: Handle<Material>) -> Option<Handle<Material>> {
+    let mut own = world.resource::<Assets<Material>>().get(smooth)?.clone();
+    let long = crate::figure::dress::hairs();
+    own.fur_texture = Some(world.resource_mut::<Assets<Image>>().add(long));
+    own.fur = Fur {
+        density: 7.0,
+        lay: Vec3::new(0.0, -0.75, 0.35),
+        tufts: 0.35,
+        shade: 0.45,
+        wind: 0.05,
+        ..Fur::new(LONGEST_HAIR)
+    };
+    Some(world.resource_mut::<Assets<Material>>().add(own))
 }
 
 /// Like [`shared`], for figures. `other` are the materials of other parts with the same

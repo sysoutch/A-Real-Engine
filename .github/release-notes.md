@@ -31,6 +31,15 @@
 - Cars, airplanes and ships have real surfaces: paint with fine flakes, tires with a tread, brushed metal, seats, planks and sail cloth
 - Figures wear woven cloth, denim, knitwear and leather, hair has strands, and horses have fur. Your colors stay as they are
 
+**Fur**
+- Animals, hats and rugs with fur: short, long, combed or curly, with tips in another color, moved by the wind. Switch it on in the Inspector of a material
+- Horses have a short coat and a mane with hairs
+
+**Hair**
+- Hair for people in the look you want: smooth cartoon locks, stylized strands, realistic hair drawn in layers like fur, or low poly
+- New hairstyles: a quiff, a bob and a bun. Hair stays below hats and goggles
+- Materials can let light run across fine strands (anisotropy), for hair, silk and brushed metal
+
 **Playing together**
 - "Relay only" in the settings of a project: players never see each other's network address (IP), because everything goes over a relay (TURN)
 - Players whose network lets nobody through directly can take part once the lobby has a relay, also where only encrypted connections (TLS) get out

@@ -22,6 +22,7 @@ macro_rules! base {
             include_str!("depth.wgsl"),
             include_str!("surfaces/lines.wgsl"),
             include_str!("surfaces/lit.wgsl"),
+            include_str!("surfaces/fur.wgsl"),
             include_str!("surfaces/views.wgsl"),
             include_str!("surfaces/toon.wgsl"),
             include_str!("surfaces/water.wgsl"),

@@ -62,7 +62,8 @@ fn simple(in: Varyings, front: bool, base: vec3<f32>, glow: vec3<f32>) -> vec3<f
 
 @fragment
 fn fs_lit_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
+    var base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
+    base = vec4<f32>(base.rgb * below_fur(in.uv, in.world), base.a);
     if (material.options.x > 0.0 && base.a < material.options.x) || is_cut(in.world) {
         discard;
     }

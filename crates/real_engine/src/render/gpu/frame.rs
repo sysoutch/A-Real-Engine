@@ -543,8 +543,12 @@ impl Renderer {
     /// Shows the shape of things instead of their materials.
     fn show_as(&mut self, world: &World, mode: ViewMode, views: &mut [View]) {
         for view in views {
-            view.opaque
-                .retain(|draw| !matches!(draw.pipeline, Pipeline::Outline { .. }));
+            view.opaque.retain(|draw| {
+                !matches!(
+                    draw.pipeline,
+                    Pipeline::Outline { .. } | Pipeline::Fur { .. }
+                )
+            });
             for draw in view.opaque.iter_mut().chain(&mut view.blended) {
                 if let Pipeline::Mesh(look) = &mut draw.pipeline {
                     look.view = mode;

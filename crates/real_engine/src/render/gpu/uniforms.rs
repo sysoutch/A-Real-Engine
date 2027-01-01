@@ -93,6 +93,8 @@ pub(super) struct MaterialUniform {
     pub(super) cuts: [Vec4; Material::MOST_CUTS],
     /// X and Y are how strong the bumps of its image are across and down.
     pub(super) bumps: Vec4,
+    /// See `Fur::numbers`.
+    pub(super) fur: [Vec4; 4],
 }
 
 #[repr(C)]

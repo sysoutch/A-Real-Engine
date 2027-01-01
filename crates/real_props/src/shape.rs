@@ -42,6 +42,10 @@ pub enum Skin {
     Paving,
     /// Boards side by side.
     Boards,
+    /// Strips with strands of hair on them.
+    Hair,
+    /// Locks covered with hairs, drawn in layers like fur.
+    Strands,
 }
 
 impl Skin {
@@ -54,7 +58,7 @@ impl Skin {
     }
 }
 
-pub const SKINS: usize = 15;
+pub const SKINS: usize = 17;
 
 /// In the order of their numbers.
 pub const ALL: [Skin; SKINS] = [
@@ -73,7 +77,12 @@ pub const ALL: [Skin; SKINS] = [
     Skin::Boulders,
     Skin::Paving,
     Skin::Boards,
+    Skin::Hair,
+    Skin::Strands,
 ];
+
+/// How many kinds of strips are beside each other in the picture of hair.
+pub const HAIR_COLUMNS: usize = 4;
 
 /// How many meters one of the drawn pictures covers.
 const PICTURE: f32 = 1.0;

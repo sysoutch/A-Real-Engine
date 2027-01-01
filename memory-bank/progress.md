@@ -3,6 +3,24 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-01: Hair
+
+- Taskitty 430, `real_props/src/figure/hair.rs`. A hairstyle is a list of locks, which are lines over the head, and `Figure.hair_look` says what each becomes: Cartoon (one smooth shape that ends in a point, the usual one),
+  Stylized (strips with strands on them), Realistic (thin locks with hairs in layers, the fur approach) or LowPoly (few flat sides, which the low-poly look of a game always shows). New styles: Bob, Bun, Quiff. The object "Barber".
+- Hairs of fur can lie along the surface and follow its image (`Fur.strands`), and materials have `anisotropy`: light that runs across strands, after Kajiya and Kay. Both are in the Inspector and the assistant's tools.
+- Below hats only what comes out shows, and goggles press the hair down. A figure saved as `.glb` has the realistic locks without their hairs, as glTF knows no fur.
+- Pictures of everything: the example `hair`.
+
+## 2027-01-01: Fur
+
+- Taskitty 429. A material with the surface Lit can have fur (`Material.fur`, `render/fur.rs`, `shaders/surfaces/fur.wgsl`): length, density, thickness, which way it is combed, curls, tufts, wind, shade, shine and a color at the tips,
+  and an image that says how long it is at each place. It is drawn in layers over the mesh (shells). Hairs grow in cells of space over the mesh at rest, so it needs no UVs, has no seams and stays in place on figures that move.
+- The number of layers follows the size on the screen and the quality, mirror images get half. From afar, fewer and thicker hairs stand for many, and they melt into one color, so nothing glitters. No fur in the low-poly look,
+  on see-through things and with a shader file. Hairs throw no shadow and are not in the scene depth.
+- Ready-made materials `fur` and `fur curly`, settings in the Inspector, a word about it in the assistant's tools. Horses have a short coat and hairs on mane and tail. A horse saved as `.glb` has none, as glTF knows no fur.
+- Checked: the example `fur` from near, afar and in every quality; the Inspector with the mouse in three sizes (`--shot <folder> fur`), played in the editor. RTX 3090 at 1600 by 900: a screen full of fur takes 2 to 4 ms more, from afar 0.2 ms.
+- Not checked: a weak computer, a real phone.
+
 ## 2027-01-01: Surfaces for vehicles and figures
 
 - Taskitty 426. Cars, planes, ships and figures had only colors at their corners and looked like plastic. Now paint has fine flakes and some dust low down, tires a tread and side walls, and there is

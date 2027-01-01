@@ -193,6 +193,16 @@ impl Look {
         })
     }
 
+    /// The program for its hairs. None if its shader file moves the corners, because they
+    /// would stay where they were.
+    pub fn fur(&self) -> Option<Pipeline> {
+        (!self.bends() && self.own != Own::Broken).then_some(Pipeline::Fur {
+            skinned: self.skinned,
+            mirrored: self.mirrored,
+            double_sided: self.double_sided,
+        })
+    }
+
     /// How many vectors its program reads for every corner of the mesh.
     pub fn extras(&self) -> usize {
         match self.own {
@@ -336,6 +346,12 @@ pub(super) enum Pipeline {
         skinned: bool,
         mirrored: bool,
     },
+    /// Hairs on a thing, in layers, see `fur.rs`.
+    Fur {
+        skinned: bool,
+        mirrored: bool,
+        double_sided: bool,
+    },
     Sprite,
     /// A block of a map, see [`TileBlock`](super::TileBlock).
     Tiles,
@@ -417,6 +433,7 @@ impl Pipeline {
             self,
             Self::Mesh(_)
                 | Self::Outline { .. }
+                | Self::Fur { .. }
                 | Self::Shadow { .. }
                 | Self::Depth { .. }
                 | Self::OwnDepth { .. }
@@ -476,6 +493,7 @@ impl Pipeline {
             Self::Mesh(look) => look.view == ViewMode::Material,
             Self::Sprite
             | Self::Tiles
+            | Self::Fur { .. }
             | Self::Outline { .. }
             | Self::Billboard { .. }
             | Self::Sky
@@ -923,6 +941,13 @@ impl Maker {
                 };
                 (&self.main, buffers, vertex, Some("fs_outline"))
             }
+            Pipeline::Fur { skinned, .. } => {
+                let (buffers, vertex) = match skinned {
+                    true => (Buffers::Skinned, "vs_fur_skinned"),
+                    false => (Buffers::Mesh, "vs_fur"),
+                };
+                (&self.main, buffers, vertex, Some("fs_fur"))
+            }
             Pipeline::Sprite => (&self.main, Buffers::Sprite, "vs_sprite", Some("fs_sprite")),
             Pipeline::Tiles => (&self.main, Buffers::Sprite, "vs_tiles", Some("fs_tiles")),
             Pipeline::Billboard { .. } => (
@@ -1127,7 +1152,11 @@ impl Maker {
             pipeline,
             Pipeline::Depth { objects: true, .. } | Pipeline::OwnDepth { objects: true, .. }
         );
-        let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
+        let cutout = match pipeline {
+            Pipeline::Mesh(look) => look.blend == Blend::Cutout,
+            Pipeline::Fur { .. } => true,
+            _ => false,
+        };
         let covers = matches!(pipeline, Pipeline::Mesh(look) if look.covers);
         let Parts {
             layout,
@@ -1190,6 +1219,11 @@ impl Maker {
             ),
             // Its near side is what is left out.
             Pipeline::Outline { mirrored, .. } => (true, !mirrored),
+            Pipeline::Fur {
+                mirrored,
+                double_sided,
+                ..
+            } => (!double_sided, mirrored),
             _ => (false, false),
         };
         let targets = [Some(wgpu::ColorTargetState {
@@ -1250,6 +1284,7 @@ impl Maker {
                     Pipeline::Mesh(_) if solid || covers => wgpu::CompareFunction::LessEqual,
                     Pipeline::Mesh(_)
                     | Pipeline::Outline { .. }
+                    | Pipeline::Fur { .. }
                     | Pipeline::Shadow { .. }
                     | Pipeline::Depth { .. }
                     | Pipeline::OwnDepth { .. } => wgpu::CompareFunction::Less,

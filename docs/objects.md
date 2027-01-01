@@ -132,7 +132,8 @@ spikes that hides behind an iron mask.
 | `height` | In meters |
 | `width`, `head` | How stout someone is and how large the head is. Usual is 1. For a crab, `head` is the size of its claws |
 | `color`, `accent` | Skin or shell, and spikes or belly |
-| `hair`, `hair_color` | `None`, `Short`, `Long`, `Tail` or `Curly` |
+| `hair`, `hair_color` | `None`, `Short`, `Long`, `Tail`, `Curly`, `Bob`, `Bun` or `Quiff` |
+| `hair_look` | What the hair is made of: `Cartoon`, `Stylized`, `Realistic` or `LowPoly`, see below |
 | `hat`, `hat_color` | `None`, `Cap`, `Straw`, `Pointed` or `Goggles`, whose glasses get the color |
 | `eyes`, `freckles` | The color of the eyes, and spots on nose and cheeks |
 | `shirt`, `sleeves`, `trousers`, `shoes` | Colors, and long sleeves |
@@ -156,6 +157,20 @@ Figures have bones and bring their movements. Add an `AnimationPlayer` or
 `Person` knows `Idle`, `Walk`, `Run`, `Jump`, `Cheer`, `Sit`, `Wave`, `Swim`, `Float`, `Climb`
 and `Ride`. `Crab` knows `Idle`, `Walk` and `Snap`, and `Horse` knows `Idle`, `Walk`, `Trot`,
 `Gallop`, `Jump` and `Graze`.
+
+Every hairstyle comes in four looks:
+
+![A quiff with smooth locks, with strips, with single hairs and with flat sides](https://arealengine.com/img/docs/hair.webp "The same hairstyle: cartoon, stylized, realistic and low poly")
+
+- `Cartoon`: large, smooth locks that end in points. It is the usual one, and the fastest after low poly.
+- `Stylized`: many strips with painted strands on them (hair cards). Light runs across them in a
+  band, as on real hair.
+- `Realistic`: single hairs along thin locks, drawn in layers like [fur](shaders.md#fur). It costs the
+  most, so keep it for figures one sees up close.
+- `LowPoly`: the same locks with few flat sides. The low-poly look of a game shows all hair like that.
+
+Your own models can have that band of light too: **Anisotropy** in the Inspector of a material
+with the surface **Lit**. The strands go down the texture. It also suits silk and brushed metal.
 
 For a horse, `color` is its coat, `accent` its socks, `hair_color` its mane, `freckles` gives it
 spots, and `vest` a saddle with reins, in `vest_color`, on a blanket in `scarf_color`.

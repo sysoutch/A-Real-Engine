@@ -76,7 +76,11 @@ struct Material {
     uv: vec4<f32>,            // how often images repeat, how far they are moved
     slant: vec4<f32>,         // turns images: across for down, down for across, planes that cut it, 1: shadows never fall on it, 2: nor is it in fog
     cuts: array<vec4<f32>, 4>, // what is below one of these is left out
-    bumps: vec4<f32>,         // how strong the normal map is across and down
+    bumps: vec4<f32>,         // how strong the normal map is across and down, how much shines along strands, how long hairs are that lie along the surface
+    fur: vec4<f32>,           // length, hairs per meter, thickness, curl; see fur.rs
+    fur_lay: vec4<f32>,       // which way hairs are combed, wind
+    fur_look: vec4<f32>,      // how dark it is between them, tufts, shine, how much the tips differ
+    fur_tips: vec4<f32>,      // what the color is multiplied with there, height_texture says how long hairs are
 };
 
 // All lamps that shine into the picture, and which of them reach into each
