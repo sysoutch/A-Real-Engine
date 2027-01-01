@@ -74,7 +74,7 @@ const bad = await inChrome({ port: 9464, name: "relay", size: [1280, 720], pictu
     const used = await run(`(async () => { const all = []; for (const frame of document.querySelectorAll("iframe")) for (const link of frame.contentWindow.links) { const stats = [...(await link.getStats()).values()]; for (const pair of stats.filter((one) => one.type === "candidate-pair" && one.nominated)) all.push(stats.find((one) => one.id === pair.localCandidateId).candidateType); } return all.join(); })()`);
     check(`${what}: the way in use is ${used}`, used && used.split(",").every((kind) => kind === "relay"));
   };
-  await send("Page.navigate", { url: `http://localhost:${port}/nothing` });
+  await send("Page.navigate", { url: `http://localhost:${port}/empty.html` });
   await wait(500);
   await show(["host"]);
   await hears("the host is at the lobby", 0, "hosting");

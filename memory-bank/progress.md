@@ -9,7 +9,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   everything goes over it and no address of a computer is told. Without a relay such a match ends with the reason, never in a direct way.
 - On computers the client is our own (`real_net/src/link/turn.rs`, over UDP), browsers bring theirs. Lobbies hand out logins that end after a day: `real_lobby --turn` for coturn, and the one for Cloudflare with a TURN key.
   Older games and lobbies still understand each other. Pages of three.js can use relays too (`iceServers`, `iceTransportPolicy`).
-- CHECKED_HERE
+- Found on the way: what the host sent to a player in "player joined" got lost, because that player still loaded the scene. It waits now.
+- Checked: tests with a small relay of our own, also one that refuses, one that is silent and none at all; both lobbies with `check.mjs`, without and with a relay (Cloudflare's login service was pretended);
+  `web/relay.mjs` in Chrome: two browsers, and a browser with a program on the computer, meet only over the relay and tell no other address. Pictures of the field in the editor in two widths.
 - Not checked: a real relay at Cloudflare or coturn, two computers, Firefox and Safari.
 - Left: relays over TCP and TLS for exported programs, for networks that block UDP. Browsers do that already.
 

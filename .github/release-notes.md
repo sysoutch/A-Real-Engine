@@ -21,6 +21,11 @@
 - The editor goes on answering while a file window is open, while it exports, and at the first start after an update
 - "Set up for this project" also repairs the setup for an assistant when a project comes from another computer
 
+**Playing together**
+- "Relay only" in the settings of a project: players never see each other's network address (IP), because everything goes over a relay (TURN)
+- Players whose network lets nobody through directly can take part once the lobby has a relay
+- A lobby for Cloudflare Workers, and a guide to put it online
+
 **For games**
 - Give your game a version and a publisher, which Windows shows for the exported program
 - The start screen of exported games shows the engine's logo in polished gold, in 3D, in pixel art or in ASCII, or your own picture
@@ -35,6 +40,7 @@
 - Bounced light also shows while a game plays in the editor
 - In browsers, things with a shader of their own have their colors from the start, and are no longer black or white at first
 - Chipped paint on drums looks deeper instead of raised
+- A message that the host sends to a player who just joined arrives, also while that player still loads the scene
 - On Linux, the system no longer says that a busy game or editor does not respond
 
 **Changed**
