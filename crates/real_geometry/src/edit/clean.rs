@@ -75,7 +75,7 @@ pub fn clean_up(shape: &Shape) -> Shape {
             material: cleaned.material,
             smooth,
         };
-        for three in cleaned.mesh.indices.chunks_exact(3) {
+        for three in cleaned.mesh.indices.as_chunks::<3>().0 {
             let corners = [0, 1, 2].map(|i| {
                 let vertex = &cleaned.mesh.vertices[three[i] as usize];
                 // Zero has two ways to be written.

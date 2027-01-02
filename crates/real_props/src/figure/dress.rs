@@ -121,7 +121,7 @@ impl Dress {
         let mut known: HashMap<(u32, [i32; 2]), u32> = HashMap::new();
         let mut dressed = Mesh::default();
         let mut own_weights = Vec::new();
-        for three in mesh.indices.chunks_exact(3) {
+        for three in mesh.indices.as_chunks::<3>().0 {
             let corners = [0, 1, 2].map(|at| mesh.vertices[three[at] as usize]);
             let places = corners.map(|vertex| Vec3::from(vertex.position));
             let middle = (places[0] + places[1] + places[2]) / 3.0;
@@ -548,7 +548,7 @@ pub fn keep_what_shows(model: &mut Model) {
         let [.., r, g, b, a] = image.rgba[..] else {
             continue;
         };
-        for (index, pixel) in image.rgba.chunks_exact_mut(4).enumerate() {
+        for (index, pixel) in image.rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (index % PICTURE / FIELD, index / PICTURE / FIELD);
             if x < 3 && y < 3 && !shows[y * 3 + x] {
                 pixel.copy_from_slice(&[r, g, b, a]);

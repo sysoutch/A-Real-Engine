@@ -137,7 +137,11 @@ fn rows_look_like_single_pixels() {
 fn blurred_shares_are_like_blurred_colors() {
     for size in [0.8, 1.7, 3.0, 9.5] {
         let pixels = speckled(SIZE, SIZE);
-        let shares = pixels.chunks_exact(4).map(|p| f32::from(p[3]) / 255.0);
+        let shares = pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| f32::from(p[3]) / 255.0);
         let mut shares: Vec<f32> = shares.collect();
         let mut colors: Vec<Color> = shares.iter().map(|share| [*share; 4]).collect();
         for blur in blurs(size) {
@@ -169,7 +173,9 @@ fn small_pictures_come_from_halves() {
     for shift in [0, 90] {
         let sheet = studio.sheets.get_mut(&1).unwrap();
         for (i, pixel) in Rc::make_mut(&mut sheet.rgba)
-            .chunks_exact_mut(4)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
             .enumerate()
         {
             let (x, y) = (i as u32 % WIDE, i as u32 / WIDE);

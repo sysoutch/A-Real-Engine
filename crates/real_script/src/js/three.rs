@@ -277,11 +277,16 @@ fn programs(shown: &mut Shown) -> Programs<'_> {
 }
 
 fn vectors(values: &[f32]) -> impl Iterator<Item = Vec3> + '_ {
-    values.chunks_exact(3).map(Vec3::from_slice)
+    values
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .copied()
+        .map(Vec3::from_array)
 }
 
 fn matrices(values: &[f32]) -> impl Iterator<Item = Mat4> + '_ {
-    values.chunks_exact(16).map(Mat4::from_cols_slice)
+    values.as_chunks::<16>().0.iter().map(Mat4::from_cols_array)
 }
 
 pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data, String> {
@@ -372,7 +377,13 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
             let mut all = world.resource_mut::<Assets<Material>>();
             if let Some(material) = handle.and_then(|handle| all.get_mut(handle)) {
                 material.numbers.clear();
-                let slots = numbers.floats().chunks_exact(4).map(Vec4::from_slice);
+                let slots = numbers
+                    .floats()
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .copied()
+                    .map(Vec4::from_array);
                 material.numbers.extend(slots);
             }
         }
@@ -411,7 +422,9 @@ fn mesh_from(flags: u32, lists: &[Numbers]) -> Mesh {
         vertices: vertices.collect(),
         // Whatever points at nothing would stop the graphics card.
         indices: whole(4)
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .filter(|corners| corners.iter().all(|corner| (*corner as usize) < count))
             .flatten()
             .copied()
@@ -423,7 +436,11 @@ fn mesh_from(flags: u32, lists: &[Numbers]) -> Mesh {
     }
     let binds = floats(7);
     if !binds.is_empty() {
-        let weights = whole(5).chunks_exact(4).zip(floats(6).chunks_exact(4));
+        let weights = whole(5)
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(floats(6).as_chunks::<4>().0);
         let weights = weights.map(|(bones, weights)| BoneWeights {
             bones: [0, 1, 2, 3].map(|at| bones[at] as u16),
             weights: [0, 1, 2, 3].map(|at| (weights[at].clamp(0.0, 1.0) * 65535.0) as u16),
@@ -450,7 +467,11 @@ fn mesh_from(flags: u32, lists: &[Numbers]) -> Mesh {
     let extras = floats(8).as_chunks::<4>().0;
     mesh.extras = extras[..each * count].to_vec();
     if flags & INSIDE_OUT != 0 {
-        mesh.indices.chunks_exact_mut(3).for_each(|c| c.swap(1, 2));
+        mesh.indices
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .for_each(|c| c.swap(1, 2));
     }
     if flags & INSIDE_OUT != 0 && flags & KEEPS_NORMALS == 0 {
         for vertex in &mut mesh.vertices {
@@ -472,7 +493,7 @@ fn copy_mesh(mesh: &mut Mesh, copies: u32, extras: &[f32], colors: &[f32]) {
     let shift = |copy: usize| corners.iter().map(move |at| at + (copy * count) as u32);
     mesh.indices = (0..copies).flat_map(shift).collect();
     mesh.vertices = mesh.vertices.repeat(copies);
-    for (copy, color) in colors.chunks_exact(4).take(copies).enumerate() {
+    for (copy, color) in colors.as_chunks::<4>().0.iter().take(copies).enumerate() {
         let color = [0, 1, 2, 3].map(|c| (color[c].clamp(0.0, 1.0) * 255.0).round() as u8);
         for vertex in &mut mesh.vertices[copy * count..(copy + 1) * count] {
             vertex.color = color;
@@ -498,7 +519,7 @@ fn copy_mesh(mesh: &mut Mesh, copies: u32, extras: &[f32], colors: &[f32]) {
 
 fn smooth_normals(mesh: &mut Mesh) {
     let mut normals = vec![Vec3::ZERO; mesh.vertices.len()];
-    for corners in mesh.indices.chunks_exact(3) {
+    for corners in mesh.indices.as_chunks::<3>().0 {
         let [a, b, c] = [0, 1, 2].map(|at| corners[at] as usize);
         let at = |index: usize| Vec3::from(mesh.vertices[index].position);
         let normal = (at(b) - at(a)).cross(at(c) - at(a));
@@ -1228,7 +1249,12 @@ fn reads_slowly(_world: &World) -> bool {
 
 /// Planes, four numbers for each.
 fn planes(numbers: &[f32]) -> Vec<Vec4> {
-    let planes = numbers.chunks_exact(4).map(Vec4::from_slice);
+    let planes = numbers
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .copied()
+        .map(Vec4::from_array);
     planes.filter(|plane| plane.is_finite()).collect()
 }
 
@@ -2096,7 +2122,7 @@ fn lines_on(shown: &Shown, layers: u32) -> Vec<Line> {
             continue;
         }
         let color = |at: usize| set.color * set.colors.get(at).copied().unwrap_or(Vec4::ONE);
-        for (at, ends) in set.points.chunks_exact(2).enumerate() {
+        for (at, ends) in set.points.as_chunks::<2>().0.iter().enumerate() {
             let place = |point| thing.matrix.transform_point3(point);
             lines.push(Line {
                 from: place(ends[0]),

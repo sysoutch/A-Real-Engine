@@ -514,9 +514,9 @@ fn solid_ground(mesh: &Mesh) -> Collider {
         .iter()
         .map(|one| one.position.into())
         .collect();
-    let near = |three: &&[u32]| three.iter().any(|one| places[*one as usize].y > -3.5);
-    let shown = mesh.indices.chunks_exact(3).filter(near);
-    let indices = shown.map(|three| [three[0], three[1], three[2]]).collect();
+    let near = |three: &&[u32; 3]| three.iter().any(|one| places[*one as usize].y > -3.5);
+    let shown = mesh.indices.as_chunks::<3>().0.iter().filter(near);
+    let indices = shown.copied().collect();
     Collider::mesh(places, indices).with_friction(0.8)
 }
 

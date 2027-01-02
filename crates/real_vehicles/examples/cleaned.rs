@@ -55,7 +55,7 @@ fn main() {
         let left = count(&mut app.world);
         let differ = |view: usize| {
             let (old, new) = (&before[view].rgba, &after[view].rgba);
-            let pixels = old.chunks_exact(4).zip(new.chunks_exact(4));
+            let pixels = old.as_chunks::<4>().0.iter().zip(new.as_chunks::<4>().0);
             pixels
                 .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > SEEN))
                 .count()

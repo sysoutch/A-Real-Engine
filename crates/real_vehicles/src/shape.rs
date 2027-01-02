@@ -826,7 +826,7 @@ impl Laid {
 
 fn faceted(mesh: Mesh) -> Mesh {
     let mut plain = Mesh::default();
-    for three in mesh.indices.chunks_exact(3) {
+    for three in mesh.indices.as_chunks::<3>().0 {
         let corners = [0, 1, 2].map(|corner| mesh.vertices[three[corner] as usize]);
         let [a, b, c] = corners.map(|corner| Vec3::from(corner.position));
         let normal = (b - a).cross(c - a);

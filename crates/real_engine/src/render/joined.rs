@@ -670,7 +670,7 @@ fn joined(
                 ..*vertex
             }
         }));
-        let triangles = mesh.indices.chunks_exact(3);
+        let triangles = mesh.indices.as_chunks::<3>().0.iter();
         // In a mirror, triangles turn the other way around.
         let mirrored = place.determinant() < 0.0;
         whole.indices.extend(triangles.flat_map(|corners| {

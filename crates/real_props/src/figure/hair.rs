@@ -625,7 +625,7 @@ fn split(lock: &Lock, dice: &mut Dice) -> Vec<Lock> {
 /// Normals from the triangles around each corner.
 fn round_off(mesh: &mut Mesh) {
     let mut sums = vec![Vec3::ZERO; mesh.vertices.len()];
-    for three in mesh.indices.chunks_exact(3) {
+    for three in mesh.indices.as_chunks::<3>().0 {
         let [a, b, c] = [0, 1, 2].map(|at| Vec3::from(mesh.vertices[three[at] as usize].position));
         let normal = (b - a).cross(c - a);
         for index in three {

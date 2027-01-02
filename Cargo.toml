@@ -7,8 +7,6 @@ exclude = ["vendor"]
 version = "0.7.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/sysoutch/A-Real-Engine"
-homepage = "https://arealengine.com"
 
 [workspace.dependencies]
 real_engine = { path = "crates/real_engine" }
@@ -30,7 +28,6 @@ real_terrain = { path = "crates/real_terrain" }
 real_textures = { path = "crates/real_textures" }
 real_tiles = { path = "crates/real_tiles" }
 real_ui = { path = "crates/real_ui" }
-real_lobby = { path = "crates/real_lobby" }
 real_input = { path = "crates/real_input" }
 real_melt = { path = "crates/real_melt" }
 real_nav = { path = "crates/real_nav" }

@@ -330,7 +330,7 @@ pub(super) fn picture(id: u32) -> Option<(u32, u32, Vec<u8>)> {
 }
 
 fn multiply(rgba: &mut [u8]) {
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         let share = u32::from(pixel[3]);
         if share < 255 {
             for part in &mut pixel[..3] {
@@ -341,7 +341,7 @@ fn multiply(rgba: &mut [u8]) {
 }
 
 fn divide(rgba: &mut [u8]) {
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         let share = u32::from(pixel[3]);
         if share > 0 && share < 255 {
             for part in &mut pixel[..3] {
@@ -900,7 +900,7 @@ fn color_at(n: &[f32]) -> Color {
 
 /// All colors of a gradient. Its numbers are a place and a color each.
 fn shades(stops: &[f32]) -> Vec<Color> {
-    let stops: Vec<&[f32]> = stops.chunks_exact(5).collect();
+    let (stops, _) = stops.as_chunks::<5>();
     let (Some(first), Some(last)) = (stops.first(), stops.last()) else {
         return vec![[0.0; 4]; SHADES];
     };
@@ -1114,7 +1114,7 @@ fn circle_at(point: Vec2, from: Vec3, way: Vec3) -> Option<f32> {
     let c = to.length_squared() - from.z * from.z;
     let fits = |at: f32| (from.z + at * way.z >= 0.0).then_some(at);
     if a.abs() < 1e-6 {
-        return (b != 0.0).then(|| c / (2.0 * b)).and_then(fits);
+        return (b != 0.0).then_some(c / (2.0 * b)).and_then(fits);
     }
     let root = (b * b - a * c).max(-1.0);
     if root < 0.0 {
@@ -1144,7 +1144,7 @@ impl Layer {
 
     /// What `filter` of pages does with colors, one after the other.
     fn change(&mut self, changes: &[f32]) {
-        for change in changes.chunks_exact(2) {
+        for change in changes.as_chunks::<2>().0 {
             let (kind, by) = (change[0] as u8, change[1]);
             if kind == 0 {
                 self.blur(by);
@@ -1329,7 +1329,9 @@ fn paint(
     let has_shadow =
         head.shadow[3] > 0.0 && (head.blur > 0.0 || head.shadow_offset != Vec2::ZERO) && !is_clip;
     let soft: f32 = filter
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .filter(|change| change[0] == 0.0)
         .map(|change| change[1])
         .sum();

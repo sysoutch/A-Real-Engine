@@ -121,8 +121,10 @@ pub fn load(world: &mut World) -> Pictures {
         let alpha = read(files.alpha);
         let both = full
             .rgba
-            .chunks_exact_mut(4)
-            .zip(alpha.rgba.chunks_exact(4));
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(alpha.rgba.as_chunks::<4>().0);
         for (pixel, alpha) in both {
             pixel[3] = alpha[0];
         }

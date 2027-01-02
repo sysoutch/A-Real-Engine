@@ -470,7 +470,7 @@ fn named(version: &str) -> Release {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 impl Updates {
     /// One that looks and downloads as usual, but remembers nothing.
     fn trial(address: &str, folder: &Path) -> Self {

@@ -66,7 +66,9 @@ impl Robot {
         }
         let colors: Vec<u8> = picture
             .rgba
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|pixel| [pixel[0], pixel[1], pixel[2]])
             .collect();
         if let Some(folder) = path.parent() {

@@ -283,8 +283,13 @@ fn main() {
         let picture = renderer.capture(&mut app.world, SIZE.0, SIZE.1);
         picture.expect("no picture")
     });
-    let apart = |(a, b): (&[u8], &[u8])| (0..3).map(|at| a[at].abs_diff(b[at])).max();
-    let pairs = full.rgba.chunks_exact(4).zip(simple.rgba.chunks_exact(4));
+    let apart = |(a, b): (&[u8; 4], &[u8; 4])| (0..3).map(|at| a[at].abs_diff(b[at])).max();
+    let pairs = full
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(simple.rgba.as_chunks::<4>().0);
     let apart: Vec<u8> = pairs.filter_map(apart).collect();
     let part = |limit: u8| {
         let over = apart.iter().filter(|&&apart| apart > limit).count();

@@ -22,7 +22,11 @@ pub fn cut_out(
     };
     let (dark, bright) = (shot(0.0), shot(1.0));
     let mut picture = image::RgbaImage::new(width, height);
-    let pairs = dark.chunks_exact(4).zip(bright.chunks_exact(4));
+    let pairs = dark
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(bright.as_chunks::<4>().0);
     for (pixel, (dark, bright)) in picture.pixels_mut().zip(pairs) {
         let through = (0..3).map(|part| bright[part].saturating_sub(dark[part]));
         let alpha = 255 - through.max().unwrap_or(0);
@@ -238,8 +242,8 @@ fn brightness(
     view.clear = Some(Vec4::new(0.0, 0.0, 0.0, 1.0));
     let shot = renderer.capture(world, size.0, size.1);
     let shot = shot.expect("could not read the picture back").rgba;
-    let light = |pixel: &[u8]| srgb(pixel[1] as f32 / 255.0, 0.0, 0.0).x;
-    shot.chunks_exact(4).map(light).collect()
+    let light = |pixel: &[u8; 4]| srgb(pixel[1] as f32 / 255.0, 0.0, 0.0).x;
+    shot.as_chunks::<4>().0.iter().map(light).collect()
 }
 
 fn remove_lights_2d(world: &mut World, but: Entity) -> Vec<(Entity, Light2d)> {
@@ -282,7 +286,7 @@ fn flat_normals(
             continue;
         };
         let mut white = image.clone();
-        for pixel in white.rgba.chunks_exact_mut(4) {
+        for pixel in white.rgba.as_chunks_mut::<4>().0 {
             pixel[..3].fill(255);
         }
         colored.push((handle, image.clone()));
@@ -351,7 +355,7 @@ fn white_leaves(
             return Some(known);
         }
         let mut image = images.get(texture)?.clone();
-        for pixel in image.rgba.chunks_exact_mut(4) {
+        for pixel in image.rgba.as_chunks_mut::<4>().0 {
             pixel[..3].fill(255);
         }
         Some(images.add_named(name, image))

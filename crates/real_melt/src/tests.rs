@@ -42,7 +42,9 @@ fn surface(melt: &Melt) -> (usize, f32) {
     shapes.fold((0, 0.0), |(count, volume), shape| {
         let six: f32 = shape
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|three| {
                 let at = |i: usize| Vec3::from(shape.vertices[three[i] as usize].position);
                 at(0).dot(at(1).cross(at(2)))

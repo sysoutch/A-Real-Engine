@@ -8,7 +8,7 @@ fn block(size: Vec3, at: Vec3) -> Part {
 
 fn volume(mesh: &Mesh) -> f32 {
     let corner = |index: u32| Vec3::from(mesh.vertices[index as usize].position);
-    let all = mesh.indices.chunks_exact(3).map(|three| {
+    let all = mesh.indices.as_chunks::<3>().0.iter().map(|three| {
         let [a, b, c] = [three[0], three[1], three[2]].map(corner);
         a.dot(b.cross(c)) / 6.0
     });
@@ -17,7 +17,7 @@ fn volume(mesh: &Mesh) -> f32 {
 
 fn area(mesh: &Mesh) -> f32 {
     let corner = |index: u32| Vec3::from(mesh.vertices[index as usize].position);
-    let all = mesh.indices.chunks_exact(3).map(|three| {
+    let all = mesh.indices.as_chunks::<3>().0.iter().map(|three| {
         let [a, b, c] = [three[0], three[1], three[2]].map(corner);
         (b - a).cross(c - a).length() * 0.5
     });
@@ -95,7 +95,7 @@ fn an_open_plane_and_a_room_stay() {
     let plane = Part::new(Mesh::plane(2.0, 1), 0);
     // Seen from inside, as rooms are.
     let mut room = Mesh::cuboid(Vec3::splat(3.0));
-    for three in room.indices.chunks_exact_mut(3) {
+    for three in room.indices.as_chunks_mut::<3>().0 {
         three.swap(1, 2);
     }
     let room = Part::new(room, 1);
@@ -109,7 +109,7 @@ fn an_open_plane_and_a_room_stay() {
 fn an_inside_out_box_is_turned_around() {
     let long = block(Vec3::new(3.0, 1.0, 1.0), Vec3::ZERO);
     let mut tall = block(Vec3::new(1.0, 3.0, 0.8), Vec3::ZERO);
-    for three in tall.mesh.indices.chunks_exact_mut(3) {
+    for three in tall.mesh.indices.as_chunks_mut::<3>().0 {
         three.swap(1, 2);
     }
     let options = CleanUp {
@@ -268,7 +268,7 @@ fn any_heap_of_parts_gets_closed_and_keeps_its_shape() {
 fn first_hit(parts: &[&Mesh], from: Vec3, way: Vec3) -> (f32, Vec3) {
     let mut nearest = (f32::INFINITY, Vec3::ZERO);
     for mesh in parts {
-        for three in mesh.indices.chunks_exact(3) {
+        for three in mesh.indices.as_chunks::<3>().0 {
             let [a, b, c] = [three[0], three[1], three[2]]
                 .map(|index| Vec3::from(mesh.vertices[index as usize].position));
             let (right, up) = (b - a, c - a);
@@ -442,7 +442,7 @@ fn spokes_stay_flat_where_they_meet_a_round_hub() {
             parts.push(Part::new(Mesh::cuboid(Vec3::new(0.02, 0.18, 0.04)), 0).at(place));
         }
         let mesh = &work(&parts, &CleanUp::light()).0[0].mesh;
-        for three in mesh.indices.chunks_exact(3) {
+        for three in mesh.indices.as_chunks::<3>().0 {
             let [a, b, c] = [three[0], three[1], three[2]].map(|i| mesh.vertices[i as usize]);
             let [x, y, z] = [a, b, c].map(|corner| Vec3::from(corner.position));
             let across = (y - x).cross(z - x);

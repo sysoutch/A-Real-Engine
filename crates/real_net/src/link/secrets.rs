@@ -37,7 +37,7 @@ fn md5(data: &[u8]) -> [u8; 16] {
     }
     text.extend((data.len() as u64 * 8).to_le_bytes());
     let mut state = [0x6745_2301u32, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
-    for block in text.chunks_exact(BLOCK) {
+    for block in text.as_chunks::<BLOCK>().0 {
         let word = |at: usize| {
             let bytes = &block[at * 4..at * 4 + 4];
             u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
@@ -63,7 +63,7 @@ fn md5(data: &[u8]) -> [u8; 16] {
         }
     }
     let mut sum = [0; 16];
-    for (place, word) in sum.chunks_exact_mut(4).zip(state) {
+    for (place, word) in sum.as_chunks_mut::<4>().0.iter_mut().zip(state) {
         place.copy_from_slice(&word.to_le_bytes());
     }
     sum

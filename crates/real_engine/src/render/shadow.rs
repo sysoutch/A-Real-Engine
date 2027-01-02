@@ -295,7 +295,9 @@ pub(super) fn mix(number: u64, next: u64) -> u64 {
 pub(super) fn number_of(matrix: &Mat4) -> u64 {
     matrix
         .to_cols_array()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .fold(1, |number, pair| {
             let pair = (pair[0].to_bits() as u64) << 32 | pair[1].to_bits() as u64;
             mix(number, pair)

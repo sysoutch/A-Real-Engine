@@ -204,9 +204,8 @@ fn call<'js>(ctx: Ctx<'js>, op: i32, values: Array<'js>) -> Answer<Value<'js>> {
 }
 
 fn numbers<const SIZE: usize, T>(bytes: &[u8], read: fn([u8; SIZE]) -> T) -> Vec<T> {
-    let parts = bytes.chunks_exact(SIZE);
-    let parts = parts.filter_map(|part| part.try_into().ok());
-    parts.map(read).collect()
+    let (parts, _) = bytes.as_chunks();
+    parts.iter().copied().map(read).collect()
 }
 
 /// The numbers of a typed list, if it is one that the engine reads.

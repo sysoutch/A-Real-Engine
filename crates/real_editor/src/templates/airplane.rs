@@ -295,7 +295,7 @@ impl Build<'_> {
 fn height_on(mesh: &Mesh, at: Vec3) -> Option<(f32, f32)> {
     let corner = |index: u32| Vec3::from(mesh.vertices[index as usize].position);
     let mut best: Option<(f32, f32)> = None;
-    for face in mesh.indices.chunks_exact(3) {
+    for face in mesh.indices.as_chunks::<3>().0 {
         let [a, b, c] = [corner(face[0]), corner(face[1]), corner(face[2])];
         let normal = (b - a).cross(c - a).normalize_or_zero();
         if normal.y < 0.05 {

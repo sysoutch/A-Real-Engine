@@ -49,7 +49,7 @@ pub fn water_height(world: &mut World, place: Vec3) -> Option<f32> {
             transform.0.transform_point3(corner.into())
         };
         let wave = water.wave_height(from_above, elapsed);
-        for triangle in mesh.indices.chunks_exact(3) {
+        for triangle in mesh.indices.as_chunks::<3>().0 {
             let corners = [triangle[0], triangle[1], triangle[2]].map(corner);
             let Some(height) = height_in(corners, from_above).map(|height| height + wave) else {
                 continue;

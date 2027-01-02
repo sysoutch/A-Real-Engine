@@ -37,7 +37,7 @@ impl Grid {
             triangles: Vec::new(),
         };
         for mesh in meshes {
-            for three in mesh.indices.chunks_exact(3) {
+            for three in mesh.indices.as_chunks::<3>().0 {
                 let corners = [0, 1, 2].map(|at| mesh.vertices[three[at] as usize].position);
                 grid.triangles.push(corners.map(Vec3::from));
             }
@@ -141,7 +141,9 @@ fn even_out(mesh: &Mesh, lights: &mut [f32]) {
     let mut sides: HashMap<Side, (f32, f32)> = HashMap::new();
     let triangles: Vec<(Side, f32)> = mesh
         .vertices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|three| {
             let [a, b, c] = [0, 1, 2].map(|at| Vec3::from(three[at].position));
             let normal = Vec3::from(three[0].normal);
@@ -153,11 +155,11 @@ fn even_out(mesh: &Mesh, lights: &mut [f32]) {
             (side, (b - a).cross(c - a).length())
         })
         .collect();
-    for ((side, area), light) in triangles.iter().zip(lights.chunks_exact(3)) {
+    for ((side, area), light) in triangles.iter().zip(lights.as_chunks::<3>().0) {
         let sum = sides.entry(*side).or_default();
         *sum = (sum.0 + light[0] * area, sum.1 + area);
     }
-    for ((side, _), light) in triangles.iter().zip(lights.chunks_exact_mut(3)) {
+    for ((side, _), light) in triangles.iter().zip(lights.as_chunks_mut::<3>().0) {
         let (sum, area) = sides[side];
         if area > 0.0 {
             light.fill(sum / area);
@@ -224,7 +226,7 @@ pub fn shade(meshes: &mut [Mesh], floor: Option<f32>, fine: bool, even: bool) {
             }
             // One light for each flat triangle.
             false => {
-                for three in vertices.chunks_exact(3) {
+                for three in vertices.as_chunks::<3>().0 {
                     let sum: Vec3 = three.iter().map(|one| Vec3::from(one.position)).sum();
                     own.extend([open(sum / 3.0, three[0].normal.into()); 3]);
                 }

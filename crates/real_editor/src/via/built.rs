@@ -287,7 +287,7 @@ impl Reader<'_> {
         if found.shape != shape || found.kind != kind || found.bytes.len() < count * 4 {
             return Err(format!("{name} has another shape than the build says."));
         }
-        let each = found.bytes.chunks_exact(4).take(count);
+        let each = found.bytes.as_chunks::<4>().0.iter().take(count);
         Ok(each
             .map(|four| turn([four[0], four[1], four[2], four[3]]))
             .collect())

@@ -212,7 +212,9 @@ impl LightGrid {
             return Err("this file with bounced light is broken".into());
         }
         let halves: Vec<f32> = bytes[HEAD..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|two| from_half(u16::from_le_bytes([two[0], two[1]])))
             .collect();
         let mut grid = Self {
@@ -221,7 +223,7 @@ impl LightGrid {
             count,
             places: vec![Place::default(); places],
         };
-        for (at, light) in halves.chunks_exact(4).enumerate() {
+        for (at, light) in halves.as_chunks::<4>().0.iter().enumerate() {
             let (place, side) = grid.pixel(at);
             grid.places[place][side] = Vec4::from_slice(light);
         }

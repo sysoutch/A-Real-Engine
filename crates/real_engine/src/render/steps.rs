@@ -217,7 +217,9 @@ impl Work {
             places,
             triangles: mesh
                 .indices
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .map(|corners| [corners[0], corners[1], corners[2]])
                 .collect(),
         };
@@ -586,7 +588,7 @@ mod tests {
     fn open_sides(mesh: &Mesh, indices: &[u32]) -> usize {
         let place = |index: u32| near(mesh.vertices[index as usize].position, 2.0);
         let mut sides = HashMap::new();
-        for triangle in indices.chunks_exact(3) {
+        for triangle in indices.as_chunks::<3>().0 {
             for (from, to) in [(0, 1), (1, 2), (2, 0)] {
                 let (from, to) = (place(triangle[from]), place(triangle[to]));
                 *sides.entry((from, to)).or_insert(0i32) += 1;
@@ -608,7 +610,7 @@ mod tests {
             before = step.error;
             // The error it names is about how far the surface really moved.
             let place = |index: u32| Vec3::from(ball.vertices[index as usize].position);
-            let deepest = step.indices.chunks_exact(3).map(|corners| {
+            let deepest = step.indices.as_chunks::<3>().0.iter().map(|corners| {
                 let middle = place(corners[0]) + place(corners[1]) + place(corners[2]);
                 1.0 - (middle / 3.0).length()
             });
@@ -722,7 +724,7 @@ mod tests {
     /// How much of the surface is white.
     fn white(mesh: &Mesh, indices: &[u32]) -> f32 {
         let (mut white, mut whole) = (0.0, 0.0);
-        for corners in indices.chunks_exact(3) {
+        for corners in indices.as_chunks::<3>().0 {
             let corners = [0, 1, 2].map(|at| mesh.vertices[corners[at] as usize]);
             let [a, b, c] = corners.map(|corner| Vec3::from(corner.position));
             let area = (b - a).cross(c - a).length();
@@ -749,17 +751,21 @@ mod tests {
 
     /// The part of a flat wall that has another color than before.
     fn repainted(wall: &Mesh, indices: &[u32]) -> f32 {
-        let corners = |three: &[u32]| [0, 1, 2].map(|at| wall.vertices[three[at] as usize]);
+        let corners = |three: &[u32; 3]| three.map(|at| wall.vertices[at as usize]);
         let place = |corner: Vertex| Vec3::from(corner.position).truncate();
-        let covers = |three: &&[u32], at: Vec2| {
+        let covers = |three: &&[u32; 3], at: Vec2| {
             let [a, b, c] = corners(three).map(place);
             [(a, b), (b, c), (c, a)]
                 .into_iter()
                 .all(|(from, to)| (to - from).perp_dot(at - from) >= -1e-5)
         };
-        let wrong = wall.indices.chunks_exact(3).filter(|three| {
+        let wrong = wall.indices.as_chunks::<3>().0.iter().filter(|three| {
             let at = corners(three).map(place).iter().sum::<Vec2>() / 3.0;
-            let now = indices.chunks_exact(3).find(|three| covers(three, at));
+            let now = indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .find(|three| covers(three, at));
             now.is_none_or(|now| corners(now)[0].color != corners(three)[0].color)
         });
         wrong.count() as f32 * 3.0 / wall.indices.len() as f32

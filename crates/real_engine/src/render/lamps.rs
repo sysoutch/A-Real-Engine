@@ -79,8 +79,9 @@ impl LampsUniform {
             let (group, word, bit) = (index / 128, index / 32 % 4, index % 32);
             for axis in 0..3 {
                 let middle = position[axis] - camera[axis];
-                for slice in slice_of(middle - range)..=slice_of(middle + range) {
-                    all.slices[axis][slice][group][word] |= 1 << bit;
+                let (first, last) = (slice_of(middle - range), slice_of(middle + range));
+                for slice in all.slices[axis].iter_mut().take(last + 1).skip(first) {
+                    slice[group][word] |= 1 << bit;
                 }
             }
         }

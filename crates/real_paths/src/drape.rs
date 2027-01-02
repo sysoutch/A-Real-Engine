@@ -84,7 +84,7 @@ impl Ground {
 
     pub fn add(&mut self, mesh: &Mesh, matrix: Mat4, reach: &Reach) {
         let turned = matrix.inverse().transpose();
-        for three in mesh.indices.chunks_exact(3) {
+        for three in mesh.indices.as_chunks::<3>().0 {
             let vertices = [0, 1, 2].map(|index| mesh.vertices[three[index] as usize]);
             let places = vertices.map(|it| matrix.transform_point3(Vec3::from(it.position)));
             let low = places[0].min(places[1]).min(places[2]);

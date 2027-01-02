@@ -593,7 +593,7 @@ fn keep(mesh: &mut Mesh, weights: &mut Vec<BoneWeights>, wanted: impl Fn(&BoneWe
     let mut kept = Mesh::default();
     let mut held = Vec::new();
     let mut known = std::collections::HashMap::new();
-    for corners in mesh.indices.chunks_exact(3) {
+    for corners in mesh.indices.as_chunks::<3>().0 {
         if !corners
             .iter()
             .all(|corner| wanted(&weights[*corner as usize]))

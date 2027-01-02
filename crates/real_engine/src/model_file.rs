@@ -175,7 +175,12 @@ impl Model {
 fn packed(image: &Image, quality: u8) -> Result<(Vec<u8>, &'static str), String> {
     let wrong = |error: image::ImageError| error.to_string();
     let mut bytes = Vec::new();
-    let has_holes = image.rgba.chunks_exact(4).any(|pixel| pixel[3] < 255);
+    let has_holes = image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|pixel| pixel[3] < 255);
     if has_holes || image.nearest {
         image::codecs::png::PngEncoder::new(Cursor::new(&mut bytes))
             .write_image(
@@ -189,7 +194,9 @@ fn packed(image: &Image, quality: u8) -> Result<(Vec<u8>, &'static str), String>
     }
     let colors: Vec<u8> = image
         .rgba
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .flat_map(|pixel| [pixel[0], pixel[1], pixel[2]])
         .collect();
     JpegEncoder::new_with_quality(&mut bytes, quality)

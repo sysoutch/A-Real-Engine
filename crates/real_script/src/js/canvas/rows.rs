@@ -120,7 +120,7 @@ impl Rows<'_> {
             }
             Way::Same { .. } => {
                 let from = self.bytes(left, y, to.len()).unwrap_or_default();
-                for (to, from) in to.iter_mut().zip(from.chunks_exact(4)) {
+                for (to, from) in to.iter_mut().zip(from.as_chunks::<4>().0) {
                     *to = (color_of(from) / 255.0).to_array();
                 }
             }
@@ -246,14 +246,14 @@ impl Target<'_> {
             let start = (y as usize * self.width + area.left as usize) * 4;
             let is_full = self.clip.is_none() && alpha >= 1.0 && shares.iter().all(|s| *s == 255);
             if let (true, Some(solid)) = (is_full, solid) {
-                for pixel in self.rgba[start..start + wide * 4].chunks_exact_mut(4) {
+                for pixel in self.rgba[start..start + wide * 4].as_chunks_mut::<4>().0 {
                     pixel.copy_from_slice(&solid);
                 }
                 continue;
             }
             if let (true, true, Some(from)) = (is_full, is_over, rows.bytes(area.left, y, wide)) {
-                let pixels = self.rgba[start..start + wide * 4].chunks_exact_mut(4);
-                for (pixel, from) in pixels.zip(from.chunks_exact(4)) {
+                let pixels = self.rgba[start..start + wide * 4].as_chunks_mut::<4>().0;
+                for (pixel, from) in pixels.iter_mut().zip(from.as_chunks::<4>().0) {
                     match from[3] {
                         255 => pixel.copy_from_slice(from),
                         0 => {}

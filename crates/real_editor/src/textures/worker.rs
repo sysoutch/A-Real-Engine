@@ -87,7 +87,9 @@ impl Finished {
 /// Packs four bytes for each pixel as a file without holes.
 fn png(pixels: &[u8], size: u32) -> Result<Vec<u8>, String> {
     let plain: Vec<u8> = pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .flat_map(|pixel| [pixel[0], pixel[1], pixel[2]])
         .collect();
     let mut bytes = Vec::new();

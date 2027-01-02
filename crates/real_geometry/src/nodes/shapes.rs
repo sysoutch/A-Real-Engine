@@ -79,7 +79,7 @@ fn ball(with: &With) -> Result<Vec<Value>, String> {
         smooth: 75.0,
         ..Look::default()
     };
-    for three in mesh.indices.chunks_exact(3) {
+    for three in mesh.indices.as_chunks::<3>().0 {
         let mut uvs = [0, 1, 2].map(|i| Vec2::from(mesh.vertices[three[i] as usize].uv));
         // Where the picture begins again, a triangle would show all of it.
         let most = uvs[0].x.max(uvs[1].x).max(uvs[2].x);

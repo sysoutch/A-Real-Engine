@@ -189,7 +189,9 @@ impl Body {
         };
         let triangles: Vec<[Vec3; 3]> = mesh
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|three| {
                 let place = |index: usize| mesh.vertices[three[index] as usize].position.into();
                 [0, 1, 2].map(|index| grid.cells_at(place(index)))
@@ -211,7 +213,7 @@ impl Body {
                 -depth.max(1e-3)
             };
         }
-        let sheets = mesh.indices.chunks_exact(3).zip(&triangles);
+        let sheets = mesh.indices.as_chunks::<3>().0.iter().zip(&triangles);
         let sheets = sheets.map(|(three, corners)| {
             let uv = |index: usize| Vec2::from(mesh.vertices[three[index] as usize].uv);
             Sheet::new(*corners, [0, 1, 2].map(uv))

@@ -145,7 +145,7 @@ impl Beat {
             .iter()
             .filter(|it| (**it - middle).abs() < middle * 0.3);
         let (sum, count) = near.fold((0.0, 0.0), |(sum, count), it| (sum + it, count + 1.0));
-        (sum > 0.0).then(|| count / sum)
+        (sum > 0.0).then_some(count / sum)
     }
 }
 

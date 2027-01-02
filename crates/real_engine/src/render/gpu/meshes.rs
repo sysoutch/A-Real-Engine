@@ -138,7 +138,7 @@ impl Renderer {
     pub(super) fn edges(&self, indices: &[u32], points: usize) -> (Indices, u32) {
         let mut seen = std::collections::HashSet::new();
         let mut edges: Vec<u32> = Vec::new();
-        for triangle in indices.chunks_exact(3) {
+        for triangle in indices.as_chunks::<3>().0 {
             for (from, to) in [(0, 1), (1, 2), (2, 0)] {
                 let (a, b) = (triangle[from], triangle[to]);
                 if seen.insert((a.min(b), a.max(b))) {

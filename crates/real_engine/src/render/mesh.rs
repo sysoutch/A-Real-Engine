@@ -167,7 +167,7 @@ impl Mesh {
     /// characters, which [`Mesh::faceted`] would leave without their bones.
     pub fn has_blended_colors(&self) -> bool {
         self.skin.is_none()
-            && self.indices.chunks_exact(3).any(|three| {
+            && self.indices.as_chunks::<3>().0.iter().any(|three| {
                 let [a, b, c] = [0, 1, 2].map(|i| self.vertices[three[i] as usize].color);
                 a != b || b != c
             })
@@ -186,7 +186,7 @@ impl Mesh {
     pub fn faceted(&self) -> Self {
         let mut flat = Self::default();
         let extras = self.extras_each();
-        for three in self.indices.chunks_exact(3) {
+        for three in self.indices.as_chunks::<3>().0 {
             for &index in three {
                 let start = index as usize * extras;
                 flat.extras

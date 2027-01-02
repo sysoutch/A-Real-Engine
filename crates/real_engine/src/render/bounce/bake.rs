@@ -224,7 +224,7 @@ impl BounceScene {
                 });
             let turn = Mat3::from_mat4(matrix).inverse().transpose();
             let mirrored = matrix.determinant() < 0.0;
-            for three in mesh.indices.chunks_exact(3) {
+            for three in mesh.indices.as_chunks::<3>().0 {
                 let mut three = [three[0], three[1], three[2]];
                 if mirrored {
                     three.swap(1, 2);

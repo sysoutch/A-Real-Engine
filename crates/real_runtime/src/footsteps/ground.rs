@@ -159,7 +159,7 @@ pub(crate) fn below(
             continue;
         };
         let way = end - start;
-        for three in mesh.indices.chunks_exact(3) {
+        for three in mesh.indices.as_chunks::<3>().0 {
             let [a, b, c] = [0, 1, 2].map(|corner| &mesh.vertices[three[corner] as usize]);
             let at = |vertex: &real_engine::render::Vertex| Vec3::from(vertex.position);
             let (side, other) = (at(b) - at(a), at(c) - at(a));

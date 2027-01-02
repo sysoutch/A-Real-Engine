@@ -51,7 +51,7 @@ pub(super) fn flat_sides(mesh: &Mesh) -> Vec<Flat> {
     let size = (high - low).max_element().max(0.000_01);
     let mut whole = 0.0;
     let mut sides: HashMap<[i32; 4], Flat> = HashMap::new();
-    for triangle in mesh.indices.chunks_exact(3) {
+    for triangle in mesh.indices.as_chunks::<3>().0 {
         let [Some(a), Some(b), Some(c)] = [0, 1, 2].map(|k| corner(triangle[k])) else {
             return Vec::new();
         };

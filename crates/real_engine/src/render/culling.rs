@@ -88,7 +88,7 @@ pub(super) fn blocks_of(mesh: &Mesh, wanted: usize) -> Vec<u32> {
         along += 1;
     }
     let side = longest / along as f32;
-    let number = |triangle: &[u32]| {
+    let number = |triangle: &[u32; 3]| {
         let middle = (place(triangle[0]) + place(triangle[1]) + place(triangle[2])) / 3.0;
         let block = ((middle - low) / side).as_uvec3();
         (0..8).fold(0u32, |number, bit| {
@@ -96,7 +96,7 @@ pub(super) fn blocks_of(mesh: &Mesh, wanted: usize) -> Vec<u32> {
             number | pick(block.x, 0) | pick(block.z, 1) | pick(block.y, 2)
         })
     };
-    mesh.indices.chunks_exact(3).map(number).collect()
+    mesh.indices.as_chunks::<3>().0.iter().map(number).collect()
 }
 
 /// Cuts a large mesh into blocks by sorting its triangles. Gives the sorted
@@ -109,7 +109,8 @@ pub(super) fn cut(mesh: &Mesh) -> Option<(Vec<u32>, Vec<Piece>)> {
     let place = |index: u32| Vec3::from(mesh.vertices[index as usize].position);
     let wanted = (count / PIECE).clamp(2, MOST_PIECES);
     let numbers = blocks_of(mesh, wanted).into_iter();
-    let mut triangles: Vec<(u32, &[u32])> = numbers.zip(mesh.indices.chunks_exact(3)).collect();
+    let mut triangles: Vec<(u32, &[u32; 3])> =
+        numbers.zip(mesh.indices.as_chunks::<3>().0).collect();
     triangles.sort_by_key(|(number, _)| *number);
 
     let mut indices = Vec::with_capacity(count * 3);
@@ -215,7 +216,9 @@ impl Shape {
             .collect();
         let triangles: Vec<[u32; 3]> = mesh
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|corner| [corner[0], corner[1], corner[2]].map(|index| welded[index as usize]))
             .filter(|[a, b, c]| a != b && b != c && c != a)
             .collect();

@@ -222,7 +222,7 @@ pub fn ball(drawn: &Drawn, how: &Ball) -> Vec<u8> {
         Some(film.clamp(Vec3::ZERO, Vec3::ONE))
     };
     rows(&mut picture, size * 4, |y, row| {
-        for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (mut sum, mut count) = (Vec3::ZERO, 0.0);
             for (dx, dy) in [(0.27, 0.13), (0.87, 0.27), (0.13, 0.73), (0.73, 0.87)] {
                 let place = Vec2::new(x as f32 + dx, y as f32 + dy) / size as f32 * 2.0 - 1.0;

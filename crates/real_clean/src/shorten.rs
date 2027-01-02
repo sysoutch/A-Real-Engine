@@ -285,7 +285,7 @@ fn side_in(corners: &[DVec2], side: usize, shows: &[DVec2], margin: f64) -> Opti
     // Where a line that has what stays on its left meets the sides next to it.
     let meet = |at: DVec2, way: DVec2, from: DVec2, to: DVec2| {
         let (start, end) = (way.perp_dot(from - at), way.perp_dot(to - at));
-        (end > 0.0).then(|| {
+        (end > 0.0).then_some({
             if start < 0.0 {
                 start / (start - end)
             } else {

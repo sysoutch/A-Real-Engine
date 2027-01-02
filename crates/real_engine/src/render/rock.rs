@@ -92,7 +92,7 @@ impl Mesh {
             vertex.position = place.into();
         }
         let mut normals = vec![Vec3::ZERO; mesh.vertices.len()];
-        for three in mesh.indices.chunks_exact(3) {
+        for three in mesh.indices.as_chunks::<3>().0 {
             let corners = [0, 1, 2].map(|i| Vec3::from(mesh.vertices[three[i] as usize].position));
             let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
             for index in three {

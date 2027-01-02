@@ -1,7 +1,6 @@
 //! Ready-made parts under the hands of a player.
 
 use real_engine::input::{TouchPhase, Typed};
-use real_engine::prelude::*;
 use real_engine::writing::{Clipboard, Writing};
 
 use crate::*;

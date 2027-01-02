@@ -206,7 +206,7 @@ fn linear([r, g, b]: [u8; 3]) -> Vec4 {
 /// The name as white letters that let through what is behind them.
 fn wordmark() -> Image {
     let mut words = Image::from_bytes(WORDMARK).expect("it is a picture");
-    for pixel in words.rgba.chunks_exact_mut(4) {
+    for pixel in words.rgba.as_chunks_mut::<4>().0 {
         pixel[3] = pixel[0];
         pixel[..3].fill(255);
     }

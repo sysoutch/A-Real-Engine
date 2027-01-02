@@ -74,7 +74,7 @@ fn closed(shape: &Shape, what: &str) {
             let place = part.mesh.vertices[i as usize].position;
             place.map(|along| (along + 0.0).to_bits())
         };
-        for three in part.mesh.indices.chunks_exact(3) {
+        for three in part.mesh.indices.as_chunks::<3>().0 {
             for (a, b) in [(0, 1), (1, 2), (2, 0)] {
                 let (a, b) = (at(three[a]), at(three[b]));
                 *edges.entry([a.min(b), a.max(b)]).or_default() += if a < b { 1 } else { -1 };

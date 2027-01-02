@@ -31,7 +31,7 @@ fn volume(json: &str) -> f32 {
         let (mesh, report) = clean_mesh(mesh, &options);
         assert_eq!(report.open_edges, 0, "fine {fine}: {json}");
         let corner = |index: u32| Vec3::from(mesh.vertices[index as usize].position);
-        let all = mesh.indices.chunks_exact(3).map(|three| {
+        let all = mesh.indices.as_chunks::<3>().0.iter().map(|three| {
             let [a, b, c] = [three[0], three[1], three[2]].map(corner);
             a.dot(b.cross(c)) / 6.0
         });

@@ -116,10 +116,8 @@ mod present {
         with(|sounds| {
             match lists {
                 [Numbers::Whole(id), Numbers::Bytes(bytes)] if op == ROWS => {
-                    let rows = bytes.chunks_exact(8).map(|bytes| {
-                        let bytes = bytes.try_into().expect("eight bytes");
-                        f64::from_le_bytes(bytes)
-                    });
+                    let rows = bytes.as_chunks::<8>().0.iter();
+                    let rows = rows.map(|bytes| f64::from_le_bytes(*bytes));
                     if let Some(context) = id.first().and_then(|id| sounds.all.get(id)) {
                         context.run(&rows.collect::<Vec<_>>());
                     }

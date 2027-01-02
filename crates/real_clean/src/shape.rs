@@ -94,7 +94,7 @@ impl Shape {
                     whole.transform_point3(at)
                 }
             }));
-            for three in part.mesh.indices.chunks_exact(3) {
+            for three in part.mesh.indices.as_chunks::<3>().0 {
                 let mut three = [three[0], three[1], three[2]];
                 if mirrored {
                     three.swap(1, 2);

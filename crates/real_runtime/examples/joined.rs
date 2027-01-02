@@ -78,8 +78,13 @@ fn main() {
     measure("joined", true);
     let apart = measure("apart", false);
     let joined = measure("joined", true);
-    let far = |(a, b): (&[u8], &[u8])| (0..3).any(|at| a[at].abs_diff(b[at]) > 12);
-    let pairs = joined.rgba.chunks_exact(4).zip(apart.rgba.chunks_exact(4));
+    let far = |(a, b): (&[u8; 4], &[u8; 4])| (0..3).any(|at| a[at].abs_diff(b[at]) > 12);
+    let pairs = joined
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(apart.rgba.as_chunks::<4>().0);
     let other = pairs.filter(|pair| far(*pair)).count();
     let share = other as f32 * 100.0 / (SIZE.0 * SIZE.1) as f32;
     println!("{share:.2} % of the pixels look different");

@@ -15,7 +15,7 @@ Conversations with Claude do not come along. What it needs to know is in
 | Visual Studio Build Tools with "Desktop development with C++" | Building anything in Rust on Windows |
 | V8, optional | Compiles JavaScript as Chrome does: `cargo build --release --config .cargo/v8.toml --features real_runtime/v8 --bin real_player_fast`. Next to an editor, it lets it export games with fast JavaScript. The first build downloads about 40 MB from the releases of `denoland/rusty_v8` on GitHub |
 | LLVM (`winget install LLVM.LLVM`), optional | On Windows, `vendor/rquickjs-sys` then builds QuickJS with Clang: scripts in JavaScript and TypeScript are faster on computers. Without it, everything works |
-| Rust from rustup.rs (1.100.1 was used) | Everything |
+| Rust from rustup.rs (1.101.0 was used) | Everything |
 | Git | Saving versions |
 | Node.js (26 was used) | The two local web servers and the website's guides |
 | .NET SDK 10 (10.0.405 was used) | C# scripts |

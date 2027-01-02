@@ -63,7 +63,12 @@ fn half_of(rgba: &[u8], width: usize) -> Vec<u8> {
     let mut half = Vec::with_capacity(rgba.len() / 4);
     for rows in rgba.chunks_exact(width * 8) {
         let (above, below) = rows.split_at(width * 4);
-        for (above, below) in above.chunks_exact(8).zip(below.chunks_exact(8)) {
+        for (above, below) in above
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .zip(below.as_chunks::<8>().0)
+        {
             let sum = |i: usize| {
                 let four = [above[i], above[i + 4], below[i], below[i + 4]];
                 four.iter().map(|&part| u16::from(part)).sum::<u16>()

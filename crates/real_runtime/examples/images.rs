@@ -60,14 +60,18 @@ fn main() {
         .map(|(a, b)| a.abs_diff(*b))
         .collect();
     let mean = away.iter().map(|&away| away as f64).sum::<f64>() / (away.len() / 4 * 3) as f64;
-    let clear = away.chunks_exact(4).filter(|p| p.iter().any(|&c| c > 16));
+    let clear = away
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p.iter().any(|&c| c > 16));
     let share = clear.count() as f64 / (away.len() / 4) as f64 * 100.0;
     println!("colors differ by {mean:.2} of 255 on average, and by more than 16 in {share:.2}% of the pixels");
     let Some(pictures) = pictures.map(Path::new) else {
         return;
     };
     std::fs::create_dir_all(pictures).expect("the folder can be made");
-    let strong = away.chunks_exact(4).flat_map(|pixel| {
+    let strong = away.as_chunks::<4>().0.iter().flat_map(|pixel| {
         let [r, g, b] = [0, 1, 2].map(|c| pixel[c].saturating_mul(STRONGER));
         [r, g, b, 255]
     });

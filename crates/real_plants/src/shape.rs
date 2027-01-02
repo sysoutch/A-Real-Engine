@@ -171,7 +171,7 @@ pub fn ball(finer: u32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
             }) as u32
         })
         .collect();
-    let faces = mesh.indices.chunks_exact(3);
+    let faces = mesh.indices.as_chunks::<3>().0.iter();
     let faces = faces.map(|face| [0, 1, 2].map(|corner| order[face[corner] as usize]));
     (corners, faces.collect())
 }

@@ -569,10 +569,8 @@ impl Context {
         let samples = lock(&self.samples);
         let find = |id: f64| samples.get(&(id as u32)).cloned();
         let rate = self.shared.rate;
-        let commands = rows.chunks_exact(COMMAND).filter_map(|row| {
-            let &[what, id, a, b, c, d, e] = row else {
-                return None;
-            };
+        let commands = rows.as_chunks::<COMMAND>().0.iter().filter_map(|row| {
+            let &[what, id, a, b, c, d, e] = row;
             let id = id as u32;
             let known = |value: f64| (value >= 0.0).then_some(value);
             Some(match what as u32 {

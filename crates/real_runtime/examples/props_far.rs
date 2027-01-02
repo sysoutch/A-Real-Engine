@@ -40,7 +40,7 @@ fn keep_triangles(world: &mut World) {
 fn parts(rgba: &[u8]) -> Vec<Vec3> {
     let wide = SIDE / PART;
     let mut sums = vec![Vec3::ZERO; (wide * wide) as usize];
-    for (index, pixel) in rgba.chunks_exact(4).enumerate() {
+    for (index, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
         let (x, y) = (index as u32 % SIDE / PART, index as u32 / SIDE / PART);
         sums[(y * wide + x) as usize] +=
             Vec3::new(pixel[0] as f32, pixel[1] as f32, pixel[2] as f32);

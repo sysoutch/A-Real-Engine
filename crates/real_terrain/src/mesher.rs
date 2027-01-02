@@ -243,7 +243,7 @@ impl Shape {
     pub fn ring(&self, middle: Vec3, radius: f32, eye: Vec3) -> Vec<[Vec3; 2]> {
         let at = |index: &u32| Vec3::from(self.vertices[*index as usize].position);
         let mut lines = Vec::new();
-        for triangle in self.indices.chunks_exact(3) {
+        for triangle in self.indices.as_chunks::<3>().0 {
             let corners = [at(&triangle[0]), at(&triangle[1]), at(&triangle[2])];
             let away = corners.map(|corner| corner.distance(middle) - radius);
             if away.iter().all(|away| *away > 0.0) || away.iter().all(|away| *away <= 0.0) {
@@ -317,7 +317,7 @@ impl Shape {
             let normal = Vec3::from(vertex.normal).normalize_or(Vec3::Y);
             vertex.normal = normal.into();
         }
-        for corners in self.indices.chunks_exact(3) {
+        for corners in self.indices.as_chunks::<3>().0 {
             let [a, b, c] = [0, 1, 2].map(|corner| became[corners[corner] as usize]);
             if a != b && b != c && c != a {
                 mesh.indices.extend([a, b, c]);

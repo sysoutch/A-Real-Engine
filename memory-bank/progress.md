@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-02: Rust 1.101.0, and a smaller package for Linux
+
+- Built with Rust 1.101.0 now, as on GitHub. Its warnings and the new hints of Clippy are fixed (Taskitty 440): mostly `chunks_exact` with a fixed size, which is `as_chunks` now. So older versions than 1.88 no longer build the engine.
+- The package for Linux is a `.tar.xz` and no longer a `.tar.gz`: the editor and the players contain the same engine, which is now stored once. The players in it no longer bring the names of their functions (Taskitty 441). The same kind of files took 120 MB before and 61 MB now.
+- The website's download button takes both kinds, and `latest.json` holds the name of the file.
+- Checked: the packing script in WSL with small files in place of the programs. Not checked: the real package, which only GitHub builds.
+
 ## 2027-01-02: Version 0.7.0 is released
 
 - Released on GitHub from the tag `v0.7.0`, with the installer and the package for Linux of the run that had tested the same commit (Taskitty 439). The website's changelog and what editors read about new versions name it.

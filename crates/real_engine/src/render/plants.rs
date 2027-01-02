@@ -127,7 +127,9 @@ impl Plants {
         let numbers = blocks_of(mesh, wanted);
         let mut triangles: Vec<(usize, u32, u32)> = mesh
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .zip(numbers)
             .zip(0..)
             .map(|((triangle, block), index)| (layer(triangle), block, index))

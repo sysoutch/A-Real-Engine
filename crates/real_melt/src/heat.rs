@@ -292,10 +292,7 @@ impl Melt {
         let bricks = bricks_of(&grid);
         // Heat can reach the bricks around those that are hot.
         let mut awake = vec![false; self.hot.len()];
-        for brick in 0..self.hot.len() {
-            if !self.hot[brick] {
-                continue;
-            }
+        for (brick, _) in self.hot.iter().enumerate().filter(|(_, hot)| **hot) {
             let at = place_of(brick, bricks);
             let (low, high) = ((at - 1).max(IVec3::ZERO), (at + 1).min(bricks - 1));
             for z in low.z..=high.z {

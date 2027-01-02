@@ -295,7 +295,7 @@ fn meshes_are_used_again() {
 fn shares(mesh: &Mesh, indices: &[u32]) -> std::collections::BTreeMap<[u8; 3], f32> {
     let mut shares = std::collections::BTreeMap::new();
     let mut whole = 0.0;
-    for three in indices.chunks_exact(3) {
+    for three in indices.as_chunks::<3>().0 {
         let three = [0, 1, 2].map(|at| mesh.vertices[three[at] as usize]);
         let [a, b, c] = three.map(|one| Vec3::from(one.position));
         let area = (b - a).cross(c - a).length();

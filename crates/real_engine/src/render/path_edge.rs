@@ -521,7 +521,7 @@ impl Mesh {
         }
         let first = self.indices.len();
         // Nobody sees what is deep in the ground.
-        for corners in ball.indices.chunks_exact(3) {
+        for corners in ball.indices.as_chunks::<3>().0 {
             let height = |corner: &u32| ball.vertices[*corner as usize].position[1];
             if corners.iter().any(|corner| height(corner) > -0.5) {
                 self.indices
@@ -535,7 +535,7 @@ impl Mesh {
     /// of the triangles around them.
     fn smooth_normals(&mut self, base: usize, first_index: usize) {
         let mut sums = vec![Vec3::ZERO; self.vertices.len() - base];
-        for corners in self.indices[first_index..].chunks_exact(3) {
+        for corners in self.indices[first_index..].as_chunks::<3>().0 {
             let [a, b, c] = [0, 1, 2].map(|index| corners[index] as usize);
             let [pa, pb, pc] = [a, b, c].map(|index| Vec3::from(self.vertices[index].position));
             let normal = (pb - pa).cross(pc - pa);
@@ -596,7 +596,7 @@ mod tests {
                 .map(|vertex| vertex.position[1])
                 .fold(0.0, f32::max);
             assert!((1.2..1.3).contains(&top), "{top}");
-            for corners in mesh.indices.chunks_exact(3) {
+            for corners in mesh.indices.as_chunks::<3>().0 {
                 let [a, b, c] = [0, 1, 2]
                     .map(|index| Vec3::from(mesh.vertices[corners[index] as usize].position));
                 let normal = (b - a).cross(c - a).normalize_or_zero();
@@ -628,7 +628,7 @@ mod tests {
                     assert!((-2.8..2.8).contains(&x) && (-1.0..2.0).contains(&z));
                     assert!(Vec3::from(vertex.normal).is_normalized());
                 }
-                for corners in mesh.indices.chunks_exact(3) {
+                for corners in mesh.indices.as_chunks::<3>().0 {
                     let [a, b, c] = [0, 1, 2]
                         .map(|index| Vec3::from(mesh.vertices[corners[index] as usize].position));
                     up += (b - a).cross(c - a).y;

@@ -313,7 +313,7 @@ fn triangles_of<'a>(mesh: &Mesh, matrix: Mat4, thing: &'a Thing<'a>, all: &mut V
         Some((place, Vec2::from(vertex.uv), paint))
     };
     let is_mirrored = matrix.determinant() < 0.0;
-    for three in mesh.indices.chunks_exact(3) {
+    for three in mesh.indices.as_chunks::<3>().0 {
         let (Some(a), Some(mut b), Some(mut c)) =
             (corner(three[0]), corner(three[1]), corner(three[2]))
         else {
@@ -365,7 +365,7 @@ pub(super) fn mirror(world: &mut World, fields: &Fields) -> Result<Data, String>
         let numbers = fields.numbers("things");
         let handles: Vec<_> = {
             let shown = shown(world);
-            let each = numbers.chunks_exact(THING);
+            let each = numbers.as_chunks::<THING>().0.iter();
             each.map(|n| {
                 (
                     shown.meshes.get(&(n[0] as u32)).copied(),
@@ -379,7 +379,9 @@ pub(super) fn mirror(world: &mut World, fields: &Fields) -> Result<Data, String>
             world.resource::<Assets<Image>>(),
         );
         let things: Vec<Thing> = numbers
-            .chunks_exact(THING)
+            .as_chunks::<THING>()
+            .0
+            .iter()
             .zip(&handles)
             .map(|(n, (_, image))| Thing {
                 flags: n[2] as u32,
@@ -392,7 +394,13 @@ pub(super) fn mirror(world: &mut World, fields: &Fields) -> Result<Data, String>
             })
             .collect();
         let mut triangles = Vec::new();
-        for ((n, (mesh, _)), thing) in numbers.chunks_exact(THING).zip(&handles).zip(&things) {
+        for ((n, (mesh, _)), thing) in numbers
+            .as_chunks::<THING>()
+            .0
+            .iter()
+            .zip(&handles)
+            .zip(&things)
+        {
             if let Some(mesh) = mesh.and_then(|mesh| meshes.get(mesh)) {
                 triangles_of(mesh, Mat4::from_cols_slice(&n[15..]), thing, &mut triangles);
             }
@@ -401,7 +409,7 @@ pub(super) fn mirror(world: &mut World, fields: &Fields) -> Result<Data, String>
             }
         }
         let lamps = fields.numbers("lamps");
-        let lamps = lamps.chunks_exact(LIGHT).map(|n| Lamp {
+        let lamps = lamps.as_chunks::<LIGHT>().0.iter().map(|n| Lamp {
             kind: n[0] as u32,
             color: Vec3::from_slice(&n[1..]),
             other: Vec3::from_slice(&n[4..]),

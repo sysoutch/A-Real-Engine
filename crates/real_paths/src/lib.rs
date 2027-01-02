@@ -778,7 +778,9 @@ mod tests {
     fn area(mesh: &Mesh) -> f32 {
         let corner = |index: &u32| Vec3::from(mesh.vertices[*index as usize].position);
         mesh.indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|three| {
                 let [a, b, c] = [0, 1, 2].map(|index| corner(&three[index]));
                 (b - a).cross(c - a).y.max(0.0) * 0.5
@@ -844,7 +846,7 @@ mod tests {
                     Vec2::new(at[0], at[2])
                 };
                 let covers = |at: Vec2| {
-                    mesh.indices.chunks_exact(3).any(|three| {
+                    mesh.indices.as_chunks::<3>().0.iter().any(|three| {
                         let [a, b, c] = [0, 1, 2].map(|index| corner(&three[index]));
                         let sides = [(a, b), (b, c), (c, a)];
                         let sides = sides.map(|(a, b)| (b - a).perp_dot(at - a));

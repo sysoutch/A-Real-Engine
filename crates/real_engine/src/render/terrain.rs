@@ -321,7 +321,7 @@ pub(super) fn broken_stone() -> Image {
             grain * 1.1 + number * 0.12 + small_number * 0.1 - crack * 0.25,
         )
     });
-    for (pixel, gap) in stone.rgba.chunks_exact_mut(4).zip(gaps) {
+    for (pixel, gap) in stone.rgba.as_chunks_mut::<4>().0.iter_mut().zip(gaps) {
         pixel[2] = (gap.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
     }
     stone
