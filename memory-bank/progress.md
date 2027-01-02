@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-02: Games for Linux from the editor on Windows
+
+- The editor on Windows exports for Linux too (Taskitty 443, SHIP-32). It writes one file, `My game.tar.gz` (`export/archive.rs`), because folders of Windows cannot keep that a file is a program. On Linux it stays a folder. The player is downloaded like the others.
+- GitHub packs the players for Linux in the same job as the others, so the setup for Windows waits for the programs for Linux now. If those fail, the release comes without them, and the editor says that the player is missing.
+- `licenses.txt` of both editors has the licenses of both systems, because each exports for the other.
+- Windows and Linux have their own logos in the window of the export.
+- Checked: Coin rush with C# scripts, exported on Windows, unpacked and started in WSL with a player from an earlier build: the menu shows, with the scene behind it. The packing for both systems. Not checked: a real Linux desktop with a graphics card, sound there, fast JavaScript on Linux from a game exported on Windows, and GitHub's changed build, which runs with the next push.
+
 ## 2027-01-02: The setup is much smaller
 
 - The players for browsers and with fast JavaScript are no longer in the setup, and the package for Linux leaves out the one for Windows too (Taskitty 442, SHIP-31). The editor downloads each at the first export that needs it (`export/players.rs`), shows how far it is, and keeps it until a newer version brings another. The window of the export shows the size beforehand. Without internet, the file from the release can be put next to the editor.

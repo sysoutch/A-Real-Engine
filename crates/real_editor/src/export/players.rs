@@ -1,5 +1,5 @@
 //! The players that an export needs and that the editor does not bring along: the one
-//! for browsers, the larger ones with fast JavaScript, and on Linux the one for Windows.
+//! for browsers, the larger ones with fast JavaScript, and the one for the other system.
 //! They would make the download of the editor twice as large, and many never need them.
 //!
 //! Each is a file of its own in the release of the same version on GitHub, made by
@@ -27,6 +27,7 @@ pub(super) const LIST: &str = "players.json";
 pub(super) const WEB: &str = "web";
 pub(super) const WINDOWS: &str = "windows";
 pub(super) const WINDOWS_FAST: &str = "windows-fast";
+pub(super) const LINUX: &str = "linux";
 pub(super) const LINUX_FAST: &str = "linux-fast";
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -214,6 +215,7 @@ fn in_words(name: &str) -> &'static str {
     match name {
         WEB => "The player for browsers",
         WINDOWS => "The player for Windows",
+        LINUX => "The player for Linux",
         _ => "The player with fast JavaScript",
     }
 }

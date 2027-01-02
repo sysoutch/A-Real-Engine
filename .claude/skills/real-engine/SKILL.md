@@ -860,9 +860,9 @@ One player is the host and decides, the others join with a code. `docs/multiplay
 
 ## Giving the game away
 
-- `project_export` writes the game for the system of the editor into a folder (on Linux also with `target` `windows`): a program named
+- `project_export` writes the game into a folder, for the system of the editor or with `target` `windows` or `linux`: a program named
   after the game, its files in a pack, and the licenses. It runs without the
-  engine. With `target` `web` it writes a page for browsers instead, to upload to a
+  engine. For Linux from Windows, it is one `.tar.gz` with all of that, to give away as it is and not repacked as `.zip`. With `target` `web` it writes a page for browsers instead, to upload to a
   website. All script languages run there. Only when the user asks for it.
 - An installed editor downloads the player for browsers, for fast JavaScript or for another system at the first
   export that needs it, which takes a while and internet. After that it is there. If it fails, the answer names the file to get by hand.

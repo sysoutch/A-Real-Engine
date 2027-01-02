@@ -5,8 +5,8 @@
 #   installer/linux.sh --pack      packs what is there
 # The player for Linux comes along. The editor downloads the others when somebody
 # exports with them: they are files of their own in a release, and players.json has their
-# checksums. The ones for browsers and Windows have to be there already, packed in
-# dist/players by installer/pack_players.mjs. The one with fast JavaScript is packed here.
+# checksums. They have to be there already, packed in
+# dist/players by installer/pack_players.mjs, and the one with fast JavaScript too.
 # Needs Node.js for the licenses. Nothing is uploaded.
 #
 # A program for Linux needs a C library that is at least as new as the one it
@@ -32,10 +32,9 @@ mkdir -p "$work/$name" dist/installer
 to=$work/$name
 
 for file in linux_editor/real_editor linux_editor/real_mcp linux_player/real_player \
-    linux_player/real_player_fast players/players.json; do
+    players/players.json; do
     [ -f "dist/$file" ] || fail "dist/$file is missing. installer/players.sh makes the players, and installer/pack_players.mjs packs them."
 done
-node installer/pack_players.mjs dist/players linux-fast=dist/linux_player/real_player_fast
 for player in web windows windows-fast linux-fast; do
     grep -q "\"$player\"" dist/players/players.json || fail "dist/players/players.json has no $player."
 done

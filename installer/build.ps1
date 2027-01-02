@@ -82,6 +82,11 @@ try {
         }
         if (Test-Path $players) { Remove-Item -Recurse $players }
         node (Join-Path $PSScriptRoot 'pack_players.mjs') $players "web=$web" "windows-fast=$(Join-Path $files 'real_player_fast.exe')"
+        # Those for Linux can only be built there, with installer/players.sh.
+        $linux = Join-Path $root 'dist\linux_player'
+        if (Test-Path (Join-Path $linux 'real_player_fast')) {
+            node (Join-Path $PSScriptRoot 'pack_players.mjs') $players "linux=$linux\real_player" "linux-fast=$linux\real_player_fast"
+        }
         if ($LASTEXITCODE) { throw 'the players could not be packed' }
     }
     $list = Join-Path $players 'players.json'
@@ -90,6 +95,7 @@ try {
     foreach ($player in 'web', 'windows-fast') {
         if ($player -notin $known) { throw "$list has no $player." }
     }
+    if ('linux' -notin $known) { Write-Warning 'This editor cannot export for Linux, because the players for it are not in dist\linux_player.' }
     & $compiler /Q "/DVersion=$version" "/DFiles=$files" "/DLicenses=$licenses" "/DPlayers=$list" (Join-Path $PSScriptRoot 'real-engine.iss')
     if ($LASTEXITCODE) { throw 'Inno Setup failed' }
     $setup = Get-Item (Join-Path $root "dist\installer\a-real-engine-$version-setup.exe")

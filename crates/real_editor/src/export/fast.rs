@@ -10,7 +10,7 @@ use crate::workspace::Workspace;
 
 pub(super) const NO_FAST_PLAYER: &str =
     "JavaScript is slower than it could be, because the player that compiles it is missing. \
-    An installed editor has it. Built from source, make it as docs/projects.md says under Fast JavaScript.";
+    An installed editor downloads it. Built from source, make it as docs/projects.md says under Fast JavaScript.";
 
 /// What JavaScript there is in a project, TypeScript included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

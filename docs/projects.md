@@ -341,16 +341,22 @@ It is yours to change, under **Project**:
 
 ### For Linux
 
-Only an editor that runs on Linux exports games for Linux. The files are the same as [for Windows](#for-windows), but the program is
-called `My game`, without an ending, and has no icon of its own.
+The files are the same as [for Windows](#for-windows), but the program is called `My game`, without an ending,
+and has no icon of its own.
 
-- Pack the folder as `.tar.gz` to give it away. That keeps the program startable,
-  which some programs for `.zip` do not.
-- The downloaded editor has the player for it. One that was built from source needs the player next to it:
+- On Windows, the editor writes one packed file, `My game.tar.gz`. Give it away as it is: players unpack it
+  and start `My game` in its folder.
+- On Linux, the editor writes a folder that you can start right away. Pack it as `.tar.gz` to give it away.
+- Do not use `.zip`. Linux keeps with each file whether it can be started, and many programs for
+  `.zip` lose that.
+- A downloaded editor on Windows fetches the player for Linux at the first export, see [Players](#players).
+  One that was built from source looks for it in `dist/linux_player`, which `installer/players.sh linux` makes on Linux.
+- On Linux, the downloaded editor comes with the player. One that was built from source needs the player next to it:
   `cargo build --release -p real_editor -p real_runtime` makes both. That player contains the
   names of your folders, and so your user name. For a game to give away, run
   `installer/players.sh linux` first, and again after changes to the engine.
-- A game runs on systems that are as new as the one it was exported on, or newer.
+- A game runs on systems that are as new as the one its player was built on, or newer. The player of a
+  downloaded editor runs on 64-bit systems from about 2022 on, such as Ubuntu 22.04.
 
 ### Exporting on Linux
 
@@ -416,7 +422,7 @@ on. To keep its own download small, it fetches the others when you first need th
 
 - for browsers
 - with [fast JavaScript](#fast-javascript)
-- on Linux also for Windows
+- on Windows for Linux, and on Linux for Windows
 
 The window of the export shows how large the download is, and **Cancel** ends it. Each version of the editor
 downloads a player once. After that, exporting works without internet. The files come from the release of the same
@@ -429,8 +435,8 @@ folder of the editor, next to its program.
 ### Without the window
 
 An assistant does the same with the tool `project_export`, and a script with
-`real_editor --export <project folder> <folder>`, which opens no window. Add `web`
-at the end for browsers.
+`real_editor --export <project folder> <folder>`, which opens no window. Add `windows`,
+`linux` or `web` at the end to say what for.
 
 ## Game types
 

@@ -10,7 +10,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const names = ["web", "windows", "windows-fast", "linux-fast"];
+const names = ["web", "windows", "windows-fast", "linux", "linux-fast"];
 const block = 512;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const [folder, ...wanted] = process.argv.slice(2);

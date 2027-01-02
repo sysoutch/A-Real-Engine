@@ -17,9 +17,10 @@ if (!output) {
 
 // The programs of the installer, and the computers they are built for.
 const programs = ["real_editor", "real_runtime", "real_mcp"];
-const platforms = [process.argv[3] ?? "x86_64-pc-windows-msvc", "wasm32-unknown-unknown"];
-// The editor for Linux brings the player for Windows along.
-if (platforms[0].includes("linux")) platforms.push("x86_64-pc-windows-msvc");
+const systems = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"];
+const first = process.argv[3] ?? systems[0];
+// Each editor also exports games for the other system and for browsers.
+const platforms = [first, "wasm32-unknown-unknown", ...systems.filter((system) => system !== first)];
 
 // Licenses that allow giving the programs away, with what they ask for: the
 // text in this file. MPL-2.0 also asks that the source of those libraries

@@ -6,6 +6,7 @@
 //! (see `real_runtime::pack`). For browsers there is a second player, and a
 //! page that loads it and the pack.
 
+mod archive;
 mod fast;
 mod players;
 
@@ -27,6 +28,7 @@ use crate::library::{self, CREDITS_FILE};
 use crate::theme::*;
 use crate::widgets;
 use crate::workspace::{Chosen, Dialog, Workspace};
+use archive::ARCHIVE_END;
 pub use fast::JavaScript;
 use players::Players;
 pub use players::Progress;
@@ -113,10 +115,11 @@ impl Target {
     } else {
         Self::Windows
     };
-    /// What this editor can export for. Linux builds a player for Windows too,
-    /// but not the other way round.
+    /// What this editor can export for.
     pub const OFFERED: &'static [Self] = if cfg!(target_os = "linux") {
         &[Self::Linux, Self::Windows, Self::Web]
+    } else if cfg!(windows) {
+        &[Self::Windows, Self::Linux, Self::Web]
     } else {
         &[Self::Windows, Self::Web]
     };
@@ -169,6 +172,11 @@ impl Export {
         self.folder.join(&self.program)
     }
 
+    /// Whether all of the game is in one packed file.
+    fn is_packed(&self) -> bool {
+        self.program.ends_with(ARCHIVE_END)
+    }
+
     fn size(&self) -> u64 {
         self.written.iter().map(|(_, size)| size).sum()
     }
@@ -186,6 +194,9 @@ impl Export {
             text += &format!("  {name} ({})\n", size_text(*size));
         }
         text += match self.target {
+            _ if self.is_packed() => {
+                "This file is the whole game, to give away as it is. On Linux it is unpacked, and the program in its folder starts the game.\n"
+            }
             Target::Windows | Target::Linux => {
                 "Start the first of them to play. The whole folder is the game.\n"
             }
@@ -261,6 +272,9 @@ pub fn export(
     progress: &Progress,
 ) -> Result<Export, String> {
     match target {
+        Target::Linux if cfg!(windows) => export_packed(project, folder, |to| {
+            export_program(project, target, to, progress)
+        }),
         Target::Windows | Target::Linux => export_program(project, target, folder, progress),
         Target::Web => {
             let player = fetched(project, players::WEB, progress)?;
@@ -272,6 +286,38 @@ pub fn export(
             )
         }
     }
+}
+
+/// Lets `export` write a game for Linux into a folder that is only there for a moment, and
+/// packs it into one file.
+fn export_packed(
+    project: &Project,
+    folder: &Path,
+    export: impl FnOnce(&Path) -> Result<Export, String>,
+) -> Result<Export, String> {
+    let game = file_name(&project.settings.name);
+    let name = format!("{game}{ARCHIVE_END}");
+    let was_there = folder.is_dir();
+    let id = std::process::id();
+    let loose = folder.join(format!(".exporting-{id}"));
+    let part = folder.join(format!(".exporting-{id}{ARCHIVE_END}"));
+    let result = export(&loose).and_then(|mut export| {
+        let to = folder.join(&name);
+        archive::pack(&loose, &game, &export.program, &part)
+            .and_then(|()| std::fs::rename(&part, &to))
+            .map_err(failed(&to))?;
+        export.folder = folder.into();
+        export.written = vec![(name.clone(), folder_size(&to))];
+        export.program = name;
+        Ok(export)
+    });
+    std::fs::remove_dir_all(&loose).ok();
+    std::fs::remove_file(&part).ok();
+    if result.is_err() && !was_there {
+        // Only if it is empty.
+        std::fs::remove_dir(folder).ok();
+    }
+    result
 }
 
 /// The folder with a player that is not part of the installed editor. `None` for an editor
@@ -298,8 +344,9 @@ fn to_fetch(target: Target, fast: bool) -> Option<&'static str> {
         Target::Web => Some(players::WEB),
         Target::Windows if fast => Some(players::WINDOWS_FAST),
         Target::Linux if fast => Some(players::LINUX_FAST),
-        Target::Windows if target != Target::HERE => Some(players::WINDOWS),
-        Target::Windows | Target::Linux => None,
+        _ if target == Target::HERE => None,
+        Target::Windows => Some(players::WINDOWS),
+        Target::Linux => Some(players::LINUX),
     }
 }
 
@@ -420,7 +467,7 @@ fn web_csharp(
         let path = runtime.join(name);
         let bytes = std::fs::read(&path).map_err(|_| {
             format!(
-                ".NET for browsers is missing: {} does not exist. An installed editor has it. \
+                ".NET for browsers is missing: {} does not exist. An installed editor downloads it. \
                  Built from source, make it with `web\\build.ps1 -Player`, or on Linux with `installer/players.sh web`.",
                 path.display()
             )
@@ -459,7 +506,7 @@ pub fn export_web(
         let path = player.join(name);
         let bytes = std::fs::read(&path).map_err(|_| {
             format!(
-                "The player for browsers is missing: {} does not exist. An installed editor has it. \
+                "The player for browsers is missing: {} does not exist. An installed editor downloads it. \
                  Built from source, make it with `web\\build.ps1 -Player`, or on Linux with `installer/players.sh web`.",
                 path.display()
             )
@@ -600,10 +647,7 @@ fn export_program(
     progress: &Progress,
 ) -> Result<Export, String> {
     if !Target::OFFERED.contains(&target) || !cfg!(any(windows, target_os = "linux")) {
-        return Err(match target {
-            Target::Linux => "Games for Linux can only be exported on Linux for now.".into(),
-            _ => "Games for Windows can only be exported on Windows and Linux for now.".into(),
-        });
+        return Err("Games for Windows and Linux can only be exported there for now.".into());
     }
     let program = format!("real_player{}", target.program_end());
     let licenses = beside_editor(LICENSES);
@@ -622,18 +666,23 @@ fn export_program(
         }
     }
     let packed = match target {
-        _ if target != Target::HERE => Some(player_folder(WINDOWS_PLAYER).join(&program)),
         Target::Linux => Some(player_folder(LINUX_PLAYER).join(&program)),
+        _ if target != Target::HERE => Some(player_folder(WINDOWS_PLAYER).join(&program)),
         _ => None,
     };
     if let Some(player) = packed.filter(|player| player.is_file()) {
         return export_choosing(project, target, folder, &player, &licenses);
     }
     if target != Target::HERE {
+        let (system, folder) = match target {
+            Target::Linux => ("Linux", LINUX_PLAYER),
+            _ => ("Windows", WINDOWS_PLAYER),
+        };
         return Err(format!(
-            "The player for Windows is missing: {} does not exist. \
-             Make it with `installer/players.sh windows`.",
-            player_folder(WINDOWS_PLAYER).join(&program).display()
+            "The player for {system} is missing: {} does not exist. An installed editor downloads it. \
+             Built from source, make it with `installer/players.sh {}` on Linux.",
+            player_folder(folder).join(&program).display(),
+            target.name()
         ));
     }
     let player = beside_editor(&program);
@@ -963,7 +1012,9 @@ impl Drop for Exporting {
 
 /// What a file of an exported game is, in a few words.
 fn about(name: &str, packed: usize, fast: bool) -> (&'static str, String) {
-    if name == LICENSES {
+    if name.ends_with(ARCHIVE_END) {
+        (icons::PACKAGE, "the whole game, packed".into())
+    } else if name == LICENSES {
         (icons::SCROLL, "the licenses of the libraries".into())
     } else if name == COMPILED_FOLDER {
         (icons::CODE, "the compiled C# scripts".into())
@@ -999,16 +1050,20 @@ pub fn choose(ui: &mut Ui, fast: Option<&mut bool>) -> (bool, Option<Target>) {
     for &target in Target::OFFERED {
         let (icon, color, name, about) = match target {
             Target::Windows => (
-                icons::DESKTOP,
+                icons::WINDOWS_LOGO,
                 BLUE,
                 "For Windows",
                 "A program with its files, to zip and give away.",
             ),
             Target::Linux => (
-                icons::DESKTOP,
-                BLUE,
+                icons::LINUX_LOGO,
+                AMBER,
                 "For Linux",
-                "A program with its files, to pack and give away.",
+                if cfg!(windows) {
+                    "The whole game in one packed file, to give away."
+                } else {
+                    "A program with its files, to pack and give away."
+                },
             ),
             Target::Web => (
                 icons::GLOBE,
@@ -1078,7 +1133,9 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
         });
     ui.add_space(8.0);
     let size = size_text(export.size());
+    let game = file_name(&export.game);
     ui.label(match export.target {
+        _ if export.is_packed() => format!("This file is the whole game. Give it away as it is. On Linux, unpack it and start {game} in its folder."),
         Target::Windows => format!("The folder is the whole game, {size}. Zip it to give it away."),
         Target::Linux => format!("The folder is the whole game, {size}. Pack it as .tar.gz to give it away, which keeps it startable."),
         Target::Web => format!("The folder is the whole game, {size}."),
@@ -1391,12 +1448,49 @@ mod tests {
             assert_eq!((export.target, &*export.program), (target, program));
             assert!(export.program().is_file() && to.join("My game 1.5.pack").is_file());
         }
-        // Only Linux makes games for the other system too.
-        if !Target::OFFERED.contains(&Target::Linux) {
-            let to = folder.0.join("refused");
-            let problem = export(&project, Target::Linux, &to, &Progress::default()).unwrap_err();
-            assert!(problem.contains("only be exported on Linux"), "{problem}");
-            assert!(!to.exists());
+    }
+
+    #[test]
+    fn a_game_for_linux_is_packed_on_windows() {
+        let folder = Folder::new("packed");
+        let (player, licenses) = stand_ins(&folder.0);
+        let mut project = Project::create(&folder.0.join("project"), Default::default()).unwrap();
+        // Longer than a name in a tar may be.
+        let name = "Grüße ".repeat(9) + "from a very long name of a game";
+        let scene = "(version: 1, entities: [])";
+        let to = folder.0.join("game");
+        let make = |project: &Project| {
+            export_packed(project, &to, |to| {
+                export_with(project, Target::Linux, to, &player, &licenses)
+            })
+        };
+        // Nothing stays of a game that cannot start.
+        assert!(make(&project).is_err() && !to.exists());
+        project.write("scenes/main.scene.ron", scene).unwrap();
+        for name in ["My game", &name] {
+            project.settings.name = name.into();
+            let export = make(&project).unwrap();
+            let file = format!("{name}.tar.gz");
+            assert_eq!(export.program, file);
+            let size = std::fs::metadata(to.join(&file)).unwrap().len();
+            assert_eq!(export.written, [(file.clone(), size)]);
+            assert!(export.summary().contains("whole game"));
+            // Nothing else is left in the folder.
+            assert_eq!(std::fs::read_dir(&to).unwrap().count(), 1);
+
+            // As other programs see it. Windows and Linux have this one.
+            let list = std::process::Command::new("tar")
+                .args(["-tvzf", &file])
+                .env("LC_ALL", "C.UTF-8")
+                .current_dir(&to)
+                .output()
+                .unwrap();
+            let list = String::from_utf8_lossy(&list.stdout).into_owned();
+            assert_eq!(list.lines().count(), 4, "{list}");
+            let programs = list.lines().filter(|line| line.starts_with("-rwxr-xr-x"));
+            assert_eq!(programs.count(), 1, "{list}");
+            assert!(list.contains(".pack") && list.contains("licenses.txt"));
+            std::fs::remove_file(to.join(&file)).unwrap();
         }
     }
 

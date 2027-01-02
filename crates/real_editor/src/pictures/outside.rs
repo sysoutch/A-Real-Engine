@@ -55,6 +55,12 @@ pub(super) fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-2-web.png"))?;
 
+    let linux = folder.join("exported for linux");
+    let result = robot.workspace().export_to(Target::Linux, &linux);
+    robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("export-2-linux.png"))?;
+
     let to = folder.join("exported game");
     let result = robot.workspace().export_to(Target::HERE, &to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));

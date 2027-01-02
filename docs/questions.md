@@ -36,8 +36,8 @@ On Windows, and in browsers with WebGPU or WebGL2. On Linux, the engine is built
 from source, and that is new and little tested. Android is next. macOS
 and iOS are planned, and nobody has built or tested them yet.
 
-The editor exports a finished game for the system it runs on with one click, and for
-[browsers](projects.md#for-browsers) too, whichever language its scripts are in.
+The editor exports a finished game for Windows, [Linux](projects.md#for-linux) and
+[browsers](projects.md#for-browsers) with one click, whichever language its scripts are in.
 
 ## Can an AI assistant make games with it?
 

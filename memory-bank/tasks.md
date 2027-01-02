@@ -325,6 +325,7 @@ tool.
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
 - [x] SHIP-18 The editor tells when a newer version is on the website
+- [x] SHIP-32 Games for Linux from the editor on Windows, as one packed file (Taskitty 443)
 - [x] SHIP-31 Players for browsers, fast JavaScript and other systems are downloaded at the first export, not in the setup (Taskitty 442)
 - [ ] SHIP-17 Sign the installer and the programs, so Windows does not warn
 - [x] SHIP-4 Crash reports written to disk (`starting.rs`: `%LOCALAPPDATA%\A Real Engine\reports`), and a message when a program cannot start

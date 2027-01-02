@@ -185,7 +185,10 @@ jobs:
   # with them. Packed once, because both editors have to know the same checksums.
   players:
     name: Players to download
-    needs: [programs, web_player]
+    needs: [programs, web_player, linux]
+    # Without those for Linux, should they be missing: the editor for Windows then says
+    # that it cannot export for it.
+    if: "!cancelled() && needs.programs.result == 'success' && needs.web_player.result == 'success'"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -197,11 +200,22 @@ jobs:
         with:
           name: web_player
           path: web_player
+      - uses: actions/download-artifact@v4
+        id: linux
+        continue-on-error: true
+        with:
+          name: linux_programs
       - name: Pack
         run: |
           test -f web_player/csharp/dotnet.native.wasm
           node installer/pack_players.mjs dist/players web=web_player \
             windows=programs/real_player.exe windows-fast=programs/real_player_fast.exe
+      - name: Pack those for Linux
+        if: steps.linux.outcome == 'success'
+        run: |
+          tar xzf linux.tar.gz
+          node installer/pack_players.mjs dist/players linux=dist/linux_player/real_player \
+            linux-fast=dist/linux_player/real_player_fast
       - uses: actions/upload-artifact@v4
         with:
           name: players
@@ -240,8 +254,6 @@ jobs:
           test -x "$RUNNER_TEMP/linux/Coin rush"
           test -f "$RUNNER_TEMP/windows/Coin rush.exe"
           test -f "$RUNNER_TEMP/web/index.html"
-      - name: Take the player for Linux along
-        run: cp dist/players/*-player-linux-fast.tar.gz dist/installer/
       - uses: actions/upload-artifact@v4
         with:
           name: linux_package
@@ -251,6 +263,8 @@ jobs:
   installer:
     name: Installer
     needs: [programs, players]
+    # Also when something for Linux failed before.
+    if: "!cancelled() && needs.programs.result == 'success' && needs.players.result == 'success'"
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
