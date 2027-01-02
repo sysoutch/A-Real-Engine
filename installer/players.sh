@@ -133,13 +133,14 @@ linux() {
     hide_folders_in_c "$here"
     build "$here"
     mkdir -p dist/linux_player
-    cp "target/players/$here/release/real_player" dist/linux_player/
+    # Without the names of their functions, which nobody needs.
+    strip -o dist/linux_player/real_player "target/players/$here/release/real_player"
     check dist/linux_player/real_player
     # The larger one that compiles JavaScript, with V8. On its own, because a build
     # has one kind of JavaScript for all its programs. V8 comes without debug names.
     programs="-p real_runtime --bin real_player_fast --features real_runtime/v8"
     build "$here"
-    cp "target/players/$here/release/real_player_fast" dist/linux_player/
+    strip -o dist/linux_player/real_player_fast "target/players/$here/release/real_player_fast"
     check dist/linux_player/real_player_fast
 }
 

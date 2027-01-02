@@ -80,7 +80,7 @@ The setup for Windows 10 and 11 is `a-real-engine-…-setup.exe` below. It insta
 
 The setup is not signed yet. Windows may say that it does not know the publisher: choose "More info", then "Run anyway". The `.sha256` file has its checksum, and `licenses.txt` the licenses of the libraries in it.
 
-For Linux, download `a-real-engine-…-linux-x86_64.tar.gz`, unpack it and start `real_editor`. The README in it says more.
+For Linux, download `a-real-engine-…-linux-x86_64.tar.xz`, unpack it and start `real_editor`. The README in it says more.
 
 Games to try in the browser, and the guides: https://arealengine.com
 

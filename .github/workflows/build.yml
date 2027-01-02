@@ -209,7 +209,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends libasound2t64 libdbus-1-3 libudev1
-          tar xzf dist/installer/*.tar.gz -C "$RUNNER_TEMP"
+          tar xJf dist/installer/*.tar.xz -C "$RUNNER_TEMP"
           for target in linux windows web; do
             "$RUNNER_TEMP/a-real-engine/real_editor" --export games/coin_rush "$RUNNER_TEMP/$target" $target
           done

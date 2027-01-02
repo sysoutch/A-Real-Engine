@@ -73,7 +73,7 @@ Versions from 0.6.0 on come with a package for 64-bit Linux, on the page of the
 from about 2022 or newer, such as Ubuntu 22.04. Unpack it and start the editor:
 
 ```
-tar xzf a-real-engine-*-linux-x86_64.tar.gz
+tar xf a-real-engine-*-linux-x86_64.tar.?z
 cd a-real-engine
 ./real_editor
 ```

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Packs the editor for Linux, with all it needs to export games, into
-# dist/installer/a-real-engine-<version>-linux-x86_64.tar.gz:
+# dist/installer/a-real-engine-<version>-linux-x86_64.tar.xz:
 #   installer/linux.sh             builds the editor and the player for Linux first
 #   installer/linux.sh --pack      packs what is there
 # The players for browsers and Windows have to be there already, in
@@ -54,8 +54,12 @@ cp installer/linux/icon.png "$to/icon.png"
 cp installer/linux/menu.sh installer/linux/README.txt "$to/"
 chmod 755 "$to/menu.sh"
 
-file=dist/installer/$name-$version-linux-x86_64.tar.gz
+file=dist/installer/$name-$version-linux-x86_64.tar.xz
+# The editor and the players contain the same engine. With a window this large, xz
+# finds it again in the next program and stores it once. Unpacking takes as much memory.
 # Without the name of whoever packs it.
-tar --owner=0 --group=0 --numeric-owner --sort=name -C "$work" -czf "$file" "$name"
+tar --owner=0 --group=0 --numeric-owner --sort=name -C "$work" -cf "$work/$name.tar" "$name"
+xz --threads=1 --lzma2=preset=4,dict=256MiB --stdout "$work/$name.tar" >"$file"
+rm "$work/$name.tar"
 (cd dist/installer && sha256sum "$(basename "$file")" >"$(basename "$file").sha256")
 ls -lh "$file"
