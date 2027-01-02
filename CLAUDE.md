@@ -97,7 +97,10 @@ Everything once, before a push or at the end of a larger piece of work, not afte
 cargo quick --workspace
 cargo clippy --workspace --all-targets
 cargo fmt --check
+cargo check --release --bin real_editor --bin real_player --bin real_mcp
 ```
+
+The last one finds what only exists in builds for tests (`cfg(debug_assertions)`): none of the others builds a program for release, GitHub does.
 
 - The same with a page that shows how far it is: `node tools/progress/run.mjs full`, also `crates <name ...>`, `games [name ...]` (in Chrome) `build [name ...]` and `web` (all games for browsers).
   The page is `target/progress/index.html` (in the `target` folder that Cargo uses). A browser needs no server for it, the app's Browser pane does: "progress" in `.claude/launch.json`.

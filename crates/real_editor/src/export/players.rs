@@ -74,7 +74,6 @@ impl Progress {
         self.0.all.store(all, Ordering::Relaxed);
     }
 
-    #[cfg(any(test, debug_assertions))]
     pub fn pretend(have: u64, all: u64) -> Self {
         let progress = Self::default();
         progress.set(have, all);

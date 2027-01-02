@@ -901,7 +901,6 @@ impl Exporting {
     }
 
     /// One that only shows a download, for pictures and tests.
-    #[cfg(any(test, debug_assertions))]
     pub fn pretend(have: u64, all: u64) -> Self {
         let wait = |progress: &Progress| loop {
             if progress.is_stopped() {

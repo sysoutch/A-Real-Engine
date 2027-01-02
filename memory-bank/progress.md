@@ -9,6 +9,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - `installer/pack_players.mjs` packs them as files of their own for a release, and writes `players.json` with their checksums, which goes next to the editor. GitHub packs them once, in the job "Players to download", so that both editors know the same ones.
 - The setup of 0.7.0 packed this way has 49 MB and not 86. It removes the players that older versions installed.
 - The next release is the first with these files: say it in its notes. An editor from a build between releases names files that no release has, and cannot download them.
+- GitHub's first build of it failed: a helper for pictures only existed in builds for tests. `cargo check --release` belongs to the checks before a push now.
 - Checked: exports for browsers and with three.js by an editor with an empty folder for downloads, a second time without the file, and without a connection to it; a download from a release on GitHub, which sends on to another server; the setup over an older one, and its removal; the packing for Linux in WSL with small files in place of the programs. Not checked: GitHub's changed build, which runs with the next push, and the whole way with a real release.
 
 ## 2027-01-02: Rust 1.101.0, and a smaller package for Linux
