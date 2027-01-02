@@ -3,8 +3,10 @@
 # dist/installer/a-real-engine-<version>-linux-x86_64.tar.xz:
 #   installer/linux.sh             builds the editor and the player for Linux first
 #   installer/linux.sh --pack      packs what is there
-# The players for browsers and Windows have to be there already, in
-# dist/web_player and dist/windows_player: installer/players.sh makes them.
+# The player for Linux comes along. The editor downloads the others when somebody
+# exports with them: they are files of their own in a release, and players.json has their
+# checksums. The ones for browsers and Windows have to be there already, packed in
+# dist/players by installer/pack_players.mjs. The one with fast JavaScript is packed here.
 # Needs Node.js for the licenses. Nothing is uploaded.
 #
 # A program for Linux needs a C library that is at least as new as the one it
@@ -30,20 +32,24 @@ mkdir -p "$work/$name" dist/installer
 to=$work/$name
 
 for file in linux_editor/real_editor linux_editor/real_mcp linux_player/real_player \
-    linux_player/real_player_fast \
-    windows_player/real_player.exe web_player/game.js web_player/game_bg.wasm \
-    web_player/csharp/dotnet.native.wasm web_player/csharp/libraries/System.Private.CoreLib.dll; do
-    [ -f "dist/$file" ] || fail "dist/$file is missing. installer/players.sh makes the players."
+    linux_player/real_player_fast players/players.json; do
+    [ -f "dist/$file" ] || fail "dist/$file is missing. installer/players.sh makes the players, and installer/pack_players.mjs packs them."
+done
+node installer/pack_players.mjs dist/players linux-fast=dist/linux_player/real_player_fast
+for player in web windows windows-fast linux-fast; do
+    grep -q "\"$player\"" dist/players/players.json || fail "dist/players/players.json has no $player."
 done
 cp dist/linux_editor/real_editor dist/linux_editor/real_mcp "$to/"
-cp -r dist/linux_player dist/windows_player dist/web_player "$to/"
-chmod 755 "$to/real_editor" "$to/real_mcp" "$to/linux_player/real_player" "$to/linux_player/real_player_fast"
+mkdir "$to/linux_player"
+cp dist/linux_player/real_player "$to/linux_player/"
+cp dist/players/players.json "$to/"
+chmod 755 "$to/real_editor" "$to/real_mcp" "$to/linux_player/real_player"
 
 # What only builds for tests may have: another place to get updates from.
-if grep -rqaF REAL_TEST_ "$to"; then
+if grep -rqaF REAL_TEST_ "$to" dist/linux_player; then
     fail "This accepts updates from a test server and must not be given away."
 fi
-if [ -n "${HOME:-}" ] && [ "$HOME" != / ] && grep -rlaF "$HOME/" "$to"; then
+if [ -n "${HOME:-}" ] && [ "$HOME" != / ] && grep -rlaF "$HOME/" "$to" dist/linux_player; then
     fail "These files contain $HOME and must not be given away."
 fi
 
@@ -55,8 +61,8 @@ cp installer/linux/menu.sh installer/linux/README.txt "$to/"
 chmod 755 "$to/menu.sh"
 
 file=dist/installer/$name-$version-linux-x86_64.tar.xz
-# The editor and the players contain the same engine. With a window this large, xz
-# finds it again in the next program and stores it once. Unpacking takes as much memory.
+# The editor and the player contain the same engine. With a window this large, xz
+# finds it again in the other program and stores it once. Unpacking takes as much memory.
 # Without the name of whoever packs it.
 tar --owner=0 --group=0 --numeric-owner --sort=name -C "$work" -cf "$work/$name.tar" "$name"
 xz --threads=1 --lzma2=preset=4,dict=256MiB --stdout "$work/$name.tar" >"$file"

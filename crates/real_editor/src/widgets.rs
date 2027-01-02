@@ -570,6 +570,16 @@ pub fn primary(ui: &mut Ui, icon: &str, text: &str, enabled: bool) -> Response {
     ui.add_enabled(enabled, button)
 }
 
+/// How much of something is there.
+pub fn bar(ui: &mut Ui, have: u64, all: u64, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
+    let part = have as f32 / all.max(1) as f32;
+    let done = rect.with_max_x(rect.left() + (rect.width() * part.clamp(0.0, 1.0)).max(6.0));
+    ui.painter().rect_filled(rect, 3.0, INPUT);
+    ui.painter().rect_filled(done, 3.0, color);
+    ui.add_space(8.0);
+}
+
 /// Any other button of a dialog.
 pub fn secondary(ui: &mut Ui, icon: &str, text: &str) -> Response {
     let button = match icon {
@@ -592,8 +602,15 @@ pub fn side_button(ui: &mut Ui, icon: &str, text: &str, narrow: bool) -> Respons
 }
 
 /// A wide button for one of a few choices, with an icon, a name and a line
-/// about it.
-pub fn choice(ui: &mut Ui, icon: &str, color: Color32, name: &str, about: &str) -> Response {
+/// about it. `download` is what has to be downloaded once for it.
+pub fn choice(
+    ui: &mut Ui,
+    icon: &str,
+    color: Color32,
+    name: &str,
+    about: &str,
+    download: Option<u64>,
+) -> Response {
     let size = vec2(ui.available_width(), 64.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let accessible = || egui::WidgetInfo::labeled(egui::Role::Button, true, name);
@@ -629,6 +646,28 @@ pub fn choice(ui: &mut Ui, icon: &str, color: Color32, name: &str, about: &str) 
         font(BODY),
         WEAK,
     );
+    let mut response = response;
+    if let Some(bytes) = download {
+        let size = crate::templates::starters::size(bytes);
+        // In the line of the name, where there is room.
+        let words = painter.text(
+            pos2(rect.right() - 14.0, left.y - 1.0),
+            Align2::RIGHT_BOTTOM,
+            &size,
+            font(BODY),
+            WEAK,
+        );
+        painter.text(
+            words.left_center() - vec2(5.0, 0.0),
+            Align2::RIGHT_CENTER,
+            crate::icons::DOWNLOAD_SIMPLE,
+            solid(15.0),
+            WEAK,
+        );
+        response = response.on_hover_text(format!(
+            "Downloads {size} once. After that it works without internet."
+        ));
+    }
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

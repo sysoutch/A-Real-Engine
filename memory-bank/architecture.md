@@ -297,7 +297,11 @@ Exported games: `real_editor::export` copies `real_player.exe`, which lies next
 to the editor, under the game's name, and writes the project's files into a
 pack with the same name (`real_runtime::pack`). Games that use three.js get
 `real_player_fast.exe` instead, which runs JavaScript with V8 (`export/fast.rs`).
-The two are separate programs because one build has one kind of JavaScript. Started without a folder, the
+The two are separate programs because one build has one kind of JavaScript. An installed
+editor only has `real_player`. The others are files of their own in its release, packed by
+`installer/pack_players.mjs`, and `export/players.rs` fetches them at the first export into
+`players` beside the library's files. `players.json` next to the editor has their checksums, and
+without it (built from source) the editor looks next to itself and in `dist`. Started without a folder, the
 player opens `<its own name>.pack` next to itself. Nothing is compiled, so the
 user needs no Rust. The format of the pack is described at the top of
 `real_runtime/src/pack.rs`. Version 2 has contents and a list of files that point

@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-02: The setup is much smaller
+
+- The players for browsers and with fast JavaScript are no longer in the setup, and the package for Linux leaves out the one for Windows too (Taskitty 442, SHIP-31). The editor downloads each at the first export that needs it (`export/players.rs`), shows how far it is, and keeps it until a newer version brings another. The window of the export shows the size beforehand. Without internet, the file from the release can be put next to the editor.
+- `installer/pack_players.mjs` packs them as files of their own for a release, and writes `players.json` with their checksums, which goes next to the editor. GitHub packs them once, in the job "Players to download", so that both editors know the same ones.
+- The setup of 0.7.0 packed this way has 49 MB and not 86. It removes the players that older versions installed.
+- The next release is the first with these files: say it in its notes. An editor from a build between releases names files that no release has, and cannot download them.
+- Checked: exports for browsers and with three.js by an editor with an empty folder for downloads, a second time without the file, and without a connection to it; a download from a release on GitHub, which sends on to another server; the setup over an older one, and its removal; the packing for Linux in WSL with small files in place of the programs. Not checked: GitHub's changed build, which runs with the next push, and the whole way with a real release.
+
 ## 2027-01-02: Rust 1.101.0, and a smaller package for Linux
 
 - Built with Rust 1.101.0 now, as on GitHub. Its warnings and the new hints of Clippy are fixed (Taskitty 440): mostly `chunks_exact` with a fixed size, which is `as_chunks` now. So older versions than 1.88 no longer build the engine.

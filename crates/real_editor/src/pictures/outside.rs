@@ -2,7 +2,7 @@
 
 use super::hub::SETTLE;
 use super::Robot;
-use crate::export::Target;
+use crate::export::{Exporting, Target};
 use crate::panels::find_by_name;
 use crate::scripts::ScriptLanguage;
 use crate::templates::{Finished, Game, Kind, Language, Platform, Recipe};
@@ -42,6 +42,12 @@ pub(super) fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-1-javascript-off.png"))?;
     robot.workspace().set_fast_javascript(true);
+
+    robot.workspace().dialog = None;
+    robot.workspace().exporting = Some(Exporting::pretend(14_300_000, 38_100_000));
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("export-1-download.png"))?;
+    robot.workspace().exporting = None;
 
     let web = folder.join("exported page");
     let result = robot.workspace().export_to(Target::Web, &web);

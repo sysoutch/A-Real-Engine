@@ -292,7 +292,8 @@ it runs (*just-in-time compilation*), with V8, the JavaScript engine of Chrome.
 - It is for games on computers. Browsers always compile JavaScript.
 - **Play** in the editor does without it, so an exported game can be faster than there.
 
-An editor that was built from source needs the player for it once, and again after changes to
+An installed editor downloads the player for it at the first export, see [Players](#players).
+One that was built from source needs it once, and again after changes to
 the engine. Without it, the game is exported as usual and the message says so. On Windows:
 
 ```
@@ -345,7 +346,7 @@ called `My game`, without an ending, and has no icon of its own.
 
 - Pack the folder as `.tar.gz` to give it away. That keeps the program startable,
   which some programs for `.zip` do not.
-- The downloaded editor has all it needs. One that was built from source needs the player next to it:
+- The downloaded editor has the player for it. One that was built from source needs the player next to it:
   `cargo build --release -p real_editor -p real_runtime` makes both. That player contains the
   names of your folders, and so your user name. For a game to give away, run
   `installer/players.sh linux` first, and again after changes to the engine.
@@ -353,8 +354,8 @@ called `My game`, without an ending, and has no icon of its own.
 
 ### Exporting on Linux
 
-An editor on Linux exports for Linux, Windows and browsers. The downloaded one brings the players for
-all three. For an editor that was built from source, they are built once, and again after changes to the engine:
+An editor on Linux exports for Linux, Windows and browsers. The downloaded one fetches the players for
+Windows and browsers when you first export for them, see [Players](#players). For an editor that was built from source, they are built once, and again after changes to the engine:
 
 ```
 installer/players.sh
@@ -407,6 +408,23 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   `index.html` that is not from an export is never replaced.
 - An editor that was built from source needs the player for browsers once:
   `web\build.ps1 -Player`, or on Linux `installer/players.sh web`.
+
+### Players
+
+A *player* is the program that runs an exported game. The editor comes with the one for the system it runs
+on. To keep its own download small, it fetches the others when you first need them:
+
+- for browsers
+- with [fast JavaScript](#fast-javascript)
+- on Linux also for Windows
+
+The window of the export shows how large the download is, and **Cancel** ends it. Each version of the editor
+downloads a player once. After that, exporting works without internet. The files come from the release of the same
+version on GitHub, and only those with the right checksum are used.
+
+For a computer without internet, get the file with `player` in its name from the
+[page of your version](https://github.com/sysoutch/A-Real-Engine/releases) on another one, and put it into the
+folder of the editor, next to its program.
 
 ### Without the window
 

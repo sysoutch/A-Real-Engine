@@ -7,6 +7,7 @@
 //! page that loads it and the pack.
 
 mod fast;
+mod players;
 
 use std::hash::{Hash, Hasher};
 use std::io::Write;
@@ -27,6 +28,8 @@ use crate::theme::*;
 use crate::widgets;
 use crate::workspace::{Chosen, Dialog, Workspace};
 pub use fast::JavaScript;
+use players::Players;
+pub use players::Progress;
 
 /// The license texts of the libraries in the programs. The installer puts it
 /// next to the editor.
@@ -249,16 +252,54 @@ fn player_folder(name: &str) -> PathBuf {
     }
 }
 
-/// Exports with the player and the licenses that lie next to the editor.
-pub fn export(project: &Project, target: Target, folder: &Path) -> Result<Export, String> {
+/// Exports with the player and the licenses that lie next to the editor. A player that an
+/// installed editor does not bring along is downloaded first.
+pub fn export(
+    project: &Project,
+    target: Target,
+    folder: &Path,
+    progress: &Progress,
+) -> Result<Export, String> {
     match target {
-        Target::Windows | Target::Linux => export_program(project, target, folder),
-        Target::Web => export_web(
-            project,
-            folder,
-            &player_folder(WEB_PLAYER),
-            &beside_editor(LICENSES),
-        ),
+        Target::Windows | Target::Linux => export_program(project, target, folder, progress),
+        Target::Web => {
+            let player = fetched(project, players::WEB, progress)?;
+            export_web(
+                project,
+                folder,
+                &player.unwrap_or_else(|| player_folder(WEB_PLAYER)),
+                &beside_editor(LICENSES),
+            )
+        }
+    }
+}
+
+/// The folder with a player that is not part of the installed editor. `None` for an editor
+/// that was built from source.
+fn fetched(project: &Project, name: &str, progress: &Progress) -> Result<Option<PathBuf>, String> {
+    let players = Players::usual();
+    if players.missing(name).is_some() {
+        // Nobody should wait for a download only to read that the game cannot start.
+        let Contents { files, .. } = contents_of(project)?;
+        icon_of(project, &files)?;
+        csharp_scripts(&files)?;
+    }
+    players.get(name, progress)
+}
+
+/// How much an export has to download first.
+pub fn download_for(project: &Project, target: Target) -> Option<u64> {
+    Players::usual().missing(to_fetch(target, fast::is_wanted(project))?)
+}
+
+/// Which player a game needs that an installed editor does not bring along.
+fn to_fetch(target: Target, fast: bool) -> Option<&'static str> {
+    match target {
+        Target::Web => Some(players::WEB),
+        Target::Windows if fast => Some(players::WINDOWS_FAST),
+        Target::Linux if fast => Some(players::LINUX_FAST),
+        Target::Windows if target != Target::HERE => Some(players::WINDOWS),
+        Target::Windows | Target::Linux => None,
     }
 }
 
@@ -552,7 +593,12 @@ pub fn player_here() -> Result<PathBuf, String> {
     })
 }
 
-fn export_program(project: &Project, target: Target, folder: &Path) -> Result<Export, String> {
+fn export_program(
+    project: &Project,
+    target: Target,
+    folder: &Path,
+    progress: &Progress,
+) -> Result<Export, String> {
     if !Target::OFFERED.contains(&target) || !cfg!(any(windows, target_os = "linux")) {
         return Err(match target {
             Target::Linux => "Games for Linux can only be exported on Linux for now.".into(),
@@ -561,6 +607,20 @@ fn export_program(project: &Project, target: Target, folder: &Path) -> Result<Ex
     }
     let program = format!("real_player{}", target.program_end());
     let licenses = beside_editor(LICENSES);
+    let is_fast = fast::is_wanted(project);
+    if let Some(name) = to_fetch(target, is_fast) {
+        if let Some(found) = fetched(project, name, progress)? {
+            let player = found.join(&program);
+            let player = if is_fast {
+                fast::beside(&player)
+            } else {
+                player
+            };
+            let mut export = export_with(project, target, folder, &player, &licenses)?;
+            export.fast = is_fast;
+            return Ok(export);
+        }
+    }
     let packed = match target {
         _ if target != Target::HERE => Some(player_folder(WINDOWS_PLAYER).join(&program)),
         Target::Linux => Some(player_folder(LINUX_PLAYER).join(&program)),
@@ -771,7 +831,7 @@ fn folder_size(path: &Path) -> u64 {
 impl Workspace {
     /// Exports the project as it is saved.
     pub fn export_to(&mut self, target: Target, folder: &Path) -> Result<Export, String> {
-        let mut export = export(&self.project, target, folder)?;
+        let mut export = export(&self.project, target, folder, &Progress::default())?;
         if self.is_any_changed() {
             export.notes.insert(0, UNSAVED.into());
         }
@@ -782,8 +842,8 @@ impl Workspace {
     pub fn export_aside(&self, target: Target, folder: &Path) -> Exporting {
         let (project, folder) = (self.project.clone(), folder.to_path_buf());
         let unsaved = self.is_any_changed();
-        Exporting::start(move || {
-            let mut export = export(&project, target, &folder)?;
+        Exporting::start(move |progress| {
+            let mut export = export(&project, target, &folder, progress)?;
             if unsaved {
                 export.notes.insert(0, UNSAVED.into());
             }
@@ -811,30 +871,79 @@ impl Workspace {
         }
         let result = self.exporting.as_mut().and_then(Exporting::result);
         if let Some(result) = result {
-            self.exporting = None;
+            let was_stopped = self
+                .exporting
+                .take()
+                .is_some_and(|exporting| exporting.progress.is_stopped());
+            if was_stopped && result.is_err() {
+                return;
+            }
             self.dialog = Some(Dialog::Exported(Box::new(result)));
         }
     }
 }
 
 /// A game that is being written, which takes a while with C# scripts. If the
-/// editor closes meanwhile, it waits until the game is complete.
-pub struct Exporting(Option<JoinHandle<Result<Export, String>>>);
+/// editor closes meanwhile, it waits until the game is complete, but not for a download.
+pub struct Exporting {
+    work: Option<JoinHandle<Result<Export, String>>>,
+    progress: Progress,
+}
 
 impl Exporting {
-    fn start(run: impl FnOnce() -> Result<Export, String> + Send + 'static) -> Self {
-        Self(Some(std::thread::spawn(run)))
+    fn start(run: impl FnOnce(&Progress) -> Result<Export, String> + Send + 'static) -> Self {
+        let progress = Progress::default();
+        let shown = progress.clone();
+        Self {
+            work: Some(std::thread::spawn(move || run(&progress))),
+            progress: shown,
+        }
+    }
+
+    /// One that only shows a download, for pictures and tests.
+    #[cfg(any(test, debug_assertions))]
+    pub fn pretend(have: u64, all: u64) -> Self {
+        let wait = |progress: &Progress| loop {
+            if progress.is_stopped() {
+                return Err(String::new());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        let progress = Progress::pretend(have, all);
+        let shown = progress.clone();
+        Self {
+            work: Some(std::thread::spawn(move || wait(&progress))),
+            progress: shown,
+        }
     }
 
     /// What came of it, once.
     pub fn result(&mut self) -> Option<Result<Export, String>> {
-        let work = self.0.take_if(|work| work.is_finished())?;
+        let work = self.work.take_if(|work| work.is_finished())?;
         let failed = |_| Err("The export stopped, see the console.".into());
         Some(work.join().unwrap_or_else(failed))
     }
 
     pub fn cover(&self, context: &egui::Context) {
         cover(context, |ui| {
+            if let Some((have, all)) = self.progress.download() {
+                let size = crate::templates::starters::size;
+                let title = "Downloading the player";
+                widgets::title(ui, icons::DOWNLOAD_SIMPLE, CYAN, title);
+                ui.label(
+                    "What runs the exported game. It is downloaded once for this version of the \
+                     editor. After that, exporting works without internet.",
+                );
+                ui.add_space(12.0);
+                widgets::bar(ui, have, all, CYAN);
+                ui.weak(format!("{} of {}", size(have), size(all)));
+                ui.add_space(14.0);
+                if widgets::secondary(ui, "", "Cancel").clicked() {
+                    self.progress.stop();
+                }
+                ui.ctx().request_repaint();
+                return;
+            }
             widgets::title(ui, icons::EXPORT, CYAN, "Exporting the game");
             ui.horizontal(|ui| {
                 ui.spinner();
@@ -846,7 +955,8 @@ impl Exporting {
 
 impl Drop for Exporting {
     fn drop(&mut self) {
-        if let Some(work) = self.0.take() {
+        self.progress.stop();
+        if let Some(work) = self.work.take() {
             work.join().ok();
         }
     }
@@ -885,6 +995,8 @@ pub fn choose(ui: &mut Ui, fast: Option<&mut bool>) -> (bool, Option<Target>) {
     ui.weak("Makes a game that others can play without the engine.");
     ui.add_space(10.0);
     let mut chosen = None;
+    let players = Players::usual();
+    let is_fast = fast.as_deref().copied().unwrap_or(false);
     for &target in Target::OFFERED {
         let (icon, color, name, about) = match target {
             Target::Windows => (
@@ -906,7 +1018,8 @@ pub fn choose(ui: &mut Ui, fast: Option<&mut bool>) -> (bool, Option<Target>) {
                 "A page to upload. Plays on computers and phones.",
             ),
         };
-        if widgets::choice(ui, icon, color, name, about).clicked() {
+        let missing = to_fetch(target, is_fast).and_then(|name| players.missing(name));
+        if widgets::choice(ui, icon, color, name, about, missing).clicked() {
             chosen = Some(target);
         }
         ui.add_space(8.0);
@@ -1282,7 +1395,7 @@ mod tests {
         // Only Linux makes games for the other system too.
         if !Target::OFFERED.contains(&Target::Linux) {
             let to = folder.0.join("refused");
-            let problem = export(&project, Target::Linux, &to).unwrap_err();
+            let problem = export(&project, Target::Linux, &to, &Progress::default()).unwrap_err();
             assert!(problem.contains("only be exported on Linux"), "{problem}");
             assert!(!to.exists());
         }

@@ -181,9 +181,37 @@ jobs:
             target/players
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
+  # Files of their own in a release, which the editor downloads when somebody exports
+  # with them. Packed once, because both editors have to know the same checksums.
+  players:
+    name: Players to download
+    needs: [programs, web_player]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: programs
+      - uses: actions/download-artifact@v4
+        with:
+          name: web_player
+          path: web_player
+      - name: Pack
+        run: |
+          test -f web_player/csharp/dotnet.native.wasm
+          node installer/pack_players.mjs dist/players web=web_player \
+            windows=programs/real_player.exe windows-fast=programs/real_player_fast.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: players
+          path: dist/players/
+          compression-level: 0
+          if-no-files-found: error
+
   linux_package:
     name: Package for Linux
-    needs: [programs, web_player, linux]
+    needs: [players, linux]
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -193,29 +221,27 @@ jobs:
           name: linux_programs
       - uses: actions/download-artifact@v4
         with:
-          name: web_player
-          path: dist/web_player
-      - uses: actions/download-artifact@v4
-        with:
-          name: programs
-          path: target/windows
+          name: players
+          path: dist/players
       - name: Pack
         run: |
           tar xzf linux.tar.gz
-          mkdir -p dist/windows_player
-          cp target/windows/real_player.exe target/windows/real_player_fast.exe dist/windows_player/
           installer/linux.sh --pack
       - name: Export a game with it
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends libasound2t64 libdbus-1-3 libudev1
           tar xJf dist/installer/*.tar.xz -C "$RUNNER_TEMP"
+          # There is no release yet to download them from. Next to the editor they are taken too.
+          cp dist/players/*.tar.gz "$RUNNER_TEMP/a-real-engine/"
           for target in linux windows web; do
             "$RUNNER_TEMP/a-real-engine/real_editor" --export games/coin_rush "$RUNNER_TEMP/$target" $target
           done
           test -x "$RUNNER_TEMP/linux/Coin rush"
           test -f "$RUNNER_TEMP/windows/Coin rush.exe"
           test -f "$RUNNER_TEMP/web/index.html"
+      - name: Take the player for Linux along
+        run: cp dist/players/*-player-linux-fast.tar.gz dist/installer/
       - uses: actions/upload-artifact@v4
         with:
           name: linux_package
@@ -224,7 +250,7 @@ jobs:
 
   installer:
     name: Installer
-    needs: [programs, web_player]
+    needs: [programs, players]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -234,8 +260,8 @@ jobs:
           path: target/installer/release
       - uses: actions/download-artifact@v4
         with:
-          name: web_player
-          path: dist/web_player
+          name: players
+          path: dist/players
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -252,6 +278,7 @@ jobs:
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
           "$hash  $($setup.Name)" | Set-Content "$setup.sha256"
           Copy-Item target\installer\licenses.txt dist\installer\licenses.txt
+          Copy-Item dist\players\*.tar.gz dist\installer
       - uses: actions/upload-artifact@v4
         with:
           name: installer

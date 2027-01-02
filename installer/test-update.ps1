@@ -21,9 +21,9 @@ if (-not $compiler) { throw 'Inno Setup 6 was not found.' }
 
 New-Item -ItemType Directory -Force $Folder | Out-Null
 $Folder = (Resolve-Path $Folder).Path
-# The player for browsers and the licenses have no part in this.
-$web = Join-Path $Folder 'web_player'
-New-Item -ItemType Directory -Force $web | Out-Null
+# The players to download and the licenses have no part in this.
+$players = Join-Path $Folder 'players.json'
+'[]' | Set-Content $players
 $licenses = Join-Path $Folder 'licenses.txt'
 'test' | Set-Content $licenses
 
@@ -33,11 +33,10 @@ Push-Location $root
 try {
     foreach ($version in $old, $new) {
         [IO.File]::WriteAllText($manifest, $text.Replace("version = `"$old`"", "version = `"$version`""))
-        foreach ($file in 'game.js', 'game_bg.wasm') { $version | Set-Content (Join-Path $web $file) }
         cargo build --offline -j 6 -p real_editor -p real_runtime -p real_mcp
         if ($LASTEXITCODE) { throw 'the build failed' }
         $output = Join-Path $Folder $version
-        & $compiler /Q "/DVersion=$version" "/DFiles=$root\target\debug" "/DLicenses=$licenses" "/DWebPlayer=$web" "/DAppKey=$key" "/DOutput=$output" (Join-Path $PSScriptRoot 'real-engine.iss')
+        & $compiler /Q "/DVersion=$version" "/DFiles=$root\target\debug" "/DLicenses=$licenses" "/DPlayers=$players" "/DAppKey=$key" "/DOutput=$output" (Join-Path $PSScriptRoot 'real-engine.iss')
         if ($LASTEXITCODE) { throw 'Inno Setup failed' }
     }
 } finally {

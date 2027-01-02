@@ -126,13 +126,13 @@ fn start(setup: fn(&mut App)) {
         ["--shot", folder] => pictures::save(Path::new(folder), setup),
         ["--shot", folder, part] => pictures::save_part(Path::new(folder), part, setup),
         ["--export", project, folder] => real_runtime::Project::load(Path::new(project))
-            .and_then(|project| export::export(&project, Target::HERE, Path::new(folder)))
+            .and_then(|project| export_here(&project, Target::HERE, folder))
             .map(|export| println!("{}", export.summary())),
         ["--export", project, folder, target] => Target::from_name(target)
             .ok_or_else(|| format!("{target} is neither windows, linux nor web"))
             .and_then(|target| {
                 let project = real_runtime::Project::load(Path::new(project))?;
-                export::export(&project, target, Path::new(folder))
+                export_here(&project, target, folder)
             })
             .map(|export| println!("{}", export.summary())),
         // For an assistant whose project comes from another computer.
@@ -167,4 +167,17 @@ fn start(setup: fn(&mut App)) {
         writeln!(std::io::stderr(), "{error}").ok();
         std::process::exit(1);
     }
+}
+
+/// Exports without a window, and says so when that takes a download.
+fn export_here(
+    project: &real_runtime::Project,
+    target: Target,
+    folder: &str,
+) -> Result<export::Export, String> {
+    if let Some(bytes) = export::download_for(project, target) {
+        let size = templates::starters::size(bytes);
+        eprintln!("Downloading the player for it ({size}), which is needed once.");
+    }
+    export::export(project, target, Path::new(folder), &Default::default())
 }

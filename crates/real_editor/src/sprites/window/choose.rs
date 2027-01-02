@@ -28,7 +28,7 @@ pub(super) fn model_page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut C
             let name = format!("{}, selected in the scene", node.name);
             let about = "With everything inside it, in its own colors and size";
             let (icon, color) = icons::of_node(&node);
-            let card = widgets::choice(ui, icon, color, &name, about);
+            let card = widgets::choice(ui, icon, color, &name, about, None);
             workspace.spots.push(("selected object".into(), card.rect));
             if card.clicked() {
                 clicked.object = Some(id);

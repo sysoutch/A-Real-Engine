@@ -19,6 +19,8 @@ A new version: download it, and unpack it over this folder. Your projects are
 in folders of their own and stay as they are.
 
 Keep the files beside the editor. It exports your games with them:
-  linux_player, windows_player, web_player   what games run with
-  real_mcp                                   connects assistants
-  licenses.txt                               goes along with every game
+  linux_player   what games for Linux run with
+  players.json   which other players there are, for Windows, for browsers and with
+                 fast JavaScript. The editor downloads each when you first export with it
+  real_mcp       connects assistants
+  licenses.txt   goes along with every game

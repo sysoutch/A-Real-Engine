@@ -82,5 +82,7 @@ The setup is not signed yet. Windows may say that it does not know the publisher
 
 For Linux, download `a-real-engine-…-linux-x86_64.tar.xz`, unpack it and start `real_editor`. The README in it says more.
 
+The files with `player` in their names are for exported games. The editor downloads them by itself when it needs them.
+
 Games to try in the browser, and the guides: https://arealengine.com
 

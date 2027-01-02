@@ -3,6 +3,9 @@
 # Needs Inno Setup 6 (winget install JRSoftware.InnoSetup), Node.js, and what
 # browser builds need (see README.md), for the player that exports to the web use.
 # The installer is written to dist\installer. Nothing is uploaded.
+# The players for browsers and with fast JavaScript are not in it: the editor downloads
+# them when somebody exports with them. They are packed into dist\players, and belong into
+# the release beside the installer.
 # On GitHub the parts are built on several computers at once (.github/workflows/build.yml):
 # -OnlyPrograms builds the programs and stops, -SkipBuild packs what is there.
 param([switch]$SkipBuild, [switch]$OnlyPrograms)
@@ -46,10 +49,6 @@ try {
         # The player for browsers. It checks for the user name itself.
         & (Join-Path $root 'web\build.ps1') -Player
     }
-    $web = Join-Path $root 'dist\web_player'
-    foreach ($file in 'game.js', 'game_bg.wasm', 'csharp\dotnet.native.wasm', 'csharp\libraries\System.Private.CoreLib.dll') {
-        if (-not (Test-Path (Join-Path $web $file))) { throw "$file is missing. Run without -SkipBuild." }
-    }
     foreach ($program in $programs) {
         $path = Join-Path $files $program
         if (-not (Test-Path $path)) { throw "$program is missing. Run without -SkipBuild." }
@@ -74,7 +73,24 @@ try {
     $licenses = Join-Path $target 'licenses.txt'
     node (Join-Path $PSScriptRoot 'licenses.mjs') $licenses
     if ($LASTEXITCODE) { throw 'the licenses could not be collected' }
-    & $compiler /Q "/DVersion=$version" "/DFiles=$files" "/DLicenses=$licenses" "/DWebPlayer=$web" (Join-Path $PSScriptRoot 'real-engine.iss')
+    # On GitHub they are packed already, because the package for Linux needs the same ones.
+    $players = Join-Path $root 'dist\players'
+    if (-not $SkipBuild) {
+        $web = Join-Path $root 'dist\web_player'
+        foreach ($file in 'game.js', 'game_bg.wasm', 'csharp\dotnet.native.wasm', 'csharp\libraries\System.Private.CoreLib.dll') {
+            if (-not (Test-Path (Join-Path $web $file))) { throw "$file is missing." }
+        }
+        if (Test-Path $players) { Remove-Item -Recurse $players }
+        node (Join-Path $PSScriptRoot 'pack_players.mjs') $players "web=$web" "windows-fast=$(Join-Path $files 'real_player_fast.exe')"
+        if ($LASTEXITCODE) { throw 'the players could not be packed' }
+    }
+    $list = Join-Path $players 'players.json'
+    if (-not (Test-Path $list)) { throw "$list is missing. Run without -SkipBuild." }
+    $known = (Get-Content $list -Raw | ConvertFrom-Json).path
+    foreach ($player in 'web', 'windows-fast') {
+        if ($player -notin $known) { throw "$list has no $player." }
+    }
+    & $compiler /Q "/DVersion=$version" "/DFiles=$files" "/DLicenses=$licenses" "/DPlayers=$list" (Join-Path $PSScriptRoot 'real-engine.iss')
     if ($LASTEXITCODE) { throw 'Inno Setup failed' }
     $setup = Get-Item (Join-Path $root "dist\installer\a-real-engine-$version-setup.exe")
     '{0}: {1:N1} MB' -f $setup.FullName, ($setup.Length / 1MB)

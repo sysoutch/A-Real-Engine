@@ -479,7 +479,7 @@ fn foot(ui: &mut Ui, updates: &mut Updates, release: &Release, spots: &mut Spots
                 ),
             };
             note(ui, icon, color, &words);
-            bar(ui, have, all, if waits { WARN } else { ACCENT });
+            widgets::bar(ui, have, all, if waits { WARN } else { ACCENT });
             ui.horizontal(|ui| {
                 if spot("stop", widgets::secondary(ui, icons::STOP, "Stop")) {
                     updates.stop();
@@ -489,12 +489,12 @@ fn foot(ui: &mut Ui, updates: &mut Updates, release: &Release, spots: &mut Spots
         }
         Stage::Checking => {
             note(ui, icons::SHIELD_CHECK, WEAK, "Checking the file…");
-            bar(ui, all, all, ACCENT);
+            widgets::bar(ui, all, all, ACCENT);
         }
         Stage::Stopped(have) => {
             let words = format!("Stopped at {} of {}.", size(have), size(all));
             note(ui, icons::PAUSE, WEAK, &words);
-            bar(ui, have, all, WEAK);
+            widgets::bar(ui, have, all, WEAK);
             ui.horizontal(|ui| {
                 let go_on = widgets::primary(ui, icons::DOWNLOAD_SIMPLE, "Go on", true);
                 if spot("download", go_on) {
@@ -579,15 +579,6 @@ fn leave_out(ui: &mut Ui, updates: &mut Updates, spots: &mut Spots) {
     if link.clicked() {
         updates.leave_out();
     }
-}
-
-fn bar(ui: &mut Ui, have: u64, all: u64, color: egui::Color32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
-    let part = have as f32 / all.max(1) as f32;
-    let done = rect.with_max_x(rect.left() + (rect.width() * part.clamp(0.0, 1.0)).max(6.0));
-    ui.painter().rect_filled(rect, 3.0, INPUT);
-    ui.painter().rect_filled(done, 3.0, color);
-    ui.add_space(8.0);
 }
 
 /// Covers everything while the installer starts, so that nothing is changed

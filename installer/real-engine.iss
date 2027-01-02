@@ -1,5 +1,5 @@
 ; The installer of A Real Engine, for Inno Setup 6.
-; Built by installer\build.ps1, which passes Version, Files, Licenses and WebPlayer.
+; Built by installer\build.ps1, which passes Version, Files, Licenses and Players.
 ;
 ; The editor also runs it to update itself, with /SILENT and /UPDATE=<file>
 ; (crates/real_editor/src/updates/install.rs). [Code] below has that part.
@@ -62,14 +62,10 @@ Name: "desktopicon"; Description: "Put an icon on the desktop"; Flags: unchecked
 [Files]
 Source: "{#Files}\real_editor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Files}\real_player.exe"; DestDir: "{app}"; Flags: ignoreversion
-; The same with V8, for games with much JavaScript. Only tests of updates leave it out, build.ps1 looks for it.
-Source: "{#Files}\real_player_fast.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Files}\real_mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
-; The player that games exported for browsers get a copy of.
-Source: "{#WebPlayer}\game.js"; DestDir: "{app}\web_player"; Flags: ignoreversion
-Source: "{#WebPlayer}\game_bg.wasm"; DestDir: "{app}\web_player"; Flags: ignoreversion
-; .NET for games with C# scripts there. Only tests of updates leave it out, build.ps1 looks for it.
-Source: "{#WebPlayer}\csharp\*"; DestDir: "{app}\web_player\csharp"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
+; Sizes and checksums of the players for browsers and with fast JavaScript, which the
+; editor downloads when somebody exports with them.
+Source: "{#Players}"; DestDir: "{app}"; DestName: "players.json"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "license.txt"; Flags: ignoreversion
 ; The licenses of the libraries in the programs, written by licenses.mjs.
 Source: "{#Licenses}"; DestDir: "{app}"; DestName: "licenses.txt"; Flags: ignoreversion
@@ -100,7 +96,6 @@ Filename: "{app}\real_editor.exe"; Parameters: "--updated"; Flags: nowait runaso
 Type: filesandordirs; Name: "{app}\examples\Coin rush\.editor"
 ; Programs that were set aside, see below.
 Type: files; Name: "{app}\*.old*.exe"
-Type: files; Name: "{app}\web_player\*.old*"
 Type: files; Name: "{app}\examples\Coin rush is yours.txt"
 
 [Code]
@@ -259,19 +254,22 @@ begin
       exit;
     end;
     SetAside(Editor);
-    SetAside(ExpandConstant('{app}\web_player\game.js'));
-    SetAside(ExpandConstant('{app}\web_player\game_bg.wasm'));
   end;
   { Without an update, Setup itself asks to close an open editor. }
   SetAside(ExpandConstant('{app}\real_mcp.exe'));
   SetAside(ExpandConstant('{app}\real_player.exe'));
+  { Up to 0.7.0 it was installed too. Set aside, it goes once the new version is there. }
   SetAside(ExpandConstant('{app}\real_player_fast.exe'));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
+  begin
     Installed := True;
+    { The same for the player for browsers. }
+    DelTree(ExpandConstant('{app}\web_player'), True, True, True);
+  end;
 end;
 
 procedure DeinitializeSetup;

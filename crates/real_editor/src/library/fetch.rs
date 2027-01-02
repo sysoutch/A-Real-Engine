@@ -35,6 +35,8 @@ const GLANCE: Duration = Duration::from_millis(30);
 pub enum Source {
     /// Each is asked for what the ones before it did not have.
     Servers(&'static [&'static str]),
+    /// A release on GitHub, which sends on to another server for its files.
+    Release(&'static [&'static str]),
     /// A folder with the repository, for tests and for those who add to it.
     Folder(PathBuf),
 }
@@ -83,12 +85,17 @@ impl Store {
     }
 
     pub fn usual() -> Self {
+        Self(Self::usual_folder().join("library"))
+    }
+
+    /// Where the engine keeps what it fetched.
+    pub fn usual_folder() -> PathBuf {
         let named = |name: &str| std::env::var_os(name).map(PathBuf::from);
         let base = named("LOCALAPPDATA")
             .or_else(|| named("XDG_CACHE_HOME"))
             .or_else(|| Some(named("HOME")?.join(".cache")))
             .unwrap_or_else(std::env::temp_dir);
-        Self(base.join("A Real Engine").join("library"))
+        base.join("A Real Engine")
     }
 
     fn place(&self, file: &Listed) -> PathBuf {
@@ -112,6 +119,10 @@ impl Store {
     /// Without a look at its content.
     pub fn has(&self, file: &Listed) -> bool {
         std::fs::metadata(self.place(file)).is_ok_and(|data| data.len() == file.bytes)
+    }
+
+    pub fn remove(&self, file: &Listed) {
+        std::fs::remove_file(self.place(file)).ok();
     }
 
     fn keep(&self, file: &Listed, bytes: &[u8]) -> Result<(), String> {
@@ -177,6 +188,11 @@ impl<T: Send + 'static> Job<T> {
         }
     }
 
+    /// Lets it end early.
+    pub fn stop(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+
     /// Stays here until it is over.
     pub fn wait(&self) -> Result<T, String> {
         self.end
@@ -198,7 +214,7 @@ pub fn index(source: Source, store: Store) -> Job<Index> {
             Source::Folder(folder) => vec![std::fs::read_to_string(folder.join(INDEX))
                 .map_err(|error| format!("{}: {error}", folder.join(INDEX).display()))],
             // One after the other, and only as many as needed.
-            Source::Servers(_) => Vec::new(),
+            Source::Servers(_) | Source::Release(_) => Vec::new(),
         };
         let mut look = |text: Result<String, String>| match text
             .and_then(|text| Index::read(&text).map(|index| (text, index)))
@@ -272,8 +288,9 @@ pub fn files(source: Source, store: Store, wanted: Vec<Wanted>) -> Job<()> {
                 None => missing.push(one),
             }
         }
-        let servers = match source {
-            Source::Servers(servers) => servers,
+        let (servers, sends_on) = match source {
+            Source::Servers(servers) => (servers, false),
+            Source::Release(servers) => (servers, true),
             Source::Folder(folder) => {
                 for one in &missing {
                     let bytes = std::fs::read(folder.join(&one.address))
@@ -288,7 +305,7 @@ pub fn files(source: Source, store: Store, wanted: Vec<Wanted>) -> Job<()> {
         }
         for server in servers {
             for some in missing.chunks(AT_ONCE) {
-                let kept = fetch(server, some, &store, stop, have)?;
+                let kept = fetch((server, sends_on), some, &store, stop, have)?;
                 if kept == 0 {
                     // It is not there, or has another version.
                     break;
@@ -301,7 +318,7 @@ pub fn files(source: Source, store: Store, wanted: Vec<Wanted>) -> Job<()> {
         }
         let names: Vec<&str> = missing.iter().map(|one| one.address.as_str()).collect();
         log::warn!("not fetched: {}", names.join(", "));
-        Err("Not everything could be fetched. Try again in a moment.".into())
+        Err("Check the connection to the internet and try again in a moment.".into())
     })
 }
 
@@ -316,9 +333,10 @@ fn take(store: &Store, one: &Wanted, bytes: &[u8], have: &AtomicU64) -> Result<(
 }
 
 /// Gets what this server has, and returns how many files that were. Only a disk that takes nothing is an error:
-/// what is still missing is asked from the next server.
+/// what is still missing is asked from the next server. With `sends_on`, the server may name
+/// another address for a file.
 fn fetch(
-    server: &str,
+    (server, sends_on): (&str, bool),
     some: &[Wanted],
     store: &Store,
     stop: &AtomicBool,
@@ -333,6 +351,11 @@ fn fetch(
     command
         .args(["--speed-limit", "1", "--speed-time", "15"])
         .args(["--max-filesize", &largest.to_string()]);
+    if sends_on {
+        command
+            .args(["--location", "--max-redirs", "5", "--proto-redir", "=https"])
+            .args(["--retry", "3"]);
+    }
     for (index, one) in some.iter().enumerate() {
         command.arg("--output").arg(folder.join(index.to_string()));
         command.arg(one.link(server));

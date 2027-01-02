@@ -864,6 +864,8 @@ One player is the host and decides, the others join with a code. `docs/multiplay
   after the game, its files in a pack, and the licenses. It runs without the
   engine. With `target` `web` it writes a page for browsers instead, to upload to a
   website. All script languages run there. Only when the user asks for it.
+- An installed editor downloads the player for browsers, for fast JavaScript or for another system at the first
+  export that needs it, which takes a while and internet. After that it is there. If it fails, the answer names the file to get by hand.
 - A program with JavaScript or TypeScript that calculates much gets several times faster with
   `fast_javascript: On` in `project_settings`, and about 40 MB larger. `Auto` does it only for
   scripts that import `three`. Browsers always compile JavaScript, and **Play** in the editor never does.

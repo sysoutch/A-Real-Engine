@@ -58,7 +58,7 @@ Lists the project's files that the engine uses: scenes, prefabs, materials, imag
 
 ## project_export
 
-Exports the project as a game that runs without the engine. For Windows, and for Linux from an editor that runs there: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website. C# scripts bring .NET along, and exporting them needs the .NET SDK. JavaScript that uses three.js is compiled while the game runs, see `fast_javascript` in project_settings. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+Exports the project as a game that runs without the engine. For Windows, and for Linux from an editor that runs there: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website. C# scripts bring .NET along, and exporting them needs the .NET SDK. JavaScript that uses three.js is compiled while the game runs, see `fast_javascript` in project_settings. An installed editor downloads the player for browsers, for fast JavaScript or for another system once, at the first export that needs it. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
 
 - `folder`, needed: The folder to write the game into. It is created if needed.
 - `target`: The system that the editor runs on if left out. One of: windows, linux, web.
