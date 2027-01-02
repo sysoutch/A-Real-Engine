@@ -3,6 +3,13 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-02: Version 0.7.0 is released
+
+- Released on GitHub from the tag `v0.7.0`, with the installer and the package for Linux of the run that had tested the same commit (Taskitty 439). The website's changelog and what editors read about new versions name it.
+- All browser games and the player rebuilt with it and played in Chrome with WebGPU and WebGL.
+- The library has the inventory and models of geometry nodes, which only editors from 0.7.0 on offer (Taskitty 387).
+- Not checked: the installer of 0.7.0 on a computer, the update from 0.6.0 within the editor, real phones.
+
 ## 2027-01-02: Films take a seventh of the time
 
 - Films go straight to ffmpeg (`render/film.rs`, `Film`) instead of a file for each picture, and the website's scripts make their clips from that one file, in which nothing is lost (Taskitty 438).
