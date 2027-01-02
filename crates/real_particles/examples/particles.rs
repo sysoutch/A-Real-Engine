@@ -224,7 +224,7 @@ fn main() {
 #[cfg(not(target_arch = "wasm32"))]
 fn save_pictures(mut app: App, folder: &str) {
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     let close = |index: usize| {
         let spot = spot(index);

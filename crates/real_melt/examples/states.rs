@@ -90,7 +90,7 @@ fn main() {
     let size = size.and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)));
     let (width, height) = size.unwrap_or((1280, 720));
     std::fs::create_dir_all(folder).expect("could not make the folder");
-    let mut renderer = pollster::block_on(Renderer::headless(false)).expect("no graphics card");
+    let mut renderer = pollster::block_on(Renderer::for_pictures()).expect("no graphics card");
     let mut app = game(quality, arguments.iter().any(|a| a == "low-poly"));
     if let Ok(name) = std::env::var("LOWER") {
         let part = QualityPart::from_name(&name).unwrap();

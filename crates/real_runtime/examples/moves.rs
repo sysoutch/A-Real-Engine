@@ -234,7 +234,7 @@ fn main() {
     app.add_plugin(real_runtime::plugin);
     app.add_systems(Stage::Startup, setup);
     app.add_systems(Stage::FixedUpdate, go);
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
     app.tick(0.02);

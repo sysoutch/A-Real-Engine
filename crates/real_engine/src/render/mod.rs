@@ -14,6 +14,8 @@ mod day;
 mod decode;
 mod features;
 mod filled;
+#[cfg(not(target_arch = "wasm32"))]
+mod film;
 mod fur;
 mod gpu;
 pub(crate) mod joined;
@@ -55,6 +57,8 @@ pub use bounce::{Bake, BounceScene, BouncedLight, LightGrid, Progress};
 pub use compress::ImageCompression;
 pub use day::{Air, DaySky, DayTime, Season, Weather};
 pub use decode::ImageReader;
+#[cfg(not(target_arch = "wasm32"))]
+pub use film::{Film, FILM_RATE};
 pub use fur::Fur;
 pub use gpu::{Eye, Ready, Renderer, WindowSurface};
 pub use joined::show_mesh;

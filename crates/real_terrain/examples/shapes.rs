@@ -114,7 +114,7 @@ fn main() {
     let (width, height) = size.unwrap_or((1280, 720));
     let part = arguments.get(2).map_or("", String::as_str);
     std::fs::create_dir_all(folder).expect("could not make the folder");
-    let mut renderer = pollster::block_on(Renderer::headless(false)).expect("no graphics card");
+    let mut renderer = pollster::block_on(Renderer::for_pictures()).expect("no graphics card");
     for (name, shape, from, to) in VIEWS {
         if !name.contains(part) {
             continue;

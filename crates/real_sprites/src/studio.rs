@@ -171,7 +171,7 @@ impl Studio {
 
     /// Fails if there is no graphics card.
     pub fn open() -> Result<Self, String> {
-        let renderer = pollster::block_on(Renderer::headless(false))
+        let renderer = pollster::block_on(Renderer::for_pictures())
             .map_err(|error| format!("The graphics card cannot be used: {error}"))?;
         Ok(Self {
             renderer,

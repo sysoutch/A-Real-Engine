@@ -58,7 +58,7 @@ pub fn build(folder: &Path, only: &[&str], setup: fn(&mut App)) -> Result<(), St
     if !problems.is_empty() {
         return Err(problems.join("\n"));
     }
-    let mut renderer = pollster::block_on(Renderer::headless(false))?;
+    let mut renderer = pollster::block_on(Renderer::for_pictures())?;
     let mut index = Index {
         format: FORMAT,
         entries,

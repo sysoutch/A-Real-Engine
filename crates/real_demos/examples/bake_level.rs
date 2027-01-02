@@ -403,7 +403,7 @@ fn main() {
     // Everything that is baked, by picture. Only one of them is in the scene at
     // a time.
     let mut renderer =
-        pollster::block_on(Renderer::headless(false)).expect("no graphics card available");
+        pollster::block_on(Renderer::for_pictures()).expect("no graphics card available");
     let mut list = String::new();
     let mut number = 0;
     let turn = Quat::from_rotation_x(-PITCH);

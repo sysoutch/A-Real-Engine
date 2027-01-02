@@ -106,7 +106,7 @@ fn main() {
     app.add_plugin(real_runtime::plugin);
     app.add_systems(Stage::Startup, setup);
     app.tick(0.02);
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     let [wide, high] = TILE;
     for (name, figure) in styles() {

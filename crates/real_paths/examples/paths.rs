@@ -128,7 +128,7 @@ fn main() {
         Some((width.parse().ok()?, height.parse().ok()?))
     });
     let (width, height) = size.unwrap_or((1280, 720));
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
     app.tick(0.0);

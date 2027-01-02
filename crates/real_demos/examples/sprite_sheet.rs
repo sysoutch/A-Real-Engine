@@ -103,7 +103,7 @@ fn main() {
     }
 
     let mut renderer =
-        pollster::block_on(Renderer::headless(false)).expect("no graphics card available");
+        pollster::block_on(Renderer::for_pictures()).expect("no graphics card available");
     let wide = size * frames.len() as u32;
     let mut sheet = image::RgbaImage::new(wide, size);
     let mut bumps = image::RgbaImage::new(wide / 2, size / 2);

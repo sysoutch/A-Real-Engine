@@ -3,6 +3,16 @@
 use super::*;
 
 impl Renderer {
+    /// A renderer without a window that takes pictures and films. Unlike a game, it gets nothing
+    /// ready that might be shown later: one program for each picture took many times as long as
+    /// drawing it.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub async fn for_pictures() -> Result<Self, String> {
+        let mut renderer = Self::headless(false).await?;
+        renderer.only_shown = true;
+        Ok(renderer)
+    }
+
     /// Draws the world `frames` times without showing it, and returns the
     /// average time per picture in milliseconds, with the graphics card's work.
     /// For measuring what something costs.
@@ -61,6 +71,23 @@ impl Renderer {
     /// Draws the world to an image. Only for renderers made with [`Self::headless`].
     #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(&mut self, world: &mut World, width: u32, height: u32) -> Result<Image, String> {
+        self.capture_with(world, (width, height), true)
+    }
+
+    /// The same for the next picture of a film. What mirrors show follows from one picture to the
+    /// next, as in a game, instead of being drawn from all sides for each.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn capture_next(&mut self, world: &mut World, size: (u32, u32)) -> Result<Image, String> {
+        self.capture_with(world, size, self.around.is_none())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn capture_with(
+        &mut self,
+        world: &mut World,
+        (width, height): (u32, u32),
+        all_around: bool,
+    ) -> Result<Image, String> {
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("capture"),
             size: extent((width, height)),
@@ -73,7 +100,7 @@ impl Renderer {
         });
         let view = texture.create_view(&Default::default());
         self.render(world, &view, (width, height));
-        if self.mirrors_for.is_some() && !self.waiting {
+        if all_around && self.mirrors_for.is_some() && !self.waiting {
             // A game has its surroundings after some pictures.
             self.draw_around(world, None, true);
             self.render_from(world, &view, (width, height), None);
@@ -114,11 +141,10 @@ impl Renderer {
         let data = buffer
             .get_mapped_range(..)
             .map_err(|error| error.to_string())?;
-        let rgba = data
-            .chunks(row as usize)
-            .flat_map(|line| &line[..width as usize * 4])
-            .copied()
-            .collect();
+        let mut rgba = Vec::with_capacity(width as usize * 4 * height as usize);
+        for line in data.chunks(row as usize) {
+            rgba.extend_from_slice(&line[..width as usize * 4]);
+        }
         Ok(Image {
             width,
             height,

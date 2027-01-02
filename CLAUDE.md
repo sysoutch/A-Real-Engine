@@ -229,6 +229,7 @@ cargo fmt --check
 - What the website is made of is drawn by scripts: `python ../a-real-engine-website/tools/edges.py` (edges between
   its parts, shapes of pictures) and `python ../a-real-engine-website/tools/materials.py` (boards, slabs, paper).
 - Clips on the website: `python ../a-real-engine-website/tools/clips.py [name]` films them anew.
+  Programs that film use `real_engine::render::Film` (pictures go straight to ffmpeg, never a file for each), and all that take pictures open `Renderer::for_pictures()`, not `headless`.
   Pictures and clips of the guides: `python ../a-real-engine-website/tools/docs_pictures.py [guide]`.
   Pictures of the front page: `python ../a-real-engine-website/tools/pictures.py [part]`. The part `small` takes those of Meltdown, Gem digger, Car maker and Ship maker
   (and `docs_pictures.py melting digging` those in their guides). The part `hero`
@@ -277,5 +278,5 @@ cargo fmt --check
   release notes (keep those under 160 letters); then deploy. The download button finds
   the newest setup by itself when it is clicked (`js/site.js`). The same command puts the notes of a new release into
   `CHANGELOG.md`, from which it makes the page `changelog/` and `changelog.md`. What agents read first is
-  `../a-real-engine-website/site/agents.md` (written by hand) and `llms.md`.
+  `../a-real-engine-website/tools/agents.md`: `update.mjs` adds the list of guides and writes `site/agents.md` from it.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

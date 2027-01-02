@@ -98,7 +98,7 @@ fn camera(app: &mut App, at: Vec2, height: f32) -> Entity {
 
 fn pictures(folder: &str) {
     std::fs::create_dir_all(folder).unwrap();
-    let mut renderer = pollster::block_on(Renderer::headless(false)).unwrap();
+    let mut renderer = pollster::block_on(Renderer::for_pictures()).unwrap();
     let mut save = |app: &mut App, name: &str| {
         app.tick(STEP);
         let picture = renderer.capture(&mut app.world, SIZE.0, SIZE.1).unwrap();
@@ -189,7 +189,7 @@ fn measure() {
     let start = Instant::now();
     app.tick(STEP);
     println!("first tick {:?}", start.elapsed());
-    let mut renderer = pollster::block_on(Renderer::headless(false)).unwrap();
+    let mut renderer = pollster::block_on(Renderer::for_pictures()).unwrap();
     for height in [12.0, 60.0, 1100.0] {
         let camera = camera(&mut app, Vec2::new(3.0, 3.0), height);
         app.tick(STEP);

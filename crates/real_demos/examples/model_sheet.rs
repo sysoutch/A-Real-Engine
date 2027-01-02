@@ -22,7 +22,7 @@ fn main() {
         panic!("{HELP}");
     };
     let turn: f32 = turn.parse().expect(HELP);
-    let mut renderer = pollster::block_on(Renderer::headless(false)).expect("no graphics card");
+    let mut renderer = pollster::block_on(Renderer::for_pictures()).expect("no graphics card");
     let (mut low, mut moment) = (false, None);
     let files = rest
         .iter()

@@ -6,9 +6,9 @@ use std::path::Path;
 
 use egui::Pos2;
 use real_engine::prelude::{GlobalTransform, Input, KeyCode, Name, SkyPreset, Vec3, WindowState};
-use real_engine::render::{ArtStyle, Look, LookPreset, Quality, QualityLevel};
+use real_engine::render::{ArtStyle, Film, Image, Look, LookPreset, Quality, QualityLevel};
 use real_runtime::AssetKind;
-use real_scene::RawValue;
+use real_scene::{RawValue, Scene};
 use serde_json::{json, Value};
 
 use super::{copy_folder, Robot, PLAY_FRAMES, SETTLE};
@@ -166,7 +166,7 @@ impl Robot {
         self.workspace().shown().app.tick(1.0 / 60.0);
     }
 
-    /// Frames of the running game for a clip. `act` is called before each
+    /// The running game as a clip, `<folder>.mkv`. `act` is called before each picture
     /// with its number.
     fn film_game(
         &mut self,
@@ -175,30 +175,32 @@ impl Robot {
         texts: bool,
         mut act: impl FnMut(&mut Robot, u32),
     ) -> Done {
+        let mut film = Film::new(&folder.with_extension("mkv"), CLIP)?;
         for frame in 0..frames {
             act(self, frame);
             self.wait(if texts { 1 } else { 2 });
             if texts {
                 self.game_size(CLIP);
             }
-            self.save_game(&folder.join(format!("{frame:04}.jpg")), CLIP, texts)?;
+            film.add(self.game_picture(CLIP, texts)?)?;
         }
-        Ok(())
+        film.finish()
     }
 
-    /// Frames of the whole editor for a clip.
+    /// The whole editor as a clip, `<folder>.mkv`.
     fn film_editor(
         &mut self,
         folder: &Path,
         frames: std::ops::Range<u32>,
         mut act: impl FnMut(&mut Robot, u32) -> Done,
     ) -> Done {
+        let mut film = Film::new(&folder.with_extension("mkv"), self.pixels())?;
         for frame in frames {
             act(self, frame)?;
             self.wait(1);
-            self.save_picture(&folder.join(format!("{frame:04}.png")))?;
+            film.add(self.picture()?)?;
         }
-        Ok(())
+        film.finish()
     }
 
     fn click_spot(&mut self, name: &str) -> Done {
@@ -270,12 +272,13 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().start();
     robot.wait(PLAY_FRAMES);
     let mut pilot = super::flying::Pilot::default();
-    for frame in 0..510 {
+    let mut film = Film::new(&folder.join("flying.mkv"), CLIP)?;
+    for _ in 0..510 {
         pilot.fly_on(robot, 2);
         robot.game_size(CLIP);
-        let file = folder.join("flying").join(format!("{frame:04}.jpg"));
-        robot.save_game(&file, CLIP, true)?;
+        film.add(robot.game_picture(CLIP, true)?)?;
     }
+    film.finish()?;
     robot.workspace().stop();
 
     // The same game with the buttons for fingers.
@@ -1257,11 +1260,13 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
             "SpriteAnimation": "(columns: 8, rows: 1, clips: [(name: \"turn\", first: 0, count: 8, pictures_per_second: 12.0, looping: true)])",
         }}]}),
     )?;
-    // The camera's sign would stand on the coin.
-    robot.tool(
-        "object_change",
-        json!({ "object": "Camera", "position": [4.4, 1.6, 0.0] }),
-    )?;
+    // Their signs would stand on the coin.
+    for (sign, x) in [("Camera", 4.4), ("Sun", -4.4)] {
+        robot.tool(
+            "object_change",
+            json!({ "object": sign, "position": [x, 1.6, 0.0] }),
+        )?;
+    }
     let coin = find_by_name(&robot.workspace().document, "Coin").ok_or("no coin")?;
     robot.workspace().select(coin, false);
     robot.wait(5);
@@ -1318,6 +1323,7 @@ fn sprites(robot: &mut Robot, folder: &Path) -> Done {
         let path = robot.workspace().project.path(name);
         std::fs::read_to_string(path).map_err(|error| error.to_string())
     };
+    robot.lay_flat("sprites/runner.prefab.ron")?;
     let runner = read(robot, "sprites/runner.prefab.ron")?;
     let ground = json!({ "kind": "Sprite", "name": "Ground", "position": [0, 0, -9], "components": {
         "Sprite": "(size: (60, 40), color: (0.10, 0.17, 0.13, 1.0), unlit: true)" }});
@@ -1370,6 +1376,7 @@ fn sprites(robot: &mut Robot, folder: &Path) -> Done {
             "sprite_set",
             json!({ "sprite": name, "change": "(turn: -62.0, tilt: 12.0)" }),
         )?;
+        robot.lay_flat(&format!("sprites/{name}.prefab.ron"))?;
         let (across, down) = ((index % 3) as f32, (index / 3) as f32);
         objects.push(
             json!({ "name": name, "prefab": format!("sprites/{name}.prefab.ron"),
@@ -1398,22 +1405,39 @@ fn fake_3d(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().selection.clear();
     robot.workspace().grid = false;
     robot.workspace().tool = crate::gizmo::Tool::Select;
-    let film = folder.join("turn");
-    std::fs::create_dir_all(&film).map_err(|error| error.to_string())?;
+    let mut film = None;
     for frame in 0..FRAMES {
         let part = frame as f32 / FRAMES as f32 * std::f32::consts::TAU;
         let camera = &mut robot.workspace().camera;
         camera.turn_to(part, -0.4 + 0.22 * (part * 2.0).sin());
         camera.look_at(Vec3::new(0.0, 0.9, 0.0), 3.0);
         robot.wait(if frame == 0 { SETTLE } else { 1 });
-        robot.save_scene(&film, &format!("{frame:04}"))?;
-        std::fs::remove_file(film.join(format!("{frame:04}-whole.png")))
-            .map_err(|error| error.to_string())?;
+        let picture = robot.scene_picture()?;
+        let size = (picture.width, picture.height);
+        let film = match &mut film {
+            Some(film) => film,
+            None => film.insert(Film::new(&folder.join("turn.mkv"), size)?),
+        };
+        film.add(picture)?;
     }
-    Ok(())
+    film.map_or(Ok(()), Film::finish)
 }
 
 impl Robot {
+    /// Shows a sprite as in a 2D project. In a 3D one it stands in the light of the scene, and
+    /// these pictures have none.
+    fn lay_flat(&mut self, prefab: &str) -> Done {
+        let project = &self.workspace().project;
+        let text = std::fs::read_to_string(project.path(prefab));
+        let text = text.map_err(|error| error.to_string())?;
+        let mut scene = Scene::from_ron(&text).map_err(|error| error.to_string())?;
+        for entity in &mut scene.entities {
+            entity.components.remove("Standing");
+        }
+        let text = scene.to_ron().map_err(|error| error.to_string())?;
+        self.workspace().project.write(prefab, text)
+    }
+
     /// A scene with only these objects, unlit, seen from the front.
     fn flat_scene(&mut self, name: &str, objects: &[Value], y: f32, radius: f32) -> Done {
         self.workspace().save();
@@ -1432,10 +1456,20 @@ impl Robot {
 
     /// Only the scene view, without the editor around it.
     pub(super) fn save_scene(&mut self, folder: &Path, name: &str) -> Done {
-        let whole = folder.join(format!("{name}-whole.png"));
-        self.save_picture(&whole)?;
+        let picture = self.scene_picture()?;
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        let (width, height) = (picture.width, picture.height);
+        let file = folder.join(format!("{name}.png"));
+        image::save_buffer(file, &picture.rgba, width, height, image::ColorType::Rgba8)
+            .map_err(|error| error.to_string())
+    }
+
+    /// The same as a picture in memory.
+    fn scene_picture(&mut self) -> Result<Image, String> {
+        let whole = self.picture()?;
         let view = self.workspace().view_rect.shrink(1.0);
-        let picture = image::open(whole).map_err(|error| error.to_string())?;
+        let whole = image::RgbaImage::from_raw(whole.width, whole.height, whole.rgba);
+        let whole = whole.ok_or("the picture is not complete")?;
         // Below the tools at its top.
         let [left, top, wide, high] = [
             view.left(),
@@ -1444,10 +1478,13 @@ impl Robot {
             view.height() - 48.0,
         ]
         .map(|part| (part * SHARP) as u32);
-        picture
-            .crop_imm(left, top, wide, high)
-            .save(folder.join(format!("{name}.png")))
-            .map_err(|error| error.to_string())
+        let part = image::imageops::crop_imm(&whole, left, top, wide, high).to_image();
+        Ok(Image {
+            width: part.width(),
+            height: part.height(),
+            rgba: part.into_raw(),
+            nearest: false,
+        })
     }
 }
 
@@ -1571,18 +1608,13 @@ fn lamp_circle(robot: &mut Robot, folder: &Path, images: &Path) -> Done {
 }
 
 /// Films the editor while a level is painted, one frame after the other.
-struct Film<'a> {
-    folder: &'a Path,
-    frame: u32,
-}
+struct Painting(Film);
 
-impl Film<'_> {
+impl Painting {
     fn hold(&mut self, robot: &mut Robot, frames: u32) -> Done {
         for _ in 0..frames {
             robot.wait(1);
-            let file = self.folder.join(format!("{:04}.png", self.frame));
-            robot.save_picture(&file)?;
-            self.frame += 1;
+            self.0.add(robot.picture()?)?;
         }
         Ok(())
     }
@@ -1653,11 +1685,8 @@ fn paint_a_level(robot: &mut Robot, folder: &Path) -> Done {
     let camera = &mut robot.workspace().camera;
     camera.look_at(Vec3::new(-1.6, 0.8, 0.0), 3.0);
     robot.wait(SETTLE);
-    let clip = folder.join("painting");
-    let mut film = Film {
-        folder: &clip,
-        frame: 0,
-    };
+    let clip = folder.join("painting.mkv");
+    let mut film = Painting(Film::new(&clip, robot.pixels())?);
     film.hold(robot, 10)?;
     film.press(robot, "tiles rectangle")?;
     film.press(robot, "tile grass")?;
@@ -1695,6 +1724,7 @@ fn paint_a_level(robot: &mut Robot, folder: &Path) -> Done {
         robot.wait(1);
         film.hold(robot, 1)?;
     }
+    film.0.finish()?;
     robot.workspace().stop();
     robot.wait(2);
     Ok(())

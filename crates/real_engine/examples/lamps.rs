@@ -136,7 +136,7 @@ fn measure(app: &mut App) -> bool {
     if wanted.is_none() {
         return false;
     }
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
 
     if wanted == Some("--shot") {

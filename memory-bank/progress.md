@@ -3,6 +3,14 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2027-01-02: Films take a seventh of the time
+
+- Films go straight to ffmpeg (`render/film.rs`, `Film`) instead of a file for each picture, and the website's scripts make their clips from that one file, in which nothing is lost (Taskitty 438).
+- `Renderer::for_pictures()` is for programs that take pictures. Unlike a game, it builds no shader programs ahead for what is not shown: that happened one for each picture, and each picture waited for it. `capture_next` lets what mirrors show follow from picture to picture instead of drawing all sides each time.
+- The scripts of the website build everything without naming crates, so the engine is no longer built anew between them.
+- The pictures of the guide "projects", with the kart and the flight, took 10:55 minutes before and 1:33 now.
+- Pictures and clips of the website with cars, figures and the editor are new (Taskitty 428). Sprites in the guide about 2D were too dark in them, because sprites of 3D projects stand in the light of the scene since 28 December, and that scene had none.
+
 ## 2027-01-01: What GitHub's checks found
 
 - Ground looked slightly different from program to program with FXC, the older compiler of Direct3D, which computers without Vulkan use. The code for the surroundings that pages for three.js mirror was in the programs of ground, which never needs it, and FXC then worked out other parts differently. `MIRRORS_PICTURE` leaves it out for ground, terrain and snow.

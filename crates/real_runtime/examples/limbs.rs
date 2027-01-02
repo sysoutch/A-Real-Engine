@@ -127,7 +127,7 @@ fn main() {
         app.run().expect("the window closed with an error");
         return;
     };
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
     for name in ["with", "later", "without"] {

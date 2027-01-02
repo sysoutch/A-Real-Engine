@@ -94,6 +94,8 @@ fn hide_interface(mut elements: Query<(&mut real_ui::UiElement, &Name)>) {
 }
 
 pub(crate) const STEP: f32 = 1.0 / 60.0;
+/// Pictures with this name become a film together, instead of a file each.
+pub const FILM: &str = "film";
 
 /// Lets the bot play until `done` or the time is up. Returns whether it is done.
 pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App) -> bool) -> bool {
@@ -118,12 +120,13 @@ pub(crate) struct Camera {
     /// Leaves out the interface, and turns to the left by so many degrees, so
     /// that a text has room beside what matters.
     pub(crate) aside: Option<f32>,
+    film: Option<real_engine::render::Film>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Camera {
     pub(crate) fn new(folder: &str, size: (u32, u32)) -> Self {
-        let renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+        let renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
             .expect("no graphics card available");
         std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
         Self {
@@ -131,6 +134,7 @@ impl Camera {
             folder: folder.into(),
             size,
             aside: None,
+            film: None,
         }
     }
 
@@ -140,6 +144,17 @@ impl Camera {
         let mut window = app.world.resource_mut::<WindowState>();
         (window.width, window.height) = self.size;
         app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+    }
+
+    /// Adds the next picture to `film.mkv`.
+    fn film(&mut self, app: &mut App) {
+        let picture = self.renderer.capture_next(&mut app.world, self.size);
+        let picture = picture.expect("could not read the picture back");
+        let film = self.film.get_or_insert_with(|| {
+            let path = std::path::Path::new(&self.folder).join("film.mkv");
+            real_engine::render::Film::new(&path, self.size).expect("could not begin the film")
+        });
+        film.add(picture).expect("could not add to the film");
     }
 
     pub(crate) fn save(&mut self, app: &mut App, name: &str) {
@@ -157,6 +172,9 @@ impl Camera {
             for mut place in cameras.iter_mut(&mut app.world) {
                 place.0 *= Mat4::from_rotation_y(degrees.to_radians());
             }
+        }
+        if name == FILM {
+            return self.film(app);
         }
         let picture = self
             .renderer
@@ -189,4 +207,7 @@ fn save_pictures(mut app: App, bot: Bot, pictures: &[(f32, &str)], mut camera: C
         }
         next == pictures.len()
     });
+    if let Some(film) = camera.film {
+        film.finish().expect("could not finish the film");
+    }
 }

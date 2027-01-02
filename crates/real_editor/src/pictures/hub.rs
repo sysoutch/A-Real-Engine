@@ -11,14 +11,13 @@ use std::path::Path;
 const PREVIEW: (u32, u32) = (640, 360);
 
 impl Robot {
-    /// Saves what the running game shows, without the editor around it and
-    /// without the game's interface.
-    pub(super) fn save_game(
+    /// What the running game shows, without the editor around it. Without `texts`, also without
+    /// the game's interface.
+    pub(super) fn game_picture(
         &mut self,
-        path: &Path,
         size: (u32, u32),
         texts: bool,
-    ) -> Result<(), String> {
+    ) -> Result<real_engine::render::Image, String> {
         let (renderer, _) = self.screen.as_mut().ok_or("no graphics")?;
         let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
             label: Some("preview"),
@@ -44,7 +43,17 @@ impl Robot {
                 .clear();
         }
         workspace.render(1, renderer, &target, size);
-        let picture = renderer.read(&texture)?;
+        renderer.read(&texture)
+    }
+
+    /// Saves [`Self::game_picture`].
+    pub(super) fn save_game(
+        &mut self,
+        path: &Path,
+        size: (u32, u32),
+        texts: bool,
+    ) -> Result<(), String> {
+        let picture = self.game_picture(size, texts)?;
         if path.extension().is_some_and(|kind| kind == "png") {
             if let Some(folder) = path.parent() {
                 std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;

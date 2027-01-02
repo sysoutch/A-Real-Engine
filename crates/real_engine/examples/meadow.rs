@@ -163,7 +163,7 @@ fn measure(app: &mut App) -> bool {
     let Some(task) = arguments.get(1).map(String::as_str) else {
         return false;
     };
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     app.tick(0.0);
     let folder = arguments.get(2).cloned().unwrap_or_default();

@@ -438,6 +438,7 @@ impl Renderer {
             to_warm: Vec::new(),
             unseen: HashSet::new(),
             unseen_to_warm: Vec::new(),
+            only_shown: false,
             since_unseen: UNSEEN_EVERY,
             on_window: None,
             on_window_ready: false,

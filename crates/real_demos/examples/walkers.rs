@@ -3,7 +3,7 @@
 //! With `--measure`, it says how long the steps of the game take instead, and
 //! `--shot <folder>` makes pictures.
 
-use real_demos::launch;
+use real_demos::{launch, FILM};
 use real_engine::prelude::*;
 use real_engine::render::{Look as PictureLook, LookPreset};
 use real_nav::{Goal, NavAgent, NavState};
@@ -50,10 +50,7 @@ fn main() {
     let mut pictures = pictures.to_vec();
     if std::env::args().nth(5).as_deref() == Some("film") {
         // For the clip in the guide.
-        let picture = |number: i32| {
-            let name: &str = format!("{number:04}").leak();
-            (0.5 + number as f32 / 30.0, name)
-        };
+        let picture = |number: i32| (0.5 + number as f32 / 30.0, FILM);
         pictures = (0..390).map(picture).collect();
     }
     launch("A Real Engine: walkers", game, |_, _| {}, &pictures);

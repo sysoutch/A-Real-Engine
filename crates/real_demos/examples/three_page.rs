@@ -64,7 +64,7 @@ mod native {
         let mut app = App::new();
         app.insert_resource(real_audio::Audio::silent());
         real_runtime::add_files(&mut app, files).expect("the files belong together");
-        let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+        let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
             .expect("no graphics card available");
         let mut window = app.world.resource_mut::<WindowState>();
         (window.width, window.height) = (width, height);

@@ -45,7 +45,7 @@ fn main() {
 fn pictures(project: &str, look: &MadeWith, size: (u32, u32), times: &[f32], start: &str) {
     let (width, height) = size;
     let mut app = play_with(Path::new(project), look).expect("a project");
-    let mut renderer = pollster::block_on(Renderer::headless(false)).expect("no graphics");
+    let mut renderer = pollster::block_on(Renderer::for_pictures()).expect("no graphics");
     {
         let mut window = app.world.resource_mut::<WindowState>();
         (window.width, window.height) = size;

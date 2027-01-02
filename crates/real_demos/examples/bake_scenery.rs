@@ -1183,7 +1183,7 @@ fn main() {
     let material = Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.85);
     let material = world.resource_mut::<Assets<Material>>().add(material);
     let mut renderer =
-        pollster::block_on(Renderer::headless(false)).expect("no graphics card available");
+        pollster::block_on(Renderer::for_pictures()).expect("no graphics card available");
     let mut loaded = Vec::new();
     for (name, build, turn, pitch) in THINGS {
         if !wanted.is_empty() && !wanted.iter().any(|wanted| wanted == name) {

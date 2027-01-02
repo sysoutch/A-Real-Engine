@@ -5,7 +5,7 @@ use super::Robot;
 use crate::export::Target;
 use crate::panels::find_by_name;
 use crate::scripts::ScriptLanguage;
-use crate::templates::{Finished, Game, Kind, Platform, Recipe};
+use crate::templates::{Finished, Game, Kind, Language, Platform, Recipe};
 use crate::workspace::{Action, Dialog, Tab};
 use egui::Pos2;
 use real_engine::prelude::Vec3;
@@ -107,6 +107,15 @@ pub(super) fn website_tour(robot: &mut Robot, folder: &Path) -> Result<(), Strin
     robot.point(Pos2::ZERO);
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("hub.png"))?;
+    // High enough for the whole sidebar, with the languages at its end.
+    let usual = robot.size;
+    robot.size = (usual.0, 1180);
+    let mut recipe = Recipe::new("Space shooter", Kind::ThreeD, Game::Shooter);
+    recipe.language = Language::CSharp;
+    robot.editor.hub.choose(recipe);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("languages.png"))?;
+    robot.size = usual;
     let landscape = Recipe::of_finished("My landscape", Finished::Landscape);
     robot.editor.hub.choose(landscape);
     robot.wait(SETTLE);

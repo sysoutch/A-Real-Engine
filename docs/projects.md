@@ -80,7 +80,7 @@ Linux and browsers, see [below](#exporting-a-game). Apps for phones follow.
 
 ### In which language
 
-![The last row of the page, with Lua, JavaScript, TypeScript, C# and nodes, and C# chosen](https://arealengine.com/img/docs/new-languages.webp "The same small game in the language that you know.")
+![The end of the sidebar, with Lua, JavaScript, TypeScript, C# and nodes, and C# chosen](https://arealengine.com/img/docs/new-languages.webp "The same small game in the language that you know.")
 
 Every game type comes in every language and plays the same in all of them. Not sure? Take
 Lua, which is the shortest to read.

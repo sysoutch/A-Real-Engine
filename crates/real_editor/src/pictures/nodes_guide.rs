@@ -1,9 +1,10 @@
 //! The pictures and clips of the guide about scripts made of nodes.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use egui::{pos2, vec2, Color32, Key, Modifiers, Pos2, Stroke, Vec2};
 use real_engine::prelude::KeyCode;
+use real_engine::render::Film;
 
 use super::nodes::{empty_script, Done};
 use super::Robot;
@@ -54,17 +55,15 @@ pub(super) fn paint_mouse(context: &egui::Context, at: Pos2, held: bool) {
 }
 
 /// Films what a hand does.
-struct Film<'a> {
+struct Hand<'a> {
     robot: &'a mut Robot,
-    folder: PathBuf,
-    frame: u32,
+    film: Film,
 }
 
-impl Film<'_> {
+impl Hand<'_> {
     fn picture(&mut self) -> Done {
-        let file = self.folder.join(format!("{:04}.png", self.frame));
-        self.frame += 1;
-        self.robot.save_picture(&file)
+        let picture = self.robot.picture()?;
+        self.film.add(picture)
     }
 
     fn rest(&mut self, frames: u32) -> Done {
@@ -148,11 +147,8 @@ pub(super) fn pictures(robot: &mut Robot, folder: &Path) -> Done {
     robot.point(graph.center());
     robot.hand = Some(false);
     robot.wait(20);
-    let mut film = Film {
-        robot,
-        folder: folder.join("by-mouse"),
-        frame: 0,
-    };
+    let clip = Film::new(&folder.join("by-mouse.mkv"), robot.pixels())?;
+    let mut film = Hand { robot, film: clip };
     film.rest(10)?;
     let begin = graph.left_top() + vec2(60.0, 70.0);
     film.glide(begin, 16)?;
@@ -167,6 +163,7 @@ pub(super) fn pictures(robot: &mut Robot, folder: &Path) -> Done {
     film.wire(&format!("leave {sound} then"), vec2(80.0, 50.0), "remove")?;
     film.glide(graph.center_bottom() - vec2(0.0, 60.0), 16)?;
     film.rest(40)?;
+    film.film.finish()?;
     robot.hand = None;
 
     // The list, on its own.
@@ -220,14 +217,15 @@ pub(super) fn pictures(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().show = Some(Tab::Nodes);
     robot.point(pos2(graph.center().x, graph.bottom() - 20.0));
     robot.wait(20);
-    let live = folder.join("live");
+    let mut live = Film::new(&folder.join("live.mkv"), robot.pixels())?;
     for frame in 0..150 {
         let (left, right) = ((60..95).contains(&frame), (15..50).contains(&frame));
         robot.hold_in_game(KeyCode::ArrowRight, right);
         robot.hold_in_game(KeyCode::ArrowLeft, left);
         robot.wait(1);
-        robot.save_picture(&live.join(format!("{frame:04}.png")))?;
+        live.add(robot.picture()?)?;
     }
+    live.finish()?;
     robot.workspace().stop();
     robot.wait(2);
     Ok(())

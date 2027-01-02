@@ -176,7 +176,7 @@ fn main() {
     }
     let folder = arguments.get(2).expect("--shot needs a folder");
     let wanted = arguments.get(3);
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
     for _ in 0..120 {

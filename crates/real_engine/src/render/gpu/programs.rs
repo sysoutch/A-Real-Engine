@@ -50,7 +50,7 @@ impl Renderer {
     /// Now and then, looks for programs that something switched off would need.
     pub(super) fn look_for_unseen(&mut self, world: &mut World, quality: &Quality) {
         let preloads = self.arriving.is_some() || world.contains_resource::<Preload>();
-        if preloads {
+        if preloads && !self.only_shown {
             self.since_unseen += 1;
             if self.since_unseen > UNSEEN_EVERY {
                 self.since_unseen = 0;
@@ -143,6 +143,9 @@ impl Renderer {
         }
         if self.arriving.is_none() && world.contains_resource::<Uploads>() {
             self.arriving = Some(Arriving::default());
+        }
+        if self.only_shown {
+            return;
         }
         if let Some(pipeline) = self.to_warm.pop() {
             match self.pipelines.has_to_wait(pipeline) {

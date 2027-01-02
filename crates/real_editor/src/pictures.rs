@@ -58,7 +58,7 @@ use std::path::Path;
 use egui::{vec2, Event, Pos2, RawInput, Rect};
 use real_engine::app::App;
 use real_engine::prelude::SkyPreset;
-use real_engine::render::Renderer;
+use real_engine::render::{Image, Renderer};
 
 use crate::editor::Editor;
 use crate::gizmo::Tool;
@@ -331,6 +331,24 @@ impl Robot {
     }
 
     fn save_picture(&mut self, path: &Path) -> Result<(), String> {
+        let picture = self.picture()?;
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
+        image::save_buffer(
+            path,
+            &picture.rgba,
+            picture.width,
+            picture.height,
+            image::ColorType::Rgba8,
+        )
+        .map_err(|error| error.to_string())?;
+        println!("saved {}", path.display());
+        Ok(())
+    }
+
+    /// What the whole editor shows now.
+    fn picture(&mut self) -> Result<Image, String> {
         let (width, height) = self.pixels();
         let (renderer, _) = self.screen.as_ref().ok_or("no graphics")?;
         let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
@@ -356,20 +374,7 @@ impl Robot {
             self.frame(Vec::new(), Some(&target));
         }
         let (renderer, _) = self.screen.as_ref().ok_or("no graphics")?;
-        let picture = renderer.read(&texture)?;
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
-        }
-        image::save_buffer(
-            path,
-            &picture.rgba,
-            picture.width,
-            picture.height,
-            image::ColorType::Rgba8,
-        )
-        .map_err(|error| error.to_string())?;
-        println!("saved {}", path.display());
-        Ok(())
+        renderer.read(&texture)
     }
 }
 
@@ -377,7 +382,7 @@ impl Robot {
 /// inside `folder`.
 pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     let number = std::process::id();
-    let renderer = pollster::block_on(Renderer::headless(false))?;
+    let renderer = pollster::block_on(Renderer::for_pictures())?;
     let mut robot = Robot::new(setup, Some(renderer));
     robot.wait(3);
     hub_tour(&mut robot, folder)?;
@@ -461,7 +466,7 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
 
 /// Saves the pictures of one part of the tour only, straight into `folder`.
 pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), String> {
-    let renderer = pollster::block_on(Renderer::headless(false))?;
+    let renderer = pollster::block_on(Renderer::for_pictures())?;
     let mut robot = Robot::new(setup, Some(renderer));
     robot.wait(3);
     match part {

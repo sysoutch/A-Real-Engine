@@ -71,7 +71,7 @@ fn main() {
     let folder = std::env::args().nth(1).expect("bake_backdrop <folder>");
     std::fs::create_dir_all(&folder).expect("cannot make the folder");
     let mut renderer =
-        pollster::block_on(Renderer::headless(false)).expect("no graphics card available");
+        pollster::block_on(Renderer::for_pictures()).expect("no graphics card available");
     for layer in LAYERS {
         bake(&layer, &mut renderer, &folder);
     }

@@ -72,7 +72,7 @@ fn main() {
     for _ in 0..TICKS {
         app.tick(1.0 / 60.0);
     }
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
     for shot in shots.split_whitespace() {

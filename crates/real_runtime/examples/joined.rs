@@ -31,7 +31,7 @@ fn main() {
     if let Some(scene) = arguments.get(2) {
         real_scene::change_when_ready(&mut app.world, scene).expect("no such scene");
     }
-    let mut renderer = pollster::block_on(Renderer::headless(false)).expect("no graphics card");
+    let mut renderer = pollster::block_on(Renderer::for_pictures()).expect("no graphics card");
     for _ in 0..(PLAYED / STEP) as u32 {
         app.tick(STEP);
     }

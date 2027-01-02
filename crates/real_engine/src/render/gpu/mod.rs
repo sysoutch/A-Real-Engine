@@ -137,6 +137,8 @@ pub struct Renderer {
     /// still to be made.
     unseen: HashSet<(Pipeline, bool)>,
     unseen_to_warm: Vec<(Pipeline, bool)>,
+    /// See [`Self::for_pictures`].
+    only_shown: bool,
     /// Pictures since what is unseen was looked through.
     since_unseen: u32,
     /// For cameras that draw at the size of the window, and whether their programs are there.

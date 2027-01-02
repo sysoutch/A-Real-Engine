@@ -2,7 +2,7 @@
 //! its color from the ground and bends around a walker, trails in the snow,
 //! foam along the shore, and the view from below the water.
 //!
-//! `-- --clip <folder>` saves the pictures of short films instead, all of
+//! `-- --clip <folder>` films short clips instead (needs ffmpeg), all of
 //! them or those named after the folder.
 //!
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
@@ -970,11 +970,10 @@ fn best_quality(app: &mut App) {
     environment.look.bloom = environment.look.bloom.max(0.3);
 }
 
-/// Saves every picture of every clip as `<folder>/<clip>/0001.png` and so on.
-/// A tool such as ffmpeg turns them into films.
+/// Saves every clip as `<folder>/<clip>.mkv`, in which nothing is lost.
 #[cfg(not(target_arch = "wasm32"))]
 fn save_clips(mut app: App, folder: &str, only: &[String]) {
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     app.tick(0.0);
     best_quality(&mut app);
@@ -988,11 +987,19 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
         if !only.is_empty() && !only.iter().any(|wanted| wanted == name) {
             continue;
         }
-        let into = format!("{folder}/{name}");
-        std::fs::create_dir_all(&into).expect("could not make the folder for a clip");
+        let into = format!("{folder}/{name}.mkv");
+        let size = match name {
+            "skies" => WIDE_CLIP_SIZE,
+            _ => CLIP_SIZE,
+        };
+        let film = real_engine::render::Film::new(std::path::Path::new(&into), size);
+        let mut film = film.expect("could not begin a film");
+        let mut sky = None;
         let count = (seconds * CLIP_RATE as f32) as u32;
         for frame in 0..count {
             let t = frame as f32 / (count - 1).max(1) as f32;
+            // Mirrors begin anew where everything around them changes at once.
+            let mut is_cut = frame == 0;
             if name == "looks" {
                 let looks = LookPreset::ALL;
                 let look = looks[((t * looks.len() as f32) as usize).min(looks.len() - 1)];
@@ -1001,11 +1008,8 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
             if name == "skies" {
                 let at = ((t * CLIP_SKIES.len() as f32) as usize).min(CLIP_SKIES.len() - 1);
                 CLIP_SKIES[at].apply(&mut app.world);
+                is_cut |= sky.replace(at) != Some(at);
             }
-            let (width, height) = match name {
-                "skies" => WIDE_CLIP_SIZE,
-                _ => CLIP_SIZE,
-            };
             let (mut eye, mut target) = path(t);
             if name == "under_water" {
                 // The camera rides the waves, so that they do not slap over it.
@@ -1022,18 +1026,14 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
                 *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
             }
             app.tick(step);
-            let picture = renderer
-                .capture(&mut app.world, width, height)
-                .expect("could not read the picture back");
-            image::save_buffer(
-                format!("{into}/{:04}.png", frame + 1),
-                &picture.rgba,
-                picture.width,
-                picture.height,
-                image::ColorType::Rgba8,
-            )
-            .expect("could not save a picture");
+            let picture = match is_cut {
+                true => renderer.capture(&mut app.world, size.0, size.1),
+                false => renderer.capture_next(&mut app.world, size),
+            };
+            let picture = picture.expect("could not read the picture back");
+            film.add(picture).expect("could not add to a film");
         }
+        film.finish().expect("could not finish a film");
         println!("saved {count} pictures to {into}");
         app.world.resource_mut::<Environment>().look = Look::preset(LookPreset::Natural);
         best_quality(&mut app);
@@ -1143,7 +1143,7 @@ fn save_heroes(
 #[cfg(not(target_arch = "wasm32"))]
 fn time_views(mut app: App, only_mirrors: bool) {
     const SIZE: (u32, u32) = (1920, 1080);
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     app.tick(0.0);
     println!(
@@ -1195,7 +1195,7 @@ fn time_views(mut app: App, only_mirrors: bool) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: Option<&str>) {
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::for_pictures())
         .expect("no graphics card available");
     // Long enough for the trails to show what they are.
     app.tick(0.0);
